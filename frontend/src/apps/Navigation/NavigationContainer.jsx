@@ -452,7 +452,15 @@ function Sidebar({ collapsible, isMobile = false }) {
     });
     return out;
   };
-  const menuItems = role === 'Support' ? flatForSupport(visibleItems) : visibleItems;
+  // collapsed sidebar: antd can't draw group headings there — show the same
+  // single tabs as plain icon items (hover = name), a divider between sections
+  const flatIconsOnly = (list) =>
+    list.flatMap((g, i) => {
+      if (g.type !== 'group') return [g];
+      return [...(i ? [{ type: 'divider', key: `div-${g.key}` }] : []), ...g.children];
+    });
+  const supportFlat = role === 'Support' ? flatForSupport(visibleItems) : null;
+  const menuItems = supportFlat ? (collapsible && isNavMenuClose ? flatIconsOnly(supportFlat) : supportFlat) : visibleItems;
 
   const onMenuClick = ({ key }) => {
     if (key === 'sales-chats') {
