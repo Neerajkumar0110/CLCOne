@@ -9,5 +9,6 @@ const controller = require('../../../controllers/appControllers/operation/codeEd
 // Code Editor permission grant is checked inside the controller itself
 // (codeEditorAccess), not here — same pattern as every other module.
 router.route('/session').post(catchErrors(controller.createSession));
+router.route('/access').get(catchErrors(controller.access));
 
 module.exports = router;

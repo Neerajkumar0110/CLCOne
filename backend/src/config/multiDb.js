@@ -102,12 +102,6 @@ const DB_MAP = {
   LmsActivityDay: 'lmsDb', // active learning time per day / item (3A)
   LmsContentProgress: 'lmsDb', // reading / video progress per item (3B)
   LmsEngagementAlert: 'lmsDb', // inactive / low-engagement alerts (3C / 3D)
-  LmsRelease: 'lmsDb', // QA release pipeline (4A)
-  LmsTestCase: 'lmsDb', // QA test cases (4C)
-  LmsTestRun: 'lmsDb', // QA test runs (4C)
-  LmsBug: 'lmsDb', // QA bugs linked to releases (4D)
-  LmsFeatureFlag: 'lmsDb', // feature flags (4E)
-  LmsQaLog: 'lmsDb', // QA access + run logs / errors (4B / 4E)
   LmsDriveConnection: 'lmsDb',
   HolidayRule: 'lmsDb',
   LmsAnnouncement: 'lmsDb',

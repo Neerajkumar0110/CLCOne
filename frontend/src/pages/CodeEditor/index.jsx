@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CloseOutlined, LoadingOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons';
 import request from '@/request/request';
 
@@ -15,14 +15,16 @@ import request from '@/request/request';
 // one-time ticket and, if granted, embeds the resulting URL.
 export default function CodeEditor() {
   const navigate = useNavigate();
+  // ?project=<id> → the session opens that project's own folder (learner "Open in code editor")
+  const projectId = new URLSearchParams(useLocation().search).get('project') || undefined;
   const [state, setState] = useState({ status: 'loading', url: null, message: null });
   const iframeRef = useRef(null);
 
-  const close = useCallback(() => navigate('/'), [navigate]);
+  const close = useCallback(() => navigate(projectId ? '/learn/projects' : '/'), [navigate, projectId]);
 
   const openSession = useCallback(async () => {
     setState({ status: 'loading', url: null, message: null });
-    const res = await request.post({ entity: 'code-editor/session', jsonData: {} });
+    const res = await request.post({ entity: 'code-editor/session', jsonData: projectId ? { projectId } : {} });
     if (!res?.success || !res?.result?.url) {
       setState({
         status: 'error',
@@ -32,7 +34,7 @@ export default function CodeEditor() {
       return;
     }
     setState({ status: 'ready', url: res.result.url, message: null });
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     openSession();

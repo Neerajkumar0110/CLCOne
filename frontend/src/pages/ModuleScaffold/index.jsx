@@ -22,7 +22,7 @@ import SalesTheme from '@/components/SalesTheme';
 import LmsUi from '@/components/LmsUi';
 import '@/pages/Lms/SMBoards/learners.css';
 import '@/pages/Lms/SMBoards/scheduler.css';
-const LMS_UI_SECTIONS = ['lms', 'admin-ops', 'support-mgr', 'learner-growth', 'qa-env'];
+const LMS_UI_SECTIONS = ['lms', 'admin-ops', 'support-mgr', 'learner-growth'];
 
 // Messenger's "Team Chat" reuses the real-time chat from the Communication page.
 const WhatsApp = lazy(() => import('@/pages/WhatsApp'));
@@ -78,11 +78,6 @@ const GR = {
   lmsGr_rules: lazy(() => import('@/pages/Lms/Growth/EngagementRules')),
   lmsGr_extensionDesk: lazy(() => import('@/pages/Lms/Growth/ExtensionDesk')),
   lmsGr_inactive: lazy(() => import('@/pages/Lms/Growth/InactiveOutreach')),
-  lmsQa_pipeline: lazy(() => import('@/pages/Lms/Growth/QaPipeline')),
-  lmsQa_accounts: lazy(() => import('@/pages/Lms/Growth/QaAccounts')),
-  lmsQa_tests: lazy(() => import('@/pages/Lms/Growth/QaTests')),
-  lmsQa_bugs: lazy(() => import('@/pages/Lms/Growth/QaBugs')),
-  lmsQa_flags: lazy(() => import('@/pages/Lms/Growth/QaFlags')),
 };
 const LmsCurriculum = lazy(() => import('@/pages/Lms/Curriculum'));
 const LmsAttemptsAdmin = lazy(() => import('@/pages/Lms/AttemptsAdmin'));

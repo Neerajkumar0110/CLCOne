@@ -122,22 +122,6 @@ const api = {
   outreachEmail: (id, text) => api.post(`engagement/outreach/${id}/email`, { text }),
 
   // 4 · QA
-  myFlags: () => api.get('flags/me'),
-  qaOverview: () => api.get('qa/overview'),
-  qaCreateRelease: (body) => api.post('qa/releases', body),
-  qaRelease: (id, action, body) => api.post(`qa/releases/${id}/${action}`, body),
-  qaSaveSettings: (body) => api.put('qa/settings', body),
-  qaAccounts: () => api.get('qa/accounts'),
-  qaAddAccount: (body) => api.post('qa/accounts', body),
-  qaReset: (sets) => api.post('qa/reset', { sets }),
-  qaRuns: () => api.get('qa/runs'),
-  qaStartRun: (release) => api.post('qa/runs', { release }),
-  qaSaveCase: (id, body) => (id ? api.put(`qa/cases/${id}`, body) : api.post('qa/cases', body)),
-  qaBugs: (release) => api.get('qa/bugs', { release }),
-  qaSaveBug: (id, body) => (id ? api.put(`qa/bugs/${id}`, body) : api.post('qa/bugs', body)),
-  qaFlags: () => api.get('qa/flags'),
-  qaSaveFlag: (id, body) => (id ? api.put(`qa/flags/${id}`, body) : api.post('qa/flags', body)),
-  qaLogs: (q) => api.get('qa/logs', q),
 
   publicProfile: (token) => api.pub(`profile/${token}`),
   verify360: (code) => api.pub(`verify-360/${code}`),

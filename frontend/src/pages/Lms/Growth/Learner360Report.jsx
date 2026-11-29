@@ -387,11 +387,8 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
   const [profOpen, setProfOpen] = useState(false);
   const [busyPdf, setBusyPdf] = useState(false);
   const [upBusy, setUpBusy] = useState(false);
-  const [canShare, setCanShare] = useState(true);
+  const canShare = true; // recruiter share link is always on (feature flags removed with QA & Releases)
   const fileRef = React.useRef(null);
-  useEffect(() => {
-    api.myFlags().then((r) => r && r.success && setCanShare(r.result.recruiter_share_link !== false));
-  }, []);
 
   // real time: a score event pushes 'lms:score'; a minute's poll as a safety net
   useEffect(() => {

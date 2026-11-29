@@ -61,8 +61,8 @@ const NAV_KEY_MODULE = Object.fromEntries(
 const CALLING_TABS = ['dashboard', 'dial', 'campaigns', 'dialer', 'agent', 'history', 'callbacks', 'recordings', 'reports', 'demos'];
 // LMS-module sections shown as submenus inside the one LMS menu (see featureItems).
 // order inside the LMS menu (LMS testing report #19): Admin & Ops, Support
-// Manager, QA & Releases, Learner Growth
-const LMS_FOLDED = ['admin-ops', 'support-mgr', 'qa-env', 'learner-growth'];
+// Manager, Learner Growth
+const LMS_FOLDED = ['admin-ops', 'support-mgr', 'learner-growth'];
 
 function pathKeyFor(loc) {
   if (loc.pathname === '/') return 'dashboard';

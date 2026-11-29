@@ -4,11 +4,21 @@
 // out) use the very same function.
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const PORTAL = () => String(process.env.LMS_CRM_BASE_URL || 'https://clcone.careerlabconsulting.com').replace(/\/+$/, '');
+// brand button + soft info box shared by the builders below (the outer
+// header / footer frame comes from services/mail/layout.js on send)
+const btn = (href, label) =>
+  `<p style="margin:18px 0 6px"><a href="${esc(href)}" style="display:inline-block;background:#0e7490;background-image:linear-gradient(120deg,#0e7490,#6366f1);color:#fff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:700">${esc(label)}</a></p>`;
+const TONES = { info: ['#ecfeff', '#0e7490'], warn: ['#fffbeb', '#d97706'], bad: ['#fef2f2', '#dc2626'], ok: ['#f0fdf4', '#16a34a'] };
+const box = (inner, tone = 'info') => `<div style="margin:0 0 14px;padding:12px 16px;background:${TONES[tone][0]};border-left:4px solid ${TONES[tone][1]};border-radius:8px;color:#1e293b">${inner}</div>`;
 const card = (inner) => `<div style="font:15px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;color:#17202c;max-width:520px;margin:0 auto">${inner}</div>`;
 
 const assessmentResult = ({ name, testType, score, total, pct, status }) => ({
   subject: `${testType} result: ${status}`,
-  html: `<p>Hi ${name || ''},</p><p>Your <b>${testType}</b> assessment has been evaluated.</p><p>Score: <b>${score}/${total}</b> (${pct}%)<br>Status: <b>${status}</b></p><p>Sign in to the portal to see the full topic-wise breakdown.</p>`,
+  html: `<h2>Your ${esc(testType)} result</h2><p>Hi ${esc(name || 'there')},</p><p>Your <b>${esc(testType)}</b> assessment has been evaluated.</p>${box(
+    `<div style="font-size:13px;color:#475569">Score</div><div style="font-size:24px;font-weight:800">${esc(score)} / ${esc(total)} <span style="font-size:15px;color:#475569">(${esc(pct)}%)</span></div><div style="margin-top:4px">Status: <b>${esc(status)}</b></div>`,
+    /not/i.test(String(status)) ? 'warn' : 'ok'
+  )}<p>Open the portal to see the full topic-wise breakdown.</p>${btn(`${PORTAL()}/learn/results`, 'See my results')}`,
 });
 
 // a proctored test ended by proctoring (assessments/proctorController.js)
@@ -36,13 +46,15 @@ const policyPublished = ({ policyTitle, version, mandatory }) => ({
   subject: `Action required: acknowledge "${policyTitle}"`,
   html: `<div style="font:15px/1.6 -apple-system,Segoe UI,Roboto,sans-serif;color:#17202c;max-width:520px;margin:0 auto">
           <h2>${esc(policyTitle)}</h2>
-          <p>Please sign in to the portal and acknowledge this ${mandatory ? '<b>mandatory</b> ' : ''}policy (version ${version}).</p>
+          <p>A new ${mandatory ? '<b>mandatory</b> ' : ''}policy has been published for you (version ${esc(version)}).</p>
+          ${box('Sign in to the portal, read the policy and click <b>I agree</b>. It opens for you as soon as you sign in.')}
+          ${btn(`${PORTAL()}/learn`, 'Read & acknowledge')}
         </div>`,
 });
 
 const policyReminder = ({ policyTitle, version }) => ({
   subject: `Reminder: acknowledge "${policyTitle}"`,
-  html: `<p>You still have a pending acknowledgement for <b>${esc(policyTitle)}</b> (v${esc(version)}). Please sign in to the portal to complete it.</p>`,
+  html: `<h2>Reminder: ${esc(policyTitle)}</h2>${box(`You still have a pending acknowledgement for <b>${esc(policyTitle)}</b> (version ${esc(version)}).`, 'warn')}<p>Please sign in to the portal, read the policy and click <b>I agree</b> to complete it.</p>${btn(`${PORTAL()}/learn`, 'Read & acknowledge')}`,
 });
 
 const projectReview = ({ projectTitle, decision, feedback, score }) => ({
@@ -81,7 +93,7 @@ const certificateSent = ({ name, certificateTitle, course, certificateId, verify
 });
 
 // short class notices (cancelled / postponed / marked absent / time changed)
-const notice = (subject, body) => ({ subject, html: `<p>${body}</p>` });
+const notice = (subject, body, tone = 'info') => ({ subject, html: `${box(body, tone)}${btn(`${PORTAL()}/learn/classes`, 'Open live classes')}` });
 // a new assignment for the learner (assignments.create)
 const assignmentAssigned = ({ name, title, due, link, teacher }) => ({
   subject: `New assignment: ${title}`,
@@ -89,15 +101,15 @@ const assignmentAssigned = ({ name, title, due, link, teacher }) => ({
     `<p>Hi ${esc(name || 'there')},</p><p>${esc(teacher || 'Your Project Manager')} has given you a new assignment:</p><p style="font-size:17px;font-weight:600;margin:6px 0">${esc(title)}</p>${due ? `<p>Due: <b>${esc(due)}</b></p>` : ''}<p><a href="${esc(link)}" style="display:inline-block;background:#0e7490;color:#fff;padding:9px 18px;border-radius:8px;text-decoration:none">Open the assignment</a></p>`
   ),
 });
-const classCancelled = ({ classTitle, course, scheduledTime, reason }) => notice(`Class cancelled: ${classTitle}`, `${course} · was scheduled ${scheduledTime}. Reason: ${reason}`);
+const classCancelled = ({ classTitle, course, scheduledTime, reason }) => notice(`Class cancelled: ${classTitle}`, `${course} · was scheduled ${scheduledTime}.<br>Reason: ${reason}`, 'bad');
 const classPostponed = ({ classTitle, course, fromTime, toTime, extra = '' }) => notice(`Class postponed: ${classTitle}`, `${course} · moved from ${fromTime} to ${toTime}.${extra}`);
-const markedAbsent = ({ classTitle, course, classTime }) => notice(`Marked absent: ${classTitle}`, `${course} · ${classTime}. Contact your coordinator if this is incorrect.`);
+const markedAbsent = ({ classTitle, course, classTime }) => notice(`Marked absent: ${classTitle}`, `${course} · ${classTime}.<br>Contact your coordinator if this is incorrect.`, 'warn');
 const classRescheduled = ({ classTitle, course, fromTime, toTime }) => notice(`Class time changed: ${classTitle}`, `${course} · was ${fromTime}, now ${toTime}.`);
 
 // automation reminder to a learner (services/lms/automationRules.js)
 const automationLearner = ({ title, message, link }) => ({
   subject: title,
-  html: card(`<h2 style="margin:0 0 8px;font-size:19px">${esc(title)}</h2><p style="color:#334;margin:0 0 16px">${esc(message)}</p>${link ? `<p style="margin:0 0 14px"><a href="${esc(link)}" style="display:inline-block;background:#0e7490;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Open in the LMS</a></p>` : ''}<p style="color:#889;font-size:12px;margin:18px 0 0">CareerLab Consulting · InternX-AI</p>`),
+  html: card(`<h2 style="margin:0 0 8px;font-size:19px">${esc(title)}</h2><p style="color:#334;margin:0 0 16px">${esc(message)}</p>${link ? `<p style="margin:0 0 14px"><a href="${esc(link)}" style="display:inline-block;background:#0e7490;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Open in the LMS</a></p>` : ''}`),
 });
 
 const qualifiedDraft = ({ results, qualified }) => ({

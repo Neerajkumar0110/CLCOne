@@ -74,25 +74,5 @@ router.post('/engagement/outreach/:id/drop-risk', catchErrors(EN.dropRisk));
 router.post('/engagement/outreach/:id/email', catchErrors(EN.outreachEmail));
 
 // ── 4 · QA environment ──
-const QA = require('../../../controllers/appControllers/lms/lmsController/growth/qa');
-router.get('/flags/me', catchErrors(QA.myFlags));
-router.get('/qa/overview', catchErrors(QA.overview));
-router.post('/qa/releases', catchErrors(QA.createRelease));
-router.post('/qa/releases/:id/:action', catchErrors(QA.releaseAction));
-router.put('/qa/settings', catchErrors(QA.saveSettings));
-router.get('/qa/accounts', catchErrors(QA.accounts));
-router.post('/qa/accounts', catchErrors(QA.addAccount));
-router.post('/qa/reset', catchErrors(QA.resetData));
-router.get('/qa/runs', catchErrors(QA.runs));
-router.post('/qa/runs', catchErrors(QA.startRun));
-router.post('/qa/cases', catchErrors(QA.saveCase));
-router.put('/qa/cases/:id', catchErrors(QA.saveCase));
-router.get('/qa/bugs', catchErrors(QA.bugs));
-router.post('/qa/bugs', catchErrors(QA.saveBug));
-router.put('/qa/bugs/:id', catchErrors(QA.saveBug));
-router.get('/qa/flags', catchErrors(QA.listFlags));
-router.post('/qa/flags', catchErrors(QA.saveFlag));
-router.put('/qa/flags/:id', catchErrors(QA.saveFlag));
-router.get('/qa/logs', catchErrors(QA.logs));
 
 module.exports = router;
