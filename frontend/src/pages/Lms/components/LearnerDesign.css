@@ -1902,3 +1902,11 @@ textarea.ld-inp { height: 90px; padding: 8px 10px; resize: vertical; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn:not(.ghost), :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn:not(.ghost) :where(span, .anticon) { color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn.ghost, :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn.ghost :where(span, .anticon) { color: #fff !important; -webkit-text-fill-color: #fff !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-step:not(.done):not(.on):not(.bad) .pjl-step-ic { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; }
+
+/* Code Editor overlay (learner route): dark bar keeps its own light text/icons */
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay :where(span, div, button, .anticon, svg) { color: inherit !important; -webkit-text-fill-color: inherit !important; font-weight: inherit !important; }
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay { color: #cccccc !important; }
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay button[title^="Close"] { color: #ff6b6b !important; }
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay button[title^="Save"] { color: #ffffff !important; background: #0e639c !important; }
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay button[title^="Reload"] { color: #cccccc !important; background: transparent !important; }
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay .ce-saved { color: #7ee787 !important; }

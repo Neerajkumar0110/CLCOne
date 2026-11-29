@@ -436,6 +436,23 @@ function Sidebar({ collapsible, isMobile = false }) {
       if (item.children) return item.children.length > 0; // pure grouping node
       return true;
     });
+  // Support only (2026-11-30): no collapsible dropdowns — every tab is its own
+  // single sidebar item, under a small non-clickable heading per section
+  // (a nested section such as Support Manager gets its own heading).
+  const flatForSupport = (list) => {
+    const out = [];
+    const walk = (node, label) => {
+      const leaves = node.children.filter((c) => !c.children && c.type !== 'group');
+      if (leaves.length) out.push({ type: 'group', key: `flat-${node.key}`, label, children: leaves });
+      node.children.filter((c) => c.children).forEach((c) => walk(c, c.type === 'group' ? `${label} · ${c.label}` : c.label));
+    };
+    list.forEach((item) => {
+      if (!item.children || !item.children.length) out.push(item);
+      else walk(item, item.label);
+    });
+    return out;
+  };
+  const menuItems = role === 'Support' ? flatForSupport(visibleItems) : visibleItems;
 
   const onMenuClick = ({ key }) => {
     if (key === 'sales-chats') {
@@ -552,7 +569,8 @@ function Sidebar({ collapsible, isMobile = false }) {
         />
       </div>
       <Menu
-        items={visibleItems}
+        items={menuItems}
+        className={role === 'Support' ? 'nav-flat' : undefined}
         mode="inline"
         theme={'dark'}
         selectedKeys={[currentPath]}

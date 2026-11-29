@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CloseOutlined, LoadingOutlined, ReloadOutlined, WarningOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, LoadingOutlined, ReloadOutlined, SaveOutlined, WarningOutlined } from '@ant-design/icons';
 import request from '@/request/request';
 
 // Fullscreen, no-chrome VS Code session (OpenVSCode Server on the VPS,
@@ -19,6 +19,31 @@ export default function CodeEditor() {
   const projectId = new URLSearchParams(useLocation().search).get('project') || undefined;
   const [state, setState] = useState({ status: 'loading', url: null, message: null });
   const iframeRef = useRef(null);
+  const [save, setSave] = useState({ busy: false, at: null });
+
+  // Save: press Ctrl+S inside the editor (works when the editor is on the same
+  // origin — the live site), and the project folder also has auto-save on
+  // (.vscode/settings.json written by the server), so files always land on
+  // disk. Reopening the project opens the same folder with the same files.
+  const saveNow = useCallback(async () => {
+    setSave((x) => ({ ...x, busy: true }));
+    try {
+      const w = iframeRef.current && iframeRef.current.contentWindow;
+      const doc = w && w.document;
+      const target = doc && (doc.activeElement || doc.body);
+      if (target) {
+        const ev = new w.KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true, cancelable: true });
+        Object.defineProperty(ev, 'keyCode', { get: () => 83 });
+        Object.defineProperty(ev, 'which', { get: () => 83 });
+        target.dispatchEvent(ev);
+      }
+    } catch (e) {
+      /* other origin (e.g. the :8443 test site) — auto-save still saves the files */
+    }
+    await request.post({ entity: 'code-editor/save', jsonData: projectId ? { projectId } : {} }).catch(() => null);
+    await new Promise((r) => setTimeout(r, 1200)); // let auto-save (1 s) flush
+    setSave({ busy: false, at: new Date() });
+  }, [projectId]);
 
   const close = useCallback(() => navigate(projectId ? '/learn/projects' : '/'), [navigate, projectId]);
 
@@ -50,6 +75,7 @@ export default function CodeEditor() {
 
   return (
     <div
+      className="ce-overlay"
       style={{
         position: 'fixed',
         inset: 0,
@@ -72,8 +98,19 @@ export default function CodeEditor() {
       >
         <span style={{ color: '#cccccc', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontWeight: 700 }}>CLC InternX Code Lab</span>
+          {projectId && <span style={{ color: '#8b949e' }}>· project folder · auto-save on</span>}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {state.status === 'ready' && save.at && !save.busy && (
+            <span className="ce-saved" style={{ color: '#7ee787', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5, marginRight: 4 }}>
+              <CheckOutlined /> Saved {save.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+            </span>
+          )}
+          {state.status === 'ready' && (
+            <button type="button" title="Save all files (Ctrl+S)" onClick={saveNow} disabled={save.busy} style={{ ...iconBtnStyle, width: 'auto', padding: '0 12px', gap: 6, color: '#ffffff', background: '#0e639c', borderColor: '#1177bb', fontSize: 12.5, fontWeight: 700 }}>
+              {save.busy ? <LoadingOutlined /> : <SaveOutlined />} {save.busy ? 'Saving…' : 'Save'}
+            </button>
+          )}
           {state.status === 'ready' && (
             <button
               type="button"

@@ -22,6 +22,13 @@ async function projectFolder(req, projectId) {
   if (process.platform !== 'win32') {
     const fsp = require('fs').promises;
     await fsp.mkdir(dir, { recursive: true });
+    // auto-save for this project folder only (the admin workspace keeps its own settings)
+    const vsdir = require('path').posix.join(dir, '.vscode');
+    const vsset = require('path').posix.join(vsdir, 'settings.json');
+    if (!(await fsp.access(vsset).then(() => true).catch(() => false))) {
+      await fsp.mkdir(vsdir, { recursive: true });
+      await fsp.writeFile(vsset, JSON.stringify({ 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 1000, 'workbench.startupEditor': 'none' }, null, 2));
+    }
     const readme = require('path').posix.join(dir, 'README.md');
     const exists = await fsp.access(readme).then(() => true).catch(() => false);
     if (!exists) {
@@ -39,6 +46,13 @@ ${String(p.problemStatement || '').trim()}
     }
   }
   return dir;
+}
+
+// POST /api/code-editor/save  { projectId } — the toolbar Save button: logged
+// (the files themselves are saved by the editor / auto-save into the folder)
+async function saved(req, res) {
+  await auditLog.record({ module: 'Code Editor', action: 'session.save', entityType: 'CodeEditorSession', admin: req.admin, meta: { projectId: req.body && req.body.projectId } }).catch(() => {});
+  return res.json({ success: true, result: { at: new Date() } });
 }
 
 // GET /api/code-editor/access — does this user have the Code Editor grant? (menu / button)
@@ -135,4 +149,4 @@ async function authCheck(req, res) {
   return res.status(401).end();
 }
 
-module.exports = { createSession, authCheck, access };
+module.exports = { createSession, authCheck, access, saved };

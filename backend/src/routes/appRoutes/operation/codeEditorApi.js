@@ -10,5 +10,6 @@ const controller = require('../../../controllers/appControllers/operation/codeEd
 // (codeEditorAccess), not here — same pattern as every other module.
 router.route('/session').post(catchErrors(controller.createSession));
 router.route('/access').get(catchErrors(controller.access));
+router.route('/save').post(catchErrors(controller.saved));
 
 module.exports = router;
