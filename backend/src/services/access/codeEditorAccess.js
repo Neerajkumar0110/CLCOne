@@ -12,12 +12,20 @@ async function getGrant(admin) {
   if (!admin) return deny;
 
   const Permission = mongoose.model('Permission');
-  const [userRecord, roleRecord] = await Promise.all([
+  // An LMS account's own permission record is keyed "lms:<email>" — that is
+  // what User Management › Permissions saves for a Candidate / Teacher
+  // (frontend config/roles.js permissionKeyFor). It was never read here, so a
+  // grant given from the UI did nothing (2026-11-30). Order: that record, then
+  // the plain email record, then the role default.
+  const { LMS_PANEL_ROLES } = require('../../config/roles');
+  const lmsKey = LMS_PANEL_ROLES.includes(admin.role) ? `lms:${admin.email}` : null;
+  const [lmsRecord, userRecord, roleRecord] = await Promise.all([
+    lmsKey ? Permission.findOne({ scope: 'user', key: lmsKey, removed: false }).lean() : null,
     Permission.findOne({ scope: 'user', key: admin.email, removed: false }).lean(),
     Permission.findOne({ scope: 'role', key: admin.role, removed: false }).lean(),
   ]);
 
-  const grant = userRecord?.matrix?.['Code Editor'] || roleRecord?.matrix?.['Code Editor'];
+  const grant = lmsRecord?.matrix?.['Code Editor'] || userRecord?.matrix?.['Code Editor'] || roleRecord?.matrix?.['Code Editor'];
   return grant?.view ? grant : deny;
 }
 

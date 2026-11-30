@@ -119,11 +119,10 @@ const StudyMaterial = lazy(() => import('@/pages/Lms/StudyMaterial'));
 const LmsCalendar = lazy(() => import('@/pages/Lms/Calendar'));
 const MyFees = lazy(() => import('@/pages/Lms/MyFees'));
 const SupportTickets = lazy(() => import('@/pages/Lms/Support'));
-// VS Code (the admin Code Editor, OpenVSCode) for learners — TEST ONLY for now
-// (user ask 2026-11-20). The server still checks the Code Editor permission on
-// every request; this list only decides who sees the menu item.
+// VS Code (the admin Code Editor, OpenVSCode) for learners — shown only to a
+// learner with the Code Editor permission (GET /code-editor/access); the
+// server checks the same permission again on every session.
 const CodeEditor = lazy(() => import('@/pages/CodeEditor'));
-const CODE_EDITOR_TEST_EMAILS = ['qa.codelab.student@careerlabconsulting.com'];
 const CODE_EDITOR_ENTRY = ['/learn/code-editor', 'Code Editor', <CodeOutlined />, <CodeEditor />];
 // Project Manager boards (design canvas page 4, P1–P10). Each keeps the old
 // full page on a tab, so every existing teacher feature is still one click away.
@@ -590,7 +589,9 @@ export default function LmsPanelApp() {
     if (isTeacher) return;
     request.get({ entity: 'code-editor/access' }).then((r) => setCeGrant(!!(r && r.success && r.result && r.result.view))).catch(() => {});
   }, [isTeacher]);
-  const canCodeEditor = ceGrant || CODE_EDITOR_TEST_EMAILS.includes(String(admin.email || '').toLowerCase());
+  // only a real grant (User Management › Permissions › Code Editor) — the old
+  // hard-coded test list showed the menu even where the server said no
+  const canCodeEditor = ceGrant;
   // the practice / engagement tracker (learners only)
   useEffect(() => {
     if (!isTeacher) startActivityTracker();
