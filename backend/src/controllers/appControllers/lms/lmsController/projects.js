@@ -155,7 +155,7 @@ async function assign(req, res) {
       throw e;
     }
   }
-  if (!created.length) return bad(res, 409, 'Every selected candidate already has a project for this internship.');
+  if (!created.length) return bad(res, 409, 'Every selected candidate already has this project.');
 
   for (const project of created) {
     // eslint-disable-next-line no-await-in-loop

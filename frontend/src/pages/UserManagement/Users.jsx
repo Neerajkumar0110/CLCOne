@@ -16,6 +16,8 @@ import {
   TeamOutlined,
   StopOutlined,
   CheckCircleOutlined,
+  SearchOutlined,
+  CloseOutlined,
 } from "@ant-design/icons";
 import { PERMISSION_MODULES } from "@/config/permissionModules";
 import { buildDefaultMatrix, fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
@@ -1093,6 +1095,10 @@ export default function Users({
   // (Instructors/Candidates) already pins to one role, which is itself a
   // single department, so the picker would be redundant there.
   const [departmentFilter, setDepartmentFilter] = useState("");
+  // filter bar (2026-11-30): see everyone together or any slice of them
+  const EMPTY_F = { q: "", role: "", status: "", team: "", joined: "", from: "", to: "", erp: "", sort: "new" };
+  const [f, setF] = useState(EMPTY_F);
+  const setFv = (k) => (e) => setF((x) => ({ ...x, [k]: e && e.target ? e.target.value : e }));
   const depts = departmentsFor(effectiveRoleOptions);
 
   // Load real users from the backend (GET /api/admin/list), then load each
@@ -1301,6 +1307,7 @@ export default function Users({
   // LMS has no single-role shape like Sales/Finance/Support/Admin do — it's
   // Instructors and Candidates, which used to be their own tabs — so its
   // filter entries are per-role ("role:Teacher") instead of one "LMS" bucket.
+  const teamOfUser = (u) => (teams || []).find((t) => t.lead === u.name || (t.members || []).includes(u.name)) || null;
   const visibleUsers = users
     .filter((u) => !roleFilter || u.role === roleFilter)
     .filter((u) => !excludeRoles || !excludeRoles.includes(u.role))
@@ -1308,7 +1315,47 @@ export default function Users({
       if (!departmentFilter) return true;
       if (departmentFilter.startsWith("role:")) return u.role === departmentFilter.slice(5);
       return ROLE_DEPARTMENT[u.role] === departmentFilter;
+    })
+    .filter((u) => {
+      const q = f.q.trim().toLowerCase();
+      if (q && ![u.name, u.email, u.phone, roleDisplay(u.role), u.subRole].some((v) => String(v || "").toLowerCase().includes(q))) return false;
+      if (f.role && u.role !== f.role) return false;
+      if (f.status === "active" && !u.enabled) return false;
+      if (f.status === "inactive" && u.enabled) return false;
+      if (f.team) {
+        const t = teamOfUser(u);
+        if (f.team === "__none" ? !!t : !t || t.name !== f.team) return false;
+      }
+      if (f.erp === "sent" && !erpInvites[u._id]) return false;
+      if (f.erp === "not" && (erpInvites[u._id] || !erpInviteable(u.role))) return false;
+      if (f.joined) {
+        const c = u.created ? new Date(u.created) : null;
+        if (!c) return false;
+        const now = new Date();
+        const sod = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (f.joined === "today" && c < sod) return false;
+        if (f.joined === "7" && c < new Date(sod.getTime() - 6 * 864e5)) return false;
+        if (f.joined === "30" && c < new Date(sod.getTime() - 29 * 864e5)) return false;
+        if (f.joined === "month" && c < new Date(now.getFullYear(), now.getMonth(), 1)) return false;
+        if (f.joined === "range") {
+          if (f.from && c < new Date(f.from + "T00:00:00")) return false;
+          if (f.to && c > new Date(f.to + "T23:59:59")) return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (f.sort === "name") return String(a.name || a.email).localeCompare(String(b.name || b.email));
+      const ta = a.created ? new Date(a.created).getTime() : 0;
+      const tb = b.created ? new Date(b.created).getTime() : 0;
+      return f.sort === "old" ? ta - tb : tb - ta;
     });
+  // counts use the tab scope only (role tab / excluded roles), not the filters
+  const scopedUsers = users.filter((u) => (!roleFilter || u.role === roleFilter) && (!excludeRoles || !excludeRoles.includes(u.role)));
+  const rolesPresent = [...new Set(scopedUsers.map((u) => u.role))].sort((a, b) => roleDisplay(a).localeCompare(roleDisplay(b)));
+  const activeCount = scopedUsers.filter((u) => u.enabled).length;
+  const filtersOn = !!departmentFilter || Object.keys(EMPTY_F).some((k) => f[k] !== EMPTY_F[k]);
+  const resetFilters = () => { setF(EMPTY_F); setDepartmentFilter(""); };
 
   const departmentFilterLabel = departmentFilter.startsWith("role:")
     ? `${roleDisplay(departmentFilter.slice(5))}s`
@@ -1328,23 +1375,6 @@ export default function Users({
         <div className="hub-card-header">
           <h3>{roleFilter ? `${roleDisplay(roleFilter)}s` : "All Users"}</h3>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {!roleFilter && Object.keys(depts).length > 1 && (
-              <select
-                className="hub-select"
-                style={{ width: 180 }}
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-              >
-                <option value="">All Departments</option>
-                {Object.entries(depts).flatMap(([d, deptRoles]) =>
-                  d === "LMS"
-                    ? deptRoles.map((r) => (
-                        <option key={`role:${r}`} value={`role:${r}`}>{roleDisplay(r)}s</option>
-                      ))
-                    : [<option key={d} value={d}>{d}</option>]
-                )}
-              </select>
-            )}
             {canCreate && (
               <>
                 <button
@@ -1366,6 +1396,72 @@ export default function Users({
           </div>
         </div>
 
+        <div className="um-filters">
+          <div className="um-chips">
+            <button type="button" className={`um-chip${!f.status ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, status: "" }))}>All <b>{scopedUsers.length}</b></button>
+            <button type="button" className={`um-chip ok${f.status === "active" ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, status: "active" }))}>Active <b>{activeCount}</b></button>
+            <button type="button" className={`um-chip off${f.status === "inactive" ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, status: "inactive" }))}>Deactivated <b>{scopedUsers.length - activeCount}</b></button>
+            <span className="um-count">Showing <b>{visibleUsers.length}</b> of {scopedUsers.length}</span>
+            {filtersOn && <button type="button" className="um-reset" onClick={resetFilters}><CloseOutlined /> Reset filters</button>}
+          </div>
+          <div className="um-frow">
+            <label className="um-search"><SearchOutlined /><input value={f.q} onChange={setFv("q")} placeholder="Search name, email, phone, role…" /></label>
+            {!roleFilter && Object.keys(depts).length > 1 && (
+              <select className="hub-select um-sel" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} aria-label="Department">
+                <option value="">All departments</option>
+                {Object.entries(depts).flatMap(([d, deptRoles]) =>
+                  d === "LMS"
+                    ? deptRoles.map((r) => <option key={`role:${r}`} value={`role:${r}`}>{roleDisplay(r)}s</option>)
+                    : [<option key={d} value={d}>{d}</option>]
+                )}
+              </select>
+            )}
+            {!roleFilter && (
+              <select className="hub-select um-sel" value={f.role} onChange={setFv("role")} aria-label="Role">
+                <option value="">All roles</option>
+                {rolesPresent.map((r) => <option key={r} value={r}>{roleDisplay(r)}</option>)}
+              </select>
+            )}
+            <select className="hub-select um-sel" value={f.status} onChange={setFv("status")} aria-label="Status">
+              <option value="">Any status</option>
+              <option value="active">Active — can log in</option>
+              <option value="inactive">Deactivated</option>
+            </select>
+            {(teams || []).length > 0 && (
+              <select className="hub-select um-sel" value={f.team} onChange={setFv("team")} aria-label="Team">
+                <option value="">All teams</option>
+                <option value="__none">No team</option>
+                {teams.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+              </select>
+            )}
+            <select className="hub-select um-sel" value={f.joined} onChange={setFv("joined")} aria-label="Joined">
+              <option value="">Joined: any time</option>
+              <option value="today">Joined today</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="month">This month</option>
+              <option value="range">Date range…</option>
+            </select>
+            {f.joined === "range" && (
+              <span className="um-range">
+                <input type="date" value={f.from} onChange={setFv("from")} aria-label="From" />
+                <span>to</span>
+                <input type="date" value={f.to} onChange={setFv("to")} aria-label="To" />
+              </span>
+            )}
+            <select className="hub-select um-sel" value={f.erp} onChange={setFv("erp")} aria-label="ERP login email">
+              <option value="">ERP email: any</option>
+              <option value="sent">ERP email sent</option>
+              <option value="not">ERP email not sent</option>
+            </select>
+            <select className="hub-select um-sel" value={f.sort} onChange={setFv("sort")} aria-label="Sort">
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+        </div>
+
         <div className="hub-table-wrapper">
           <table className="hub-table">
             <thead>
@@ -1383,7 +1479,7 @@ export default function Users({
                 <tr>
                   <td colSpan={6}>
                     <div className="hub-empty">
-                      {roleFilter === "Student"
+                      {filtersOn && users.length ? "No users match these filters." : roleFilter === "Student"
                         ? "No candidates yet — candidates added from the LMS show up here automatically, or add one directly."
                         : roleFilter
                         ? `No ${roleDisplay(roleFilter).toLowerCase()}s yet — add one to get started.`

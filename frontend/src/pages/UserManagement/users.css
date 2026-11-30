@@ -37,3 +37,24 @@
 .um-tip .ant-tooltip-arrow::before {
   border-radius: 0 0 2px 0;
 }
+
+/* Users tab — filter bar (2026-11-30) */
+.um-filters { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(180deg, #f8fafc, #fff); border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(15,23,42,.04); }
+.um-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.um-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; font: inherit; font-size: 12.5px; font-weight: 600; color: #475569; cursor: pointer; }
+.um-chip b { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #f1f5f9; font-size: 11.5px; text-align: center; }
+.um-chip.on { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
+.um-chip.ok.on { border-color: #16a34a; background: #f0fdf4; color: #15803d; }
+.um-chip.off.on { border-color: #64748b; background: #f1f5f9; color: #334155; }
+.um-count { margin-left: auto; font-size: 12.5px; color: #64748b; }
+.um-reset { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid #fecaca; background: #fff1f2; color: #b91c1c; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.um-frow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.um-search { flex: 1 1 240px; min-width: 200px; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; color: #94a3b8; }
+.um-search:focus-within { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+.um-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13.5px; color: #0f172a; }
+.um-sel { width: auto !important; min-width: 140px; height: 38px; }
+.um-range { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #64748b; }
+.um-range input { height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid #e2e8f0; font: inherit; font-size: 13px; }
+html[data-theme='dark'] .um-filters { background: #111827; border-color: #1f2937; }
+html[data-theme='dark'] .um-chip, html[data-theme='dark'] .um-search, html[data-theme='dark'] .um-range input { background: #0b1220; border-color: #1f2937; color: #cbd5e1; }
+html[data-theme='dark'] .um-search input { color: #e2e8f0; }
