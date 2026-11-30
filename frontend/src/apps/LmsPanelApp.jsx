@@ -715,6 +715,12 @@ export default function LmsPanelApp() {
   }, [updates.notifications, base]);
 
   const go = (path) => {
+    // the Code Editor opens in its own browser tab (2026-11-30)
+    if (path === '/learn/code-editor') {
+      window.open(path, '_blank', 'noopener');
+      setDrawer(false);
+      return;
+    }
     navigate(path);
     setDrawer(false);
     markLinkRead(path);

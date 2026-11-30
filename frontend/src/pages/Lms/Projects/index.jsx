@@ -672,7 +672,7 @@ function ProjectBlock({ p, onChanged }) {
             </div>
           )}
           {ceOk && (
-            <button type="button" className="pjl-code" onClick={() => navigate(`/learn/code-editor?project=${p.id}`)}>
+            <button type="button" className="pjl-code" onClick={() => window.open(`/learn/code-editor?project=${p.id}`, '_blank', 'noopener')}>
               <span className="pjl-code-ic"><CodeOutlined /></span>
               <span className="pjl-code-t"><b>Open in code editor</b><small>This project's folder opens with the brief as README.md</small></span>
               <RightOutlined />

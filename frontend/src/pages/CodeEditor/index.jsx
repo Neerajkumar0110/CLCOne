@@ -45,7 +45,17 @@ export default function CodeEditor() {
     setSave({ busy: false, at: new Date() });
   }, [projectId]);
 
-  const close = useCallback(() => navigate(projectId ? '/learn/projects' : '/'), [navigate, projectId]);
+  // opened in its own tab from the learner panel → close that tab; if the
+  // browser won't (tab not opened by script), fall back to navigating back
+  const close = useCallback(() => {
+    const back = projectId ? '/learn/projects' : '/';
+    if (window.location.pathname.startsWith('/learn/')) {
+      window.close();
+      setTimeout(() => !window.closed && navigate(back), 150);
+      return;
+    }
+    navigate(back);
+  }, [navigate, projectId]);
 
   const openSession = useCallback(async () => {
     setState({ status: 'loading', url: null, message: null });
