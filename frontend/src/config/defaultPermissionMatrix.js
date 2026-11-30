@@ -4,6 +4,9 @@ import { PERMISSION_MODULES, FULL_ACCESS_ROLES } from "@/config/permissionModule
 const LEAD_TIER_ROLES = ["Team Manager", "Team Leader", "Assistant Team Leader"];
 // Individual-contributor roles — restricted to the modules they work in day to day.
 const FRONTLINE_ROLES = ["Senior Executive", "Executive", "Sales Intern"];
+// IT department (Web Developer / AI Intern) — Dashboard + Messenger by default;
+// anything more (e.g. Code Editor) is granted per role / per user.
+const IT_ROLES = ["Web Developer", "AI Intern"];
 // Sales department head — full visibility across the whole sales org chart
 // (enforced server-side, see MANAGEMENT_ROLES in salesHierarchy.js/
 // salesScope.js/performanceController.js), but scoped to Sales-relevant
@@ -74,7 +77,8 @@ export function defaultMatrixForRole(role) {
         (mod !== "User Management" || (role === "Team Manager" && TEAM_MANAGER_EXTRA_MODULES.includes(mod)))) ||
       (FRONTLINE_ROLES.includes(role) && ["Dashboard", "Sales", "Calling", "Payments", "Reports", "Performance", "Communication"].includes(mod)) ||
       (role === "Sales Manager" && SALES_MANAGER_MODULES.includes(mod)) ||
-      (isFinance && ["Dashboard", "Invoices", "Payments", "Finance"].includes(mod));
+      (isFinance && ["Dashboard", "Invoices", "Payments", "Finance"].includes(mod)) ||
+      (IT_ROLES.includes(role) && ["Dashboard", "Communication"].includes(mod));
 
     const canEdit =
       fullAccess ||

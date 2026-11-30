@@ -17,6 +17,9 @@ export const ROLES = [
   "Executive",
   "Sales Intern",
   "Finance",
+  // IT department (2026-11-30)
+  "Web Developer",
+  "AI Intern",
   // LMS-only roles — these accounts see ONLY their LMS panel (/teacher or
   // /learn), never the CRM. Handled in src/apps/IdurarOs.jsx.
   "Teacher",
@@ -56,6 +59,8 @@ export const ROLE_COLORS = {
   Executive: "#475569",
   "Sales Intern": "#15803d",
   Finance: "#a16207",
+  "Web Developer": "#0891b2",
+  "AI Intern": "#9333ea",
   Teacher: "#1d4ed8",
   Student: "#0e7490",
 };
@@ -84,6 +89,7 @@ export const DEPARTMENT_ROLES = {
   Finance: ["Finance"],
   Support: ["Support"],
   Admin: ["Admin"],
+  IT: ["Web Developer", "AI Intern"],
   LMS: ["Teacher", "Student"],
 };
 

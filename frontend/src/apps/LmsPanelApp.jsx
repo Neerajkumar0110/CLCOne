@@ -883,6 +883,17 @@ export default function LmsPanelApp() {
     </>
   );
 
+  // The learner Code Editor tab (2026-11-30): ONLY the editor, no panel around
+  // it, and not tied to the sidebar entry — that entry appears only after the
+  // permission check returns, so on a fresh tab the route didn't exist yet and
+  // the panel fell back to Home. The server checks the permission itself.
+  if (!isTeacher && location.pathname === '/learn/code-editor') {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <CodeEditor />
+      </Suspense>
+    );
+  }
 
   return (
     <Layout hasSider style={{ minHeight: '100vh' }}>

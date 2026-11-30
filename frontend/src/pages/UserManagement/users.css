@@ -58,3 +58,11 @@
 html[data-theme='dark'] .um-filters { background: #111827; border-color: #1f2937; }
 html[data-theme='dark'] .um-chip, html[data-theme='dark'] .um-search, html[data-theme='dark'] .um-range input { background: #0b1220; border-color: #1f2937; color: #cbd5e1; }
 html[data-theme='dark'] .um-search input { color: #e2e8f0; }
+
+/* Edit Candidate — second department (2026-11-30) */
+.um-d2 { padding: 12px; border-radius: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; gap: 8px; }
+.um-d2-help { font-size: 11.5px; color: #64748b; line-height: 1.5; }
+.um-d2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.um-d2-has { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.um-d2-has small { flex-basis: 100%; font-size: 11.5px; color: #64748b; }
+html[data-theme='dark'] .um-d2 { background: #0b1220; border-color: #1f2937; }

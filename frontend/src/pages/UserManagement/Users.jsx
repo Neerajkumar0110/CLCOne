@@ -22,6 +22,7 @@ import {
 import { PERMISSION_MODULES } from "@/config/permissionModules";
 import { buildDefaultMatrix, fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
 import { permissionKeyFor,
+  LMS_PANEL_ROLES,
   ROLES,
   KNOWN_NON_SELECTABLE_ROLES,
   FINANCE_SUB_ROLES,
@@ -667,7 +668,7 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
 // Lets an admin change an existing user's role (position) and/or move them to
 // a different team — e.g. promoting an Executive, or assigning a Team
 // Manager to the team they now lead.
-function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignTeam, roleOptions = roles }) {
+function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers, onAssignTeam, roleOptions = roles }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -683,9 +684,16 @@ function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignT
   const [formError, setFormError] = useState("");
   const [assignEmail, setAssignEmail] = useState("");
   const [assignedNote, setAssignedNote] = useState("");
+  // second department for an LMS account (2026-11-30): the same email gets a
+  // department account too (one LMS + one department — services/auth/accounts.js)
+  const [d2, setD2] = useState({ dept: "", role: "", business: "", phone: "" });
+  const [d2Busy, setD2Busy] = useState(false);
+  const [d2Msg, setD2Msg] = useState(null);
 
   useEffect(() => {
     if (!user) return;
+    setD2({ dept: "", role: "", business: "", phone: user.phone || "" });
+    setD2Msg(null);
     setName(user.name || "");
     setEmail(user.email || "");
     setPhone(user.phone || "");
@@ -833,6 +841,68 @@ function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignT
           </div>
         </>
       )}
+
+      {LMS_PANEL_ROLES.includes(user.role) && (() => {
+        const deptAcc = (allUsers || []).find((u) => u.email === user.email && !LMS_PANEL_ROLES.includes(u.role));
+        const d2Depts = Object.keys(depts).filter((d) => d !== "LMS");
+        const d2Roles = d2.dept ? depts[d2.dept] || [] : [];
+        const addSecond = async () => {
+          if (!d2.dept || !d2.role) return setD2Msg({ bad: true, t: "Pick the department and the position." });
+          if (!(d2.phone || "").trim()) return setD2Msg({ bad: true, t: "A phone number is needed for the department account." });
+          setD2Busy(true);
+          setD2Msg(null);
+          const r = await request.create({
+            entity: "admin",
+            jsonData: {
+              name: (name || user.name || "").trim(),
+              email: user.email,
+              phone: d2.phone.trim(),
+              role: d2.role,
+              ...(d2.role === "Finance" ? { subRole: FINANCE_SUB_ROLES[0] } : {}),
+              ...(d2.business ? { businessName: d2.business } : {}),
+            },
+          });
+          setD2Busy(false);
+          if (!r?.success) return setD2Msg({ bad: true, t: r?.message || "Could not add the department." });
+          setD2Msg({ bad: false, t: `Added: ${d2.dept} · ${roleDisplay(d2.role)}. They log in with the email code for it; the password stays for the LMS.` });
+          if (onReload) onReload();
+          return null;
+        };
+        return (
+          <div className="hub-form-row um-d2">
+            <label>Second department</label>
+            {deptAcc ? (
+              <div className="um-d2-has">
+                <span className="hub-badge hub-badge-blue">{roleDisplay(user.role)}</span>
+                <span>+</span>
+                <span className="hub-badge hub-badge-green">{ROLE_DEPARTMENT[deptAcc.role] || "Department"} · {roleDisplay(deptAcc.role)}</span>
+                <small>This email already has a department account — edit it from its own row.</small>
+              </div>
+            ) : (
+              <>
+                <small className="um-d2-help">Also give this {roleDisplay(user.role).toLowerCase()} a department role (e.g. IT · AI Intern). Same email: the LMS keeps its password, the department logs in with the email code.</small>
+                <div className="um-d2-grid">
+                  <select className="hub-select" value={d2.dept} onChange={(e) => setD2((x) => ({ ...x, dept: e.target.value, role: (depts[e.target.value] || [])[0] || "" }))}>
+                    <option value="">Department…</option>
+                    {d2Depts.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <select className="hub-select" value={d2.role} disabled={!d2.dept} onChange={(e) => setD2((x) => ({ ...x, role: e.target.value }))}>
+                    <option value="">Position…</option>
+                    {d2Roles.map((r) => <option key={r} value={r}>{roleDisplay(r)}</option>)}
+                  </select>
+                  <select className="hub-select" value={d2.business} onChange={(e) => setD2((x) => ({ ...x, business: e.target.value }))}>
+                    <option value="">Business (optional)</option>
+                    {BUSINESS_NAMES.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                  {!user.phone && <input className="hub-input" placeholder="Phone (needed)" value={d2.phone} onChange={(e) => setD2((x) => ({ ...x, phone: e.target.value }))} />}
+                </div>
+                <button type="button" className="hub-btn" disabled={d2Busy || !d2.role} onClick={addSecond}>{d2Busy ? "Adding…" : "+ Add second department"}</button>
+              </>
+            )}
+            {d2Msg && <span className={`hub-badge ${d2Msg.bad ? "hub-badge-red" : "hub-badge-green"}`} style={{ whiteSpace: "normal" }}>{d2Msg.t}</span>}
+          </div>
+        );
+      })()}
 
       <div className="hub-form-row">
         <label>Department</label>
@@ -1642,6 +1712,7 @@ export default function Users({
         onAssignTeam={onAssignTeam}
         onClose={() => setEditUserEmail(null)}
         onSave={saveUserEdit}
+        onReload={loadUsers}
         roleOptions={effectiveRoleOptions}
       />
 
