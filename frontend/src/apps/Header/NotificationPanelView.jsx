@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Popover } from "antd";
-import { BellOutlined, PaperClipOutlined, SettingOutlined } from "@ant-design/icons";
+import { BellOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { initials, colorForName } from "@/utils/adminDisplay";
 
 // The one notification dropdown design shared by every panel — the CRM
@@ -106,7 +106,6 @@ export function NotificationPanelView({ items, onMarkAllRead, everyoneItems = nu
             </button>
           )}
         </div>
-        <SettingOutlined style={{ color: "var(--hub-muted)" }} />
       </div>
 
       <div style={{ overflowY: "auto", flex: 1, padding: "0 8px 8px" }}>

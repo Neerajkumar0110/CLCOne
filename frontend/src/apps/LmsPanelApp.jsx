@@ -534,8 +534,9 @@ const STUDENT_NAV = [
   ['/learn/content-progress', 'Content Progress', <ReadOutlined />, <GrContent />],
   ['#ME'],
   ['/learn/report', '360° Report', <AimOutlined />, <GrReport />],
-  ['/learn/feedback', 'Weekly feedback', <CommentOutlined />, <WeeklyFeedback key="weekly" />],
-  ['/learn/pm-feedback', 'PM feedback', <CommentOutlined />, <WeeklyFeedback key="pm" initialTab="pm" />],
+  // one Feedback item (2026-11-30): the weekly form and the PM form are two tabs
+  // of the same page — a separate "PM feedback" item only repeated it
+  ['/learn/feedback', 'Feedback', <CommentOutlined />, <WeeklyFeedback key="weekly" />],
   ['/learn/attendance', 'Attendance', <CheckSquareOutlined />, <Attendance />],
   ['/learn/overview', 'Progress · timeline · documents', <TrophyOutlined />, <LearnerOverview />],
   ['/learn/certificates', 'Certificates', <TrophyOutlined />, <Certificates />],
@@ -722,7 +723,12 @@ export default function LmsPanelApp() {
     if (n.link) navigate(n.link.replace(/^\/(learn|teacher)/, base));
     if (!n.read) markRead([n.id]);
   };
-  const markAllNotificationsRead = () => markRead((updates.notifications || []).filter((n) => !n.read).map((n) => n.id));
+  // Mark ALL read — the badge counts every unread notification, the list only
+  // shows the latest 12, so clear them all server-side (PATCH /notification/read-all)
+  const markAllNotificationsRead = () => {
+    setUpdates((u) => ({ ...u, unread: 0, notifications: (u.notifications || []).map((n) => ({ ...n, read: true })) }));
+    axios.patch('notification/read-all').catch(() => {}).finally(() => setTimeout(pollUpdates, 800));
+  };
 
   const menu = (
     <Menu

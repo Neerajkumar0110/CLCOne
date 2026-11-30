@@ -766,7 +766,7 @@ export default function Recordings() {
 
         {isLearnerPanel && (
           <div className="rec-learner-note">
-            Recording missing ya galat topic?{' '}
+            Recording missing or wrong topic?{' '}
             <button type="button" onClick={reportRecording}>
               Report it
             </button>{' '}

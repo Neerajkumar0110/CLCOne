@@ -248,7 +248,7 @@ export default function SupportTickets() {
           )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 'auto' }}>
             {FAQ[f.category] && (
-              <button type="button" className="ld-btn2" style={{ height: 42 }} onClick={() => { setF(EMPTY); message.success('Glad that helped.'); }}>Isse solve ho gaya</button>
+              <button type="button" className="ld-btn2" style={{ height: 42 }} onClick={() => { setF(EMPTY); message.success('Glad that helped.'); }}>This solved it</button>
             )}
             <button type="button" className="ld-btn" style={{ height: 42 }} disabled={saving} onClick={submit}>{saving ? 'Submitting…' : 'Ticket submit'}</button>
           </div>
@@ -257,7 +257,7 @@ export default function SupportTickets() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
           <section className="ld-card" aria-label="My tickets" style={{ gap: 8 }}>
             <div className="ld-hd">
-              <b style={{ fontSize: 16 }}>Mere tickets</b>
+              <b style={{ fontSize: 16 }}>My tickets</b>
               <span style={{ display: 'flex', gap: 6 }}>
                 {[['all', 'All'], ['open', 'Open'], ['resolved', 'Resolved']].map(([k, l]) => (
                   <button key={k} type="button" className={`ld-pill${filter === k ? ' on' : ''}`} style={{ height: 28, fontSize: 12 }} onClick={() => setFilter(k)}>{l}</button>

@@ -6,6 +6,12 @@ const { curriculumTracker } = require('../../../../../services/lms');
 // Course/Module/Chapter/Lesson curriculum builder — this is a syllabus
 // session-by-session delivery tracker, keyed by track + batch.
 
+// self-heal at most once per batch every 10 minutes (2026-11-30): it ran on
+// every view and made the learner's Curriculum progress / Overview take ~4 s.
+// A finished class still advances the tracker at once (curriculumTracker).
+const HEAL_EVERY_MS = 10 * 60 * 1000;
+const lastHeal = new Map();
+
 async function getSessions(req, res) {
   try {
     const { batch, track } = req.query;
@@ -28,7 +34,11 @@ async function getSessions(req, res) {
       const batchDoc = await Batch.findOne({ name: batch, removed: false }).select('_id course').lean();
       if (batchDoc) {
         resolvedTrack = await curriculumTracker.trackForBatch(batchDoc);
-        await curriculumTracker.autoAdvance(batchDoc._id);
+        const k = String(batchDoc._id);
+        if (Date.now() - (lastHeal.get(k) || 0) > HEAL_EVERY_MS) {
+          lastHeal.set(k, Date.now());
+          await curriculumTracker.autoAdvance(batchDoc._id);
+        }
       }
     } catch (e) {
       /* best-effort */

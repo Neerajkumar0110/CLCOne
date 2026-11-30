@@ -43,10 +43,14 @@ function RatingRow({ text, value, onChange }) {
   );
 }
 
-export default function WeeklyFeedback({ initialTab = 'weekly' }) {
+// `only` (2026-11-30): the sidebar's "Weekly feedback" and "PM feedback"
+// each show just their own form and their own history (they used to be the
+// same two-tab page, so both looked identical).
+export default function WeeklyFeedback({ initialTab = 'weekly', only }) {
   const [d, setD] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState(initialTab);
+  const [tab, setTab] = useState(only || initialTab);
+  const histState = (h) => (only ? h[only] : weekState(h));
   const [answers, setAnswers] = useState({ weekly: [], pm: [] });
   const [comment, setComment] = useState({ weekly: '', pm: '' });
   const [concern, setConcern] = useState(false);
@@ -99,8 +103,8 @@ export default function WeeklyFeedback({ initialTab = 'weekly' }) {
     <div className="ld-page">
       <div className="ld-head">
         <div>
-          <h1>Feedback</h1>
-          <div className="ld-muted ld-sub">Mandatory every week · 2–3 minutes · your feedback reaches the batch's Project Manager and management</div>
+          <h1>{only === 'pm' ? 'Project Manager feedback' : only === 'weekly' ? 'Weekly feedback' : 'Feedback'}</h1>
+          <div className="ld-muted ld-sub">{only === 'pm' ? `Confidential · rate your Project Manager${d.pmName ? ` (${d.pmName})` : ''} every week · only category averages are shared` : "Mandatory every week · 2–3 minutes · your feedback reaches the batch’s Project Manager and management"}</div>
         </div>
       </div>
 
@@ -109,9 +113,9 @@ export default function WeeklyFeedback({ initialTab = 'weekly' }) {
         {d.history.length === 0 && <div className="ld-muted" style={{ fontSize: 13 }}>Your weekly history will appear here after the first feedback week.</div>}
         <ol className="ld-weeks fb-weeks">
           {d.history.map((h) => {
-            const st = STATE[weekState(h)];
+            const st = STATE[histState(h)];
             return (
-              <li key={h.weekKey} className={`ld-wk ${st.cls}`} title={`Week of ${h.weekKey} · weekly: ${h.weekly} · PM: ${h.pm}`}>
+              <li key={h.weekKey} className={`ld-wk ${st.cls}`} title={only ? `Week of ${h.weekKey} · ${only === 'pm' ? 'PM feedback' : 'weekly feedback'}: ${h[only]}` : `Week of ${h.weekKey} · weekly: ${h.weekly} · PM: ${h.pm}`}>
                 <i />
                 <span>{st.cls === 'info' ? <b>{h.label} {st.label}</b> : `${h.label}${st.label ? ` ${st.label}` : ''}`}</span>
               </li>
@@ -127,14 +131,15 @@ export default function WeeklyFeedback({ initialTab = 'weekly' }) {
         </section>
       ) : (
         <section className="ld-card" aria-label="This week's feedback" style={{ flex: 1 }}>
-          <div className="ld-tabs" role="tablist">
+          {!only && <div className="ld-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === 'weekly'} className={`ld-tab lg${tab === 'weekly' ? ' on' : ''}`} onClick={() => setTab('weekly')}>
               Weekly feedback · {weekName} {d.submitted.weekly && '✓'}
             </button>
             <button type="button" role="tab" aria-selected={tab === 'pm'} className={`ld-tab lg${tab === 'pm' ? ' on' : ''}`} onClick={() => setTab('pm')}>
               Project Manager feedback{d.pmName ? ` · ${d.pmName}` : ''} {d.submitted.pm && '✓'}
             </button>
-          </div>
+          </div>}
+          {only && <div className="ld-hd"><b style={{ fontSize: 15 }}>{only === 'pm' ? `Project Manager feedback${d.pmName ? ` · ${d.pmName}` : ''}` : `Weekly feedback · ${weekName}`}</b></div>}
           {done ? (
             <div className="fb-done ld-soft" style={{ color: '#166534', fontWeight: 600 }}>Submitted for this week — thank you.</div>
           ) : (
@@ -177,7 +182,7 @@ export default function WeeklyFeedback({ initialTab = 'weekly' }) {
                 <span className="ld-muted" style={{ fontSize: 13 }}>
                   Form v{d.formVersion} · {win.late ? `late — accepted till ${when(win.lateUntil)}` : `due ${when(win.dueAt)}`} ·{' '}
                   <button type="button" className="ld-link" onClick={() => navigate('/learn/support', { state: { raise: { category: 'Login / Technical', subject: 'Problem with the weekly feedback form' } } })}>
-                    form me problem?
+                    Problem with this form?
                   </button>
                 </span>
                 <button type="button" className="ld-btn" disabled={!complete || (concern && !concernText.trim()) || saving} onClick={submit}>
