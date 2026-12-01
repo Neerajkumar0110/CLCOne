@@ -104,6 +104,7 @@ async function dayRows(dayKey, now = new Date(), employees) {
             lastKbAt: s.lastKbAt,
             lastMouseAt: s.lastMouseAt,
             currentBreak: s.currentBreak,
+            currentClass: s.currentClass,
             manual: s.manual,
             device: s.device,
             since: openP ? openP.startAt : null,

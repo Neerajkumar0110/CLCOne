@@ -18,6 +18,8 @@ import {
   CheckCircleOutlined,
   SearchOutlined,
   CloseOutlined,
+  ApartmentOutlined,
+  PlusOutlined,
 } from "@ant-design/icons";
 import { PERMISSION_MODULES } from "@/config/permissionModules";
 import { buildDefaultMatrix, fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
@@ -407,7 +409,7 @@ const isSalesDept = (role) => ROLE_DEPARTMENT[role] === "Sales";
 // Who gets the ✉ "Attendance ERP login" email: everyone except Sales (they get
 // their login with the account email and use the header Login) and the owner /
 // Super Admin — Candidates and Teachers included. It makes them an ERP employee.
-const erpInviteable = (role) => !!role && !isSalesDept(role) && !["owner", "Super Admin"].includes(role);
+const erpInviteable = (role) => !!role && !isSalesDept(role) && !["owner", "Super Admin", "Student"].includes(role);
 // Row click opens a detail modal only for Sales users (UserDetailModal) and
 // Candidates (the LMS CandidateDetailModal) — no detail view for other roles.
 const hasDetail = (u) => isSalesDept(u.role) || u.role === "Student";
@@ -799,7 +801,7 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
       open={open}
       onClose={onClose}
       title={`Edit — ${user.name}`}
-      width={400}
+      width={LMS_PANEL_ROLES.includes(user.role) ? 480 : 400}
       footer={
         <>
           <button type="button" className="hub-btn" onClick={onClose}>Cancel</button>
@@ -870,7 +872,13 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
         };
         return (
           <div className="hub-form-row um-d2">
-            <label>Second department</label>
+            <div className="um-d2-hd">
+              <span className="um-d2-ic"><ApartmentOutlined /></span>
+              <div>
+                <b>Second department</b>
+                <small>Same email · LMS keeps its password · the department logs in with the email code</small>
+              </div>
+            </div>
             {deptAcc ? (
               <div className="um-d2-has">
                 <span className="hub-badge hub-badge-blue">{roleDisplay(user.role)}</span>
@@ -880,23 +888,22 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
               </div>
             ) : (
               <>
-                <small className="um-d2-help">Also give this {roleDisplay(user.role).toLowerCase()} a department role (e.g. IT · AI Intern). Same email: the LMS keeps its password, the department logs in with the email code.</small>
                 <div className="um-d2-grid">
-                  <select className="hub-select" value={d2.dept} onChange={(e) => setD2((x) => ({ ...x, dept: e.target.value, role: (depts[e.target.value] || [])[0] || "" }))}>
+                  <select className="hub-select" aria-label="Department" value={d2.dept} onChange={(e) => setD2((x) => ({ ...x, dept: e.target.value, role: (depts[e.target.value] || [])[0] || "" }))}>
                     <option value="">Department…</option>
                     {d2Depts.map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
-                  <select className="hub-select" value={d2.role} disabled={!d2.dept} onChange={(e) => setD2((x) => ({ ...x, role: e.target.value }))}>
+                  <select className="hub-select" aria-label="Position" value={d2.role} disabled={!d2.dept} onChange={(e) => setD2((x) => ({ ...x, role: e.target.value }))}>
                     <option value="">Position…</option>
                     {d2Roles.map((r) => <option key={r} value={r}>{roleDisplay(r)}</option>)}
                   </select>
-                  <select className="hub-select" value={d2.business} onChange={(e) => setD2((x) => ({ ...x, business: e.target.value }))}>
+                  <select className="hub-select" aria-label="Business" value={d2.business} onChange={(e) => setD2((x) => ({ ...x, business: e.target.value }))}>
                     <option value="">Business (optional)</option>
                     {BUSINESS_NAMES.map((b) => <option key={b} value={b}>{b}</option>)}
                   </select>
-                  {!user.phone && <input className="hub-input" placeholder="Phone (needed)" value={d2.phone} onChange={(e) => setD2((x) => ({ ...x, phone: e.target.value }))} />}
+                  {!user.phone && <input className="hub-input" aria-label="Phone" placeholder="Phone (needed)" value={d2.phone} onChange={(e) => setD2((x) => ({ ...x, phone: e.target.value }))} />}
                 </div>
-                <button type="button" className="hub-btn" disabled={d2Busy || !d2.role} onClick={addSecond}>{d2Busy ? "Adding…" : "+ Add second department"}</button>
+                <button type="button" className="hub-btn um-d2-add" disabled={d2Busy || !d2.role} onClick={addSecond}><PlusOutlined /> {d2Busy ? "Adding…" : d2.role ? `Add ${roleDisplay(d2.role)}` : "Add second department"}</button>
               </>
             )}
             {d2Msg && <span className={`hub-badge ${d2Msg.bad ? "hub-badge-red" : "hub-badge-green"}`} style={{ whiteSpace: "normal" }}>{d2Msg.t}</span>}

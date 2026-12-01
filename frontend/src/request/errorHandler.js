@@ -36,6 +36,11 @@ const errorHandler = (error) => {
   }
 
   if (response && response.data && response.data.jwtExpired) {
+    // a task demo login ran out / was closed → back to the employee's own login
+    if (window.localStorage.getItem('demoSession')) {
+      import('@/auth/demoSession').then((m) => m.demoSession.exit('/employee/tasks'));
+      return { success: false, result: null, message: 'The demo login has ended.' };
+    }
     const result = window.localStorage.getItem('auth');
     const jsonFile = window.localStorage.getItem('isLogout');
     const { isLogout } = (jsonFile && JSON.parse(jsonFile)) || false;

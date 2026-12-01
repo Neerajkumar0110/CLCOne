@@ -19,9 +19,13 @@ const schema = new mongoose.Schema({
   lastHeartbeatAt: Date, // last beat from any tab or the agent
   lastKbAt: Date,
   lastMouseAt: Date,
-  status: { type: String, enum: ['active', 'inactive', 'lunch', 'break', 'offline', 'logged_out', 'needs_review'], default: 'active' },
+  status: { type: String, enum: ['active', 'inactive', 'lunch', 'break', 'offline', 'class', 'logged_out', 'needs_review'], default: 'active' },
   // open lunch / break
   currentBreak: { kind: String, key: String, label: String, startAt: Date, plannedEndAt: Date },
+  // open LMS class (an employee who is also a Candidate, 2026-11-30): not
+  // work, not inactive — they still owe 8 h of actual work that day
+  currentClass: { id: String, label: String, startAt: Date, plannedEndAt: Date },
+  classesTaken: { type: [String], default: [] }, // LmsLiveSession ids already handled today
   breaksTaken: { type: [String], default: [] }, // keys of lunch / breaks already used today
   device: { browser: String, os: String, ua: String },
   // 10-minute slot ("HH:MM") → beats with keyboard / mouse input (heatmap, keyboard / mouse minutes)

@@ -43,7 +43,9 @@ const isValidAuthToken = async (req, res, next, { userModel, jwtSecret = 'JWT_SE
       });
 
     // Deactivated from User Management → logged out everywhere at once.
-    if (user.enabled === false)
+    // (a task demo account is kept disabled on purpose and gets in only with
+    // its demo token — services/hr/demoAccess.js)
+    if (user.enabled === false && !(user.demoAccount && verified.demo))
       return res.status(401).json({
         success: false,
         result: null,

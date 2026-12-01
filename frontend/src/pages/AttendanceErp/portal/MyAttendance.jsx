@@ -3,7 +3,86 @@ import api from '../api';
 import { B, Bar, DateInp, Empty, ErrorState, Modal, ModalHead, Select, Seg, Skeleton, StatusBadges, clock, dateLabel, hm, todayKey, useLoad, usePager, useToast, workColor } from '../ui';
 
 // E3 · My Attendance — daily / weekly / monthly / custom (own data only)
-const SEG = { ACTIVE: '#16A34A', INACTIVE: '#F59E0B', LUNCH: '#8B5CF6', BREAK: '#8B5CF6', OFFLINE: '#CBD5E1' };
+const SEG = { ACTIVE: '#16A34A', INACTIVE: '#F59E0B', LUNCH: '#8B5CF6', BREAK: '#8B5CF6', OFFLINE: '#CBD5E1', CLASS: '#0EA5E9' };
+// what each colour means — shown above the day's timeline (2026-11-30)
+const SEG_INFO = [
+  ['ACTIVE', 'Active', 'Working — keyboard / mouse in use. Counts as work.'],
+  ['INACTIVE', 'Inactive', 'No keyboard / mouse for 5+ minutes. Not counted.'],
+  ['BREAK', 'Break / lunch', 'Tea break or lunch. Not counted as work.'],
+  ['OFFLINE', 'Offline', 'Portal closed or no connection. Not counted.'],
+  ['CLASS', 'LMS class', 'Your batch class (you are also a candidate). Off time — not work, not inactive.'],
+];
+const durOf = (p) => Math.max(0, Math.round((new Date(p.endAt || Date.now()) - new Date(p.startAt)) / 60000));
+const minLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`);
+
+// One day, explained: legend, a time axis under the bar, every period listed
+// with its time and length, the day's totals, and where to report a problem.
+function DayTimeline({ r, onReport }) {
+  const H0 = 9;
+  const H1 = Math.max(19, ...r.periods.map((p) => Number(clock(p.endAt || new Date()).slice(0, 2)) + 1));
+  const base = new Date(`${r.dayKey}T${String(H0).padStart(2, '0')}:00:00+05:30`).getTime();
+  const span = (H1 - H0) * 3600e3;
+  const pos = (x) => Math.max(0, Math.min(100, ((new Date(x).getTime() - base) / span) * 100));
+  const ticks = [];
+  for (let h = H0; h <= H1; h += 2) ticks.push(h);
+  const t = r.totals || {};
+  const label = (p) => (p.type === 'LUNCH' ? p.label || 'Lunch' : p.type === 'BREAK' ? p.label || 'Break' : p.type === 'CLASS' ? p.label || 'Class' : SEG_INFO.find((x) => x[0] === p.type) ? SEG_INFO.find((x) => x[0] === p.type)[1] : p.type);
+  return (
+    <div className="mat">
+      <div className="mat-hd">
+        <div>
+          <b>{dateLabel(r.dayKey, { weekday: true, year: false })} — how your day went</b>
+          <span>The bar runs from {String(H0).padStart(2, '0')}:00 to {String(H1).padStart(2, '0')}:00. Each colour is one stretch of time. Hover a block for its exact time.</span>
+        </div>
+        <button type="button" className="e-btn sm" onClick={onReport} title="Time looks wrong? Tell HR — they can correct it">
+          Report a problem
+        </button>
+      </div>
+
+      <div className="mat-legend">
+        {SEG_INFO.map(([k, l, d]) => (
+          <span key={k} title={d}>
+            <i style={{ background: SEG[k] }} />
+            <b>{l}</b>
+            <em>{d}</em>
+          </span>
+        ))}
+      </div>
+
+      <div className="mat-bar" role="img" aria-label="Timeline of the day">
+        {r.periods.map((p, i) => (
+          <i key={i} title={`${label(p)} · ${clock(p.startAt)} – ${p.endAt ? clock(p.endAt) : 'now'} · ${minLabel(durOf(p))}`} style={{ left: `${pos(p.startAt)}%`, width: `${Math.max(0.4, pos(p.endAt || new Date()) - pos(p.startAt))}%`, background: SEG[p.type] }} />
+        ))}
+      </div>
+      <div className="mat-axis">
+        {ticks.map((h) => (
+          <span key={h} style={{ left: `${((h - H0) / (H1 - H0)) * 100}%` }}>{String(h).padStart(2, '0')}:00</span>
+        ))}
+      </div>
+
+      <div className="mat-tot">
+        <div><span>Login</span><b>{clock(r.loginAt)}</b></div>
+        <div><span>Logout</span><b>{r.logoutAt ? clock(r.logoutAt) : '—'}</b></div>
+        <div className="ok"><span>Work counted</span><b>{t.work != null ? hm(t.work) : '—'}</b></div>
+        <div className="ia"><span>Inactive</span><b>{t.inactive != null ? hm(t.inactive) : '—'}</b></div>
+        <div className="br"><span>Breaks &amp; lunch</span><b>{t.lunch != null ? hm((t.lunch || 0) + (t.break || 0)) : '—'}</b></div>
+      </div>
+
+      {r.periods.length > 0 && (
+        <div className="mat-list">
+          {r.periods.map((p, i) => (
+            <div key={i} className="mat-p" style={{ '--c': SEG[p.type] }}>
+              <i />
+              <b>{label(p)}</b>
+              <span>{clock(p.startAt)} – {p.endAt ? clock(p.endAt) : 'now'}</span>
+              <em>{minLabel(durOf(p))}</em>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function MyAttendance() {
   const toast = useToast();
@@ -168,21 +247,7 @@ export default function MyAttendance() {
                             {open === r.dayKey && (
                               <tr>
                                 <td colSpan={8} style={{ background: 'rgba(79,70,229,.03)', padding: '14px 18px', whiteSpace: 'normal' }}>
-                                  <div className="e-row" style={{ gap: 16 }}>
-                                    <b style={{ fontSize: 13 }}>{dateLabel(r.dayKey, { weekday: true, year: false })} · timeline</b>
-                                    <div className="e-daybar" style={{ flex: 1, minWidth: 280, height: 16, borderRadius: 5 }}>
-                                      {r.periods.map((p, i) => {
-                                        const b = new Date(`${r.dayKey}T09:00:00+05:30`).getTime();
-                                        const sp = 10 * 3600e3;
-                                        const l = Math.max(0, ((new Date(p.startAt) - b) / sp) * 100);
-                                        const w = Math.max(0.3, ((new Date(p.endAt || Date.now()) - new Date(p.startAt)) / sp) * 100);
-                                        return <i key={i} title={`${p.type} ${clock(p.startAt)}–${p.endAt ? clock(p.endAt) : 'now'}`} style={{ left: `${l}%`, width: `${w}%`, background: SEG[p.type] }} />;
-                                      })}
-                                    </div>
-                                    <button type="button" className="e-btn ghost sm" onClick={() => setReport(r.dayKey)}>
-                                      Report a problem
-                                    </button>
-                                  </div>
+                                  <DayTimeline r={r} onReport={() => setReport(r.dayKey)} />
                                 </td>
                               </tr>
                             )}

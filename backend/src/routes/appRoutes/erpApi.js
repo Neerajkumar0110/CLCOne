@@ -11,6 +11,58 @@ const ag = require('../../controllers/appControllers/hrms/erp/agent');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 const router = express.Router();
 
+// Preview (2026-11-30): owner / Super Admin / Admin can open the Employee
+// Portal AS a real employee (header X-ERP-Preview: <adminId>) to see exactly
+// what that person sees. READ-ONLY — any write under /me is refused, so a
+// preview never starts a day, applies a leave or marks anything.
+const PREVIEW_ROLES = ['owner', 'Super Admin', 'Admin'];
+router.use('/me', async (req, res, next) => {
+  const id = req.headers['x-erp-preview'];
+  if (!id) return next();
+  if (!req.admin || !PREVIEW_ROLES.includes(req.admin.role)) return res.status(403).json({ success: false, result: null, message: 'Only an admin can preview the Employee Portal.' });
+  if (req.method !== 'GET') return res.status(403).json({ success: false, result: null, preview: true, message: 'Preview is read-only — nothing is saved while you preview an employee.' });
+  if (!/^[0-9a-f]{24}$/i.test(String(id))) return res.status(400).json({ success: false, result: null, message: 'Bad employee.' });
+  const target = await require('mongoose').model('Admin').findOne({ _id: id, removed: false });
+  if (!target) return res.status(404).json({ success: false, result: null, message: 'Employee not found.' });
+  req.previewBy = req.admin;
+  req.admin = target;
+  return next();
+});
+
+// Task demo logins (2026-11-30) — services/hr/demoAccess.js
+const demo = require('../../services/hr/demoAccess');
+const demoErr = (res, e) => res.status(e.status || 500).json({ success: false, result: null, message: e.message });
+const notDemo = (req, res, next) => (req.admin && req.admin.demoAccount ? res.status(403).json({ success: false, result: null, message: 'Not from a demo account.' }) : next());
+// admin: make the link when a task is assigned "as" a role
+router.post('/tasks/demo-link', notDemo, async (req, res) => {
+  if (!demo.REVIEW_ROLES.includes(req.admin.role)) return res.status(403).json({ success: false, result: null, message: 'Only an admin can give demo access.' });
+  try {
+    const b = req.body || {};
+    const r = await demo.createLink({ taskId: b.taskId, taskTitle: b.taskTitle, role: b.role, assigneeId: b.assigneeId, minutes: b.minutes, due: b.due, by: req.admin });
+    return res.json({ success: true, result: r });
+  } catch (e) {
+    return demoErr(res, e);
+  }
+});
+// close the link (task submitted / done / deleted / no longer a demo task)
+router.post('/tasks/:taskId/demo-link/revoke', async (req, res) => {
+  try {
+    const n = await demo.revokeTask(req.params.taskId, String((req.body && req.body.reason) || 'closed').slice(0, 40), req.admin);
+    return res.json({ success: true, result: { closed: n } });
+  } catch (e) {
+    return demoErr(res, e);
+  }
+});
+router.get('/tasks/:taskId/demo-link', notDemo, async (req, res) => res.json({ success: true, result: await demo.status(req.params.taskId) }));
+// employee: open the link → a session of the demo account
+router.post('/demo-login/:code', notDemo, async (req, res) => {
+  try {
+    return res.json({ success: true, result: await demo.redeem(req.params.code, req.admin, req) });
+  } catch (e) {
+    return demoErr(res, e);
+  }
+});
+
 // employee portal (/employee) — own data only
 router.get('/me/today', catchErrors(me.today));
 router.post('/me/start', catchErrors(me.start));
@@ -26,8 +78,10 @@ router.post('/me/leaves/:id/cancel', catchErrors(me.cancelLeave));
 router.get('/leaves/:id/attachment', catchErrors(me.attachment));
 router.get('/me/calendar', catchErrors(me.calendar));
 router.get('/me/profile', catchErrors(me.profile));
+router.post('/me/photo', require('../../middlewares/uploadMiddleware').singleStorageUpload({ entity: 'admin', fieldName: 'photo', fileType: 'image' }), catchErrors(me.photo));
 router.get('/me/notifications', catchErrors(me.notifications));
 router.post('/me/notifications/read-all', catchErrors(me.notificationsReadAll));
+router.post('/me/notifications/:id/read', catchErrors(me.notificationRead));
 router.get('/me/idle', catchErrors(me.idle));
 router.post('/me/idle/:id/note', catchErrors(me.idleNote));
 router.post('/me/review-note', catchErrors(me.reviewNote));

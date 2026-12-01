@@ -60,9 +60,18 @@ html[data-theme='dark'] .um-chip, html[data-theme='dark'] .um-search, html[data-
 html[data-theme='dark'] .um-search input { color: #e2e8f0; }
 
 /* Edit Candidate — second department (2026-11-30) */
-.um-d2 { padding: 12px; border-radius: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; gap: 8px; }
-.um-d2-help { font-size: 11.5px; color: #64748b; line-height: 1.5; }
-.um-d2-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.um-d2 { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: linear-gradient(180deg, #f5f8ff, #fff); border: 1px solid #dbe4f3; box-shadow: 0 4px 12px rgba(15,23,42,.04); }
+.um-d2-hd { display: flex; gap: 10px; align-items: flex-start; }
+.um-d2-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; color: #fff; background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 4px 10px rgba(37,99,235,.25); }
+.um-d2-hd > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.um-d2-hd b { font-size: 13.5px; color: #0f172a; }
+.um-d2-hd small { font-size: 11.5px; color: #64748b; line-height: 1.45; }
+.um-d2-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.um-d2-grid > select, .um-d2-grid > input { width: 100% !important; min-width: 0 !important; max-width: 100%; box-sizing: border-box; height: 40px; }
+.um-d2-add { width: 100%; justify-content: center; height: 40px; font-weight: 700; color: #fff !important; background: linear-gradient(120deg, #2563eb, #7c3aed) !important; border: 0 !important; box-shadow: 0 6px 14px rgba(37,99,235,.25); }
+.um-d2-add:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }
 .um-d2-has { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .um-d2-has small { flex-basis: 100%; font-size: 11.5px; color: #64748b; }
+@media (max-width: 520px) { .um-d2-grid { grid-template-columns: 1fr; } }
 html[data-theme='dark'] .um-d2 { background: #0b1220; border-color: #1f2937; }
+html[data-theme='dark'] .um-d2-hd b { color: #e2e8f0; }

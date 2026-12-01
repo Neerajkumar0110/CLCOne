@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const { istDateKey } = require('../calling/shiftHelpers');
-const { SALES_ROLES } = require('../../config/roles');
+const { SALES_ROLES, IT_ROLES, departmentOfRole } = require('../../config/roles');
+// the department HR set in the ERP, else the one the role belongs to (Sales, IT, Support…)
+const deptFor = (p, role) => (p && p.department) || (role ? departmentOfRole(role) : '') || '';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Attendance ERP engine (HRMS › Work & Leave Tracker › Attendance ERP and the
@@ -42,6 +44,7 @@ const DEFAULTS = {
   lunchWindowStart: '13:00',
   lunchWindowEnd: '14:30',
   autoLunch: true,
+  autoBreaks: true, // tea breaks start on their own at their time (2026-11-30)
   breaks: [
     { key: 'tea1', label: 'Tea break 1', start: '11:30', min: 10 },
     { key: 'tea2', label: 'Tea break 2', start: '16:30', min: 10 },
@@ -88,7 +91,9 @@ const fullName = (a) => (a ? `${a.name || ''} ${a.surname || ''}`.trim() || a.em
 //     was switched on — and tracking starts when they sign in (same email + OTP).
 //   • Never: the owner and Super Admin.
 // isTrackedRole = the role may be in the ERP at all; trackedAdmin = this person is.
-const NEVER_TRACKED_ROLES = ['owner', 'Super Admin'];
+// a Candidate (LMS student) account is never an ERP employee — the same
+// person's department account (e.g. AI Intern) is (2026-11-30)
+const NEVER_TRACKED_ROLES = ['owner', 'Super Admin', 'Student'];
 const isTrackedRole = (role) => !!role && !NEVER_TRACKED_ROLES.includes(role);
 const isSalesRole = (role) => SALES_ROLES.includes(role);
 const trackCache = new Map(); // adminId → { v, at }
@@ -108,6 +113,16 @@ async function trackedAdmin(admin) {
 }
 
 // ── settings ─────────────────────────────────────────────────────────────────
+function salesBreakSchedule() {
+  const list = (require('../../config/shiftSchedule').breaks || []).filter((b) => b && b.start);
+  const lunch = list.find((b) => b.key === 'lunch');
+  const teas = list.filter((b) => b.key !== 'lunch');
+  const out = {
+    breaks: teas.map((b, i) => ({ key: b.key, label: teas.length > 1 ? `Tea break ${i + 1}` : b.label || 'Tea break', start: b.start, min: Number(b.durationMin) || 15 })),
+  };
+  if (lunch) Object.assign(out, { lunchWindowStart: lunch.start, lunchWindowEnd: lunch.end || lunch.start, lunchMin: Number(lunch.durationMin) || 60 });
+  return out;
+}
 let cache = null;
 let cacheAt = 0;
 async function getSettings(fresh = false) {
@@ -115,6 +130,9 @@ async function getSettings(fresh = false) {
   const doc = await Setting().findOne({ key: 'main' }).lean();
   const d = (doc && doc.data) || {};
   cache = { ...DEFAULTS, ...d, rules: { ...DEFAULTS.rules, ...(d.rules || {}) }, leaveQuota: { ...DEFAULTS.leaveQuota, ...(d.leaveQuota || {}) } };
+  // Breaks + lunch = the SAME schedule Sales works to (config/shiftSchedule.js,
+  // user ask 2026-11-30) — one source, so the two never drift apart.
+  Object.assign(cache, salesBreakSchedule());
   cacheAt = Date.now();
   return cache;
 }
@@ -189,7 +207,72 @@ async function newPeriod(session, type, startAt, extra = {}) {
   return Activity().create({ session: session._id, admin: session.admin, dayKey: session.dayKey, type, startAt, ...extra });
 }
 
-const STATUS_OF = { ACTIVE: 'active', INACTIVE: 'inactive', LUNCH: 'lunch', BREAK: 'break', OFFLINE: 'offline' };
+const STATUS_OF = { ACTIVE: 'active', INACTIVE: 'inactive', LUNCH: 'lunch', BREAK: 'break', OFFLINE: 'offline', CLASS: 'class' };
+
+// ── LMS class time (2026-11-30) ──────────────────────────────────────────────
+// An employee who is ALSO a Candidate (Student roster row with the same email)
+// gets their batch's live class off: while it runs the day shows "In class" —
+// not work, not inactive, not offline. They still owe the full 8 h of actual
+// work, whenever that ends.
+const CLASS_CACHE = new Map();
+const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+async function classWindows(adminId, dayKey) {
+  const key = `${adminId}|${dayKey}`;
+  const c = CLASS_CACHE.get(key);
+  if (c && Date.now() - c.at < 2 * 60000) return c.list;
+  let list = [];
+  try {
+    const a = await mongoose.model('Admin').findById(adminId).select('email').lean();
+    const email = a && String(a.email || '').trim();
+    if (email) {
+      const rows = await mongoose
+        .model('Student')
+        .find({ removed: false, email: new RegExp(`^${escRx(email)}$`, 'i'), status: { $nin: ['Dropped', 'Withdrawn', 'Archived', 'Completed'] } })
+        .select('batch')
+        .lean();
+      const names = [...new Set(rows.map((r) => r.batch).filter(Boolean))];
+      if (names.length) {
+        const ss = await mongoose
+          .model('LmsLiveSession')
+          .find({ removed: false, batchName: { $in: names }, status: { $ne: 'cancelled' }, scheduledStart: { $gte: dayStart(dayKey), $lte: dayEnd(dayKey) } })
+          .select('title batchName scheduledStart scheduledEnd scheduledDurationMin actualStart actualEnd status')
+          .lean();
+        list = ss.map((x) => {
+          const start = Math.min(ms(x.scheduledStart), x.actualStart ? ms(x.actualStart) : Infinity);
+          let end = x.actualEnd ? ms(x.actualEnd) : x.scheduledEnd ? ms(x.scheduledEnd) : ms(x.scheduledStart) + (x.scheduledDurationMin || 90) * 60000;
+          // still live past its end → keep it open a little longer
+          if (!x.actualEnd && ['live', 'starting', 'ending'].includes(x.status) && end < Date.now() + 60000) end = Date.now() + 5 * 60000;
+          return { id: String(x._id), title: x.title, batch: x.batchName, start: new Date(start), end: new Date(Math.max(end, start + 60000)) };
+        });
+      }
+    }
+  } catch (e) {
+    console.error('[erp] class lookup failed:', e.message);
+  }
+  CLASS_CACHE.set(key, { at: Date.now(), list });
+  return list;
+}
+
+async function classStart(adminId, w, now) {
+  return withLock(adminId, async () => {
+    const S = await getSettings();
+    const s = await Session().findOne({ admin: adminId, dayKey: todayKey(now) });
+    if (!s || ['logged_out', 'needs_review'].includes(s.status)) return;
+    await advance(s, now, S);
+    if (s.currentBreak && s.currentBreak.startAt) return; // after the break
+    if ((s.classesTaken || []).includes(w.id)) return;
+    const p = await openPeriods(s);
+    if (p) await closePeriod(p, now);
+    const label = `Class · ${w.title || w.batch || 'LMS'}`;
+    await newPeriod(s, 'CLASS', now, { label, auto: true, classSession: w.id });
+    s.currentClass = { id: w.id, label, startAt: now, plannedEndAt: w.end };
+    s.classesTaken = [...(s.classesTaken || []), w.id];
+    s.status = 'class';
+    s.updated = new Date();
+    await s.save();
+    emitChange(s);
+  });
+}
 
 // Move the session forward to `now` using only what is already known (no new
 // beat). Handles ACTIVE → INACTIVE (5 min), * → OFFLINE (2 min without a
@@ -223,6 +306,19 @@ async function advance(session, now, S) {
       if (hbDead) {
         await closePeriod(p, new Date(Math.max(lastHb, p.startAt)));
         await newPeriod(session, 'OFFLINE', new Date(Math.max(lastHb, p.startAt)));
+        continue;
+      }
+    } else if (p.type === 'CLASS') {
+      const end = (session.currentClass && session.currentClass.plannedEndAt) || new Date(ms(p.startAt) + 90 * 60000);
+      if (end <= now) {
+        await closePeriod(p, end);
+        session.currentClass = undefined;
+        if (ms(lastHb) + OFF < ms(end)) {
+          await newPeriod(session, 'OFFLINE', end);
+        } else {
+          if (!session.lastActivityAt || session.lastActivityAt < end) session.lastActivityAt = end; // 5-min grace after the class
+          await newPeriod(session, 'ACTIVE', end);
+        }
         continue;
       }
     } else if (p.type === 'LUNCH' || p.type === 'BREAK') {
@@ -353,6 +449,7 @@ async function logout(admin, { type = 'manual', now = new Date() } = {}) {
     s.logoutAt = now;
     s.logoutType = type;
     s.currentBreak = undefined;
+    s.currentClass = undefined;
     s.updated = new Date();
     await s.save();
     emitChange(s);
@@ -450,6 +547,7 @@ async function breakStart(admin, { kind = 'BREAK', key, auto = false, now = new 
     if (!s || ['logged_out', 'needs_review'].includes(s.status)) return { ok: false, error: 'Start your day first.' };
     await advance(s, now, S);
     if (s.currentBreak && s.currentBreak.startAt) return { ok: false, error: `You are already on ${s.currentBreak.label}.` };
+    if (s.status === 'class') return { ok: false, error: 'You are in your LMS class — breaks start after it.' };
     let label;
     let min;
     let k;
@@ -503,7 +601,7 @@ async function breakEnd(admin, { now = new Date() } = {}) {
 
 // ── totals & status ──────────────────────────────────────────────────────────
 function totalsOf(session, periods, now = new Date()) {
-  const t = { active: 0, inactive: 0, counted: 0, lunch: 0, break: 0, offline: 0, work: 0, session: 0, inactiveCount: 0 };
+  const t = { active: 0, inactive: 0, counted: 0, lunch: 0, break: 0, offline: 0, class: 0, work: 0, session: 0, inactiveCount: 0 };
   const open = session && !['logged_out', 'needs_review'].includes(session.status);
   for (const p of periods || []) {
     const end = p.endAt || (open ? now : p.startAt);
@@ -516,6 +614,7 @@ function totalsOf(session, periods, now = new Date()) {
     } else if (p.type === 'LUNCH') t.lunch += m;
     else if (p.type === 'BREAK') t.break += m;
     else if (p.type === 'OFFLINE') t.offline += m;
+    else if (p.type === 'CLASS') t.class += m; // LMS class — not work
   }
   t.work = t.active + t.counted;
   if (session && session.loginAt) {
@@ -526,7 +625,7 @@ function totalsOf(session, periods, now = new Date()) {
   return t;
 }
 
-const LIVE_LABEL = { active: 'Online', inactive: 'Inactive', lunch: 'Lunch', break: 'Break', offline: 'Offline' };
+const LIVE_LABEL = { active: 'Online', inactive: 'Inactive', lunch: 'Lunch', break: 'Break', offline: 'Offline', class: 'In class' };
 
 // ctx: { dayKey, S, now, leave (approved full-day leave or null), holiday, weeklyOff }
 function dayStatus(session, totals, ctx) {
@@ -541,7 +640,7 @@ function dayStatus(session, totals, ctx) {
     return { status: 'Absent', tags, live: null };
   }
   if (session.loginAt > istAt(dayKey, S.lateAfter)) tags.push('Late');
-  if (session.logoutAt && session.logoutAt < istAt(dayKey, S.workEnd)) tags.push('Early Logout');
+  if (session.logoutAt && session.logoutAt < istAt(dayKey, S.workEnd) && !(totals && totals.class > 0 && totals.work >= S.rules.presentMin)) tags.push('Early Logout');
   if (session.statusOverride) return { status: session.statusOverride, tags: [...tags, 'Manual'], live: null };
   if (session.status === 'needs_review') return { status: 'Needs review', tags, live: null };
   const open = session.status !== 'logged_out';
@@ -614,7 +713,22 @@ async function totalsByAdminDay(fromKey, toKey, adminIds) {
 function isTracked(a, p) {
   if (!a || !isTrackedRole(a.role)) return false;
   if (p && typeof p.trackingEnabled === 'boolean') return p.trackingEnabled;
-  return isSalesRole(a.role) || !!(p && p.invitedAt);
+  // Sales and IT (Web Developer / AI Intern, 2026-11-30) are in the ERP on
+  // their own; other staff once HR sends the ERP login email
+  return isSalesRole(a.role) || (IT_ROLES || []).includes(a.role) || !!(p && p.invitedAt);
+}
+
+// Employee code, given automatically (2026-11-30): CLC-0001, CLC-0002, … the
+// next number after the highest code already used. HR can still change it.
+async function ensureEmployeeCode(adminId) {
+  const P = mongoose.model('ErpProfile');
+  const cur = await P.findOne({ admin: adminId }).select('employeeCode').lean();
+  if (cur && cur.employeeCode) return cur.employeeCode;
+  const codes = await P.find({ employeeCode: /^CLC-d+$/ }).select('employeeCode').lean();
+  const max = codes.reduce((m, x) => Math.max(m, Number(String(x.employeeCode).slice(4)) || 0), 0);
+  const code = `CLC-${String(max + 1).padStart(4, '0')}`;
+  await P.updateOne({ admin: adminId, $or: [{ employeeCode: { $exists: false } }, { employeeCode: '' }, { employeeCode: null }] }, { $set: { employeeCode: code } }, { upsert: !cur });
+  return code;
 }
 
 async function trackedEmployees({ includeDisabled = false, includeUntracked = false } = {}) {
@@ -638,7 +752,7 @@ async function trackedEmployees({ includeDisabled = false, includeUntracked = fa
       phone: a.phone,
       created: a.created,
       employeeCode: p.employeeCode || '',
-      department: p.department || '',
+      department: deptFor(p, a.role),
       designation: p.designation || a.role,
       joiningDate: p.joiningDate || a.created,
       shiftName: p.shiftName || 'General',
@@ -692,6 +806,31 @@ async function tick(now = new Date()) {
         emitChange(fresh);
       }
     });
+    // LMS class (employee who is also a Candidate): "In class" while it runs.
+    // ERP_CLASS_TIME=0 switches it off (the laptop sets it: its tick runs on the
+    // live database next to an older server build).
+    if (s.dayKey === tk && process.env.ERP_CLASS_TIME !== '0') {
+      try {
+        const cur = await Session().findById(s._id).select('status currentClass classesTaken currentBreak').lean();
+        if (cur && !['logged_out', 'needs_review'].includes(cur.status)) {
+          const wins = await classWindows(s.admin, tk);
+          if (cur.status === 'class' && cur.currentClass) {
+            // the class ran longer than planned → keep the off time going
+            const w = wins.find((x) => x.id === cur.currentClass.id);
+            if (w && ms(w.end) > ms(cur.currentClass.plannedEndAt)) await Session().updateOne({ _id: s._id }, { $set: { 'currentClass.plannedEndAt': w.end } });
+          } else if (!(cur.currentBreak && cur.currentBreak.startAt)) {
+            const w = wins.find((x) => now >= x.start && now < x.end && !(cur.classesTaken || []).includes(x.id));
+            if (w) {
+              await classStart(s.admin, w, now);
+              changed += 1;
+              continue;
+            }
+          }
+        }
+      } catch (e) {
+        console.error('[erp] class tick failed:', e.message);
+      }
+    }
     // Lunch starts on its own at the window start for anyone working who hasn't taken it.
     if (S.autoLunch && s.dayKey === tk && !(s.breaksTaken || []).includes('lunch') && ['active', 'inactive'].includes(s.status)) {
       const ws = istAt(tk, S.lunchWindowStart);
@@ -699,6 +838,19 @@ async function tick(now = new Date()) {
       if (now >= ws && now < we) {
         const a = await mongoose.model('Admin').findById(s.admin).select('name surname role').lean();
         if (a && !require('./workday').isSales(a)) await breakStart(a, { kind: 'LUNCH', auto: true, now });
+      }
+    }
+    // Tea breaks start on their own at their set time too (not for Sales —
+    // their workday has its own auto breaks); the break time is not work.
+    if (S.autoBreaks !== false && s.dayKey === tk && ['active', 'inactive'].includes(s.status)) {
+      const due = (S.breaks || []).find((b) => {
+        if (!b || !b.start || (s.breaksTaken || []).includes(b.key)) return false;
+        const bs = istAt(tk, b.start);
+        return now >= bs && now < new Date(bs.getTime() + (Number(b.min) || 10) * 60000);
+      });
+      if (due) {
+        const a = await mongoose.model('Admin').findById(s.admin).select('name surname role').lean();
+        if (a && !require('./workday').isSales(a)) await breakStart(a, { kind: 'BREAK', key: due.key, auto: true, now });
       }
     }
   }
@@ -721,6 +873,9 @@ async function audit(req, { action, employee, employeeName, oldValue, newValue, 
 }
 
 module.exports = {
+  classWindows,
+  ensureEmployeeCode,
+  deptFor,
   DEFAULTS,
   LEAVE_TYPES,
   istAt,

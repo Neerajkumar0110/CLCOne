@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { FILE_BASE_URL } from '@/config/serverApiConfig';
 
 // Shared pieces of the Attendance ERP screens (admin tab + /employee portal),
 // built to the design system on the canvas: badges, KPI tiles, cards,
@@ -43,10 +44,13 @@ export const initials = (n = '') =>
     .slice(0, 2)
     .join('')
     .toUpperCase();
+// a stored upload path ("public/uploads/admin/x.jpg") → its full URL
+export const photoUrl = (p) => (!p ? null : /^(https?:|data:|blob:)/.test(p) ? p : `${FILE_BASE_URL || ''}${p}`);
 export function Av({ name, size = 30, photo }) {
+  const src = photoUrl(photo);
   return (
     <span className="e-av" style={{ width: size, height: size, fontSize: Math.round(size * 0.37), background: avColor(name) }} aria-hidden="true">
-      {photo ? <img src={photo} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} /> : initials(name)}
+      {src ? <img src={src} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} /> : initials(name)}
     </span>
   );
 }
@@ -237,22 +241,156 @@ export function Bar({ pct, color = '#4F46E5', h = 6, style }) {
 export const workColor = (pct, inactive) => (pct >= 100 ? '#16A34A' : inactive ? '#F59E0B' : pct >= 75 ? '#4F46E5' : '#F87171');
 
 // ── controls ─────────────────────────────────────────────────────────────────
+// Dropdown (2026-11-30): own list instead of the browser's plain one — a
+// card with shadow, search when the list is long, tick on the chosen row,
+// arrow keys / Enter / Esc. Same props as before, so every screen gets it.
 export function Select({ label, value, onChange, options, style, ariaLabel }) {
+  const opts = (options || []).map((o) => (typeof o === 'object' ? { value: o.value, label: o.label } : { value: o, label: o }));
+  const cur = opts.find((o) => String(o.value) === String(value));
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [hi, setHi] = useState(0);
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  const pop = useRef(null);
+  const searchable = opts.length > 8;
+  const shown = q.trim() ? opts.filter((o) => String(o.label).toLowerCase().includes(q.trim().toLowerCase())) : opts;
+
+  const place = useCallback(() => {
+    const r = btn.current && btn.current.getBoundingClientRect();
+    if (!r) return;
+    const maxH = 320;
+    const below = window.innerHeight - r.bottom - 12;
+    const up = below < Math.min(maxH, 46 * Math.min(opts.length, 6) + (searchable ? 52 : 12)) && r.top > below;
+    setPos({ left: Math.min(r.left, window.innerWidth - Math.max(r.width, 220) - 8), width: Math.max(r.width, 220), top: up ? undefined : r.bottom + 6, bottom: up ? window.innerHeight - r.top + 6 : undefined, maxH: Math.max(160, Math.min(maxH, (up ? r.top : below) - 8)) });
+  }, [opts.length, searchable]);
+
+  const show = () => {
+    place();
+    setQ('');
+    setHi(Math.max(0, opts.findIndex((o) => String(o.value) === String(value))));
+    setOpen(true);
+  };
+  const pick = (o) => {
+    setOpen(false);
+    if (String(o.value) !== String(value)) onChange(o.value);
+    if (btn.current) btn.current.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => {
+      if (btn.current && btn.current.contains(e.target)) return;
+      if (pop.current && pop.current.contains(e.target)) return;
+      setOpen(false);
+    };
+    const move = () => place();
+    document.addEventListener('mousedown', away);
+    window.addEventListener('resize', move);
+    window.addEventListener('scroll', move, true);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      window.removeEventListener('resize', move);
+      window.removeEventListener('scroll', move, true);
+    };
+  }, [open, place]);
+  useEffect(() => {
+    if (!open || !pop.current) return;
+    const el = pop.current.querySelector(`[data-i="${hi}"]`);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, [hi, open]);
+
+  const onKey = (e) => {
+    if (!open) {
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        show();
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHi((i) => Math.min(shown.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHi((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (shown[hi]) pick(shown[hi]);
+    } else if (e.key === 'Tab') setOpen(false);
+  };
+
   return (
-    <label className="e-inp" style={style}>
-      {label && <span className="l">{label}</span>}
-      <select aria-label={ariaLabel || label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => {
-          const v = typeof o === 'object' ? o.value : o;
-          const l = typeof o === 'object' ? o.label : o;
-          return (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          );
-        })}
-      </select>
-    </label>
+    <div className={`e-inp e-dd${open ? ' open' : ''}`} style={style}>
+      <button
+        ref={btn}
+        type="button"
+        className="e-dd-btn"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel || label}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={onKey}
+      >
+        {label && <span className="l">{label}</span>}
+        <span className="e-dd-v">{cur ? cur.label : value || '—'}</span>
+        <svg className="e-dd-chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open &&
+        pos &&
+        createPortal(
+          <div ref={pop} className="e-dd-pop" role="listbox" aria-label={ariaLabel || label} style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }} onKeyDown={onKey}>
+            {searchable && (
+              <div className="e-dd-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2.2" />
+                  <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+                <input
+                  autoFocus
+                  value={q}
+                  onChange={(e) => {
+                    setQ(e.target.value);
+                    setHi(0);
+                  }}
+                  placeholder={`Search ${String(label || ariaLabel || '').toLowerCase()}…`}
+                />
+              </div>
+            )}
+            <div className="e-dd-list" style={{ maxHeight: pos.maxH - (searchable ? 52 : 0) }}>
+              {shown.length === 0 && <div className="e-dd-empty">No match</div>}
+              {shown.map((o, i) => {
+                const on = String(o.value) === String(value);
+                return (
+                  <button
+                    key={String(o.value)}
+                    type="button"
+                    role="option"
+                    aria-selected={on}
+                    data-i={i}
+                    className={`e-dd-opt${on ? ' on' : ''}${i === hi ? ' hi' : ''}`}
+                    onMouseEnter={() => setHi(i)}
+                    onClick={() => pick(o)}
+                  >
+                    <span>{o.label}</span>
+                    {on && (
+                      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
   );
 }
 export function Search({ value, onChange, placeholder, style }) {

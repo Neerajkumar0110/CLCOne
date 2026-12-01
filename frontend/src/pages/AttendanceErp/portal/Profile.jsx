@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CameraOutlined, LoadingOutlined } from '@ant-design/icons';
 import api from '../api';
 import { usePortal } from './ctx';
 import { Av, ErrorState, Skeleton, clock, dateLabel, useLoad, useToast } from '../ui';
@@ -17,6 +18,25 @@ export default function Profile({ focus }) {
   const portal = usePortal();
   const toast = useToast();
   const notesRef = useRef(null);
+  const fileRef = useRef(null);
+  const [upBusy, setUpBusy] = useState(false);
+  const onPhoto = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) return toast.res({ success: false, message: 'Image must be under 5 MB.' });
+    const form = new FormData();
+    form.append('file', f);
+    setUpBusy(true);
+    const r = await api.upload('me/photo', form);
+    setUpBusy(false);
+    toast.res(r, 'Photo updated');
+    if (r.success) {
+      p.reload(true);
+      portal.reload && portal.reload();
+    }
+    return null;
+  };
   const p = useLoad(() => api.get('me/profile'), []);
   const n = useLoad(() => api.get('me/notifications'), [], { poll: 60000 });
   useEffect(() => {
@@ -33,13 +53,21 @@ export default function Profile({ focus }) {
   const x = p.data;
   return (
     <div className="e-split" style={{ alignItems: 'flex-start' }}>
-      <div style={{ flex: '1 1 420px', display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0, order: focus === 'notifications' ? 2 : 0 }}>
+      {focus !== 'notifications' && (
+      <div style={{ flex: '1 1 420px', display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
         <section className="e-card pad" style={{ padding: 24 }}>
           <div className="e-row" style={{ gap: 16 }}>
-            <Av name={x.name} size={64} photo={x.photo} />
+            <span className="ep-avup">
+              <Av name={x.name} size={72} photo={x.photo} />
+              <button type="button" className="ep-avbtn" title="Change photo" aria-label="Change photo" disabled={upBusy} onClick={() => fileRef.current && fileRef.current.click()}>
+                {upBusy ? <LoadingOutlined /> : <CameraOutlined />}
+              </button>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={onPhoto} />
+            </span>
             <div style={{ flex: 1, minWidth: 180 }}>
               <h1 style={{ fontSize: 20 }}>{x.name}</h1>
               <div style={{ fontSize: 13, color: 'var(--e-mut)', marginTop: 2 }}>{[x.designation, x.department].filter(Boolean).join(' · ')}</div>
+              <button type="button" className="e-btn sm" style={{ marginTop: 8 }} disabled={upBusy} onClick={() => fileRef.current && fileRef.current.click()}>{x.photo ? 'Change photo' : 'Add profile photo'}</button>
             </div>
           </div>
           <div className="e-kv2" style={{ marginTop: 22, gap: 16 }}>
@@ -48,6 +76,12 @@ export default function Profile({ focus }) {
             </div>
             <div>
               Joining date<b style={{ fontWeight: 500 }}>{x.joiningDate ? dateLabel(x.joiningDate) : '—'}</b>
+            </div>
+            <div>
+              Phone<b style={{ fontWeight: 500 }}>{x.phone || '—'}</b>
+            </div>
+            <div>
+              Department<b style={{ fontWeight: 500 }}>{x.department || '—'}</b>
             </div>
             <div>
               Work email<b style={{ fontWeight: 500 }} title={x.email}>
@@ -64,7 +98,7 @@ export default function Profile({ focus }) {
               Weekly off<b style={{ fontWeight: 500 }}>{x.weeklyOff}</b>
             </div>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--e-mut)', marginTop: 18 }}>Details are managed by HR. Ask HR to change anything here.</div>
+          <div style={{ fontSize: 12, color: 'var(--e-mut)', marginTop: 18 }}>Your photo you can change here. Other details are managed by HR — ask HR to change them. The employee code is given automatically.</div>
         </section>
         <section className="e-card pad" style={{ padding: 24 }}>
           <h2 className="e-ct" style={{ marginBottom: 4 }}>
@@ -95,7 +129,10 @@ export default function Profile({ focus }) {
           </div>
         </section>
       </div>
-      <section ref={notesRef} className="e-card" style={{ flex: '1 1 420px', minWidth: 0 }}>
+      )}
+      {/* notifications only open from the bell (/employee/notifications), not on Profile (2026-11-30) */}
+      {focus === 'notifications' && (
+      <section ref={notesRef} className="e-card" style={{ flex: '1 1 640px', minWidth: 0, maxWidth: 860 }}>
         <div className="e-ch">
           <div>
             <h2 className="e-ct">
@@ -108,7 +145,7 @@ export default function Profile({ focus }) {
           </button>
         </div>
         {n.loading && !n.data && <Skeleton rows={4} />}
-        {n.data && n.data.list.length === 0 && <p className="e-cs" style={{ padding: 20 }}>No notifications yet. Leave answers, corrections and announcements show here.</p>}
+        {n.data && n.data.list.length === 0 && <p className="e-cs" style={{ padding: 20 }}>No notifications yet. Leave answers, attendance corrections and HR notices show here.</p>}
         {n.data &&
           n.data.list.map((x2) => {
             const [k, bg, c] = KIND(x2.type);
@@ -127,6 +164,7 @@ export default function Profile({ focus }) {
             );
           })}
       </section>
+      )}
     </div>
   );
 }

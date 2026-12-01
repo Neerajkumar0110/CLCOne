@@ -5,7 +5,30 @@ import errorHandler from '@/request/errorHandler';
 
 // Attendance ERP API (/api/attendance-erp/*). Same login token as the CRM.
 const token = () => storePersist.get('auth')?.current?.token;
-const http = () => axios.create({ baseURL: `${API_BASE_URL}attendance-erp/`, headers: { Authorization: `Bearer ${token()}` } });
+// Admin preview of the Employee Portal AS one employee (read-only; the
+// server refuses writes). Kept per browser tab.
+const PKEY = 'erpPreview';
+export const erpPreview = {
+  get() {
+    try {
+      return JSON.parse(sessionStorage.getItem(PKEY) || 'null');
+    } catch (e) {
+      return null;
+    }
+  },
+  set(v) {
+    try {
+      if (v) sessionStorage.setItem(PKEY, JSON.stringify(v));
+      else sessionStorage.removeItem(PKEY);
+    } catch (e) {
+      /* storage blocked */
+    }
+  },
+};
+const http = () => {
+  const p = erpPreview.get();
+  return axios.create({ baseURL: `${API_BASE_URL}attendance-erp/`, headers: { Authorization: `Bearer ${token()}`, ...(p && p.id ? { 'X-ERP-Preview': p.id } : {}) } });
+};
 
 async function wrap(p, { quiet = true } = {}) {
   try {

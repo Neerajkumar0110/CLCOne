@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { LoginOutlined, PauseCircleOutlined, CoffeeOutlined, LogoutOutlined, BarChartOutlined, HistoryOutlined, ThunderboltOutlined, RestOutlined, ClockCircleOutlined, ReadOutlined } from '@ant-design/icons';
 import api from '../api';
 import { usePortal } from './ctx';
 import { B, Bar, Card, ErrorState, Skeleton, clock, hm, useNow, useToast, dateLabel } from '../ui';
 
 // E1 · Dashboard (+ the E2 status-card states)
-const SEG = { ACTIVE: '#16A34A', INACTIVE: '#F59E0B', LUNCH: '#8B5CF6', BREAK: '#8B5CF6', OFFLINE: '#CBD5E1' };
-const SEG_B = { ACTIVE: ['Active', 'g'], INACTIVE: ['Inactive', 'a'], LUNCH: ['Lunch', 'v'], BREAK: ['Break', 'v'], OFFLINE: ['Offline', 'o'] };
+const SEG = { ACTIVE: '#16A34A', INACTIVE: '#F59E0B', LUNCH: '#8B5CF6', BREAK: '#8B5CF6', OFFLINE: '#CBD5E1', CLASS: '#0EA5E9' };
+const SEG_B = { ACTIVE: ['Active', 'g'], INACTIVE: ['Inactive', 'a'], LUNCH: ['Lunch', 'v'], BREAK: ['Break', 'v'], OFFLINE: ['Offline', 'o'], CLASS: ['Class', 'bl'] };
+const SEG_IC = { ACTIVE: <ThunderboltOutlined />, INACTIVE: <PauseCircleOutlined />, LUNCH: <RestOutlined />, BREAK: <CoffeeOutlined />, OFFLINE: <ClockCircleOutlined />, CLASS: <ReadOutlined /> };
 const BAL_C = { Casual: '#4F46E5', Sick: '#0EA5E9', Earned: '#16A34A', Emergency: '#F59E0B', Other: '#94A3B8' };
 
 function useTabs() {
@@ -87,20 +89,24 @@ export default function Dashboard() {
         <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <B>Logged out</B>
           <h2 style={{ fontSize: 22 }}>Your day is saved</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 10 }}>
-            <div className="ep-st">
+          <div className="epd-stats">
+            <div className="ep-st epd-st">
+              <i className="epd-sti in"><LoginOutlined /></i>
               <span>Login</span>
               <b>{clock(s.loginAt)}</b>
             </div>
-            <div className="ep-st">
+            <div className="ep-st epd-st">
+              <i className="epd-sti lo"><LogoutOutlined /></i>
               <span>Logout</span>
               <b>{clock(s.logoutAt)}</b>
             </div>
-            <div className="ep-st">
+            <div className="ep-st epd-st">
+              <i className="epd-sti ok"><ThunderboltOutlined /></i>
               <span>Worked</span>
               <b style={{ color: done ? '#15803D' : '#B91C1C' }}>{hm(work)}</b>
             </div>
-            <div className="ep-st">
+            <div className="ep-st epd-st">
+              <i className="epd-sti ia"><ClockCircleOutlined /></i>
               <span>Status</span>
               <b>{d.status}</b>
             </div>
@@ -111,6 +117,22 @@ export default function Dashboard() {
             </button>
             <span style={{ fontSize: 12, color: 'var(--e-mut)' }}>Signing back in continues today's session; the gap is kept as offline time.</span>
           </div>
+        </div>
+      </section>
+    );
+  } else if (live === 'class') {
+    const cc = s.currentClass || {};
+    const left = Math.max(0, Math.round((new Date(cc.plannedEndAt) - now) / 60000));
+    card = (
+      <section className="e-card pad" style={{ flex: '999 1 560px', display: 'flex', flexDirection: 'column', gap: 14, borderColor: '#BAE6FD' }}>
+        <B kind="bl">{cc.label || 'LMS class'}</B>
+        <div>
+          <div style={{ fontSize: 12, color: 'var(--e-mut)' }}>Class ends at</div>
+          <div style={{ fontSize: 32, fontWeight: 700 }}>{clock(cc.plannedEndAt)}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--e-mut)' }}>{left} min left</div>
+        </div>
+        <div style={{ fontSize: 13, color: 'var(--e-mut)', lineHeight: '20px' }}>
+          Your batch class started at {clock(cc.startAt)}. This time is off — not work and not inactive. Work starts again on its own when the class ends; you still need {hm(req)} of work today (done so far {hm(work)}).
         </div>
       </section>
     );
@@ -142,12 +164,12 @@ export default function Dashboard() {
     );
   } else {
     card = (
-      <section className="e-card pad" style={{ flex: '999 1 560px', display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'center', ...(done ? { borderColor: '#BBF7D0' } : live === 'inactive' ? { borderColor: '#FDE68A' } : {}) }}>
-        <div role="img" aria-label={`${hm(work)} of ${hm(req)} done`} className="ep-ring" style={{ width: 210, height: 210, background: `conic-gradient(${done ? '#16A34A' : live === 'inactive' ? '#F59E0B' : '#4F46E5'} 0 ${pct}%, var(--e-line) ${pct}% 100%)` }}>
-          <div style={{ width: 170, height: 170 }}>
-            <div style={{ fontSize: 12, color: 'var(--e-mut)' }}>Today's work{live === 'inactive' ? ' (paused)' : ''}</div>
-            <div style={{ fontSize: 34, fontWeight: 700, lineHeight: '40px', color: live === 'inactive' ? '#94A3B8' : 'var(--e-ink)' }}>{hm(work)}</div>
-            <div style={{ fontSize: 13, color: 'var(--e-mut)' }}>of {hm(req)}</div>
+      <section className={`e-card pad epd-main${done ? ' done' : live === 'inactive' ? ' idle' : ''}`} style={{ flex: '999 1 560px', display: 'flex', gap: 28, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div role="img" aria-label={`${hm(work)} of ${hm(req)} done`} className="ep-ring epd-ring" style={{ width: 196, height: 196, background: `conic-gradient(${done ? '#16A34A' : live === 'inactive' ? '#F59E0B' : '#4F46E5'} 0 ${pct}%, var(--e-line) ${pct}% 100%)` }}>
+          <div style={{ width: 160, height: 160 }}>
+            <div className="epd-cap">Today's work{live === 'inactive' ? ' · paused' : ''}</div>
+            <div style={{ fontSize: 30, fontWeight: 800, lineHeight: '36px', color: live === 'inactive' ? '#94A3B8' : 'var(--e-ink)' }}>{hm(work)}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--e-mut)' }}>of {hm(req)} · {Math.round(pct)}%</div>
           </div>
         </div>
         <div style={{ flex: 1, minWidth: 260, display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -169,39 +191,36 @@ export default function Dashboard() {
           )}
           {!done && (
             <div>
-              <div style={{ fontSize: 13, color: 'var(--e-mut)' }}>Remaining</div>
-              <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--e-priD)' }}>{hm(remaining)}</div>
+              <div className="epd-cap">Remaining</div>
+              <div className="epd-rem">{hm(remaining)}</div>
               <div style={{ fontSize: 12, color: 'var(--e-mut)', marginTop: 2 }}>If you stay active you'll reach {Math.round(req / 60)} hours at about {clock(finishAt)}.</div>
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(110px,1fr))', gap: 10 }}>
-            <div className="ep-st">
+          <div className="epd-stats">
+            <div className="ep-st epd-st">
+              <i className="epd-sti in"><LoginOutlined /></i>
               <span>Login</span>
               <b>{clock(s.loginAt)}</b>
             </div>
-            <div className="ep-st">
+            <div className="ep-st epd-st">
+              <i className="epd-sti ia"><PauseCircleOutlined /></i>
               <span>Inactive</span>
               <b style={{ color: '#B45309' }}>{hm(d.totals.inactive)}</b>
             </div>
-            <div className="ep-st">
-              <span>Lunch</span>
+            <div className="ep-st epd-st">
+              <i className="epd-sti lu"><RestOutlined /></i>
+              <span>Breaks & lunch</span>
               <b style={{ color: '#6D28D9' }}>{hm(d.totals.lunch + d.totals.break)}</b>
             </div>
-            <div className="ep-st">
+            <div className="ep-st epd-st">
+              <i className="epd-sti lo"><LogoutOutlined /></i>
               <span>{done ? 'Overtime' : 'Logout'}</span>
               <b style={{ color: done ? '#15803D' : 'var(--e-mut2)' }}>{done ? hm(work - req) : '—'}</b>
             </div>
           </div>
-          <div className="e-row">
-            <button type="button" className="e-btn" disabled={busy || !breaksLeft.length} onClick={() => act('me/break/start', { kind: 'BREAK', key: breaksLeft[0] && breaksLeft[0].key }, 'Break started')}>
-              {breaksLeft.length ? `Start ${breaksLeft[0].label.toLowerCase()}` : 'Breaks used'}
-            </button>
-            <button type="button" className={`e-btn${lunchTaken ? ' dis' : ''}`} disabled={busy || lunchTaken} onClick={() => act('me/break/start', { kind: 'LUNCH' }, 'Lunch started')}>
-              {lunchTaken ? 'Lunch taken' : 'Start lunch'}
-            </button>
-            <button type="button" className="e-btn d" onClick={askLogout}>
-              Logout
-            </button>
+          <div className="epd-auto">
+            <span>☕ Breaks and lunch start on their own at their time and are not counted as work.</span>
+            {done ? <b>Required hours done — use Logout at the top.</b> : <span>Logout appears at the top once {Math.round(req / 60)} hours are done.</span>}
           </div>
         </div>
       </section>
@@ -253,15 +272,15 @@ export default function Dashboard() {
       )}
       <div className="e-row" style={{ gap: 20, alignItems: 'stretch' }}>
         {card}
-        <section className="e-card pad" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 className="e-ct">This week</h2>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, height: 150 }} role="img" aria-label="Hours worked this week">
+        <section className="e-card pad epd-week" style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="epd-hd"><i className="epd-hi"><BarChartOutlined /></i><h2 className="e-ct">This week</h2></div>
+          <div className="epd-chart" role="img" aria-label="Hours worked this week">
             {today.week.map((w) => {
               const v = w.today ? w.work + extra : w.work;
               return (
                 <div key={w.dayKey} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
                   <span style={{ fontSize: 10, color: 'var(--e-mut)' }}>{v ? hm(v).replace(/^0/, '') : '—'}</span>
-                  <div style={{ width: '100%', maxWidth: 34, borderRadius: '6px 6px 3px 3px', height: `${Math.round((v / weekMax) * 110)}px`, background: w.today ? '#A5B4FC' : v >= req ? '#16A34A' : '#F59E0B' }} />
+                  <div className="epd-bar" style={{ height: `${Math.max(4, Math.round((v / weekMax) * 110))}px`, background: !v ? '#E2E8F0' : w.today ? 'linear-gradient(180deg,#818CF8,#4F46E5)' : v >= req ? 'linear-gradient(180deg,#4ADE80,#16A34A)' : 'linear-gradient(180deg,#FCD34D,#F59E0B)' }} />
                   <span style={{ fontSize: 11, color: 'var(--e-ink2)', fontWeight: w.today ? 700 : 400 }}>{new Date(`${w.dayKey}T12:00:00+05:30`).toLocaleDateString('en-GB', { weekday: 'short' })}</span>
                 </div>
               );
@@ -284,11 +303,9 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <section className="e-card pad">
-        <div className="e-row" style={{ marginBottom: 12 }}>
-          <h2 className="e-ct" style={{ flex: 1 }}>
-            Today's timeline
-          </h2>
+      <section className="e-card pad epd-tl">
+        <div className="e-row" style={{ marginBottom: 14 }}>
+          <div className="epd-hd" style={{ flex: 1 }}><i className="epd-hi"><HistoryOutlined /></i><h2 className="e-ct">Today's timeline</h2></div>
           <span className="e-lg">
             <span>
               <i style={{ background: '#16A34A' }} />
@@ -304,7 +321,7 @@ export default function Dashboard() {
             </span>
           </span>
         </div>
-        <div className="e-daybar" style={{ height: 30 }} role="img" aria-label="Today's timeline">
+        <div className="e-daybar epd-daybar" style={{ height: 34 }} role="img" aria-label="Today's timeline">
           {d.periods.map((p) => (
             <i key={p._id} style={{ left: `${pos(p.startAt)}%`, width: `${Math.max(0.3, pos(p.endAt || now) - pos(p.startAt))}%`, background: SEG[p.type] }} />
           ))}
@@ -315,17 +332,18 @@ export default function Dashboard() {
           ))}
         </div>
         {d.periods.length === 0 && <p className="e-cs" style={{ marginTop: 12 }}>Nothing yet today.</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 10, marginTop: 16 }}>
+        <div className="epd-periods">
           {d.periods.map((p) => {
             const m = Math.round((new Date(p.endAt || now) - new Date(p.startAt)) / 60000);
             const [l, k] = SEG_B[p.type];
             return (
-              <div key={p._id} className="e-row" style={{ gap: 10, padding: '10px 12px', border: '1px solid var(--e-line2)', borderRadius: 10, flexWrap: 'nowrap' }}>
-                <B kind={k}>{p.type === 'LUNCH' || p.type === 'BREAK' ? p.label || l : l}</B>
-                <span style={{ fontSize: 13, color: 'var(--e-ink2)', flex: 1 }}>
-                  {clock(p.startAt)} – {p.endAt ? clock(p.endAt) : 'now'}
-                </span>
-                <b style={{ fontSize: 13 }}>{m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`}</b>
+              <div key={p._id} className="epd-per" style={{ '--c': SEG[p.type] }}>
+                <i className="epd-per-ic">{SEG_IC[p.type]}</i>
+                <div className="epd-per-m">
+                  <B kind={k} sm>{p.type === 'LUNCH' || p.type === 'BREAK' ? p.label || l : l}</B>
+                  <span>{clock(p.startAt)} – {p.endAt ? clock(p.endAt) : 'now'}</span>
+                </div>
+                <b>{m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`}</b>
               </div>
             );
           })}
