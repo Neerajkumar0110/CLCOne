@@ -69,7 +69,9 @@ async function sendMailWithRetry(options, { attempts = 3, baseDelayMs = 2000 } =
   const o = await tpl.apply(options);
   if (o.skip) return { skipped: 'switched off in Email centre' };
   // eslint-disable-next-line no-unused-vars
-  const { templateKey, vars, edited, skip, ...mail } = o;
+  const { templateKey, vars, edited, skip, ...raw } = o;
+  // every email gets the same branded frame (services/mail/layout.js)
+  const mail = require('./layout').brandEmail(raw);
   let lastErr;
   for (let i = 0; i < attempts; i += 1) {
     try {

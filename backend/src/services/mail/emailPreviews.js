@@ -116,7 +116,7 @@ const P = {
     return { subject: 'Your Career Lab Consulting LMS access is active again', html: L('../lms/candidateAccess')._emailHtml.activatedMail(s), vars: { name: NAME, course: COURSE } };
   },
   'lms-automation-learner': () => {
-    const vars = { title: 'Your MAJOR test is open', message: 'This test is open for you and not attempted yet. Take it from your Assessments page.', link: `${BASE}/learn/assessment-dashboard` };
+    const vars = { title: 'Your test is open: Major Test — Python Programming Foundations & SQL Basics', message: '"Major Test — Python Programming Foundations & SQL Basics" is open for you and not attempted yet. Take it from your Assessments page.', link: `${BASE}/learn/assessment-dashboard` };
     return { ...L('./inlineEmails').automationLearner(vars), vars };
   },
   'lms-daily-summary': () => {

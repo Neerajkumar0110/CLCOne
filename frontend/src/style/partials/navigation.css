@@ -369,3 +369,7 @@
     display: block;
   }
 }
+/* Support: flat sidebar — section headings above single tabs (2026-11-30) */
+.navigation .nav-flat .ant-menu-item-group-title { color: rgba(203, 213, 225, 0.6) !important; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 14px 24px 4px !important; }
+.navigation .nav-flat.ant-menu-inline-collapsed .ant-menu-item-group-title { padding: 10px 0 2px !important; text-align: center; font-size: 0; border-top: 1px solid rgba(255,255,255,.08); margin: 4px 12px 0; }
+.navigation .nav-flat.ant-menu-inline-collapsed > .ant-menu-item-divider { margin: 6px 14px; border-color: rgba(255,255,255,.1); }

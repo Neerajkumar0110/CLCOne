@@ -19,6 +19,7 @@ const AuditPanel = lazy(() => import('./Audit'));
 const Settings = lazy(() => import('./Settings'));
 const SystemTracking = lazy(() => import('./SystemTracking'));
 const IdleLog = lazy(() => import('./IdleLog'));
+const TaskManager = lazy(() => import('./TaskManager'));
 
 // [key, label, icon] in groups — a thin divider sits between groups.
 const GROUPS = [
@@ -36,6 +37,7 @@ const GROUPS = [
     ['leaves', 'Leaves', 'file'],
     ['calendar', 'Leave Calendar', 'cal'],
   ],
+  [['tasks', 'Task Manager', 'check']],
   [['reports', 'Reports', 'chart']],
 ];
 // Settings opens from the gear in the header (keeps the tab row on one line).
@@ -172,6 +174,7 @@ export default function AdminErp({ initialTab }) {
               {tab === 'leaves' && <Leaves {...shared} onChanged={loadBadges} />}
               {tab === 'calendar' && <Calendar {...shared} />}
               {tab === 'reports' && <Reports {...shared} />}
+              {tab === 'tasks' && <TaskManager {...shared} />}
               {tab === 'employees' && <Employees {...shared} />}
               {tab === 'settings' && <Settings {...shared} onSaved={(s) => setSettings(s)} onAudit={() => setBell(true)} />}
             </>

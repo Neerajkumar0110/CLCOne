@@ -61,7 +61,15 @@ export default function MyFees() {
     try {
       await lmsApi.downloadFeeReceipt(`receipt-${d.enrollmentId || 'enrollment'}`);
     } catch (e) {
-      message.error('Could not download the receipt.');
+      // the error body arrives as a Blob (responseType: 'blob') — show the server's own reason
+      let why = '';
+      try {
+        const data = e && e.response && e.response.data;
+        if (data && typeof data.text === 'function') why = (JSON.parse(await data.text()) || {}).message || '';
+      } catch (_) {
+        /* not JSON */
+      }
+      message.error(why || 'Could not download the receipt. Please try again.');
     } finally {
       setDownloading(false);
     }

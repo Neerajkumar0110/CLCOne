@@ -472,8 +472,6 @@ function publicUrl(token) {
 
 // PUT /api/lms/growth/share/me  { show, expiresDays }
 async function saveShare(req, res) {
-  const fl = await require('../../../../../services/lms/growth/flags').forUser(req.admin);
-  if (fl.recruiter_share_link === false) return bad(res, 403, 'Recruiter links are not switched on for you yet.');
   const b = req.body || {};
   const days = b.expiresDays === null || b.expiresDays === 0 ? null : Math.max(1, Math.min(365, Number(b.expiresDays) || 30));
   const show = {

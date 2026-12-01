@@ -102,12 +102,6 @@ const DB_MAP = {
   LmsActivityDay: 'lmsDb', // active learning time per day / item (3A)
   LmsContentProgress: 'lmsDb', // reading / video progress per item (3B)
   LmsEngagementAlert: 'lmsDb', // inactive / low-engagement alerts (3C / 3D)
-  LmsRelease: 'lmsDb', // QA release pipeline (4A)
-  LmsTestCase: 'lmsDb', // QA test cases (4C)
-  LmsTestRun: 'lmsDb', // QA test runs (4C)
-  LmsBug: 'lmsDb', // QA bugs linked to releases (4D)
-  LmsFeatureFlag: 'lmsDb', // feature flags (4E)
-  LmsQaLog: 'lmsDb', // QA access + run logs / errors (4B / 4E)
   LmsDriveConnection: 'lmsDb',
   HolidayRule: 'lmsDb',
   LmsAnnouncement: 'lmsDb',
@@ -167,6 +161,10 @@ const DB_MAP = {
   ErpSetting: 'hrmsDb',
   ErpProfile: 'hrmsDb',
   ErpFile: 'hrmsDb',
+  // task demo-login links (services/hr/demoAccess.js, 2026-11-30)
+  DemoLink: 'hrmsDb',
+  // Task Manager / My Tasks (services/hr/erpTasks.js, 2026-12-01)
+  ErpTask: 'hrmsDb',
   AttendanceCorrection: 'hrmsDb',
   SundayRoster: 'hrmsDb',
   PolicyCase: 'hrmsDb',

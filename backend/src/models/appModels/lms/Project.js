@@ -105,7 +105,9 @@ const schema = new mongoose.Schema({
   updated: { type: Date, default: Date.now },
 });
 
-schema.index({ course: 1, student: 1 }, { unique: true });
+// A learner may hold several projects in one course (2026-11-30); only the
+// same project (same title) twice is blocked.
+schema.index({ course: 1, student: 1, title: 1 }, { unique: true });
 
 schema.pre('save', async function (next) {
   if (this.isNew && !this.code) {

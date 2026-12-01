@@ -33,6 +33,11 @@ const verifyOtp = async (req, res, { userModel }) => {
     });
   }
 
+  // a Candidate email signs in with its password only (services/auth/accounts.js)
+  {
+    const pwOnly = await require('../../../services/auth/accounts').passwordOnly(email, UserModel);
+    if (pwOnly) return res.status(403).json({ success: false, result: null, passwordOnly: true, message: pwOnly });
+  }
   const user = await accountForLogin(email, 'otp', UserModel); // same pick as login.js
   if (!user)
     return res.status(404).json({

@@ -178,6 +178,12 @@ export const resetPassword =
   };
 
 export const logout = () => async (dispatch) => {
+  // Logout inside a task demo login = leave the demo, keep the own login
+  if (window.localStorage.getItem('demoSession')) {
+    const { demoSession } = await import('@/auth/demoSession');
+    demoSession.exit();
+    return;
+  }
   // Stop receiving this user's live call events before the next person logs
   // in on this tab (there is no page reload between the two).
   disconnectSocket();

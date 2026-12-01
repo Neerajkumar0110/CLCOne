@@ -1,8 +1,8 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import request from '@/request/request';
 import { Layout, Menu, Button, Grid, Drawer, Empty, message, ConfigProvider, theme as antdTheme } from 'antd';
 import axios from 'axios';
 import lmsApi from '@/pages/Lms/api';
-import growthApi from '@/pages/Lms/Growth/api';
 import { startActivityTracker } from '@/pages/Lms/Growth/tracker';
 import { getSocket } from '@/socket';
 import {
@@ -31,9 +31,7 @@ import {
   SunOutlined,
   ScheduleOutlined,
   AuditOutlined,
-  BugOutlined,
   ControlOutlined,
-  FlagOutlined,
   LineChartOutlined,
   ProfileOutlined,
   ExperimentOutlined,
@@ -131,11 +129,10 @@ const StudyMaterial = lazy(() => import('@/pages/Lms/StudyMaterial'));
 const LmsCalendar = lazy(() => import('@/pages/Lms/Calendar'));
 const MyFees = lazy(() => import('@/pages/Lms/MyFees'));
 const SupportTickets = lazy(() => import('@/pages/Lms/Support'));
-// VS Code (the admin Code Editor, OpenVSCode) for learners — TEST ONLY for now
-// (user ask 2026-11-20). The server still checks the Code Editor permission on
-// every request; this list only decides who sees the menu item.
+// VS Code (the admin Code Editor, OpenVSCode) for learners — shown only to a
+// learner with the Code Editor permission (GET /code-editor/access); the
+// server checks the same permission again on every session.
 const CodeEditor = lazy(() => import('@/pages/CodeEditor'));
-const CODE_EDITOR_TEST_EMAILS = ['qa.codelab.student@careerlabconsulting.com'];
 const CODE_EDITOR_ENTRY = ['/learn/code-editor', 'Code Editor', <CodeOutlined />, <CodeEditor />];
 // Project Manager boards (design canvas page 4, P1–P10). Each keeps the old
 // full page on a tab, so every existing teacher feature is still one click away.
@@ -182,15 +179,10 @@ const GrMentorLearners = lazy(() => import('@/pages/Lms/Growth/MentorLearners'))
 const GrProjectsHub = lazy(() => import('@/pages/Lms/Growth/ProjectsHub'));
 const GrStatusFlow = lazy(() => import('@/pages/Lms/Growth/StatusFlow'));
 const GrEngagement = lazy(() => import('@/pages/Lms/Growth/EngagementAlerts'));
-// Learner Growth + QA & Releases for the teacher too, with full rights (user ask 2026-11-24)
+// Learner Growth for the teacher too, with full rights (user ask 2026-11-24)
 const GrScoring = lazy(() => import('@/pages/Lms/Growth/Scoring360'));
 const GrLookup = lazy(() => import('@/pages/Lms/Growth/Learner360Lookup'));
 const GrRules = lazy(() => import('@/pages/Lms/Growth/EngagementRules'));
-const QaPipeline = lazy(() => import('@/pages/Lms/Growth/QaPipeline'));
-const QaAccounts = lazy(() => import('@/pages/Lms/Growth/QaAccounts'));
-const QaTests = lazy(() => import('@/pages/Lms/Growth/QaTests'));
-const QaBugs = lazy(() => import('@/pages/Lms/Growth/QaBugs'));
-const QaFlags = lazy(() => import('@/pages/Lms/Growth/QaFlags'));
 const PMCurriculum = lazy(() => import('@/pages/Lms/PMBoards/Curriculum'));
 const PMCandidates = lazy(() => import('@/pages/Lms/PMBoards/Candidates'));
 const PMProjectSetup = lazy(() => import('@/pages/Lms/PMBoards/ProjectSetup'));
@@ -234,8 +226,6 @@ const LD_THEME = {
 // Learner routes already rebuilt to their board (they render their own
 // .ld-page); every other learner route gets the board shell around it.
 const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress'];
-// sidebar entries behind a feature flag (QA › Flags) — hidden when the flag is off for this user
-const FLAGGED = { '/learn/report': 'learner_360_v2', '/learn/project-tasks': 'project_deadline_timer', '/teacher/project-dashboard': 'project_deadline_timer', '/learn/practice': 'engagement_heatmap' };
 const isBoardBuilt = (path) => BOARD_BUILT.some((p) => path === p || (p !== '/learn' && path.startsWith(`${p}/`)));
 
 const ComingSoon = ({ title }) => (
@@ -518,16 +508,6 @@ const TEACHER_NAV = [
       ['/teacher/growth/engagement-rules', 'Engagement rules', <ControlOutlined />, <GrRules />],
     ],
   ],
-  [
-    'group:qa-releases', 'QA & Releases', <BugOutlined />, null,
-    [
-      ['/teacher/qa/pipeline', 'Release pipeline', <RocketOutlined />, <QaPipeline />],
-      ['/teacher/qa/accounts', 'Test accounts & seed', <UserOutlined />, <QaAccounts />],
-      ['/teacher/qa/tests', 'Test runs', <ExperimentOutlined />, <QaTests />],
-      ['/teacher/qa/bugs', 'Bug tracker', <BugOutlined />, <QaBugs />],
-      ['/teacher/qa/flags', 'Flags, access & logs', <FlagOutlined />, <QaFlags />],
-    ],
-  ],
   ['#CONTENT'],
   ['/teacher/curriculum', 'Curriculum & material', <ScheduleOutlined />, <PMCurriculum />],
   ['/teacher/material', 'Study Material', <FolderOpenOutlined />, <StudyMaterial />],
@@ -563,8 +543,9 @@ const STUDENT_NAV = [
   ['/learn/content-progress', 'Content Progress', <ReadOutlined />, <GrContent />],
   ['#ME'],
   ['/learn/report', '360° Report', <AimOutlined />, <GrReport />],
-  ['/learn/feedback', 'Weekly feedback', <CommentOutlined />, <WeeklyFeedback key="weekly" />],
-  ['/learn/pm-feedback', 'PM feedback', <CommentOutlined />, <WeeklyFeedback key="pm" initialTab="pm" />],
+  // one Feedback item (2026-11-30): the weekly form and the PM form are two tabs
+  // of the same page — a separate "PM feedback" item only repeated it
+  ['/learn/feedback', 'Feedback', <CommentOutlined />, <WeeklyFeedback key="weekly" />],
   ['/learn/attendance', 'Attendance', <CheckSquareOutlined />, <Attendance />],
   ['/learn/overview', 'Progress · timeline · documents', <TrophyOutlined />, <LearnerOverview />],
   ['/learn/certificates', 'Certificates', <TrophyOutlined />, <Certificates />],
@@ -608,17 +589,21 @@ export default function LmsPanelApp() {
     if (!isTeacher && isDark) setTheme('light');
   }, [isTeacher, isDark, setTheme]);
   const base = isTeacher ? '/teacher' : '/learn';
-  const canCodeEditor = CODE_EDITOR_TEST_EMAILS.includes(String(admin.email || '').toLowerCase());
-  // feature flags + the practice / engagement tracker (learners only)
-  const [flags, setFlags] = useState({});
+  // Code Editor in the learner menu: the test emails, or anyone with a real
+  // Code Editor grant (Roles & Permissions) — checked on the server (2026-11-30)
+  const [ceGrant, setCeGrant] = useState(false);
   useEffect(() => {
-    growthApi.myFlags().then((r) => r && r.success && setFlags(r.result || {}));
+    if (isTeacher) return;
+    request.get({ entity: 'code-editor/access' }).then((r) => setCeGrant(!!(r && r.success && r.result && r.result.view))).catch(() => {});
+  }, [isTeacher]);
+  // only a real grant (User Management › Permissions › Code Editor) — the old
+  // hard-coded test list showed the menu even where the server said no
+  const canCodeEditor = ceGrant;
+  // the practice / engagement tracker (learners only)
+  useEffect(() => {
     if (!isTeacher) startActivityTracker();
   }, [isTeacher]);
-  const nav = useMemo(() => {
-    const base0 = isTeacher ? TEACHER_NAV : canCodeEditor ? [...STUDENT_NAV, CODE_EDITOR_ENTRY] : STUDENT_NAV;
-    return base0.filter((e) => !(FLAGGED[e[0]] && flags[FLAGGED[e[0]]] === false));
-  }, [isTeacher, canCodeEditor, flags]);
+  const nav = useMemo(() => (isTeacher ? TEACHER_NAV : canCodeEditor ? [...STUDENT_NAV, CODE_EDITOR_ENTRY] : STUDENT_NAV), [isTeacher, canCodeEditor]);
   // A "group:" entry (Quizzes & Exams / Major / Micro) has no route of its
   // own — its 5th element carries the real, routable leaf entries, to any
   // nesting depth.
@@ -737,6 +722,12 @@ export default function LmsPanelApp() {
   }, [updates.notifications, base]);
 
   const go = (path) => {
+    // the Code Editor opens in its own browser tab (2026-11-30)
+    if (path === '/learn/code-editor') {
+      window.open(path, '_blank', 'noopener');
+      setDrawer(false);
+      return;
+    }
     navigate(path);
     setDrawer(false);
     markLinkRead(path);
@@ -746,7 +737,12 @@ export default function LmsPanelApp() {
     if (n.link) navigate(n.link.replace(/^\/(learn|teacher)/, base));
     if (!n.read) markRead([n.id]);
   };
-  const markAllNotificationsRead = () => markRead((updates.notifications || []).filter((n) => !n.read).map((n) => n.id));
+  // Mark ALL read — the badge counts every unread notification, the list only
+  // shows the latest 12, so clear them all server-side (PATCH /notification/read-all)
+  const markAllNotificationsRead = () => {
+    setUpdates((u) => ({ ...u, unread: 0, notifications: (u.notifications || []).map((n) => ({ ...n, read: true })) }));
+    axios.patch('notification/read-all').catch(() => {}).finally(() => setTimeout(pollUpdates, 800));
+  };
 
   const menu = (
     <Menu
@@ -890,6 +886,17 @@ export default function LmsPanelApp() {
     </>
   );
 
+  // The learner Code Editor tab (2026-11-30): ONLY the editor, no panel around
+  // it, and not tied to the sidebar entry — that entry appears only after the
+  // permission check returns, so on a fresh tab the route didn't exist yet and
+  // the panel fell back to Home. The server checks the permission itself.
+  if (!isTeacher && location.pathname === '/learn/code-editor') {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <CodeEditor />
+      </Suspense>
+    );
+  }
 
   return (
     <Layout hasSider style={{ minHeight: '100vh' }}>

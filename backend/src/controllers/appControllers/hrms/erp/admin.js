@@ -665,6 +665,11 @@ const employees = guard(async (req, res) => {
   let { list } = await empMap();
   // only people with an ERP login: tracked ones, plus Sales / switched-off ones so they can be switched back on
   list = list.filter((e) => e.tracked || e.trackingOff || E.isSalesRole(e.role));
+  // employee codes are automatic — fill any missing ones (2026-11-30)
+  for (const e of list) {
+    // eslint-disable-next-line no-await-in-loop
+    if (!e.employeeCode) e.employeeCode = await E.ensureEmployeeCode(e._id).catch(() => e.employeeCode);
+  }
   list = list.filter((e) => matchEmp(e, q.q));
   if (q.dept && q.dept !== 'All') list = list.filter((e) => e.department === q.dept);
   if (q.role && q.role !== 'All') list = list.filter((e) => e.role === q.role);

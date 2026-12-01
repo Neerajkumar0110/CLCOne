@@ -11,6 +11,7 @@ import { MessagesProvider } from '@/context/messagesContext';
 import { NotificationsProvider } from '@/context/notificationsContext';
 import { PermissionProvider } from '@/context/permissionContext';
 import PageLoader from '@/components/PageLoader';
+import DemoBanner from '@/components/DemoBanner';
 import AuthRouter from '@/router/AuthRouter';
 import Localization from '@/locale/Localization';
 import { notification } from 'antd';
@@ -39,9 +40,12 @@ const DefaultApp = () => {
   const isEmployeePortal = location.pathname.startsWith('/employee');
   // Attendance ERP: presence heartbeat (mouse / keyboard used yes-no only)
   // from every CRM and portal tab of a staff account.
+  // Staff roles may be in the ERP (Sales always; others once sent the ERP login
+  // email). The tracker stops itself when the server says this user isn't tracked.
   // LMS-only accounts (Teacher / Student) never have an ERP presence record —
   // starting the tracker for them only produced a 401 on every heartbeat.
-  const erpTracked = !!current && !['owner', 'Super Admin'].includes(current.role) && !LMS_PANEL_ROLES.includes(current.role);
+  // (never for a task demo login — that is not a real person's day)
+  const erpTracked = !!current && !current.demo && !['owner', 'Super Admin'].includes(current.role) && !LMS_PANEL_ROLES.includes(current.role);
   useEffect(() => {
     if (erpTracked) import('@/pages/AttendanceErp/tracker').then((m) => m.startErpTracker()).catch(() => {});
   }, [erpTracked]);
@@ -54,6 +58,7 @@ const DefaultApp = () => {
             <MessagesProvider>
               <NotificationsProvider>
                 <TicketsProvider>
+                  <DemoBanner />
                   <Suspense fallback={<PageLoader />}>
                     {isEmployeePortal ? (
                       <Routes>

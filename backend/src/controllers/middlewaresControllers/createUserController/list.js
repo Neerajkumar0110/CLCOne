@@ -15,7 +15,7 @@ const list = async (userModel, req, res) => {
   const User = mongoose.model(userModel);
 
   const removed = req.query.removed === 'true';
-  const filter = { removed };
+  const filter = { removed, demoAccount: { $ne: true } }; // task demo accounts stay out of User Management
   if (userModel === 'Admin' && req.admin && ['Sales Manager', 'Team Manager'].includes(req.admin.role)) {
     filter.role = { $in: SALES_ROLES };
   }

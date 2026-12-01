@@ -16,10 +16,15 @@ import {
   TeamOutlined,
   StopOutlined,
   CheckCircleOutlined,
+  SearchOutlined,
+  CloseOutlined,
+  ApartmentOutlined,
+  PlusOutlined,
 } from "@ant-design/icons";
 import { PERMISSION_MODULES } from "@/config/permissionModules";
 import { buildDefaultMatrix, fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
 import { permissionKeyFor,
+  LMS_PANEL_ROLES,
   ROLES,
   KNOWN_NON_SELECTABLE_ROLES,
   FINANCE_SUB_ROLES,
@@ -404,7 +409,7 @@ const isSalesDept = (role) => ROLE_DEPARTMENT[role] === "Sales";
 // Who gets the ✉ "Attendance ERP login" email: everyone except Sales (they get
 // their login with the account email and use the header Login) and the owner /
 // Super Admin — Candidates and Teachers included. It makes them an ERP employee.
-const erpInviteable = (role) => !!role && !isSalesDept(role) && !["owner", "Super Admin"].includes(role);
+const erpInviteable = (role) => !!role && !isSalesDept(role) && !["owner", "Super Admin", "Student"].includes(role);
 // Row click opens a detail modal only for Sales users (UserDetailModal) and
 // Candidates (the LMS CandidateDetailModal) — no detail view for other roles.
 const hasDetail = (u) => isSalesDept(u.role) || u.role === "Student";
@@ -665,7 +670,7 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
 // Lets an admin change an existing user's role (position) and/or move them to
 // a different team — e.g. promoting an Executive, or assigning a Team
 // Manager to the team they now lead.
-function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignTeam, roleOptions = roles }) {
+function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers, onAssignTeam, roleOptions = roles }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -681,9 +686,16 @@ function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignT
   const [formError, setFormError] = useState("");
   const [assignEmail, setAssignEmail] = useState("");
   const [assignedNote, setAssignedNote] = useState("");
+  // second department for an LMS account (2026-11-30): the same email gets a
+  // department account too (one LMS + one department — services/auth/accounts.js)
+  const [d2, setD2] = useState({ dept: "", role: "", business: "", phone: "" });
+  const [d2Busy, setD2Busy] = useState(false);
+  const [d2Msg, setD2Msg] = useState(null);
 
   useEffect(() => {
     if (!user) return;
+    setD2({ dept: "", role: "", business: "", phone: user.phone || "" });
+    setD2Msg(null);
     setName(user.name || "");
     setEmail(user.email || "");
     setPhone(user.phone || "");
@@ -789,7 +801,7 @@ function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignT
       open={open}
       onClose={onClose}
       title={`Edit — ${user.name}`}
-      width={400}
+      width={LMS_PANEL_ROLES.includes(user.role) ? 480 : 400}
       footer={
         <>
           <button type="button" className="hub-btn" onClick={onClose}>Cancel</button>
@@ -831,6 +843,73 @@ function EditUserModal({ open, onClose, onSave, user, teams, allUsers, onAssignT
           </div>
         </>
       )}
+
+      {LMS_PANEL_ROLES.includes(user.role) && (() => {
+        const deptAcc = (allUsers || []).find((u) => u.email === user.email && !LMS_PANEL_ROLES.includes(u.role));
+        const d2Depts = Object.keys(depts).filter((d) => d !== "LMS");
+        const d2Roles = d2.dept ? depts[d2.dept] || [] : [];
+        const addSecond = async () => {
+          if (!d2.dept || !d2.role) return setD2Msg({ bad: true, t: "Pick the department and the position." });
+          if (!(d2.phone || "").trim()) return setD2Msg({ bad: true, t: "A phone number is needed for the department account." });
+          setD2Busy(true);
+          setD2Msg(null);
+          const r = await request.create({
+            entity: "admin",
+            jsonData: {
+              name: (name || user.name || "").trim(),
+              email: user.email,
+              phone: d2.phone.trim(),
+              role: d2.role,
+              ...(d2.role === "Finance" ? { subRole: FINANCE_SUB_ROLES[0] } : {}),
+              ...(d2.business ? { businessName: d2.business } : {}),
+            },
+          });
+          setD2Busy(false);
+          if (!r?.success) return setD2Msg({ bad: true, t: r?.message || "Could not add the department." });
+          setD2Msg({ bad: false, t: `Added: ${d2.dept} · ${roleDisplay(d2.role)}. They log in with the email code for it; the password stays for the LMS.` });
+          if (onReload) onReload();
+          return null;
+        };
+        return (
+          <div className="hub-form-row um-d2">
+            <div className="um-d2-hd">
+              <span className="um-d2-ic"><ApartmentOutlined /></span>
+              <div>
+                <b>Second department</b>
+                <small>Same email · LMS keeps its password · the department logs in with the email code</small>
+              </div>
+            </div>
+            {deptAcc ? (
+              <div className="um-d2-has">
+                <span className="hub-badge hub-badge-blue">{roleDisplay(user.role)}</span>
+                <span>+</span>
+                <span className="hub-badge hub-badge-green">{ROLE_DEPARTMENT[deptAcc.role] || "Department"} · {roleDisplay(deptAcc.role)}</span>
+                <small>This email already has a department account — edit it from its own row.</small>
+              </div>
+            ) : (
+              <>
+                <div className="um-d2-grid">
+                  <select className="hub-select" aria-label="Department" value={d2.dept} onChange={(e) => setD2((x) => ({ ...x, dept: e.target.value, role: (depts[e.target.value] || [])[0] || "" }))}>
+                    <option value="">Department…</option>
+                    {d2Depts.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                  <select className="hub-select" aria-label="Position" value={d2.role} disabled={!d2.dept} onChange={(e) => setD2((x) => ({ ...x, role: e.target.value }))}>
+                    <option value="">Position…</option>
+                    {d2Roles.map((r) => <option key={r} value={r}>{roleDisplay(r)}</option>)}
+                  </select>
+                  <select className="hub-select" aria-label="Business" value={d2.business} onChange={(e) => setD2((x) => ({ ...x, business: e.target.value }))}>
+                    <option value="">Business (optional)</option>
+                    {BUSINESS_NAMES.map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select>
+                  {!user.phone && <input className="hub-input" aria-label="Phone" placeholder="Phone (needed)" value={d2.phone} onChange={(e) => setD2((x) => ({ ...x, phone: e.target.value }))} />}
+                </div>
+                <button type="button" className="hub-btn um-d2-add" disabled={d2Busy || !d2.role} onClick={addSecond}><PlusOutlined /> {d2Busy ? "Adding…" : d2.role ? `Add ${roleDisplay(d2.role)}` : "Add second department"}</button>
+              </>
+            )}
+            {d2Msg && <span className={`hub-badge ${d2Msg.bad ? "hub-badge-red" : "hub-badge-green"}`} style={{ whiteSpace: "normal" }}>{d2Msg.t}</span>}
+          </div>
+        );
+      })()}
 
       <div className="hub-form-row">
         <label>Department</label>
@@ -1093,6 +1172,10 @@ export default function Users({
   // (Instructors/Candidates) already pins to one role, which is itself a
   // single department, so the picker would be redundant there.
   const [departmentFilter, setDepartmentFilter] = useState("");
+  // filter bar (2026-11-30): see everyone together or any slice of them
+  const EMPTY_F = { q: "", role: "", status: "", team: "", joined: "", from: "", to: "", erp: "", sort: "new" };
+  const [f, setF] = useState(EMPTY_F);
+  const setFv = (k) => (e) => setF((x) => ({ ...x, [k]: e && e.target ? e.target.value : e }));
   const depts = departmentsFor(effectiveRoleOptions);
 
   // Load real users from the backend (GET /api/admin/list), then load each
@@ -1301,6 +1384,7 @@ export default function Users({
   // LMS has no single-role shape like Sales/Finance/Support/Admin do — it's
   // Instructors and Candidates, which used to be their own tabs — so its
   // filter entries are per-role ("role:Teacher") instead of one "LMS" bucket.
+  const teamOfUser = (u) => (teams || []).find((t) => t.lead === u.name || (t.members || []).includes(u.name)) || null;
   const visibleUsers = users
     .filter((u) => !roleFilter || u.role === roleFilter)
     .filter((u) => !excludeRoles || !excludeRoles.includes(u.role))
@@ -1308,7 +1392,47 @@ export default function Users({
       if (!departmentFilter) return true;
       if (departmentFilter.startsWith("role:")) return u.role === departmentFilter.slice(5);
       return ROLE_DEPARTMENT[u.role] === departmentFilter;
+    })
+    .filter((u) => {
+      const q = f.q.trim().toLowerCase();
+      if (q && ![u.name, u.email, u.phone, roleDisplay(u.role), u.subRole].some((v) => String(v || "").toLowerCase().includes(q))) return false;
+      if (f.role && u.role !== f.role) return false;
+      if (f.status === "active" && !u.enabled) return false;
+      if (f.status === "inactive" && u.enabled) return false;
+      if (f.team) {
+        const t = teamOfUser(u);
+        if (f.team === "__none" ? !!t : !t || t.name !== f.team) return false;
+      }
+      if (f.erp === "sent" && !erpInvites[u._id]) return false;
+      if (f.erp === "not" && (erpInvites[u._id] || !erpInviteable(u.role))) return false;
+      if (f.joined) {
+        const c = u.created ? new Date(u.created) : null;
+        if (!c) return false;
+        const now = new Date();
+        const sod = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (f.joined === "today" && c < sod) return false;
+        if (f.joined === "7" && c < new Date(sod.getTime() - 6 * 864e5)) return false;
+        if (f.joined === "30" && c < new Date(sod.getTime() - 29 * 864e5)) return false;
+        if (f.joined === "month" && c < new Date(now.getFullYear(), now.getMonth(), 1)) return false;
+        if (f.joined === "range") {
+          if (f.from && c < new Date(f.from + "T00:00:00")) return false;
+          if (f.to && c > new Date(f.to + "T23:59:59")) return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (f.sort === "name") return String(a.name || a.email).localeCompare(String(b.name || b.email));
+      const ta = a.created ? new Date(a.created).getTime() : 0;
+      const tb = b.created ? new Date(b.created).getTime() : 0;
+      return f.sort === "old" ? ta - tb : tb - ta;
     });
+  // counts use the tab scope only (role tab / excluded roles), not the filters
+  const scopedUsers = users.filter((u) => (!roleFilter || u.role === roleFilter) && (!excludeRoles || !excludeRoles.includes(u.role)));
+  const rolesPresent = [...new Set(scopedUsers.map((u) => u.role))].sort((a, b) => roleDisplay(a).localeCompare(roleDisplay(b)));
+  const activeCount = scopedUsers.filter((u) => u.enabled).length;
+  const filtersOn = !!departmentFilter || Object.keys(EMPTY_F).some((k) => f[k] !== EMPTY_F[k]);
+  const resetFilters = () => { setF(EMPTY_F); setDepartmentFilter(""); };
 
   const departmentFilterLabel = departmentFilter.startsWith("role:")
     ? `${roleDisplay(departmentFilter.slice(5))}s`
@@ -1328,23 +1452,6 @@ export default function Users({
         <div className="hub-card-header">
           <h3>{roleFilter ? `${roleDisplay(roleFilter)}s` : "All Users"}</h3>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {!roleFilter && Object.keys(depts).length > 1 && (
-              <select
-                className="hub-select"
-                style={{ width: 180 }}
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-              >
-                <option value="">All Departments</option>
-                {Object.entries(depts).flatMap(([d, deptRoles]) =>
-                  d === "LMS"
-                    ? deptRoles.map((r) => (
-                        <option key={`role:${r}`} value={`role:${r}`}>{roleDisplay(r)}s</option>
-                      ))
-                    : [<option key={d} value={d}>{d}</option>]
-                )}
-              </select>
-            )}
             {canCreate && (
               <>
                 <button
@@ -1366,6 +1473,72 @@ export default function Users({
           </div>
         </div>
 
+        <div className="um-filters">
+          <div className="um-chips">
+            <button type="button" className={`um-chip${!f.status ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, status: "" }))}>All <b>{scopedUsers.length}</b></button>
+            <button type="button" className={`um-chip ok${f.status === "active" ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, status: "active" }))}>Active <b>{activeCount}</b></button>
+            <button type="button" className={`um-chip off${f.status === "inactive" ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, status: "inactive" }))}>Deactivated <b>{scopedUsers.length - activeCount}</b></button>
+            <span className="um-count">Showing <b>{visibleUsers.length}</b> of {scopedUsers.length}</span>
+            {filtersOn && <button type="button" className="um-reset" onClick={resetFilters}><CloseOutlined /> Reset filters</button>}
+          </div>
+          <div className="um-frow">
+            <label className="um-search"><SearchOutlined /><input value={f.q} onChange={setFv("q")} placeholder="Search name, email, phone, role…" /></label>
+            {!roleFilter && Object.keys(depts).length > 1 && (
+              <select className="hub-select um-sel" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} aria-label="Department">
+                <option value="">All departments</option>
+                {Object.entries(depts).flatMap(([d, deptRoles]) =>
+                  d === "LMS"
+                    ? deptRoles.map((r) => <option key={`role:${r}`} value={`role:${r}`}>{roleDisplay(r)}s</option>)
+                    : [<option key={d} value={d}>{d}</option>]
+                )}
+              </select>
+            )}
+            {!roleFilter && (
+              <select className="hub-select um-sel" value={f.role} onChange={setFv("role")} aria-label="Role">
+                <option value="">All roles</option>
+                {rolesPresent.map((r) => <option key={r} value={r}>{roleDisplay(r)}</option>)}
+              </select>
+            )}
+            <select className="hub-select um-sel" value={f.status} onChange={setFv("status")} aria-label="Status">
+              <option value="">Any status</option>
+              <option value="active">Active — can log in</option>
+              <option value="inactive">Deactivated</option>
+            </select>
+            {(teams || []).length > 0 && (
+              <select className="hub-select um-sel" value={f.team} onChange={setFv("team")} aria-label="Team">
+                <option value="">All teams</option>
+                <option value="__none">No team</option>
+                {teams.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
+              </select>
+            )}
+            <select className="hub-select um-sel" value={f.joined} onChange={setFv("joined")} aria-label="Joined">
+              <option value="">Joined: any time</option>
+              <option value="today">Joined today</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="month">This month</option>
+              <option value="range">Date range…</option>
+            </select>
+            {f.joined === "range" && (
+              <span className="um-range">
+                <input type="date" value={f.from} onChange={setFv("from")} aria-label="From" />
+                <span>to</span>
+                <input type="date" value={f.to} onChange={setFv("to")} aria-label="To" />
+              </span>
+            )}
+            <select className="hub-select um-sel" value={f.erp} onChange={setFv("erp")} aria-label="ERP login email">
+              <option value="">ERP email: any</option>
+              <option value="sent">ERP email sent</option>
+              <option value="not">ERP email not sent</option>
+            </select>
+            <select className="hub-select um-sel" value={f.sort} onChange={setFv("sort")} aria-label="Sort">
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+              <option value="name">Name A–Z</option>
+            </select>
+          </div>
+        </div>
+
         <div className="hub-table-wrapper">
           <table className="hub-table">
             <thead>
@@ -1383,7 +1556,7 @@ export default function Users({
                 <tr>
                   <td colSpan={6}>
                     <div className="hub-empty">
-                      {roleFilter === "Student"
+                      {filtersOn && users.length ? "No users match these filters." : roleFilter === "Student"
                         ? "No candidates yet — candidates added from the LMS show up here automatically, or add one directly."
                         : roleFilter
                         ? `No ${roleDisplay(roleFilter).toLowerCase()}s yet — add one to get started.`
@@ -1546,6 +1719,7 @@ export default function Users({
         onAssignTeam={onAssignTeam}
         onClose={() => setEditUserEmail(null)}
         onSave={saveUserEdit}
+        onReload={loadUsers}
         roleOptions={effectiveRoleOptions}
       />
 

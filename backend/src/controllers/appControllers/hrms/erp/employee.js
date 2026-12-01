@@ -10,7 +10,11 @@ const bad = (res, message, status = 400) => res.status(status).json({ success: f
 const me = (req) => req.admin;
 // Portal access = in the ERP (Sales, or staff sent the ERP login email).
 const tracked = (fn) => async (req, res) =>
-  (await E.trackedAdmin(req.admin)) ? fn(req, res) : bad(res, E.isTrackedRole(req.admin.role) ? 'Your Employee Portal access is not on yet. Ask HR to send you the Attendance ERP login email.' : 'The owner and Super Admin are not tracked in the Attendance ERP — use HRMS › Work & Leave Tracker › Attendance ERP to see everyone.', 403);
+  (await E.trackedAdmin(req.admin)) ? fn(req, res) : bad(res, E.isTrackedRole(req.admin.role) ? 'Your Employee Portal access is not on yet. Ask HR to send you the Attendance ERP login email.' : req.admin.role === 'Student' ? 'The LMS (Candidate) account is not part of the Attendance ERP — sign in to the Employee Portal with your department account (email code).' : 'The owner and Super Admin are not tracked in the Attendance ERP — use HRMS › Work & Leave Tracker › Attendance ERP to see everyone.', 403);
+
+// the Employee Portal shows only its own (HRMS: attendance / leave) notifications —
+// never LMS, Sales, Calling… (2026-11-30)
+const ERP_MODULE = 'HRMS';
 
 const profileOf = async (adminId) => mongoose.model('ErpProfile').findOne({ admin: adminId }).lean();
 
@@ -35,7 +39,7 @@ const today = tracked(async (req, res) => {
     E.leaveBalance(a._id, Number(dk.slice(0, 4)), S, profile),
     mongoose.model('LeaveRequest').find({ removed: false, adminId: String(a._id) }).select('-decisionToken').sort({ appliedOn: -1, created: -1 }).limit(3).lean(),
     mongoose.model('ErpDevice').find({ admin: a._id, revoked: false }).select('-tokenHash').lean(),
-    mongoose.model('Notification').countDocuments({ recipient: a._id, removed: false, readAt: null }),
+    mongoose.model('Notification').countDocuments({ recipient: a._id, removed: false, readAt: null, module: ERP_MODULE }),
   ]);
   // yesterday never closed → "needs review" card with a note box
   const review = await mongoose.model('ErpSession').findOne({ admin: a._id, status: 'needs_review', dayKey: { $lt: dk }, reviewNote: { $in: [null, ''] } }).sort({ dayKey: -1 }).lean();
@@ -53,7 +57,10 @@ const today = tracked(async (req, res) => {
     recent: recent.map((l) => ({ ...l, label: L.leaveLabel(l) })),
     agent: devices.map((x) => ({ ...x, online: x.lastSeenAt && Date.now() - new Date(x.lastSeenAt) < 2 * 60000 })),
     unread,
+    photo: a.photo || null,
     review: reviewInfo,
+    // LMS classes today (employee who is also a Candidate) — off time, not work
+    classes: (await E.classWindows(a._id, dk)).map((w) => ({ id: w.id, title: w.title, batch: w.batch, start: w.start, end: w.end })),
     profile: { employeeCode: profile && profile.employeeCode, department: profile && profile.department, designation: (profile && profile.designation) || a.role },
   });
 });
@@ -219,6 +226,7 @@ const calendar = tracked(async (req, res) => {
 
 const profile = tracked(async (req, res) => {
   const a = await mongoose.model('Admin').findById(req.admin._id).select('name surname email role phone photo created reportsTo').lean();
+  await E.ensureEmployeeCode(a._id).catch(() => null);
   const p = (await profileOf(a._id)) || {};
   const rep = p.reportsTo || a.reportsTo;
   const reports = rep ? await mongoose.model('Admin').findById(rep).select('name surname').lean() : null;
@@ -230,8 +238,10 @@ const profile = tracked(async (req, res) => {
     email: a.email,
     role: a.role,
     photo: a.photo,
+    phone: a.phone || '',
+    role: a.role,
     employeeCode: p.employeeCode || '',
-    department: p.department || '',
+    department: E.deptFor(p, a.role),
     designation: p.designation || a.role,
     joiningDate: p.joiningDate || a.created,
     reportsTo: reports ? E.fullName(reports) : '',
@@ -241,12 +251,26 @@ const profile = tracked(async (req, res) => {
   });
 });
 
+// POST /me/photo (multipart "file") — the employee's own profile photo; the
+// same Admin.photo the CRM header shows (2026-11-30)
+const photo = tracked(async (req, res) => {
+  if (!req.body || !req.body.photo) return bad(res, 'Choose an image (JPG / PNG).');
+  const a = await mongoose.model('Admin').findOneAndUpdate({ _id: req.admin._id, removed: false }, { $set: { photo: req.body.photo } }, { new: true }).select('photo').lean();
+  return ok(res, { photo: a && a.photo }, 'Photo updated.');
+});
+
 const notifications = async (req, res) => {
-  const list = await mongoose.model('Notification').find({ recipient: req.admin._id, removed: false }).sort({ created: -1 }).limit(40).lean();
+  const list = await mongoose.model('Notification').find({ recipient: req.admin._id, removed: false, module: ERP_MODULE }).sort({ created: -1 }).limit(40).lean();
   return ok(res, { list, unread: list.filter((n) => !n.readAt).length });
 };
+// POST /me/notifications/:id/read — one of my own HR notifications
+const notificationRead = async (req, res) => {
+  if (!/^[0-9a-f]{24}$/i.test(String(req.params.id))) return bad(res, 'Bad notification.');
+  await mongoose.model('Notification').updateOne({ _id: req.params.id, recipient: req.admin._id, module: ERP_MODULE, readAt: null }, { $set: { readAt: new Date() } });
+  return ok(res, true);
+};
 const notificationsReadAll = async (req, res) => {
-  await mongoose.model('Notification').updateMany({ recipient: req.admin._id, readAt: null }, { $set: { readAt: new Date() } });
+  await mongoose.model('Notification').updateMany({ recipient: req.admin._id, readAt: null, module: ERP_MODULE }, { $set: { readAt: new Date() } });
   return ok(res, true, 'All marked as read.');
 };
 
@@ -313,4 +337,4 @@ const agentConsentSet = tracked(async (req, res) => {
   return ok(res, { consent: v }, allow ? 'Thanks — the download is starting.' : 'Okay. You can install it later from Desktop agent.');
 });
 
-module.exports = { agentConsentGet, agentConsentSet, today, start, heartbeat, breakStart, breakEnd, logout, attendance, dayDetail, leaves, applyLeave, cancelLeave, attachment, calendar, profile, notifications, notificationsReadAll, idle, idleNote, reviewNote, report, agent };
+module.exports = { notificationRead, photo, agentConsentGet, agentConsentSet, today, start, heartbeat, breakStart, breakEnd, logout, attendance, dayDetail, leaves, applyLeave, cancelLeave, attachment, calendar, profile, notifications, notificationsReadAll, idle, idleNote, reviewNote, report, agent };

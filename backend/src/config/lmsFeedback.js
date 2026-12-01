@@ -3,14 +3,14 @@
 // and the Feedback centre all read one definition. Changing a question means
 // bumping FORM_VERSION — every response stores the version it answered.
 
-const FORM_VERSION = '1.2';
+const FORM_VERSION = '1.3'; // 1.3 (2026-11-30): the same questions, now in English
 
 const WEEKLY_QUESTIONS = [
-  'Is hafte ki classes kitni useful thi?',
-  'Pace theek tha?',
-  'Recordings / material time par mile?',
-  'Support se help mili (agar maangi)?',
-  'Overall is hafte ka experience',
+  "How useful were this week's classes?",
+  'Was the pace right?',
+  'Did you get the recordings / material on time?',
+  'Did Support help you (if you asked)?',
+  'Overall experience this week',
 ];
 
 // Project Manager categories (D-05) — answered about the batch's PM.

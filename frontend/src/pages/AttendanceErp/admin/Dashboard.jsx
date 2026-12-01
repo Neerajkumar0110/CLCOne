@@ -4,12 +4,13 @@ import { Av, B, Bar, Card, ErrorState, Kpi, Name, Select, Skeleton, StatusBadges
 import { ExportMenu, useDecide } from './shared';
 
 // A1 · Dashboard
-const LIVE_BG = { active: '#F0FDF4', inactive: '#FFFBEB', lunch: '#F5F3FF', offline: '#F8FAFC' };
+const LIVE_BG = { active: '#F0FDF4', inactive: '#FFFBEB', lunch: '#F5F3FF', offline: '#F8FAFC', class: '#F0F9FF' };
 const LIVE_SUB = (r) => {
   const s = r.session;
   if (r.live === 'active') return `Active · last input ${ago(s.lastActivityAt)}`;
   if (r.live === 'inactive') return `Inactive since ${clock(s.since)}`;
   if (r.live === 'lunch' || r.live === 'break') return `${s.currentBreak ? s.currentBreak.label : 'Break'} since ${clock(s.since)}`;
+  if (r.live === 'class') return `${(s.currentClass && s.currentClass.label) || 'LMS class'} since ${clock(s.since)}`;
   if (r.live === 'offline') return `Offline since ${clock(s.since)} · no logout`;
   return `Logged out ${clock(s.logoutAt)}`;
 };

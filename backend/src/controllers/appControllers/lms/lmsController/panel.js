@@ -469,15 +469,23 @@ async function feeContext(admin, query) {
 // email attaches (services/lms/studentReceiptPdf.js), regenerated with the
 // current payment plan. Never includes a password.
 async function myFeesReceipt(req, res) {
-  const { student, plan } = await feeContext(req.admin, req.query);
-  if (!student) return res.status(404).json({ success: false, result: null, message: 'No enrollment found for your account.' });
-  const { renderReceiptPdf } = require('../../../../services/lms/studentReceiptPdf');
-  const buffer = await renderReceiptPdf(student, { plan, crmLink: 'https://clcone.careerlabconsulting.com/learn' });
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="receipt-${student.enrollmentId || student._id}.pdf"`);
-  return res.status(200).send(buffer);
+  // 2026-11-30: live returned 500 here while the same call works offline for
+  // every learner — log the real error (with who / which step) so it can be fixed.
+  let step = 'fee context';
+  try {
+    const { student, plan } = await feeContext(req.admin, req.query);
+    if (!student) return res.status(404).json({ success: false, result: null, message: 'No enrollment found for your account.' });
+    step = 'receipt PDF';
+    const { renderReceiptPdf } = require('../../../../services/lms/studentReceiptPdf');
+    const buffer = await renderReceiptPdf(student, { plan, crmLink: 'https://clcone.careerlabconsulting.com/learn' });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="receipt-${student.enrollmentId || student._id}.pdf"`);
+    return res.status(200).send(buffer);
+  } catch (e) {
+    console.error(`[lms] fee receipt failed at ${step} for ${req.admin && req.admin.email} (${req.admin && req.admin.role}) query=${JSON.stringify(req.query || {})}:`, e && e.stack);
+    return res.status(500).json({ success: false, result: null, message: `Could not create your receipt (${step}). Support has been told — please try again later.` });
+  }
 }
-
 async function myFees(req, res) {
   // plan.shortUrl is only set from a real, already-created PaymentRequest —
   // an installment still "upcoming" (projected: true) hasn't been

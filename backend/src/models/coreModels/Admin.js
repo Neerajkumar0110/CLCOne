@@ -13,6 +13,9 @@ const adminSchema = new Schema({
   },
   // Sales: management switched off the 11:00 dialer auto-start for this user
   // (Team Activity → "Skip 11:00 auto-start"); stays until switched back.
+  // Task demo account (services/hr/demoAccess.js) — kept disabled; logs in
+  // only through a task demo link
+  demoAccount: { type: Boolean, default: false },
   dialerAutoStartOff: {
     type: Boolean,
     default: false,

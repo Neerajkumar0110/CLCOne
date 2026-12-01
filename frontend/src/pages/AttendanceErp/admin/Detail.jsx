@@ -4,9 +4,9 @@ import { Av, B, Bar, Card, ErrorState, Skeleton, StatusBadges, addDays, clock, d
 import { talkLabel } from './shared';
 
 // A4 · Attendance detail — day bar, timeline, totals, signals, correction.
-const COLORS = { ACTIVE: '#16A34A', INACTIVE: '#F59E0B', LUNCH: '#8B5CF6', BREAK: '#8B5CF6', OFFLINE: '#CBD5E1' };
-const BADGE = { ACTIVE: 'g', INACTIVE: 'a', LUNCH: 'v', BREAK: 'v', OFFLINE: 'o' };
-const TITLE = { ACTIVE: 'Active', INACTIVE: 'Inactive', LUNCH: 'Lunch', BREAK: 'Break', OFFLINE: 'Offline' };
+const COLORS = { ACTIVE: '#16A34A', INACTIVE: '#F59E0B', LUNCH: '#8B5CF6', BREAK: '#8B5CF6', OFFLINE: '#CBD5E1', CLASS: '#0EA5E9' };
+const BADGE = { ACTIVE: 'g', INACTIVE: 'a', LUNCH: 'v', BREAK: 'v', OFFLINE: 'o', CLASS: 'bl' };
+const TITLE = { ACTIVE: 'Active', INACTIVE: 'Inactive', LUNCH: 'Lunch', BREAK: 'Break', OFFLINE: 'Offline', CLASS: 'LMS class' };
 
 // Sales users: their Workday (header Login / breaks / dialer) and calls for the
 // day — read from the Sales flow, which the ERP never changes.
@@ -166,7 +166,7 @@ export default function Detail({ adminId, date, onBack, onDate }) {
                 </div>
                 <div className="c">
                   <div className="e-row" style={{ gap: 8 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>{isP ? (it.kind === 'LUNCH' || it.kind === 'BREAK' ? it.label || TITLE[it.kind] : TITLE[it.kind]) : it.title}</span>
+                    <span style={{ fontSize: 14, fontWeight: 600 }}>{isP ? (it.kind === 'LUNCH' || it.kind === 'BREAK' || it.kind === 'CLASS' ? it.label || TITLE[it.kind] : TITLE[it.kind]) : it.title}</span>
                     {isP && <B kind={BADGE[it.kind]}>{durTxt(it.minutes)}</B>}
                   </div>
                   {note && <div style={{ fontSize: 12, color: 'var(--e-mut)', marginTop: 3 }}>{note}</div>}

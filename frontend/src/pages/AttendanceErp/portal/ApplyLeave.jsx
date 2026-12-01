@@ -1,5 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CoffeeOutlined, MedicineBoxOutlined, StarOutlined, ThunderboltOutlined, EllipsisOutlined, CalendarOutlined, FileTextOutlined, PaperClipOutlined, SendOutlined, InfoCircleOutlined, PieChartOutlined, CloudUploadOutlined } from '@ant-design/icons';
+// leave type → icon + colour (2026-11-30)
+const LT = { Casual: [<CoffeeOutlined key="c" />, '#4F46E5'], Sick: [<MedicineBoxOutlined key="s" />, '#0EA5E9'], Earned: [<StarOutlined key="e" />, '#16A34A'], Emergency: [<ThunderboltOutlined key="m" />, '#F59E0B'], Other: [<EllipsisOutlined key="o" />, '#64748B'] };
 import api from '../api';
 import { B, Skeleton, dateLabel, todayKey, useLoad, useToast } from '../ui';
 import { usePortal } from './ctx';
@@ -56,41 +59,39 @@ export default function ApplyLeave() {
   return (
     <div className="e-page">
       <div>
-        <Link to="/employee/leaves" style={{ fontSize: 13, textDecoration: 'none' }}>
-          ← My leaves
-        </Link>
-        <h1 className="e-h1" style={{ marginTop: 8 }}>
+        <h1 className="e-h1 al-h1" style={{ marginTop: 0 }}>
+          <span className="al-h1-ic"><CalendarOutlined /></span>
           Apply for leave
         </h1>
         <p className="e-sub">HR gets an email straight away. You'll see the answer here and in your inbox.</p>
       </div>
       <div className="e-split">
         <form
-          className="e-card pad main"
-          style={{ display: 'flex', flexDirection: 'column', gap: 20, padding: 24 }}
+          className="e-card pad main al-form"
+          style={{ display: 'flex', flexDirection: 'column', gap: 22, padding: 24 }}
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
           <div>
-            <span className="e-lbl" style={{ fontSize: 13 }}>
-              Leave type
-            </span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 10 }} role="radiogroup">
+            <span className="al-sec"><i><PieChartOutlined /></i>Leave type</span>
+            <div className="al-types" role="radiogroup">
               {TYPES.map((t) => {
                 const x = balance.find((y) => y.type === t);
                 const on = f.leaveType === t;
                 return (
-                  <button key={t} type="button" role="radio" aria-checked={on} onClick={() => setF({ ...f, leaveType: t })} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: on ? 13 : 14, border: on ? '2px solid var(--e-pri)' : '1px solid var(--e-line)', background: on ? 'var(--e-priS)' : 'var(--e-card)', borderRadius: 12, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--e-ink)' }}>
-                    <b style={{ fontSize: 14 }}>{t}</b>
-                    <span style={{ color: 'var(--e-mut)', fontSize: 12 }}>{t === 'Other' && (!x || !x.total) ? 'unpaid' : `${x ? x.left : 0} days left`}</span>
+                  <button key={t} type="button" role="radio" aria-checked={on} onClick={() => setF({ ...f, leaveType: t })} className={`al-type${on ? ' on' : ''}`} style={{ '--c': (LT[t] || LT.Other)[1] }}>
+                    <span className="al-type-ic">{(LT[t] || LT.Other)[0]}</span>
+                    <b>{t}</b>
+                    <span>{t === 'Other' && (!x || !x.total) ? 'unpaid' : `${x ? x.left : 0} days left`}</span>
                   </button>
                 );
               })}
             </div>
           </div>
-          <div className="e-fgrid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
+          <span className="al-sec" style={{ marginBottom: -10 }}><i><CalendarOutlined /></i>Dates</span>
+          <div className="e-fgrid al-dates" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
             <label>
               <span className="e-lbl" style={{ fontSize: 13 }}>
                 From date
@@ -114,24 +115,20 @@ export default function ApplyLeave() {
               </select>
             </label>
           </div>
-          <div className="e-note" style={{ background: 'var(--e-priS)', color: 'var(--e-priD)', fontSize: 13 }}>
-            Duration:{' '}
+          <div className="e-note al-dur">
+            <InfoCircleOutlined /> Duration:{' '}
             <b>
               {days} working day{days === 1 ? '' : 's'}
             </b>
             . Sundays and holidays inside the dates are not counted.
           </div>
           <label>
-            <span className="e-lbl" style={{ fontSize: 13 }}>
-              Reason
-            </span>
+            <span className="al-sec"><i><FileTextOutlined /></i>Reason</span>
             <textarea className="e-fld" style={{ minHeight: 110, fontSize: 14, borderRadius: 10, padding: '12px 14px' }} maxLength={500} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. Personal work" />
             <span style={{ display: 'block', textAlign: 'right', fontSize: 11, color: 'var(--e-mut)', marginTop: 4 }}>{f.reason.length} / 500</span>
           </label>
           <div>
-            <span className="e-lbl" style={{ fontSize: 13 }}>
-              Attachment (optional)
-            </span>
+            <span className="al-sec"><i><PaperClipOutlined /></i>Attachment <em>(optional)</em></span>
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -143,7 +140,7 @@ export default function ApplyLeave() {
                 setDrag(false);
                 pick(e.dataTransfer.files[0]);
               }}
-              style={{ border: `1.5px dashed ${drag ? 'var(--e-pri)' : '#CBD5E1'}`, borderRadius: 12, padding: 22, textAlign: 'center', fontSize: 13, color: 'var(--e-mut)', background: drag ? 'var(--e-priS)' : undefined }}
+              className={`al-drop${drag ? ' on' : ''}`}
             >
               {file ? (
                 <span>
@@ -154,6 +151,7 @@ export default function ApplyLeave() {
                 </span>
               ) : (
                 <>
+                  <span className="al-drop-ic"><CloudUploadOutlined /></span>
                   Drop a file here or{' '}
                   <button type="button" className="e-btn ghost sm" style={{ padding: 0, height: 'auto' }} onClick={() => fileRef.current && fileRef.current.click()}>
                     browse
@@ -164,20 +162,22 @@ export default function ApplyLeave() {
               <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg" hidden onChange={(e) => pick(e.target.files[0])} />
             </div>
           </div>
-          <div className="e-row" style={{ justifyContent: 'flex-end' }}>
+          <div className="e-row al-acts" style={{ justifyContent: 'flex-end' }}>
             <Link to="/employee/leaves" className="e-btn lg">
               Cancel
             </Link>
             <button type="submit" className="e-btn p lg" disabled={busy || !f.reason.trim() || !days}>
-              {busy ? 'Sending…' : 'Submit request'}
+              <SendOutlined /> {busy ? 'Sending…' : 'Submit request'}
             </button>
           </div>
         </form>
         <aside className="side">
-          <section className="e-card pad" style={{ padding: 24 }}>
-            <h2 className="e-ct" style={{ marginBottom: 6, fontSize: 16 }}>
-              Summary
-            </h2>
+          <section className="e-card pad al-sum" style={{ padding: 0 }}>
+            <div className="al-sum-hd" style={{ '--c': (LT[f.leaveType] || LT.Other)[1] }}>
+              <span className="al-sum-ic">{(LT[f.leaveType] || LT.Other)[0]}</span>
+              <div><small>Summary</small><b>{f.leaveType} leave</b></div>
+            </div>
+            <div style={{ padding: '6px 22px 20px' }}>
             <div className="e-tot">
               <span>{f.leaveType} balance now</span>
               <b>{b ? `${b.left} days` : '—'}</b>
@@ -192,6 +192,7 @@ export default function ApplyLeave() {
             </div>
             {b && b.total > 0 && days > b.left && <div className="e-note err" style={{ marginTop: 10 }}>You only have {b.left} {f.leaveType} day(s) left this year.</div>}
             {b && b.pending > 0 && <div className="e-note warn" style={{ marginTop: 10 }}>You already have {b.pending} {f.leaveType} day(s) waiting for approval.</div>}
+            </div>
           </section>
           {sent && (
             <section className="e-card pad" style={{ padding: 24, borderColor: '#BBF7D0', background: 'rgba(22,163,74,.05)' }}>

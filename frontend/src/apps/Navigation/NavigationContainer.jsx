@@ -61,8 +61,8 @@ const NAV_KEY_MODULE = Object.fromEntries(
 const CALLING_TABS = ['dashboard', 'dial', 'campaigns', 'dialer', 'agent', 'history', 'callbacks', 'recordings', 'reports', 'demos'];
 // LMS-module sections shown as submenus inside the one LMS menu (see featureItems).
 // order inside the LMS menu (LMS testing report #19): Admin & Ops, Support
-// Manager, QA & Releases, Learner Growth
-const LMS_FOLDED = ['admin-ops', 'support-mgr', 'qa-env', 'learner-growth'];
+// Manager, Learner Growth
+const LMS_FOLDED = ['admin-ops', 'support-mgr', 'learner-growth'];
 
 function pathKeyFor(loc) {
   if (loc.pathname === '/') return 'dashboard';
@@ -436,6 +436,31 @@ function Sidebar({ collapsible, isMobile = false }) {
       if (item.children) return item.children.length > 0; // pure grouping node
       return true;
     });
+  // Support only (2026-11-30): no collapsible dropdowns — every tab is its own
+  // single sidebar item, under a small non-clickable heading per section
+  // (a nested section such as Support Manager gets its own heading).
+  const flatForSupport = (list) => {
+    const out = [];
+    const walk = (node, label) => {
+      const leaves = node.children.filter((c) => !c.children && c.type !== 'group');
+      if (leaves.length) out.push({ type: 'group', key: `flat-${node.key}`, label, children: leaves });
+      node.children.filter((c) => c.children).forEach((c) => walk(c, c.type === 'group' ? `${label} · ${c.label}` : c.label));
+    };
+    list.forEach((item) => {
+      if (!item.children || !item.children.length) out.push(item);
+      else walk(item, item.label);
+    });
+    return out;
+  };
+  // collapsed sidebar: antd can't draw group headings there — show the same
+  // single tabs as plain icon items (hover = name), a divider between sections
+  const flatIconsOnly = (list) =>
+    list.flatMap((g, i) => {
+      if (g.type !== 'group') return [g];
+      return [...(i ? [{ type: 'divider', key: `div-${g.key}` }] : []), ...g.children];
+    });
+  const supportFlat = role === 'Support' ? flatForSupport(visibleItems) : null;
+  const menuItems = supportFlat ? (collapsible && isNavMenuClose ? flatIconsOnly(supportFlat) : supportFlat) : visibleItems;
 
   const onMenuClick = ({ key }) => {
     if (key === 'sales-chats') {
@@ -552,7 +577,8 @@ function Sidebar({ collapsible, isMobile = false }) {
         />
       </div>
       <Menu
-        items={visibleItems}
+        items={menuItems}
+        className={role === 'Support' ? 'nav-flat' : undefined}
         mode="inline"
         theme={'dark'}
         selectedKeys={[currentPath]}

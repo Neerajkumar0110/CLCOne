@@ -1344,26 +1344,6 @@ export const FEATURE_SECTIONS = [
   },
 
   // ===========================================================================
-  // QA (testing) environment (Figma 4A–4E) — dev & QA team; every API checks
-  // for an admin role.
-  {
-    key: 'qa-env',
-    roles: LMS_ADMINS, // 4A–4E: QA / dev team
-    label: 'QA & Releases',
-    module: 'LMS',
-    route: '/qa-env',
-    Icon: BugOutlined,
-    blurb: 'Release pipeline, test accounts & seed data, automated test runs, bugs per release, feature flags, access and logs.',
-    tabs: [
-      { key: 'pipeline', label: 'Release pipeline', Icon: RocketOutlined, embed: 'lmsQa_pipeline' },
-      { key: 'accounts', label: 'Test accounts & seed', Icon: UserOutlined, embed: 'lmsQa_accounts' },
-      { key: 'tests', label: 'Test runs', Icon: ExperimentOutlined, embed: 'lmsQa_tests' },
-      { key: 'bugs', label: 'Bug tracker', Icon: BugOutlined, embed: 'lmsQa_bugs' },
-      { key: 'flags', label: 'Flags, access & logs', Icon: FlagOutlined, embed: 'lmsQa_flags' },
-    ],
-  },
-
-  // ===========================================================================
   {
     key: 'hr',
     label: 'HRMS',

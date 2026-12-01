@@ -5,13 +5,16 @@ import {
 import {
   ProjectOutlined, PlusOutlined, GithubOutlined, LinkOutlined, SendOutlined, CheckCircleOutlined,
   MailOutlined, UserOutlined, TagOutlined, FileTextOutlined, CalendarOutlined, NumberOutlined, FlagOutlined, TeamOutlined,
-  CloseOutlined, DeleteOutlined,
+  CloseOutlined, DeleteOutlined, ClockCircleOutlined, EditOutlined, TrophyOutlined, CheckOutlined, FieldTimeOutlined, ReadOutlined,
+  CloudUploadOutlined, ExpandOutlined, WarningOutlined, PlayCircleOutlined, HistoryOutlined, SafetyCertificateOutlined, HourglassOutlined,
+  LockOutlined, PaperClipOutlined, MessageOutlined, CodeOutlined, RightOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import './projects.css';
+import './projectLearner.css';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { request } from '@/request';
 import { BASE_URL } from '@/config/serverApiConfig';
@@ -51,12 +54,12 @@ const PJ_TONE = { assigned: '', in_progress: 'blue', submitted: 'amber', in_revi
 
 // A long one-paragraph brief ("… 1. Assigned Project … 2. Mandatory …") reads
 // as numbered sections; anything past ~700 chars folds behind "Show full".
-function ProblemText({ text }) {
-  const [full, setFull] = useState(false);
+function ProblemText({ text, open = false }) {
+  const [full, setFull] = useState(open);
   const raw = String(text || '').trim();
   if (!raw) return <div className="pjm-empty">No problem statement.</div>;
   const parts = raw.split(/\n+|\s(?=\d{1,2}\.\s+[A-Z])/).map((x) => x.trim()).filter(Boolean);
-  const long = raw.length > 700;
+  const long = !open && raw.length > 700;
   return (
     <div className={`pjm-ps${long && !full ? ' folded' : ''}`}>
       {parts.map((p, i) => {
@@ -588,129 +591,251 @@ function ProjectBlock({ p, onChanged }) {
       },
     });
 
+  // 2026-11-30 redesign: gradient hero, icon stepper, three equal cards; the
+  // full brief, the submission form and the blocker form open in modals.
+  const [briefOpen, setBriefOpen] = useState(false);
+  // "Open in code editor" — only for a user with a real Code Editor grant
+  const [ceOk, setCeOk] = useState(false);
+  useEffect(() => {
+    request.get({ entity: 'code-editor/access' }).then((r) => setCeOk(!!(r && r.success && r.result && r.result.view))).catch(() => {});
+  }, []);
+  const [subOpen, setSubOpen] = useState(false);
+  const locked = p.status === 'approved';
+  const daysLeft = p.dueDate ? dayjs(p.dueDate).endOf('day').diff(dayjs(), 'day') : null;
+  const dueTone = daysLeft == null ? '' : daysLeft < 0 ? 'bad' : daysLeft <= 2 ? 'warn' : 'ok';
+  const msDone = (p.milestones || []).filter((m) => m.status === 'done').length;
+  const STEP_IC = [<FlagOutlined key="a" />, <ClockCircleOutlined key="b" />, <SendOutlined key="c" />, <EditOutlined key="d" />, <TrophyOutlined key="e" />];
+  const linkRow = (icon, label, val) => (
+    <div className={`pjl-lk${val ? ' on' : ''}`}>
+      <span className="pjl-lk-ic">{icon}</span>
+      <div><small>{label}</small>{val ? <a href={val} target="_blank" rel="noopener noreferrer">{val}</a> : <em>Not added yet</em>}</div>
+    </div>
+  );
+
   return (
-    <div className="pj-block" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="ld-hd">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <h1>{p.title}</h1>
-          <div className="ld-muted" style={{ fontSize: 14 }}>
-            {[p.mentor && `Project Manager: ${p.mentor}`, p.created && `Assigned ${dayjs(p.created).format('D MMM')}`, p.dueDate && `Final due ${dayjs(p.dueDate).format('D MMM YYYY')}`].filter(Boolean).join(' · ')}
+    <div className="pjl">
+      <div className="pjl-hero">
+        <div className="pjl-hero-l">
+          <span className="pjl-hero-ic"><ProjectOutlined /></span>
+          <div style={{ minWidth: 0 }}>
+            <span className="pjl-eyebrow">{p.code ? `Project · ${p.code}` : 'My project'}</span>
+            <h1>{p.title}</h1>
+            <div className="pjl-meta">
+              {p.mentor && <span><UserOutlined /> Project Manager: <b>{p.mentor}</b></span>}
+              {p.created && <span><CalendarOutlined /> Assigned {dayjs(p.created).format('D MMM YYYY')}</span>}
+              {p.dueDate && <span><FieldTimeOutlined /> Final due <b>{dayjs(p.dueDate).format('D MMM YYYY')}</b></span>}
+            </div>
           </div>
         </div>
-        <span className={`ld-chip ${DECISION_CHIP[p.status] || 'gray'}`}>{STATUS_LABEL[p.status] || p.status}</span>
+        <div className="pjl-hero-r">
+          <span className={`pjl-status s-${p.status}`}>{STATUS_LABEL[p.status] || p.status}</span>
+          {daysLeft != null && !locked && <span className={`pjl-due ${dueTone}`}>{daysLeft < 0 ? `${-daysLeft} day${daysLeft === -1 ? '' : 's'} overdue` : daysLeft === 0 ? 'Due today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</span>}
+          <div className="pjl-hero-btns">
+            <button type="button" className="pjl-hbtn ghost" onClick={() => setBriefOpen(true)}><ReadOutlined /> Read brief</button>
+            {!locked && <button type="button" className="pjl-hbtn" onClick={() => setSubOpen(true)}><CloudUploadOutlined /> Submit v{nextVersion}</button>}
+          </div>
+        </div>
       </div>
-      <div className="ld-steps" aria-label="Project lifecycle">
+
+      <div className="pjl-steps" aria-label="Project lifecycle">
         {STAGES.map((s, i) => (
-          <div key={s} className={`ld-stp${stageCls(i, at, p.status)}`}>{stageLabel(s, p)}</div>
+          <div key={s} className={`pjl-step${stageCls(i, at, p.status)}`}>
+            <span className="pjl-step-ic">{i < at ? <CheckOutlined /> : STEP_IC[i]}</span>
+            <span className="pjl-step-t">{stageLabel(s, p)}</span>
+          </div>
         ))}
       </div>
 
-      <div className="ld-grid" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
-        <section className="ld-card" aria-label="Milestones" style={{ gap: 12 }}>
-          <div className="ld-hd"><b>Milestones</b></div>
-          {p.problemStatement && <div className="ld-muted" style={{ fontSize: 13 }}>{p.problemStatement}</div>}
-          <table className="ld-table">
-            <thead><tr><th>Milestone</th><th>Due</th><th>Status</th></tr></thead>
-            <tbody>
-              {(p.milestones || []).length === 0 && <tr><td colSpan={3} className="ld-empty">No milestones set.</td></tr>}
-              {(p.milestones || []).map((m, idx) => (
-                <tr key={idx}>
-                  <td><label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}><input type="checkbox" checked={m.status === 'done'} onChange={(e) => toggleMilestone(idx, e.target.checked)} /> {idx + 1} · {m.title}</label></td>
-                  <td>{m.dueDate ? dayjs(m.dueDate).format('D MMM') : '—'}</td>
-                  <td><span className={`ld-chip ${(MS_CHIP[m.status] || MS_CHIP.pending)[0]}`}>{(MS_CHIP[m.status] || MS_CHIP.pending)[1]}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {p.blocker ? (
-            <div className="ld-warn">
-              <b>Blocker:</b> {p.blocker.text} — flagged to the PM ({dayjs(p.blocker.at).format('D MMM')}){' '}
-              {p.status !== 'approved' && <button type="button" className="ld-link" onClick={() => sendBlocker('')}>Resolved</button>}
+      <div className="pjl-grid">
+        {/* 1 · brief + milestones */}
+        <section className="pjl-card" aria-label="Brief and milestones">
+          <div className="pjl-hd"><span className="pjl-hd-ic"><FileTextOutlined /></span><b>Brief &amp; milestones</b>{(p.milestones || []).length > 0 && <span className="pjl-count">{msDone}/{p.milestones.length}</span>}</div>
+          {p.problemStatement ? (
+            <div className="pjl-brief">
+              <p>{String(p.problemStatement).replace(/\s+/g, ' ').trim()}</p>
+              <button type="button" className="pjl-link" onClick={() => setBriefOpen(true)}><ExpandOutlined /> Open full brief</button>
             </div>
-          ) : p.status !== 'approved' && (blockerOpen ? (
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input className="ld-inp" style={{ flex: 1 }} aria-label="Blocker" maxLength={500} value={blockerText} onChange={(e) => setBlockerText(e.target.value)} placeholder="What's blocking you? (e.g. API key limit)" />
-              <button type="button" className="ld-btn2 sm" disabled={!blockerText.trim()} onClick={() => sendBlocker(blockerText)}>Flag to PM</button>
-            </div>
+          ) : <div className="pjl-empty sm">No brief added.</div>}
+          <div className="pjl-sub">Milestones</div>
+          {(p.milestones || []).length === 0 ? (
+            <div className="pjl-empty sm"><FlagOutlined /> No milestones set — submit the whole project by the final due date.</div>
           ) : (
-            <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={() => setBlockerOpen(true)}>Blocked? Flag it to the PM</button>
-          ))}
-          {p.status !== 'approved' && <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={requestExtension}>Need an extension? Request it from the PM (approval recorded)</button>}
-        </section>
-
-        <section className="ld-card" aria-label="Submission" style={{ gap: 12 }}>
-          <div className="ld-hd"><b>Submission{p.status === 'approved' ? '' : curMilestone >= 0 ? ` · Milestone ${curMilestone + 1}` : ` · v${nextVersion}`}</b></div>
-          {p.status !== 'approved' && (
-            <label
-              className={`pj-drop${drag ? ' on' : ''}`}
-              onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-              onDragLeave={() => setDrag(false)}
-              onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}
-            >
-              <input type="file" accept=".zip,.pdf,.ipynb" multiple style={{ display: 'none' }} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
-              <b>{uploading ? 'Uploading…' : 'Drop files or browse'}</b>
-              <span className="ld-muted">zip / pdf / ipynb · max 50 MB</span>
-            </label>
-          )}
-          {files.map((x, i) => (
-            <div className="ld-li" key={x.url}>
-              <a href={`${BASE_URL}${x.url}`} target="_blank" rel="noopener noreferrer">{x.name}</a>
-              <button type="button" className="ld-link" onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}>Remove</button>
+            <div className="pjl-ms">
+              {p.milestones.map((m, idx) => (
+                <label key={idx} className={`pjl-ms-row${m.status === 'done' ? ' done' : ''}`}>
+                  <input type="checkbox" checked={m.status === 'done'} disabled={locked} onChange={(e) => toggleMilestone(idx, e.target.checked)} />
+                  <span className="pjl-ms-t">{idx + 1}. {m.title}</span>
+                  <span className="pjl-ms-d">{m.dueDate ? dayjs(m.dueDate).format('D MMM') : '—'}</span>
+                  <span className={`ld-chip ${(MS_CHIP[m.status] || MS_CHIP.pending)[0]}`}>{(MS_CHIP[m.status] || MS_CHIP.pending)[1]}</span>
+                </label>
+              ))}
             </div>
-          ))}
-          <label className="ld-label">GitHub repo + commit<input className="ld-inp full" name="githubUrl" value={f.githubUrl} onChange={set('githubUrl')} placeholder="https://github.com/…" disabled={p.status === 'approved'} /></label>
-          <label className="ld-label">Deployment URL<input className="ld-inp full" name="deploymentUrl" value={f.deploymentUrl} onChange={set('deploymentUrl')} placeholder="https://…" disabled={p.status === 'approved'} /></label>
-          <label className="ld-label">Demo video<input className="ld-inp full" name="demoUrl" value={f.demoUrl} onChange={set('demoUrl')} placeholder="Loom / Drive link" disabled={p.status === 'approved'} /></label>
-          {p.status !== 'approved' && <label className="ld-label">Note for your Project Manager<textarea className="ld-inp full" name="note" style={{ height: 60 }} value={f.note} onChange={set('note')} /></label>}
-          <div style={{ fontSize: 13, fontWeight: 600 }}>Version history</div>
-          <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {(p.submissions || []).length === 0 && <span className="ld-muted">No submission yet.</span>}
-            {[...(p.submissions || [])].reverse().map((s, i) => (
-              <div key={s.version} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                <span>v{s.version} · {dayjs(s.submittedAt).format('D MMM h:mm A')}{shaOf(s.githubUrl) ? ` · sha ${shaOf(s.githubUrl)}` : ''}{(s.files || []).map((x) => <React.Fragment key={x.url}> · <a href={`${BASE_URL}${x.url}`} target="_blank" rel="noopener noreferrer">{x.name}</a></React.Fragment>)}{s.githubUrl ? <> · <a href={s.githubUrl} target="_blank" rel="noopener noreferrer">repo</a></> : null}{s.deploymentUrl ? <> · <a href={s.deploymentUrl} target="_blank" rel="noopener noreferrer">live</a></> : null}{s.demoUrl ? <> · <a href={s.demoUrl} target="_blank" rel="noopener noreferrer">demo</a></> : null}</span>
-                <span className="ld-muted">{i === 0 ? 'current' : 'kept'}</span>
-              </div>
-            ))}
-          </div>
-          {p.status !== 'approved' && <button type="button" className="ld-btn md" style={{ marginTop: 'auto' }} disabled={saving} onClick={submit}>{saving ? 'Submitting…' : `Submit v${nextVersion}`}</button>}
+          )}
+          {ceOk && (
+            <button type="button" className="pjl-code" onClick={() => window.open(`/learn/code-editor?project=${p.id}`, '_blank', 'noopener')}>
+              <span className="pjl-code-ic"><CodeOutlined /></span>
+              <span className="pjl-code-t"><b>Open in code editor</b><small>This project's folder opens with the brief as README.md</small></span>
+              <RightOutlined />
+            </button>
+          )}
+          {p.blocker && (
+            <div className="pjl-blocker">
+              <WarningOutlined />
+              <div><b>Blocker flagged</b><span>{p.blocker.text}</span><small>Sent to your PM · {dayjs(p.blocker.at).format('D MMM')}</small></div>
+              {!locked && <button type="button" className="pjl-link" onClick={() => sendBlocker('')}>Mark resolved</button>}
+            </div>
+          )}
+          {!locked && (
+            <div className="pjl-actions">
+              {!p.blocker && <button type="button" className="pjl-act" onClick={() => setBlockerOpen(true)}><WarningOutlined /> Flag a blocker</button>}
+              <button type="button" className="pjl-act" onClick={requestExtension}><FieldTimeOutlined /> Request extension</button>
+            </div>
+          )}
         </section>
 
-        <section className="ld-card" aria-label="Review" style={{ gap: 12 }}>
-          <div className="ld-hd"><b>Review{last ? ` (v${last.version})` : ''}</b>{review && <span className={`ld-chip ${DECISION_CHIP[review.decision] || 'gray'}`}>{review.decision.replace('_', ' ')}</span>}</div>
-          {!last && <div className="ld-muted" style={{ fontSize: 13 }}>Review appears here after your first submission.</div>}
-          {last && !review && <div className="ld-muted" style={{ fontSize: 13 }}>Awaiting review (v{last.version}).</div>}
-          {scores.map((s) => {
-            const max = ((p.rubric || []).find((r) => r.criterion === s.criterion) || {}).maxMarks || 10;
-            return (
-              <div className="ld-rb" key={s.criterion}>
-                <span>{s.criterion}</span>
-                <div className="ld-track"><div style={{ width: `${Math.min(100, (s.marks / max) * 100)}%` }} /></div>
-                <b>{s.marks}/{max}</b>
-              </div>
-            );
-          })}
-          {review && review.feedback && <div className="ld-soft">&quot;{review.feedback}&quot; — {review.byName}{review.at ? `, ${dayjs(review.at).format('D MMM')}` : ''}</div>}
+        {/* 2 · submission summary */}
+        <section className="pjl-card" aria-label="Submission">
+          <div className="pjl-hd"><span className="pjl-hd-ic"><CloudUploadOutlined /></span><b>Submission</b><span className="pjl-count">v{Math.max(1, (p.submissions || []).length)}</span></div>
+          {linkRow(<GithubOutlined />, 'GitHub repo', (last && last.githubUrl) || p.githubUrl)}
+          {linkRow(<LinkOutlined />, 'Deployment', (last && last.deploymentUrl) || p.deploymentUrl)}
+          {linkRow(<PlayCircleOutlined />, 'Demo video', last && last.demoUrl)}
+          <div className="pjl-sub">Version history</div>
+          {(p.submissions || []).length === 0 ? (
+            <div className="pjl-empty sm"><HistoryOutlined /> No submission yet.</div>
+          ) : (
+            <div className="pjl-vers">
+              {[...(p.submissions || [])].reverse().map((s2, i) => (
+                <div key={s2.version} className="pjl-ver">
+                  <span className="pjl-ver-no">v{s2.version}</span>
+                  <div>
+                    <b>{dayjs(s2.submittedAt).format('D MMM, h:mm A')}{shaOf(s2.githubUrl) ? ` · ${shaOf(s2.githubUrl)}` : ''}</b>
+                    <span>
+                      {(s2.files || []).map((x) => <a key={x.url} href={`${BASE_URL}${x.url}`} target="_blank" rel="noopener noreferrer">{x.name}</a>)}
+                      {s2.githubUrl && <a href={s2.githubUrl} target="_blank" rel="noopener noreferrer">repo</a>}
+                      {s2.deploymentUrl && <a href={s2.deploymentUrl} target="_blank" rel="noopener noreferrer">live</a>}
+                      {s2.demoUrl && <a href={s2.demoUrl} target="_blank" rel="noopener noreferrer">demo</a>}
+                    </span>
+                  </div>
+                  <em>{i === 0 ? 'current' : 'kept'}</em>
+                </div>
+              ))}
+            </div>
+          )}
+          {!locked && <button type="button" className="pjl-main" onClick={() => setSubOpen(true)}><CloudUploadOutlined /> {(p.submissions || []).length ? `Submit new version (v${nextVersion})` : 'Start submission'}</button>}
+        </section>
+
+        {/* 3 · review */}
+        <section className={`pjl-card pjl-review${review ? ` r-${review.decision}` : ''}`} aria-label="Review">
+          <div className="pjl-hd"><span className="pjl-hd-ic"><SafetyCertificateOutlined /></span><b>Review{last ? ` · v${last.version}` : ''}</b>{review && <span className={`ld-chip ${DECISION_CHIP[review.decision] || 'gray'}`}>{review.decision.replace('_', ' ')}</span>}</div>
+          {!last && (
+            <div className="pjl-empty big">
+              <span><SafetyCertificateOutlined /></span>
+              <b>No review yet</b>
+              <small>Your Project Manager's review and rubric scores appear here after your first submission.</small>
+            </div>
+          )}
+          {last && !review && (
+            <div className="pjl-empty big">
+              <span><HourglassOutlined /></span>
+              <b>Awaiting review</b>
+              <small>v{last.version} was submitted {dayjs(last.submittedAt).format('D MMM, h:mm A')}.</small>
+            </div>
+          )}
+          {scores.length > 0 && (
+            <div className="pjl-scores">
+              {scores.map((s2) => {
+                const max = ((p.rubric || []).find((r) => r.criterion === s2.criterion) || {}).maxMarks || 10;
+                return (
+                  <div className="pjl-sc" key={s2.criterion}>
+                    <span>{s2.criterion}</span>
+                    <div className="pjl-track"><div style={{ width: `${Math.min(100, (s2.marks / max) * 100)}%` }} /></div>
+                    <b>{s2.marks}/{max}</b>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {review && review.feedback && <div className="pjl-quote">&ldquo;{review.feedback}&rdquo;<small>— {review.byName}{review.at ? `, ${dayjs(review.at).format('D MMM')}` : ''}</small></div>}
           {(() => {
-            // the latest review that asked for changes, and whether a newer version answered it
             const subs = p.submissions || [];
             let ri = -1;
-            subs.forEach((s, i) => {
-              if (s.review && (s.review.changes || []).length) ri = i;
+            subs.forEach((s2, i) => {
+              if (s2.review && (s2.review.changes || []).length) ri = i;
             });
             if (ri < 0) return null;
             const answered = ri < subs.length - 1;
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-                <b>Requested changes</b>
+              <div className="pjl-changes">
+                <b><EditOutlined /> Requested changes</b>
                 {subs[ri].review.changes.map((c) => (
-                  <span key={c}>• {c}{answered && <span className="ld-muted"> (v{subs[subs.length - 1].version} submitted)</span>}</span>
+                  <span key={c}>• {c}{answered && <em> (v{subs[subs.length - 1].version} submitted)</em>}</span>
                 ))}
               </div>
             );
           })()}
-          <div className="ld-muted" style={{ fontSize: 12, marginTop: 'auto' }}>Final approval only by the Project Manager / authorised approver · every decision is logged in the audit</div>
+          <div className="pjl-foot"><LockOutlined /> Final approval only by the Project Manager / authorised approver · every decision is logged.</div>
         </section>
       </div>
+
+      {/* full brief */}
+      <Modal open={briefOpen} onCancel={() => setBriefOpen(false)} footer={null} width={820} className="pjl-modal" title={<span className="pjl-m-title"><span className="pjl-hd-ic"><ReadOutlined /></span>{p.title}</span>}>
+        <div className="pjl-brief-full"><ProblemText text={p.problemStatement} open /></div>
+        {(p.rubric || []).length > 0 && (
+          <div className="pjl-rub-box">
+            <div className="pjl-sub"><TrophyOutlined /> How it is marked</div>
+            <div className="pjl-rub">
+              {p.rubric.map((r, i) => (
+                <div key={i} className="pjl-rub-row">
+                  <span className="pjl-rub-no">{i + 1}</span>
+                  <span className="pjl-rub-t">{/^d+(.d+)?%?$/.test(String(r.criterion).trim()) ? `Criterion ${i + 1} · weight ${String(r.criterion).replace('%', '')}%` : r.criterion}</span>
+                  <b>{r.maxMarks} marks</b>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* submission form */}
+      <Modal open={subOpen} onCancel={() => setSubOpen(false)} width={620} className="pjl-modal" title={<span className="pjl-m-title"><span className="pjl-hd-ic"><CloudUploadOutlined /></span>Submit v{nextVersion}{curMilestone >= 0 ? ` · Milestone ${curMilestone + 1}` : ''}</span>}
+        footer={[
+          <Button key="c" onClick={() => setSubOpen(false)}>Cancel</Button>,
+          <Button key="s" type="primary" icon={<SendOutlined />} loading={saving} onClick={async () => { await submit(); setSubOpen(false); }}>Submit v{nextVersion}</Button>,
+        ]}>
+        <div className="pjl-form">
+          <p className="pjl-m-help">Add your files and links, then submit. Every version is kept — you can submit again after a review.</p>
+          <label
+            className={`pjl-drop${drag ? ' on' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}
+          >
+            <input type="file" accept=".zip,.pdf,.ipynb" multiple style={{ display: 'none' }} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+            <span className="pjl-drop-ic"><CloudUploadOutlined /></span>
+            <b>{uploading ? 'Uploading…' : 'Drop files here or browse'}</b>
+            <small>zip / pdf / ipynb · max 50 MB each</small>
+          </label>
+          {files.map((x, i) => (
+            <div className="pjl-file" key={x.url}>
+              <PaperClipOutlined />
+              <a href={`${BASE_URL}${x.url}`} target="_blank" rel="noopener noreferrer">{x.name}</a>
+              <button type="button" className="pjl-link" onClick={() => setFiles((xs) => xs.filter((_, j) => j !== i))}><CloseOutlined /></button>
+            </div>
+          ))}
+          <label className="pjl-fld"><span><GithubOutlined /> GitHub repo + commit</span><Input value={f.githubUrl} onChange={set('githubUrl')} placeholder="https://github.com/…" /></label>
+          <label className="pjl-fld"><span><LinkOutlined /> Deployment URL</span><Input value={f.deploymentUrl} onChange={set('deploymentUrl')} placeholder="https://…" /></label>
+          <label className="pjl-fld"><span><PlayCircleOutlined /> Demo video</span><Input value={f.demoUrl} onChange={set('demoUrl')} placeholder="Loom / Drive link" /></label>
+          <label className="pjl-fld"><span><MessageOutlined /> Note for your Project Manager</span><Input.TextArea rows={3} value={f.note} onChange={set('note')} /></label>
+        </div>
+      </Modal>
+
+      {/* blocker */}
+      <Modal open={blockerOpen} onCancel={() => setBlockerOpen(false)} width={480} className="pjl-modal" title={<span className="pjl-m-title"><span className="pjl-hd-ic warn"><WarningOutlined /></span>Flag a blocker to your PM</span>}
+        okText="Flag to PM" okButtonProps={{ disabled: !blockerText.trim() }} onOk={() => sendBlocker(blockerText)}>
+        <p className="pjl-m-help">Tell your Project Manager what is stopping you. They see it on your project at once.</p>
+        <Input.TextArea rows={4} maxLength={500} autoSize={{ minRows: 4, maxRows: 8 }} value={blockerText} onChange={(e) => setBlockerText(e.target.value)} placeholder="What's blocking you? (e.g. API key limit)" />
+        <div className="pjl-m-count">{blockerText.length}/500</div>
+      </Modal>
     </div>
   );
 }
@@ -718,20 +843,96 @@ function ProjectBlock({ p, onChanged }) {
 function MyProjects() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [sel, setSel] = useState(null);
+  const [tab, setTab] = useState('all');
   const load = useCallback(() => {
     lmsApi.myProjects().then((r) => setRows((r && r.result) || [])).catch(() => message.error('Load failed')).finally(() => setLoading(false));
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // 2026-11-30: a learner can hold several projects — a switcher of project
+  // cards on top, the chosen project's full board below.
+  const isOpen = (p) => !['approved', 'rejected'].includes(p.status);
+  const ordered = [...rows].sort((a, b) => {
+    if (isOpen(a) !== isOpen(b)) return isOpen(a) ? -1 : 1;
+    const da = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
+    const db = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
+    return da - db;
+  });
+  const shown = ordered.filter((p) => (tab === 'open' ? isOpen(p) : tab === 'done' ? !isOpen(p) : true));
+  const current = rows.find((p) => p.id === sel) || ordered[0] || null;
+  const counts = {
+    all: rows.length,
+    open: rows.filter(isOpen).length,
+    done: rows.filter((p) => !isOpen(p)).length,
+    qualified: rows.filter((p) => p.status === 'approved').length,
+  };
+  const dueLabel = (p) => {
+    if (!p.dueDate) return 'No due date';
+    if (!isOpen(p)) return `Due ${dayjs(p.dueDate).format('D MMM')}`;
+    const d = dayjs(p.dueDate).endOf('day').diff(dayjs(), 'day');
+    return d < 0 ? `${-d}d overdue` : d === 0 ? 'Due today' : `${d}d left`;
+  };
+  const dueTone = (p) => {
+    if (!p.dueDate || !isOpen(p)) return '';
+    const d = dayjs(p.dueDate).endOf('day').diff(dayjs(), 'day');
+    return d < 0 ? 'bad' : d <= 2 ? 'warn' : 'ok';
+  };
+  const progress = (p) => Math.round(((STAGE_AT[p.status] ?? 0) / (STAGES.length)) * 100);
+
   if (loading) return <Skeleton active paragraph={{ rows: 6 }} style={{ padding: 24 }} />;
   return (
-    <div className="ld-page">
+    <div className="ld-page pjl-page">
+      <div className="pjl-top">
+        <div className="pjl-top-l">
+          <span className="pjl-top-ic"><ProjectOutlined /></span>
+          <div>
+            <h1>My projects</h1>
+            <div className="pjl-top-sub">Only you, your Project Manager and admin can see your projects.</div>
+          </div>
+        </div>
+        {rows.length > 0 && (
+          <div className="pjl-kpis">
+            <div className="pjl-kpi"><b>{counts.all}</b><span>Total</span></div>
+            <div className="pjl-kpi"><b>{counts.open}</b><span>In progress</span></div>
+            <div className="pjl-kpi"><b>{counts.qualified}</b><span>Qualified</span></div>
+          </div>
+        )}
+      </div>
+
       {rows.length === 0 ? (
-        <>
-          <div className="ld-head"><div><h1>My project</h1><div className="ld-muted ld-sub">Only you, your project manager and admin can see your project.</div></div></div>
-          <div className="ld-card"><div className="ld-empty">No project assigned yet.</div></div>
-        </>
+        <div className="pjl-card"><div className="pjl-empty big"><span><ProjectOutlined /></span><b>No project assigned yet</b><small>Your Project Manager assigns projects — they appear here with the brief, deadline and submission.</small></div></div>
       ) : (
-        rows.map((p) => <ProjectBlock key={p.id} p={p} onChanged={load} />)
+        <>
+          {rows.length > 1 && (
+            <div className="pjl-switch">
+              <div className="pjl-tabs">
+                {[['all', 'All'], ['open', 'Open'], ['done', 'Finished']].map(([k, l]) => (
+                  <button key={k} type="button" className={`pjl-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l} <b>{counts[k]}</b></button>
+                ))}
+              </div>
+              <div className="pjl-plist">
+                {shown.length === 0 && <div className="pjl-empty sm">No projects here.</div>}
+                {shown.map((p) => (
+                  <button key={p.id} type="button" className={`pjl-pc${current && current.id === p.id ? ' on' : ''}`} onClick={() => setSel(p.id)}>
+                    <div className="pjl-pc-top">
+                      <span className="pjl-pc-ic"><ProjectOutlined /></span>
+                      <span className={`pjl-pc-st s-${p.status}`}>{STATUS_LABEL[p.status] || p.status}</span>
+                    </div>
+                    <b className="pjl-pc-t">{p.title}</b>
+                    <span className="pjl-pc-m">{[p.code, p.mentor && `PM ${p.mentor}`].filter(Boolean).join(' · ')}</span>
+                    <div className="pjl-pc-bar"><div style={{ width: `${progress(p)}%` }} /></div>
+                    <div className="pjl-pc-foot">
+                      <span><FieldTimeOutlined /> {dueLabel(p)}</span>
+                      <span className={`pjl-pc-due ${dueTone(p)}`} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {current && <ProjectBlock key={current.id} p={current} onChanged={load} />}
+        </>
       )}
     </div>
   );

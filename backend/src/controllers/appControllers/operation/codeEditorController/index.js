@@ -5,6 +5,62 @@ const auditLog = require('../../../../services/lms/auditLog');
 const fileAuditTick = require('../../../../jobs/codeEditorFileAuditTick');
 const { TICKET_TTL_SEC, IDLE_TIMEOUT_SEC, PUBLIC_BASE } = require('../../../../config/codeEditor');
 
+// A learner's project folder on the editor host (2026-11-30): one folder per
+// learner + project, with the brief as README.md, opened via OpenVSCode's
+// ?folder= so "Open in code editor" lands straight in that project.
+const PROJECTS_ROOT = process.env.CODE_EDITOR_PROJECTS_ROOT || '/opt/clc-codelab/projects';
+const slug = (v) => String(v || '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
+async function projectFolder(req, projectId) {
+  if (!projectId || !/^[0-9a-f]{24}$/i.test(String(projectId))) return null;
+  const mongoose = require('mongoose');
+  const p = await mongoose.model('Project').findOne({ _id: projectId, removed: false }).select('title code student problemStatement dueDate mentorName').lean();
+  if (!p) return null;
+  // a learner may open only their own project
+  if (req.admin.role === 'Student' && String(p.student) !== String(req.admin._id)) return null;
+  const owner = req.admin.role === 'Student' ? req.admin : { _id: p.student, email: '' };
+  const dir = require('path').posix.join(PROJECTS_ROOT, slug(`${owner.email || owner._id}`), slug(p.code || p.title));
+  if (process.platform !== 'win32') {
+    const fsp = require('fs').promises;
+    await fsp.mkdir(dir, { recursive: true });
+    // auto-save for this project folder only (the admin workspace keeps its own settings)
+    const vsdir = require('path').posix.join(dir, '.vscode');
+    const vsset = require('path').posix.join(vsdir, 'settings.json');
+    if (!(await fsp.access(vsset).then(() => true).catch(() => false))) {
+      await fsp.mkdir(vsdir, { recursive: true });
+      await fsp.writeFile(vsset, JSON.stringify({ 'files.autoSave': 'afterDelay', 'files.autoSaveDelay': 1000, 'workbench.startupEditor': 'none' }, null, 2));
+    }
+    const readme = require('path').posix.join(dir, 'README.md');
+    const exists = await fsp.access(readme).then(() => true).catch(() => false);
+    if (!exists) {
+      const due = p.dueDate ? new Date(p.dueDate).toDateString() : '';
+      await fsp.writeFile(readme, `# ${p.title}
+
+${p.code ? `Project code: ${p.code}  
+` : ''}${p.mentorName ? `Project Manager: ${p.mentorName}  
+` : ''}${due ? `Final due: ${due}
+` : ''}
+## Brief
+
+${String(p.problemStatement || '').trim()}
+`);
+    }
+  }
+  return dir;
+}
+
+// POST /api/code-editor/save  { projectId } — the toolbar Save button: logged
+// (the files themselves are saved by the editor / auto-save into the folder)
+async function saved(req, res) {
+  await auditLog.record({ module: 'Code Editor', action: 'session.save', entityType: 'CodeEditorSession', admin: req.admin, meta: { projectId: req.body && req.body.projectId } }).catch(() => {});
+  return res.json({ success: true, result: { at: new Date() } });
+}
+
+// GET /api/code-editor/access — does this user have the Code Editor grant? (menu / button)
+async function access(req, res) {
+  const grant = await codeEditorAccess.getGrant(req.admin);
+  return res.json({ success: true, result: { view: !!grant.view } });
+}
+
 function publicBase(req) {
   return PUBLIC_BASE || `${req.protocol}://${req.get('host')}`;
 }
@@ -25,6 +81,7 @@ async function createSession(req, res) {
     });
   }
 
+  const folder = await projectFolder(req, req.body && req.body.projectId).catch(() => null);
   const ticket = crypto.randomBytes(20).toString('hex');
   await CodeEditorTicket.create({
     ticket,
@@ -38,13 +95,14 @@ async function createSession(req, res) {
     action: 'session.start',
     entityType: 'CodeEditorSession',
     admin: req.admin,
-    meta: { ip: req.ip },
+    meta: { ip: req.ip, folder: folder || undefined },
   });
 
   return res.json({
     success: true,
     result: {
-      url: `${publicBase(req)}/code-editor/?ticket=${ticket}`,
+      url: `${publicBase(req)}/code-editor/?ticket=${ticket}${folder ? `&folder=${encodeURIComponent(folder)}` : ''}`,
+      folder,
       expiresInSec: TICKET_TTL_SEC,
     },
   });
@@ -91,4 +149,4 @@ async function authCheck(req, res) {
   return res.status(401).end();
 }
 
-module.exports = { createSession, authCheck };
+module.exports = { createSession, authCheck, access, saved };

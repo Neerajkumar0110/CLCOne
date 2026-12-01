@@ -387,11 +387,8 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
   const [profOpen, setProfOpen] = useState(false);
   const [busyPdf, setBusyPdf] = useState(false);
   const [upBusy, setUpBusy] = useState(false);
-  const [canShare, setCanShare] = useState(true);
+  const canShare = true; // recruiter share link is always on (feature flags removed with QA & Releases)
   const fileRef = React.useRef(null);
-  useEffect(() => {
-    api.myFlags().then((r) => r && r.success && setCanShare(r.result.recruiter_share_link !== false));
-  }, []);
 
   // real time: a score event pushes 'lms:score'; a minute's poll as a safety net
   useEffect(() => {
@@ -483,8 +480,8 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
         {liveText(r)}
       </Note>
 
-      <Row className="g-rm">
-        <Card p={24} g={18} style={{ flex: 1 }} as="section">
+      <Row className="g-rm r36-top">
+        <Card p={24} g={18} style={{ flex: 1 }} as="section" className="r36-who">
           <Row g={18} className="g-ac">
             <span style={{ padding: 3, borderRadius: 999, border: `3px solid ${C.priM}`, display: 'inline-flex' }}>
               <Av name={L.name} s={80} src={L.photoUrl} />
@@ -523,7 +520,7 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
               </Row>
             </Col>
           </Row>
-          <Row g={20} className="g-rm" style={{ paddingTop: 16, borderTop: `1px solid ${C.ln}` }}>
+          <Row g={20} className="g-rm r36-cols" style={{ paddingTop: 16, borderTop: `1px solid ${C.ln}` }}>
             <Col g={8}>
               <Lbl>Contact</Lbl>
               {[
@@ -608,7 +605,7 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
           </Row>
         </Card>
 
-        <Card title="Hire-readiness score" i="target" sub="Auto-calculated · updates in real time" p={22} style={{ width: 360, flexShrink: 0 }}>
+        <Card title="Hire-readiness score" i="target" sub="Auto-calculated · updates in real time" p={22} style={{ width: 360, flexShrink: 0 }} className="r36-score">
           <Col g={10} style={{ alignItems: 'center' }}>
             <Gauge v={r.total || 0} txt={r.total == null ? '—' : Math.round(r.total)} s={200} c={lvColor} l={r.level.label} />
             <Row g={6} style={{ justifyContent: 'center' }} className="g-wrap">

@@ -31,6 +31,10 @@ const login = async (req, res, { userModel }) => {
     });
   }
 
+  {
+    const pwOnly = await require('../../../services/auth/accounts').passwordOnly(email || (value && value.email), UserModel);
+    if (pwOnly) return res.status(403).json({ success: false, result: null, passwordOnly: true, message: pwOnly });
+  }
   // One email can have an LMS + a department account — OTP signs into the
   // department one (services/auth/accounts.js).
   const user = await accountForLogin(value.email, 'otp', UserModel);

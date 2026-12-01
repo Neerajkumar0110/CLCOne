@@ -14,6 +14,9 @@ const ROLES = [
   'Assistant Team Leader',
   'Sales Intern',
   'Finance',
+  // IT department (2026-11-30)
+  'Web Developer',
+  'AI Intern',
   // LMS-only roles. These accounts see ONLY their LMS panel (/teacher or
   // /learn) — never the CRM (leads, calling, admin, etc.).
   'Teacher',
@@ -83,7 +86,8 @@ const LMS_FULL_ACCESS_ROLES = [...CRM_ADMIN_ROLES, 'Support'];
 // these roles (see callingController/campaigns.js). Inbound IVR routing is
 // unaffected: it already sends a caller straight to whichever department's
 // Team the menu option names, independent of this list.
-const NON_SALES_ROLES = ['Support', 'Finance', ...LMS_PANEL_ROLES];
+const IT_ROLES = ['Web Developer', 'AI Intern'];
+const NON_SALES_ROLES = ['Support', 'Finance', ...IT_ROLES, ...LMS_PANEL_ROLES];
 
 // The actual Sales/CRM pipeline roles — every ROLES entry except the admin
 // tiers (owner/Super Admin/Admin) and NON_SALES_ROLES. Used to decide who
@@ -118,6 +122,7 @@ const DEPARTMENT_ROLES = {
   Finance: ['Finance'],
   Support: ['Support'],
   Admin: ['Admin', 'Super Admin', 'owner'],
+  IT: IT_ROLES,
   LMS: ['Teacher', 'Student'],
 };
 const departmentOfRole = (role) =>
@@ -140,6 +145,7 @@ module.exports = {
   REVIEWER_ROLES,
   LMS_FULL_ACCESS_ROLES,
   NON_SALES_ROLES,
+  IT_ROLES,
   SALES_ROLES,
   SALES_ROLE_ORDER,
   SALES_ROLE_PARENT,

@@ -33,14 +33,19 @@ export default function LearnerOverview() {
     let alive = true;
     (async () => {
       try {
-        const [res, dash] = await Promise.all([lmsApi.myOverview(), lmsApi.studentDashboard().catch(() => null)]);
+        // curriculum sessions start as soon as the (fast) dashboard gives the
+        // batch — in parallel with the slower overview, not after it (2026-11-30)
+        const sessionsP = lmsApi
+          .studentDashboard()
+          .catch(() => null)
+          .then((dash) => {
+            const enrolment = ((dash && dash.result && dash.result.courses) || []).find((c) => c.batch);
+            return enrolment ? lmsApi.assessmentCurriculumSessions({ batch: enrolment.batch }).catch(() => null) : null;
+          });
+        const [res, cs] = await Promise.all([lmsApi.myOverview(), sessionsP]);
         if (!alive) return;
         setD((res && res.result) || null);
-        const enrolment = ((dash && dash.result && dash.result.courses) || []).find((c) => c.batch);
-        if (enrolment) {
-          const cs = await lmsApi.assessmentCurriculumSessions({ batch: enrolment.batch }).catch(() => null);
-          if (alive) setSessions((cs && cs.result && cs.result.sessions) || []);
-        }
+        setSessions((cs && cs.result && cs.result.sessions) || []);
       } catch (e) {
         if (alive) setErr('Could not load your progress.');
       } finally {

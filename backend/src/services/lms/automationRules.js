@@ -68,6 +68,15 @@ function csv(rows) {
 // Daily from 10:00: learners with an OPEN test they have not attempted get a
 // reminder (once a week per test); attempts stuck "in progress" 3h+ and the
 // pending count per batch go to Support. Results are never touched.
+// the learner-facing name of each test (same as the test pages / question bank)
+const TEST_NAMES = {
+  BASIC: 'Basic Test',
+  MAJOR: 'Major Test — Python Programming Foundations & SQL Basics',
+  NLP_MAJOR: 'Major Test — NLP Fundamentals & Introduction to LLMs',
+  LLM_MAJOR: 'Major Test — LLM APIs & Prompt Engineering',
+  MICRO: 'Micro Test — SQL-Backed Keyword Database',
+  NLP_MICRO: 'Micro Test — NLP on a SERP Dataset',
+};
 async function assessmentCoordination(ctx) {
   const { UNLOCK_THRESHOLD_PCT, completionPercentForBatchName, isTestUnlocked } = require('./curriculumTracker');
   const gate = require('./readinessGate');
@@ -93,7 +102,9 @@ async function assessmentCoordination(ctx) {
       if (toldThisRun || (await notifiedSince(l.admin._id, type, new Date(Date.now() - 7 * DAY)))) continue;
       toldThisRun = true; // one reminder per learner per day, the earliest open test first
       // eslint-disable-next-line no-await-in-loop
-      await tellLearner(ctx, l.admin, { type, title: `Your ${t === 'BASIC' ? 'Readiness' : t.replace('_', ' ')} test is open`, body: 'This test is open for you and not attempted yet. Take it from your Assessments page.', link: '/learn/assessment-dashboard', email: true }); // + email (LMS testing report #23)
+      const tName = TEST_NAMES[t] || t.replace('_', ' ');
+      // eslint-disable-next-line no-await-in-loop
+      await tellLearner(ctx, l.admin, { type, title: `Your test is open: ${tName}`, body: `"${tName}" is open for you and not attempted yet. Take it from your Assessments page.`, link: '/learn/assessment-dashboard', email: true }); // + email (LMS testing report #23)
       reminded += 1;
     }
   }

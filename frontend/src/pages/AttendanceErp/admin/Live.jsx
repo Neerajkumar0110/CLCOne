@@ -9,6 +9,7 @@ const SINCE = (r, now) => {
   if (r.live === 'active') return { text: `Last activity ${ago(s.lastActivityAt, now)}`, color: '#15803D' };
   if (r.live === 'inactive') return { text: `Inactive since ${clock(s.since)} · ${Math.round((now - new Date(s.since)) / 60000)} min`, color: '#B45309' };
   if (r.live === 'lunch' || r.live === 'break') return { text: `${(s.currentBreak && s.currentBreak.label) || 'Break'} since ${clock(s.since)}`, color: '#6D28D9' };
+  if (r.live === 'class') return { text: `${(s.currentClass && s.currentClass.label) || 'LMS class'} since ${clock(s.since)} · off time`, color: '#0369A1' };
   if (r.live === 'offline') return { text: `Connection lost ${clock(s.since)} · no logout yet`, color: '#475569' };
   return { text: `Logged out ${clock(s.logoutAt)}`, color: '#475569' };
 };
