@@ -7,21 +7,21 @@ import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { useToast } from '../ui';
 import SubmitTaskModal from './SubmitTaskModal';
-import { TASK_ST_C, PRIORITY_C, loadTasks, saveTasks, storeKey, progressOf, todayIst, isClosed, roleName, closeDemo } from './tasksStore';
+import { TASK_ST_C, PRIORITY_C, useTasks, progressOf, todayIst, isClosed, roleName, closeDemo } from './tasksStore';
 import { KeyOutlined } from '@ant-design/icons';
 import { erpPreview } from '../api';
 import { AppstoreOutlined, FieldTimeOutlined as TimeIc } from '@ant-design/icons';
 
 const fmtTime = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
 
-// /employee/tasks — the tasks given to me (2026-11-30, design stage: no API).
+// /employee/tasks — the tasks given to me (server: GET /me/tasks, 2026-12-01).
 // Each task opens its own sheet (e.g. testing cases) in a new tab; when it's
 // done the employee submits it and picks who it goes to.
 export default function MyTasks() {
   const me = useSelector(selectCurrentAdmin);
   const toast = useToast();
   const who = me && me._id;
-  const [allTasks, setTasks] = useState(() => loadTasks(who));
+  const [allTasks, setTasks, tq] = useTasks('mine');
   // only the tasks given to me (or to the employee being previewed); tasks with
   // no assignee are the built-in samples
   const pv = erpPreview.get();
@@ -31,18 +31,6 @@ export default function MyTasks() {
   const [tab, setTab] = useState('Open');
   const [submitting, setSubmitting] = useState(null);
 
-  useEffect(() => saveTasks(who, allTasks), [who, allTasks]);
-  // the sheet tab edits the same store → refresh this list
-  useEffect(() => {
-    const on = (e) => e.key === storeKey(who) && setTasks(loadTasks(who));
-    const onFocus = () => setTasks(loadTasks(who));
-    window.addEventListener('storage', on);
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.removeEventListener('storage', on);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [who]);
 
   const tk = todayIst();
   const isOver = (t) => !isClosed(t) && t.due && t.due < tk;
@@ -92,7 +80,8 @@ export default function MyTasks() {
       <label className="mt-search mt-search-top"><SearchOutlined /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks…" /></label>
 
       <div className="tk-list">
-        {shown.length === 0 && <div className="e-card pad mt-empty">No tasks here.</div>}
+        {tq.error && <div className="e-note warn">{tq.error}</div>}
+        {shown.length === 0 && <div className="e-card pad mt-empty">{tq.loading ? 'Loading your tasks…' : 'No tasks here.'}</div>}
         {shown.map((t) => {
           const p = progressOf(t);
           const over = isOver(t);
@@ -142,9 +131,9 @@ export default function MyTasks() {
         task={submitting}
         open={!!submitting}
         onClose={() => setSubmitting(null)}
-        onSubmit={({ to, note }) => {
+        onSubmit={({ to, toIds, note }) => {
           closeDemo(submitting, 'submitted');
-          setTasks((list) => list.map((x) => (x.id === submitting.id ? { ...x, status: 'Submitted', submittedTo: to, submitNote: note, submittedAt: new Date().toISOString() } : x)));
+          setTasks((list) => list.map((x) => (x.id === submitting.id ? { ...x, status: 'Submitted', submittedTo: to, submittedToIds: toIds || [], submitNote: note, submittedAt: new Date().toISOString() } : x)));
           toast.res({ success: true }, `Submitted to ${to.join(', ')}`);
           setSubmitting(null);
         }}

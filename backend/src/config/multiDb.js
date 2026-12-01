@@ -163,6 +163,8 @@ const DB_MAP = {
   ErpFile: 'hrmsDb',
   // task demo-login links (services/hr/demoAccess.js, 2026-11-30)
   DemoLink: 'hrmsDb',
+  // Task Manager / My Tasks (services/hr/erpTasks.js, 2026-12-01)
+  ErpTask: 'hrmsDb',
   AttendanceCorrection: 'hrmsDb',
   SundayRoster: 'hrmsDb',
   PolicyCase: 'hrmsDb',

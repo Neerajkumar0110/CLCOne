@@ -27,6 +27,18 @@ export default function Employees({ globalQ }) {
   const [edit, setEdit] = useState(null); // employee or { _new: true }
   const fileRef = useRef(null);
   const { data, loading, error, reload } = useLoad(() => api.get('admin/employees', { q, dept, role, status }), [q, dept, role, status]);
+  // ERP login email (API /admin/invite) — not for Sales (they use the CRM
+  // login) or owner / Super Admin (never tracked)
+  const invites = useLoad(() => api.get('admin/invites'), []);
+  const [sending, setSending] = useState('');
+  const NO_INVITE = ['owner', 'Super Admin', 'Sales Manager', 'Team Manager', 'Senior Executive', 'Executive', 'Team Leader', 'Assistant Team Leader', 'Sales Intern', 'Student', 'Teacher'];
+  const sendInvite = async (e) => {
+    setSending(e._id);
+    const r = await api.post(`admin/invite/${e._id}`);
+    setSending('');
+    toast.res(r, r && r.message);
+    if (r && r.success) invites.reload();
+  };
   const list = (data && data.list) || [];
   const pg = usePager(list, 12);
   const importCsv = async (file) => {
@@ -100,7 +112,7 @@ export default function Employees({ globalQ }) {
                   <col style={{ width: '17%' }} />
                   <col style={{ width: '13%' }} />
                   <col style={{ width: '11%' }} />
-                  <col style={{ width: 70 }} />
+                  <col style={{ width: 190 }} />
                 </colgroup>
                 <thead>
                   <tr>
@@ -138,7 +150,19 @@ export default function Employees({ globalQ }) {
                           </B>
                         )}
                       </td>
-                      <td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {e.enabled && !NO_INVITE.includes(e.role) && (
+                          <button
+                            type="button"
+                            className="e-btn sm"
+                            style={{ marginRight: 6 }}
+                            disabled={sending === e._id}
+                            onClick={() => sendInvite(e)}
+                            title={invites.data && invites.data[e._id] ? `Last sent ${dateLabel(invites.data[e._id].at)} by ${invites.data[e._id].by}` : 'Email the Employee Portal login link'}
+                          >
+                            {sending === e._id ? 'Sending…' : invites.data && invites.data[e._id] ? 'Resend login' : 'Send login'}
+                          </button>
+                        )}
                         <button type="button" className="e-btn sm" onClick={() => setEdit(e)} aria-label={`Edit ${e.name}`}>
                           Edit
                         </button>

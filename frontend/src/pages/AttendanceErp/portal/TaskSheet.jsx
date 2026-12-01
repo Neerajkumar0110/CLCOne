@@ -8,7 +8,7 @@ import {
 } from '@ant-design/icons';
 import { ToastProvider, useToast } from '../ui';
 import SubmitTaskModal from './SubmitTaskModal';
-import { RESULTS, RESULT_C, TASK_ST_C, PRIORITY_C, uid, loadTasks, saveTasks, storeKey, progressOf, parseCsv, downloadCsv, todayIst, TASK_ST, canReview, isClosed, reviewTask, roleName, closeDemo } from './tasksStore';
+import { RESULTS, RESULT_C, TASK_ST_C, PRIORITY_C, uid, useTasks, progressOf, parseCsv, downloadCsv, todayIst, TASK_ST, canReview, isClosed, reviewTask, roleName, closeDemo } from './tasksStore';
 import { KeyOutlined } from '@ant-design/icons';
 import '../erp.css';
 
@@ -95,7 +95,7 @@ function Sheet() {
   const loc = useLocation();
   const id = params.id || decodeURIComponent(loc.pathname.replace(/\/+$/, '').split('/').pop() || '');
   const toast = useToast();
-  const [tasks, setTasks] = useState(() => loadTasks());
+  const [tasks, setTasks, tq] = useTasks(id);
   const [q, setQ] = useState('');
   const [colOpen, setColOpen] = useState(false);
   const [colName, setColName] = useState('');
@@ -110,13 +110,6 @@ function Sheet() {
   const fileRef = useRef(null);
   const task = tasks.find((t) => t.id === id);
 
-  useEffect(() => saveTasks(null, tasks), [tasks]);
-  // another tab (the task list) changed the store → pick it up
-  useEffect(() => {
-    const on = (e) => e.key === storeKey() && setTasks(loadTasks());
-    window.addEventListener('storage', on);
-    return () => window.removeEventListener('storage', on);
-  }, []);
   useEffect(() => {
     if (task) document.title = `${task.title} · My tasks`;
   }, [task]);
@@ -125,17 +118,9 @@ function Sheet() {
     return (
       <div className="ts-missing">
         <TableOutlined />
-        <b>That task link is old</b>
-        <span>Pick the task to open its sheet:</span>
-        <div className="ts-pick">
-          {tasks.map((t) => (
-            <a key={t.id} href={`/employee/tasks/${t.id}`} className="ts-pick-row">
-              <TableOutlined />
-              <span><b>{t.title}</b><small>{t.from} · due {t.due} · {t.status}</small></span>
-            </a>
-          ))}
-        </div>
-        <a className="ts-go" href="/employee/tasks">Go to My Tasks</a>
+        <b>{tq.loading ? 'Opening the sheet…' : 'Task not found'}</b>
+        {!tq.loading && <span>{tq.error || 'It may have been deleted, or it was given to someone else.'}</span>}
+        {!tq.loading && <a className="ts-go" href="/employee/tasks">Go to My Tasks</a>}
       </div>
     );
   }
@@ -411,9 +396,9 @@ function Sheet() {
         task={task}
         open={submitOpen}
         onClose={() => setSubmitOpen(false)}
-        onSubmit={({ to, note }) => {
+        onSubmit={({ to, toIds, note }) => {
           closeDemo(task, 'submitted');
-          update((t) => ({ ...t, status: 'Submitted', submittedTo: to, submitNote: note, submittedAt: new Date().toISOString() }));
+          update((t) => ({ ...t, status: 'Submitted', submittedTo: to, submittedToIds: toIds || [], submitNote: note, submittedAt: new Date().toISOString() }));
           setSubmitOpen(false);
           toast.res({ success: true }, `Submitted to ${to.join(', ')}`);
         }}

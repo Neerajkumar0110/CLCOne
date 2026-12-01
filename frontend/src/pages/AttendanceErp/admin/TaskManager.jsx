@@ -8,11 +8,12 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { request } from '@/request';
 import { Modal, ModalHead, useToast } from '../ui';
 import { useLite } from './shared';
-import { TASK_ST_C, PRIORITY_C, uid, loadTasks, saveTasks, storeKey, progressOf, todayIst, TASK_ST, isClosed, reviewTask, canReview, DEMO_ROLES, roleName, closeDemo } from '../portal/tasksStore';
+import { TASK_ST_C, PRIORITY_C, uid, useTasks, progressOf, todayIst, TASK_ST, isClosed, reviewTask, canReview, DEMO_ROLES, roleName, closeDemo } from '../portal/tasksStore';
 import api from '../api';
+import TASK_TEMPLATES from './taskTemplates';
 import { KeyOutlined } from '@ant-design/icons';
 
-// HRMS › Attendance ERP › Task Manager (2026-11-30, design stage — tasks are
+// HRMS › Attendance ERP › Task Manager (2026-11-30; tasks on the server since 2026-12-01 — earlier
 // kept in this browser until the task API exists; employees and tickets are
 // real). Assign a task to an employee, say which PANEL the work is in and how
 // much TIME it should take; incoming support tickets can be turned into tasks.
@@ -43,7 +44,7 @@ const workSheetCols = () => [
   { key: 'result', label: 'Status', type: 'result', w: 120 },
   { key: 'notes', label: 'Notes', type: 'text', w: 200 },
 ];
-const EMPTY = { title: '', desc: '', assigneeId: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '' };
+const EMPTY = { title: '', desc: '', assigneeId: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '', tplId: '' };
 
 function AssignModal({ open, onClose, people, initial, onSave }) {
   const [f, setF] = useState(EMPTY);
@@ -58,8 +59,25 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
     <Modal open={open} onClose={onClose} label="Assign task" wide>
       <ModalHead title={initial && initial.id ? 'Edit task' : 'Assign a task'} sub={f.ticketLabel ? `From ticket · ${f.ticketLabel}` : 'Who does it, in which panel, and how long it should take'} onClose={onClose} />
       <div className="tm-form">
+        {!(initial && initial.id) && (
+          <label className="tm-f full tm-tpl"><span><TableOutlined /> Start from a template</span>
+            <select
+              className="e-fld"
+              value={f.tplId}
+              onChange={(e) => {
+                const t = TASK_TEMPLATES.find((x) => x.id === e.target.value);
+                if (!t) return setF((x) => ({ ...x, tplId: '' }));
+                return setF((x) => ({ ...x, tplId: t.id, title: t.title, desc: t.desc, panel: t.panel, panelOther: t.panelOther || '', hours: Math.floor(t.timeMin / 60), mins: t.timeMin % 60, priority: t.priority, sheet: t.sheet }));
+              }}
+            >
+              <option value="">No template — write my own</option>
+              {TASK_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            {f.tplId && <em className="tm-tpl-note">Title, details, panel, time, priority and all {(TASK_TEMPLATES.find((x) => x.id === f.tplId) || { rows: [] }).rows.length} sheet rows are filled — just choose the employee and the due date.</em>}
+          </label>
+        )}
         <label className="tm-f full"><span>Task</span><input className="e-fld" value={f.title} onChange={set('title')} placeholder="e.g. Test the LMS login flow" maxLength={140} /></label>
-        <label className="tm-f full"><span>Details</span><textarea className="e-fld" rows={3} value={f.desc} onChange={set('desc')} placeholder="What exactly needs doing…" maxLength={1000} style={{ padding: '10px 12px' }} /></label>
+        <label className="tm-f full"><span>Details</span><textarea className="e-fld" rows={3} value={f.desc} onChange={set('desc')} placeholder="What exactly needs doing…" maxLength={2000} style={{ padding: '10px 12px' }} /></label>
         <label className="tm-f"><span><UserOutlined /> Assign to</span>
           <select className="e-fld" value={f.assigneeId} onChange={set('assigneeId')}>
             <option value="">{people ? 'Choose an employee…' : 'Loading…'}</option>
@@ -119,17 +137,11 @@ export default function TaskManager() {
   const toast = useToast();
   const lite = useLite();
   const people = lite && lite.list;
-  const [tasks, setTasks] = useState(() => loadTasks());
+  const [tasks, setTasks, tq] = useTasks('all');
   const [tickets, setTickets] = useState(null);
   const [modal, setModal] = useState(null); // null | {initial}
   const [f, setF] = useState({ q: '', who: '', panel: '', status: 'Open' });
 
-  useEffect(() => saveTasks(null, tasks), [tasks]);
-  useEffect(() => {
-    const on = (e) => e.key === storeKey() && setTasks(loadTasks());
-    window.addEventListener('storage', on);
-    return () => window.removeEventListener('storage', on);
-  }, []);
   const loadTickets = async () => {
     setTickets(null);
     const r = await request.listAll({ entity: 'ticket' });
@@ -155,8 +167,8 @@ export default function TaskManager() {
   };
   // a demo task whose link got lost (e.g. two tabs saving over each other) → make it again
   useEffect(() => {
-    tasks.filter((t) => t.demoRole && !t.demoUrl && !isClosed(t) && t.assigneeId).forEach((t) => makeDemo(t));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!tq.loading) tasks.filter((t) => t.demoRole && !t.demoUrl && !isClosed(t) && t.assigneeId).forEach((t) => makeDemo(t));
+  }, [tq.loading]); // eslint-disable-line react-hooks/exhaustive-deps
   const setStatus = (t, status) => {
     let note = '';
     if (status === 'Changes needed') {
@@ -203,15 +215,17 @@ export default function TaskManager() {
       else if (demoRole && !isClosed(next) && (!old.demoUrl || old.demoRole !== demoRole || String(old.assigneeId) !== String(x.assigneeId) || old.timeMin !== x.timeMin || old.due !== x.due)) makeDemo(next);
       toast.res({ success: true }, 'Task updated');
     } else {
-      const cols = x.sheet === 'work' ? workSheetCols() : testingSheetCols();
-      const first = Object.fromEntries([['id', uid()], ...cols.map((c) => [c.key, c.type === 'result' ? 'Not run' : ''])]);
+      const tpl = x.tplId ? TASK_TEMPLATES.find((t) => t.id === x.tplId) : null;
+      const cols = [...((tpl && tpl.extraCols) || []).map((c) => ({ ...c })), ...(x.sheet === 'work' ? workSheetCols() : testingSheetCols())];
+      const blank = () => Object.fromEntries([['id', uid()], ...cols.map((c) => [c.key, c.type === 'result' ? 'Not run' : ''])]);
+      const sheetRows = tpl && tpl.rows.length ? tpl.rows.map((r) => ({ ...blank(), ...r })) : [blank()];
       const id = uid();
       if (demoRole) setTimeout(() => makeDemo({ id, title: x.title.trim(), demoRole, assigneeId: String(x.assigneeId), timeMin: x.timeMin, due: x.due }), 0);
       setTasks((list) => [{
         id, demoRole, title: x.title.trim(), desc: x.desc.trim(), from: me ? `${me.name || ''} ${me.surname || ''}`.trim() || 'Admin' : 'Admin',
         assigneeId: String(x.assigneeId), assigneeName: x.assigneeName, assigneeDept: x.assigneeDept,
         panel, timeMin: x.timeMin, due: x.due, priority: x.priority, status: 'Assigned', assignedAt: new Date().toISOString(),
-        ticketId: x.ticketId || '', ticketLabel: x.ticketLabel || '', sheet: { cols, rows: [first] },
+        ticketId: x.ticketId || '', ticketLabel: x.ticketLabel || '', sheet: { cols, rows: sheetRows },
       }, ...list]);
       toast.res({ success: true }, `Assigned to ${x.assigneeName}`);
     }
@@ -255,6 +269,7 @@ export default function TaskManager() {
         </div>
       </div>
 
+      {tq.error && <div className="e-note warn">{tq.error} <button type="button" className="e-btn sm" onClick={tq.reload}>Retry</button></div>}
       <div className="mt-kpis">
         {[
           ['Open', <CheckSquareOutlined key="o" />, 'all'],
@@ -303,7 +318,7 @@ export default function TaskManager() {
                 <tr><th>Task</th><th>Assigned to</th><th>Panel · Time</th><th>Due</th><th>Progress</th><th>Status</th><th className="tm-th-act">Actions</th></tr>
               </thead>
               <tbody>
-                {shown.length === 0 && <tr><td colSpan={7} className="mt-empty">No tasks here yet — use <b>Assign task</b>, or turn a ticket into a task.</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={7} className="mt-empty">{tq.loading ? 'Loading tasks…' : <>No tasks here yet — use <b>Assign task</b>, or turn a ticket into a task.</>}</td></tr>}
                 {shown.map((t) => {
                   const p = progressOf(t);
                   return (

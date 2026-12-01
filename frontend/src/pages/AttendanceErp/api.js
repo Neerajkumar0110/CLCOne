@@ -49,6 +49,7 @@ const api = {
   get: (url, params) => wrap(http().get(url, { params: clean(params) })),
   post: (url, body) => wrap(http().post(url, body || {})),
   put: (url, body) => wrap(http().put(url, body || {})),
+  del: (url) => wrap(http().delete(url)),
   upload: (url, form) => wrap(http().post(url, form, { headers: { 'Content-Type': 'multipart/form-data' } })),
   // file downloads (export, attachments) need the token, so fetch as a blob
   async download(url, params, filename) {

@@ -63,6 +63,25 @@ router.post('/demo-login/:code', notDemo, async (req, res) => {
   }
 });
 
+// Task Manager / My Tasks (2026-12-01) — services/hr/erpTasks.js
+const T = require('../../services/hr/erpTasks');
+const tErr = (res, e) => res.status(e.status || 500).json({ success: false, result: null, message: e.message });
+const tWrap = (fn) => async (req, res) => {
+  try {
+    return res.json({ success: true, result: await fn(req) });
+  } catch (e) {
+    if (!e.status) console.error('[erp-tasks]', e.message);
+    return tErr(res, e);
+  }
+};
+router.get('/me/tasks', tWrap((req) => T.list(req.admin, { mine: true })));
+router.get('/tasks-recipients', tWrap(() => T.recipients()));
+router.get('/tasks', tWrap((req) => T.list(req.admin)));
+router.delete('/tasks', tWrap((req) => T.removeAll(req.admin)));
+router.get('/tasks/:key', tWrap((req) => T.get(req.admin, req.params.key)));
+router.put('/tasks/:key', tWrap((req) => T.put(req.admin, req.params.key, req.body)));
+router.delete('/tasks/:key', tWrap((req) => T.remove(req.admin, req.params.key)));
+
 // employee portal (/employee) — own data only
 router.get('/me/today', catchErrors(me.today));
 router.post('/me/start', catchErrors(me.start));
