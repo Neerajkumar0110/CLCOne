@@ -71,16 +71,26 @@ import { logoSlot } from '@/config/logoSlots';
 import { settingsAction } from '@/redux/settings/actions';
 
 // The uploaded logo lives on the server that ran the upload — a dev machine
-// pointing at the shared settings DB can 404 on the file. Never let the brand
-// go blank: on a load error swap back to the bundled logo (once).
-const logoFallback = (slotKey) => (e) => {
+// pointing at the shared settings DB can 404 on the file. Keep the fallback in
+// React state, never as a marker on the DOM node: React reuses the same <img>
+// when the sidebar toggles, so a stale data-* flag would block the fallback on
+// every later toggle and leave the brand blank until a full refresh.
+function SidebarLogo({ slotKey, className = '' }) {
+  const src = useSidebarLogo(slotKey);
+  const [stage, setStage] = useState(0);
+  useEffect(() => setStage(0), [src]);
   const slot = logoSlot(slotKey);
-  const img = e.currentTarget;
-  if (slot && slot.fallback && img.getAttribute('src') !== slot.fallback && !img.dataset.fellBack) {
-    img.dataset.fellBack = '1';
-    img.src = slot.fallback;
-  }
-};
+  const url = stage === 0 ? src : stage === 1 ? slot && slot.fallback : null;
+  if (!url) return <span className={`ld-logo-fallback ${className}`}>Career Lab Consulting</span>;
+  return (
+    <img
+      className={`ld-logo ${className}`}
+      src={url}
+      alt="Career Lab Consulting"
+      onError={() => setStage((s) => Math.min(s + 1, 2))}
+    />
+  );
+}
 
 const { Sider, Header, Content } = Layout;
 const { useBreakpoint } = Grid;
@@ -577,9 +587,6 @@ const STUDENT_MORE = [
 
 export default function LmsPanelApp() {
   const admin = useSelector(selectCurrentAdmin) || {};
-  // Same logo as the CRM sidebar — whatever is uploaded in Settings > Logo.
-  const logoWide = useSidebarLogo('logo_sidebar_expanded');
-  const logoMini = useSidebarLogo('logo_sidebar_collapsed');
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -746,7 +753,6 @@ export default function LmsPanelApp() {
       mode="inline"
       theme="dark"
       selectedKeys={[selectedKey]}
-      inlineCollapsed={isMobile ? false : collapsed}
       onClick={({ key }) => key.startsWith('group:') || go(key)}
       items={buildMenuItems(nav, unreadPaths)}
       style={{ borderRight: 0, background: 'transparent', width: '100%', scrollbarWidth: 'none', msOverflowStyle: 'none' }}
@@ -851,14 +857,11 @@ export default function LmsPanelApp() {
     <>
       {/* uploaded company logo (Settings > Logo) + the panel's role, as on the boards */}
       <div className={`ld-brand${!isDrawer && collapsed ? ' mini' : ''}`} onClick={() => go(base)} title={isTeacher ? 'Career Lab · Project Manager' : 'Career Lab · InternX-AI'}>
-        {!isDrawer && collapsed ? (
-          <img className="ld-logo mini" src={logoMini} alt="Career Lab Consulting" onError={logoFallback('logo_sidebar_collapsed')} />
-        ) : (
-          <>
-            <img className="ld-logo" src={logoWide} alt="Career Lab Consulting" onError={logoFallback('logo_sidebar_expanded')} />
-            <span className="ld-role">{isTeacher ? 'Project Manager' : 'InternX-AI'}</span>
-          </>
-        )}
+        {/* Both logos stay mounted: toggling only flips CSS visibility, so a
+            failed upload never has to be re-requested/re-fallen-back. */}
+        <SidebarLogo slotKey="logo_sidebar_expanded" className="sidebar-logo-expanded" />
+        <SidebarLogo slotKey="logo_sidebar_collapsed" className="sidebar-logo-collapsed mini" />
+        <span className="ld-role">{isTeacher ? 'Project Manager' : 'InternX-AI'}</span>
       </div>
       {updates.liveNow && updates.liveNow.length > 0 && (
         <div

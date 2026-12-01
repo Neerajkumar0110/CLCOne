@@ -473,6 +473,7 @@ function MyAttendance() {
                 <Select
                   showSearch
                   optionFilterProp="label"
+                  placement="bottomLeft"
                   className="ld-inp full"
                   style={{ height: 38, fontSize: 14 }}
                   value={picked ? picked.id : undefined}

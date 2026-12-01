@@ -78,7 +78,7 @@ export default function AssessmentRoadmap() {
             <Card
               onClick={() => clickLocked(m.title)}
               style={{ height: '100%', opacity: 0.6, cursor: 'not-allowed' }}
-              bodyStyle={{ height: '100%' }}
+              styles={{ body: { height: '100%' } }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <Text type="secondary" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>

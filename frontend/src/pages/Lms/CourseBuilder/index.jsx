@@ -101,7 +101,7 @@ export default function CourseBuilder() {
       {activeCourse && (
         <Card
           className="lms-course-builder-card"
-          bodyStyle={{ padding: 20 }}
+          styles={{ body: { padding: 20 } }}
           hoverable
           onClick={() => setCurriculumOpen(true)}
         >
@@ -181,7 +181,7 @@ export default function CourseBuilder() {
                   hoverable
                   onClick={() => openBatch(b)}
                   className={`lms-cb-batch-card${isActive ? ' is-active' : ''}`}
-                  bodyStyle={{ padding: 16 }}
+                  styles={{ body: { padding: 16 } }}
                 >
                   <img
                     src={(course && course.thumbnailUrl) || defaultCourseThumbnail}

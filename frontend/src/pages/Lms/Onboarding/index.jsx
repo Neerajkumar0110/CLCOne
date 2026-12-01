@@ -134,7 +134,7 @@ export default function Onboarding() {
             <div className="ld-warn">Safari has camera issues — use Chrome</div>
           </section>
           <section className="ld-card" aria-label="Stuck">
-            <b style={{ fontSize: 16 }}>Atak gaye?</b>
+            <b style={{ fontSize: 16 }}>Ticket?</b>
             <div className="ld-muted" style={{ fontSize: 13 }}>A ticket is created automatically for a blocked step and the Support Manager sees it.</div>
             <button type="button" className="ld-btn2" style={{ alignSelf: 'flex-start', height: 36 }} onClick={() => navigate('/learn/support')}>Raise a ticket</button>
           </section>

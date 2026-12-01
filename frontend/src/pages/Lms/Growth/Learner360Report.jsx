@@ -473,7 +473,7 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
               Share with recruiter
             </Btn>
           )}
-          <Btn k="p" i="download" onClick={onPdf} disabled={busyPdf}>
+          <Btn k="s" i="download" className="pdf-btn" onClick={onPdf} disabled={busyPdf}>
             {busyPdf ? 'Preparing PDF…' : 'Download PDF'}
           </Btn>
         </>
