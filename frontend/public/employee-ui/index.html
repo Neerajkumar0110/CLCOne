@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Employee Portal UI — before / after</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7fb; --card:#fff; --ink:#0f172a; --mut:#64748b; --line:#e2e8f0; --pri:#4f46e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#111827; --ink:#e2e8f0; --mut:#94a3b8; --line:#243041; --pri:#a5b4fc; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 Inter,system-ui,-apple-system,'Segoe UI',sans-serif; }
+  header { padding:24px 32px; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 4px; font-size:22px }
+  header p { margin:0; color:var(--mut) }
+  main { max-width:1440px; margin:0 auto; padding:24px 32px 64px; display:grid; gap:16px }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px }
+  h2 { margin:0 0 12px; font-size:16px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px }
+  figure { margin:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--bg) }
+  figure a { display:block }
+  img { width:100%; height:auto; display:block; aspect-ratio:16/10; object-fit:cover; object-position:top }
+  figcaption { display:flex; gap:8px; justify-content:space-between; align-items:center; padding:8px 12px; font-size:12px; color:var(--mut) }
+  figcaption a { color:var(--pri); text-decoration:none; font-weight:600 }
+  figcaption a:hover { text-decoration:underline }
+  .phone img { aspect-ratio:375/600 }
+</style>
+</head>
+<body>
+<header>
+  <h1>Employee Portal — design pass</h1>
+  <p>One 16px rhythm · one type scale · one button style · one colour meaning · 375px phone · dark mode. Captured on <code>localhost:3000</code>.</p>
+</header>
+<main id="gallery"></main>
+<script>
+const groups = [
+  ['Pages · laptop · light', ['login','dashboard','attendance','leaves','apply-leave','tasks','calendar','profile','task-sheet'], 'desktop'],
+  ['Pages · 375px phone', ['dashboard','attendance','leaves','apply-leave','tasks','calendar','profile','task-sheet'], 'phone'],
+  ['Pages · dark mode', ['dashboard','attendance','leaves','apply-leave','tasks','calendar','profile','task-sheet'], 'dark'],
+  ['Overlays', ['schedule-modal','bell'], 'desktop'],
+  ['Overlays · phone', ['schedule-modal','bell'], 'phone'],
+];
+const gallery = document.getElementById('gallery');
+groups.forEach(([title, pages, mode]) => {
+  const s = document.createElement('section');
+  s.innerHTML = '<h2>' + title + '</h2>';
+  const g = document.createElement('div');
+  g.className = 'grid';
+  pages.forEach((p) => {
+    const b = 'before/' + p + '-' + mode + '.png';
+    const a = 'after/' + p + '-' + mode + '.png';
+    const f = document.createElement('figure');
+    if (mode === 'phone') f.className = 'phone';
+    f.innerHTML = '<a href="' + a + '" target="_blank" rel="noopener"><img src="' + a + '" alt="' + p + ' after" loading="lazy"></a>' +
+      '<figcaption><span>' + p.replace(/-/g,' ') + '</span><span><a href="' + b + '" target="_blank" rel="noopener">before</a> · <a href="' + a + '" target="_blank" rel="noopener">after</a></span></figcaption>';
+    g.appendChild(f);
+  });
+  s.appendChild(g);
+  gallery.appendChild(s);
+});
+</script>
+</body>
+</html>

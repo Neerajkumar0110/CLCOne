@@ -4,7 +4,7 @@ import { CoffeeOutlined, MedicineBoxOutlined, StarOutlined, ThunderboltOutlined,
 // leave type → icon + colour (2026-11-30)
 const LT = { Casual: [<CoffeeOutlined key="c" />, '#4F46E5'], Sick: [<MedicineBoxOutlined key="s" />, '#0EA5E9'], Earned: [<StarOutlined key="e" />, '#16A34A'], Emergency: [<ThunderboltOutlined key="m" />, '#F59E0B'], Other: [<EllipsisOutlined key="o" />, '#64748B'] };
 import api from '../api';
-import { B, Skeleton, dateLabel, todayKey, useLoad, useToast } from '../ui';
+import { B, Select, Skeleton, dateLabel, todayKey, useLoad, useToast } from '../ui';
 import { usePortal } from './ctx';
 
 // E5 · Apply Leave + success
@@ -108,11 +108,7 @@ export default function ApplyLeave() {
               <span className="e-lbl" style={{ fontSize: 13 }}>
                 Day type
               </span>
-              <select className="e-fld" style={{ height: 44, fontSize: 14, borderRadius: 10 }} value={f.fromDate === f.toDate ? f.dayType : 'full'} disabled={f.fromDate !== f.toDate} onChange={(e) => setF({ ...f, dayType: e.target.value })}>
-                <option value="full">Full day</option>
-                <option value="first">First half</option>
-                <option value="second">Second half</option>
-              </select>
+              <Select style={{ height: 44, fontSize: 14, borderRadius: 10 }} ariaLabel="Day type" value={f.fromDate === f.toDate ? f.dayType : 'full'} disabled={f.fromDate !== f.toDate} options={[{ value: 'full', label: 'Full day' }, { value: 'first', label: 'First half' }, { value: 'second', label: 'Second half' }]} onChange={(v) => setF({ ...f, dayType: v })} />
             </label>
           </div>
           <div className="e-note al-dur">

@@ -52,7 +52,7 @@ export default function EmployeeLogin() {
 
   const formStyle = { width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 18 };
   return (
-    <div className="erp" style={{ display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: 'var(--e-card)' }}>
+    <div className="erp ep-login" style={{ display: 'flex', flexWrap: 'wrap', minHeight: '100vh', background: 'var(--e-card)' }}>
       <aside style={{ flex: '1 1 480px', background: '#0B1020', padding: 56, display: 'flex', flexDirection: 'column', gap: 28, minWidth: 0 }}>
         <div className="e-row" style={{ gap: 10 }}>
           <img src={portalLogo} alt="Career Lab Consulting" style={{ height: 40, maxWidth: 180, objectFit: 'contain' }} />

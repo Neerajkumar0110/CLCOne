@@ -81,8 +81,8 @@ export default function NotifBell({ unread = 0, onChanged, readOnly }) {
                   <div key={x._id} className={`nb-item${x.readAt ? '' : ' new'}`} role="button" tabIndex={0} onClick={() => readOne(x)} onKeyDown={(e) => e.key === 'Enter' && readOne(x)} title={x.readAt ? undefined : readOnly ? 'Preview — read-only' : 'Mark as read'}>
                     <span className="nb-ic" style={{ background: bg, color: c }}>{k}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="nb-t">{x.title}</div>
-                      {x.body && <div className="nb-b">{x.body}</div>}
+                      <div className="nb-t" title={x.title}>{x.title}</div>
+                      {x.body && <div className="nb-b" title={x.body}>{x.body}</div>}
                       <div className="nb-d">
                         {dateLabel(x.created, { year: false })}, {clock(x.created)}
                       </div>

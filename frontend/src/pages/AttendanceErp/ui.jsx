@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FILE_BASE_URL } from '@/config/serverApiConfig';
+import { BASE_URL, FILE_BASE_URL } from '@/config/serverApiConfig';
 
 // Shared pieces of the Attendance ERP screens (admin tab + /employee portal),
 // built to the design system on the canvas: badges, KPI tiles, cards,
@@ -45,12 +45,21 @@ export const initials = (n = '') =>
     .join('')
     .toUpperCase();
 // a stored upload path ("public/uploads/admin/x.jpg") → its full URL
-export const photoUrl = (p) => (!p ? null : /^(https?:|data:|blob:)/.test(p) ? p : `${FILE_BASE_URL || ''}${p}`);
+export const photoUrl = (p) => {
+  if (!p) return null;
+  if (/^(https?:|data:|blob:)/.test(p)) return p;
+  const base = (BASE_URL || FILE_BASE_URL || '').replace(/\/?$/, '/');
+  return `${base}${String(p).replace(/^\/+/, '')}`;
+};
 export function Av({ name, size = 30, photo }) {
   const src = photoUrl(photo);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
   return (
     <span className="e-av" style={{ width: size, height: size, fontSize: Math.round(size * 0.37), background: avColor(name) }} aria-hidden="true">
-      {src ? <img src={src} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} /> : initials(name)}
+      {src && !broken ? <img src={src} alt="" onError={() => setBroken(true)} /> : initials(name)}
     </span>
   );
 }
@@ -244,7 +253,7 @@ export const workColor = (pct, inactive) => (pct >= 100 ? '#16A34A' : inactive ?
 // Dropdown (2026-11-30): own list instead of the browser's plain one — a
 // card with shadow, search when the list is long, tick on the chosen row,
 // arrow keys / Enter / Esc. Same props as before, so every screen gets it.
-export function Select({ label, value, onChange, options, style, ariaLabel }) {
+export function Select({ label, value, onChange, options, style, ariaLabel, disabled }) {
   const opts = (options || []).map((o) => (typeof o === 'object' ? { value: o.value, label: o.label } : { value: o, label: o }));
   const cur = opts.find((o) => String(o.value) === String(value));
   const [open, setOpen] = useState(false);
@@ -266,6 +275,7 @@ export function Select({ label, value, onChange, options, style, ariaLabel }) {
   }, [opts.length, searchable]);
 
   const show = () => {
+    if (disabled) return;
     place();
     setQ('');
     setHi(Math.max(0, opts.findIndex((o) => String(o.value) === String(value))));
@@ -324,7 +334,7 @@ export function Select({ label, value, onChange, options, style, ariaLabel }) {
   };
 
   return (
-    <div className={`e-inp e-dd${open ? ' open' : ''}`} style={style}>
+    <div className={`e-inp e-dd${open ? ' open' : ''}${disabled ? ' disabled' : ''}`} style={style}>
       <button
         ref={btn}
         type="button"
@@ -332,6 +342,7 @@ export function Select({ label, value, onChange, options, style, ariaLabel }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={ariaLabel || label}
+        disabled={disabled}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
       >

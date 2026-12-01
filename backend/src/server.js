@@ -35,7 +35,10 @@ if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
   console.log('⚠️  GMAIL_USER / GMAIL_APP_PASSWORD not set — OTP login emails will fail.');
 }
 
-mongoose.connect(process.env.DATABASE);
+// Prefer IPv4 for Atlas: on dual-stack networks the driver can try an IPv6
+// address first and burn the whole connect timeout before falling back, which
+// shows up as "secureConnect timed out" on startup.
+mongoose.connect(process.env.DATABASE, { family: 4 });
 
 // Routes every model to its own per-module database (salesDb, marketingDb,
 // lmsDb, financeDb, hrmsDb, operationDb, coreDb) within this same cluster —
@@ -62,6 +65,13 @@ const app = require('./app');
 app.set('port', process.env.PORT || 8888);
 const server = app.listen(app.get('port'), () => {
   console.log(`Express running → On PORT : ${server.address().port}`);
+});
+server.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`🚫 Port ${app.get('port')} is already in use. Stop the existing process on that port and retry.`);
+    process.exit(1);
+  }
+  throw err;
 });
 
 // Team chat's real-time transport (backend/src/socket.js) — needs the raw

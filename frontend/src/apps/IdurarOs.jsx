@@ -42,12 +42,9 @@ const DefaultApp = () => {
   // from every CRM and portal tab of a staff account.
   // Staff roles may be in the ERP (Sales always; others once sent the ERP login
   // email). The tracker stops itself when the server says this user isn't tracked.
-  // LMS-only accounts (Teacher / Student) never have an ERP presence record —
-  // starting the tracker for them only produced a 401 on every heartbeat.
-  // (never for a task demo login — that is not a real person's day)
-  const erpTracked = !!current && !current.demo && !['owner', 'Super Admin'].includes(current.role) && !LMS_PANEL_ROLES.includes(current.role);
+  const erpTracked = !!current && !['owner', 'Super Admin'].includes(current.role);
   useEffect(() => {
-    if (erpTracked) import('@/pages/AttendanceErp/tracker').then((m) => m.startErpTracker()).catch(() => {});
+    if (erpTracked) import('@/pages/AttendanceErp/tracker').then((m) => m.startErpTracker()).catch(() => { });
   }, [erpTracked]);
 
   return (

@@ -92,7 +92,7 @@ export default function MyTasks() {
                 <span className="tk-ic"><TableOutlined /></span>
                 <div className="tk-body">
                   <div className="tk-title">
-                    <b>{t.title}</b>
+                    <b title={t.title}>{t.title}</b>
                     <ExportOutlined className="tk-ext" />
                   </div>
                   {t.desc && <p>{t.desc}</p>}

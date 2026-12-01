@@ -2,8 +2,10 @@ import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { PortalCtx } from './ctx';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { MoonOutlined, SunOutlined } from '@ant-design/icons';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { logout as logoutAction } from '@/redux/auth/actions';
+import { useTheme } from '@/context/themeContext';
 import api, { erpPreview } from '../api';
 import { setTrackerConfig } from '../tracker';
 import { Av, Ic, Skeleton, ToastProvider, Modal, ModalHead, hm } from '../ui';
@@ -43,6 +45,7 @@ export default function EmployeePortal() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const loc = useLocation();
+  const { isDark, toggleTheme } = useTheme();
   const [today, setToday] = useState(null);
   // admin preview as a real employee (read-only) — owner / Super Admin / Admin
   const canPreview = me && ['owner', 'Super Admin', 'Admin'].includes(me.role);
@@ -218,7 +221,7 @@ export default function EmployeePortal() {
               <div className="e-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
                 <Av name={name} size={34} photo={(today && today.photo) || (!preview && me && me.photo)} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
+                  <div title={name} style={{ fontSize: 13, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
                   <div style={{ fontSize: 11, color: '#94A3B8' }}>{[today && today.profile && today.profile.employeeCode, today && today.profile && today.profile.department].filter(Boolean).join(' · ') || (me && me.role)}</div>
                 </div>
               </div>
@@ -235,7 +238,7 @@ export default function EmployeePortal() {
               <button type="button" className="ep-burger e-btn sm" onClick={() => setOpen(true)} aria-label="Open menu">
                 <Ic n="menu" />
               </button>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ flex: 1, minWidth: 0 }} title={seg === 'dashboard' ? `Good day, ${preview ? preview.name : name}` : TITLES[seg] || 'Employee Portal'}>
                 {seg === 'dashboard' ? (
                   <>
                     <div style={{ fontSize: 20, fontWeight: 700 }}>
@@ -273,6 +276,21 @@ export default function EmployeePortal() {
                   <Ic n="logout" s={15} /> Logout
                 </button>
               )}
+              <button
+                type="button"
+                className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
+                onClick={toggleTheme}
+                role="switch"
+                aria-checked={isDark}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Light mode' : 'Dark mode'}
+              >
+                <span className="theme-toggle-track">
+                  <SunOutlined className="tt-icon tt-sun" />
+                  <MoonOutlined className="tt-icon tt-moon" />
+                  <span className="theme-toggle-knob" />
+                </span>
+              </button>
               <NavLink to="/employee/profile" className="ep-hav" title="My profile" aria-label="My profile">
                 <Av name={preview ? preview.name : name} size={40} photo={(today && today.photo) || (!preview && me && me.photo)} />
               </NavLink>

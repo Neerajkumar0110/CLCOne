@@ -26,7 +26,7 @@ export default function Profile({ focus }) {
     if (!f) return;
     if (f.size > 5 * 1024 * 1024) return toast.res({ success: false, message: 'Image must be under 5 MB.' });
     const form = new FormData();
-    form.append('file', f);
+    form.append('photo', f);
     setUpBusy(true);
     const r = await api.upload('me/photo', form);
     setUpBusy(false);
