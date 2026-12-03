@@ -460,7 +460,7 @@ export default function Recordings() {
       NOT_STARTED: ['gray', 'Queued'],
       AWAITING_UPLOAD: ['gray', 'Queued'],
       FAILED: ['red', 'Failed'],
-      DELETED: ['adh', 'Source unavailable'],
+      DELETED: ['adh', 'Unavailable'],
     };
     const bucket = (r) => (r.status === 'AVAILABLE' ? 'Ready' : ['FAILED', 'DELETED'].includes(r.status) ? 'Problem' : 'In progress');
     const monthKey = (v) => (v ? `${new Date(v).getFullYear()}-${String(new Date(v).getMonth() + 1).padStart(2, '0')}` : '');
@@ -626,7 +626,7 @@ export default function Recordings() {
           width="100vw"
           style={{ top: 0, margin: 0, maxWidth: 'none', paddingBottom: 0 }}
           className="lms-recording-player-modal"
-          bodyStyle={{ padding: 0, background: '#000' }}
+          styles={{ body: { padding: 0, background: '#000' } }}
           onCancel={closeTheater}
           destroyOnClose
           title={
@@ -901,7 +901,7 @@ export default function Recordings() {
         width="100vw"
         style={{ top: 0, margin: 0, maxWidth: 'none', paddingBottom: 0 }}
         className="lms-recording-player-modal"
-        bodyStyle={{ padding: 0, background: '#000' }}
+        styles={{ body: { padding: 0, background: '#000' } }}
         onCancel={() => setPlaying(null)}
         destroyOnClose
         title={

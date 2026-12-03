@@ -582,7 +582,6 @@ function Sidebar({ collapsible, isMobile = false }) {
         mode="inline"
         theme={'dark'}
         selectedKeys={[currentPath]}
-        inlineCollapsed={collapsedNow}
         onClick={onMenuClick}
         {...(collapsedNow ? {} : { openKeys, onOpenChange: setOpenKeys })}
         style={{

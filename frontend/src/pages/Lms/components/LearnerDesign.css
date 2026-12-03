@@ -283,15 +283,21 @@ textarea.ld-inp { height: 90px; padding: 8px 10px; resize: vertical; }
 .ld-legacy .save-btn,
 .ld-legacy .continue-course-btn,
 .ld-legacy .explore-button,
-.ld-legacy .lms-livenow2-btn,
-.ld-legacy .material-download-btn { background: #0e7490 !important; background-image: none !important; border-color: #0e7490 !important; color: #fff !important; border-radius: 8px !important; box-shadow: none !important; font-weight: 600; }
+.ld-legacy .lms-livenow2-btn { background: #0e7490 !important; background-image: none !important; border-color: #0e7490 !important; color: #fff !important; border-radius: 8px !important; box-shadow: none !important; font-weight: 600; }
+
+/* Study material: the eye (view) and download icons must look identical.
+   The download control used to inherit the teal "primary" treatment above;
+   give it the same white tile as the eye button instead. */
+.ld-legacy .material-download-btn { background: #ffffff !important; background-image: none !important; border: 1px solid #e5e7eb !important; color: #4b5563 !important; border-radius: 9px !important; box-shadow: none !important; font-weight: 600; }
+.ld-legacy .material-download-btn .anticon { color: #4b5563 !important; }
 .ld-legacy .asm-start-btn:hover,
 .ld-legacy .create-btn:hover,
 .ld-legacy .save-btn:hover,
 .ld-legacy .continue-course-btn:hover,
 .ld-legacy .explore-button:hover,
-.ld-legacy .lms-livenow2-btn:hover,
-.ld-legacy .material-download-btn:hover { background: #155e75 !important; }
+.ld-legacy .lms-livenow2-btn:hover { background: #155e75 !important; }
+.ld-legacy .material-download-btn:hover { background: #eff6ff !important; border-color: #bfdbfe !important; color: #2563eb !important; }
+.ld-legacy .material-download-btn:hover .anticon { color: #2563eb !important; }
 .ld-legacy .asm-progress-circle,
 .ld-legacy .asm-progress-line { --card-color: #0e7490 !important; }
 .ld-legacy .material-progress-fill { background: #0e7490 !important; }
@@ -740,6 +746,9 @@ textarea.ld-inp { height: 90px; padding: 8px 10px; resize: vertical; }
 .ld-brand:not(.mini) .sidebar-logo-collapsed { display: none; }
 .ld-brand .ld-role { display: block; margin-top: 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #67e8f9; }
 .ld-sider.pm .ld-brand .ld-role { color: #a5b4fc; }
+/* Last-resort brand text if even the bundled logo cannot be loaded. */
+.ld-brand .ld-logo-fallback { display: block; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.25; }
+.ld-brand.mini .ld-logo-fallback { font-size: 9px; }
 
 /* UI-09: the LMS sidebar menu scrolls, but its scrollbar was hidden, so the
    last items (Certificates) looked unreachable. Show a thin visible bar and
@@ -1846,6 +1855,18 @@ textarea.ld-inp { height: 90px; padding: 8px 10px; resize: vertical; }
 :root[data-theme='light'] .ld-root:not(.ld-certificates-route) .ld-page :where(.ld-btn, .ant-btn-primary):disabled :where(span, b, strong, .anticon) {
   color: #334155 !important;
 }
+/* 360° report "Download PDF": white button with a bold black label. The
+   Growth primary variant fills it teal and the generic light-mode rule above
+   forces dark button text, so pin both explicitly here. */
+:root[data-theme='light'] .ld-root:not(.ld-certificates-route) .g-root .g-top-a .g-btn.pdf-btn {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #000000 !important;
+  font-weight: 800 !important;
+}
+:root[data-theme='light'] .ld-root:not(.ld-certificates-route) .g-root .g-top-a .g-btn.pdf-btn :where(svg, span, .anticon) {
+  color: #000000 !important;
+}
 :root[data-theme='light'] .ld-root:not(.ld-certificates-route) .ld-page .lms-kpi-tile,
 :root[data-theme='light'] .ld-root:not(.ld-certificates-route) .lms-kpi-tile {
   background: #ffffff !important;
@@ -1899,6 +1920,43 @@ textarea.ld-inp { height: 90px; padding: 8px 10px; resize: vertical; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .tix-hero .tix-start, :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .tix-hero .tix-start :where(span, .anticon) { color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .tix-hero :is(p, .tix-eyebrow, small) { opacity: .88; }
 
+/* Study material file actions: the eye (view) and download icons share the
+   same white tile, so keep their glyph colour identical too — the generic
+   light-mode `a` rule above would otherwise paint the download arrow teal. */
+:root[data-theme='light'] .ld-legacy .material-file-actions :where(.material-view-btn, .material-download-btn) {
+  color: #0f172a !important;
+}
+:root[data-theme='light'] .ld-legacy .material-file-actions :where(.material-view-btn, .material-download-btn) :where(.anticon, span, svg) {
+  color: inherit !important;
+}
+
+/* Curriculum Progress banner: the "delivered" / "behind schedule" chips use a
+   near-white or light-red pill background. The generic light-mode rule above
+   paints all .cur-head text white, which made those chip labels invisible
+   (white text on a white pill). Keep the chips' own dark text colours. */
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .cur-head .cur-hs.ok,
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .cur-head .cur-hs.ok :where(b, strong, span) {
+  color: #166534 !important;
+  -webkit-text-fill-color: #166534 !important;
+}
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .cur-head .cur-hs.bad,
+:root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .cur-head .cur-hs.bad :where(b, strong, span) {
+  color: #991b1b !important;
+  -webkit-text-fill-color: #991b1b !important;
+}
+
+/* Curriculum ring: the percentage sits in a white disc, but the light-mode
+   rule above paints every .cur-head descendant white — so "70%" vanished into
+   the disc. That rule's :is() list contains 3-class selectors, so use the app's
+   #root to outrank it (class-count alone cannot). */
+#root .cur-ring b {
+  color: #0f172a !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+#root .cur-ring small {
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b !important;
+}
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn:not(.ghost), :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn:not(.ghost) :where(span, .anticon) { color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn.ghost, :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-hero .pjl-hbtn.ghost :where(span, .anticon) { color: #fff !important; -webkit-text-fill-color: #fff !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .pjl-step:not(.done):not(.on):not(.bad) .pjl-step-ic { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; }

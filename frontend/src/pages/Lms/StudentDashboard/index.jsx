@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Empty, Skeleton, Alert } from 'antd';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { selectCurrentAdmin } from '@/redux/auth/selectors';
+import { LMS_STUDENT_ROLES } from '@/config/roles';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
 
@@ -52,6 +55,11 @@ export default function StudentDashboard() {
   const [onboardingLoading, setOnboardingLoading] = useState(true);
   const [feedbackLoading, setFeedbackLoading] = useState(true);
   const navigate = useNavigate();
+  const admin = useSelector(selectCurrentAdmin) || {};
+  // Onboarding and weekly feedback are learner-only endpoints. Staff opening
+  // this Home route used to fire two 403s on every load (caught, but noisy in
+  // the console), so skip them unless the account really is a Student.
+  const isStudent = LMS_STUDENT_ROLES.includes(admin.role);
 
   useEffect(() => {
     let alive = true;
@@ -94,15 +102,20 @@ export default function StudentDashboard() {
           setTicketsLoading,
           { tickets: [] },
         );
-        loadOptional(lmsApi.myOnboarding(), setOnboarding, setOnboardingLoading, null);
-        loadOptional(lmsApi.myFeedback(), setFeedback, setFeedbackLoading, null);
+        if (isStudent) {
+          loadOptional(lmsApi.myOnboarding(), setOnboarding, setOnboardingLoading, null);
+          loadOptional(lmsApi.myFeedback(), setFeedback, setFeedbackLoading, null);
+        } else {
+          setOnboardingLoading(false);
+          setFeedbackLoading(false);
+        }
       }, 0);
     })();
     return () => {
       alive = false;
       clearTimeout(secondaryLoadTimer);
     };
-  }, []);
+  }, [isStudent]);
 
   if (loading) return <Skeleton active paragraph={{ rows: 9 }} style={{ padding: 24 }} />;
   if (err) return <Alert type="error" showIcon message={err} style={{ margin: 24 }} />;

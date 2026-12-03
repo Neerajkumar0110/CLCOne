@@ -916,6 +916,19 @@
   width: auto !important;
   box-sizing: border-box !important;
 }
+/* The Session picker had two borders: .ld-inp on the antd Select root plus
+   antd's own .ant-select-selector border. Keep only antd's border. */
+.attendance-wrong-card .ant-select.ld-inp {
+  border: 0 !important;
+  padding: 0 !important;
+  height: auto !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.attendance-wrong-card .ant-select.ld-inp .ant-select-selector {
+  height: 38px !important;
+  border-radius: 8px !important;
+}
 
 .attendance-session-card .ld-tablewrap {
   width: 100% !important;

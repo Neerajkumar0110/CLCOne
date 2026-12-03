@@ -142,7 +142,7 @@ function FileCard({ m, canManage, onDelete, selectable, selected, onToggleSelect
       </div>
       <div className="material-file-actions">
         {onView && m.sourceType !== 'link' ? (
-          <button type="button" className="material-view-btn" onClick={() => onView(m)} title="View" style={{ border: 0, cursor: 'pointer' }}><EyeOutlined /></button>
+          <button type="button" className="material-view-btn" onClick={() => onView(m)} title="View"><EyeOutlined /></button>
         ) : (
           <a className="material-view-btn" href={m.fileUrl} target="_blank" rel="noreferrer" title="View"><EyeOutlined /></a>
         )}
@@ -298,6 +298,17 @@ function TeacherStudyMaterial() {
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useFilteredRows(rows, search, typeFilter, courseFilter);
+  // The uploaded-files list can run into the hundreds (a batch accumulates a
+  // lot of material) — page it exactly like the learner list instead of
+  // rendering every matching file at once.
+  const [tPage, setTPage] = useState(1);
+  const [tPageSize, setTPageSize] = useState(10);
+  const tPageCount = Math.max(1, Math.ceil(filtered.length / tPageSize));
+  const tCurrentPage = Math.max(1, Math.min(tPage, tPageCount));
+  const pagedFiltered = useMemo(
+    () => filtered.slice((tCurrentPage - 1) * tPageSize, tCurrentPage * tPageSize),
+    [filtered, tCurrentPage, tPageSize]
+  );
   const stats = useMemo(() => ({
     total: rows.length,
     pdf: rows.filter((r) => viewKind(r) === 'pdf').length,
@@ -571,10 +582,10 @@ function TeacherStudyMaterial() {
                   className="material-input"
                   placeholder="Search files by name or subject…"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setTPage(1); }}
                 />
               </div>
-              <select className="material-select-sm" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <select className="material-select-sm" value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setTPage(1); }}>
                 <option value="all">All Types</option>
                 <option value="pdf">PDF</option>
                 <option value="text">Text (TXT)</option>
@@ -583,7 +594,7 @@ function TeacherStudyMaterial() {
                 <option value="other">Other</option>
               </select>
               {courses.length > 1 && (
-                <select className="material-select-sm" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+                <select className="material-select-sm" value={courseFilter} onChange={(e) => { setCourseFilter(e.target.value); setTPage(1); }}>
                   <option value="all">All Internships</option>
                   {courses.map((c) => <option key={c.value} value={c.value} title={c.label}>{c.label}</option>)}
                 </select>
@@ -619,20 +630,29 @@ function TeacherStudyMaterial() {
           {filtered.length === 0 ? (
             <div className="material-empty-state"><p>No study material uploaded yet.</p></div>
           ) : (
-            <CurriculumList
-              rows={filtered}
-              renderCard={(m) => (
-                <FileCard
-                  key={m.id}
-                  m={m}
-                  canManage={m.canDelete !== false}
-                  onDelete={onDelete}
-                  selectable={m.canDelete !== false}
-                  selected={selectedIds.has(m.id)}
-                  onToggleSelect={toggleSelect}
-                />
-              )}
-            />
+            <>
+              <CurriculumList
+                rows={pagedFiltered}
+                renderCard={(m) => (
+                  <FileCard
+                    key={m.id}
+                    m={m}
+                    canManage={m.canDelete !== false}
+                    onDelete={onDelete}
+                    selectable={m.canDelete !== false}
+                    selected={selectedIds.has(m.id)}
+                    onToggleSelect={toggleSelect}
+                  />
+                )}
+              />
+              <LearnerListControls
+                total={filtered.length}
+                page={tCurrentPage}
+                pageSize={tPageSize}
+                onPageChange={setTPage}
+                onPageSizeChange={setTPageSize}
+              />
+            </>
           )}
         </div>
       </div>
@@ -741,7 +761,7 @@ function StudentStudyMaterial() {
         <div className="uploaded-material-section" style={{ marginTop: 0 }}>
           <div className="uploaded-material-heading">
             <h3>Files</h3>
-            <div className="material-toolbar">
+            <div className="material-toolbar student-material-toolbar">
               <div className="material-search-box">
                 <SearchOutlined />
                 <input
@@ -759,7 +779,6 @@ function StudentStudyMaterial() {
                 <option value="image">Image</option>
                 <option value="other">Other</option>
               </select>
-              <span className="uploaded-count">{list.total} file{list.total === 1 ? '' : 's'}</span>
             </div>
           </div>
 
