@@ -165,6 +165,11 @@ const DB_MAP = {
   DemoLink: 'hrmsDb',
   // Task Manager / My Tasks (services/hr/erpTasks.js, 2026-12-01)
   ErpTask: 'hrmsDb',
+  // College Student Assessment & Hiring Portal (services/hr/hireAssessment.js, 2026-12-01)
+  HireCandidate: 'hrmsDb',
+  HireQuestion: 'hrmsDb',
+  HireSetting: 'hrmsDb',
+  HireEvidence: 'hrmsDb',
   AttendanceCorrection: 'hrmsDb',
   SundayRoster: 'hrmsDb',
   PolicyCase: 'hrmsDb',

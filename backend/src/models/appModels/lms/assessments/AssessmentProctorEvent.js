@@ -27,6 +27,8 @@ const schema = new mongoose.Schema({
   // (data URL) taken at that moment — evidence for the PM / a dispute
   detail: { type: String },
   snapshot: { type: String },
+  // a screenshot of the learner's shared screen at that moment (2026-12-03)
+  screen: { type: String },
   // this event ended the test on its own (see proctorController SEVERE)
   severe: { type: Boolean, default: false },
   timestamp: { type: Date, default: Date.now },

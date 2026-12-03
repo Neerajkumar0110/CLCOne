@@ -131,6 +131,11 @@ app.use('/api/lms-public', require('./routes/appRoutes/lms/lmsGrowthPublicApi'))
 const erpApi = require('./routes/appRoutes/erpApi');
 app.use('/api/erp-agent-public', erpApi.agentPublic);
 
+// College Student Assessment & Hiring Portal — student pages, before the bearer
+// gate; the token in the student's email link is the access (routes/appRoutes/hireApi.js).
+const hireApi = require('./routes/appRoutes/hireApi');
+app.use('/api/hire-public', hireApi.publicRouter);
+
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);
 app.use('/api', adminAuth.isValidAuthToken, erpApiRouter);
@@ -138,6 +143,7 @@ app.use('/api/calling', adminAuth.isValidAuthToken, callingApiRouter);
 app.use('/api/workday', adminAuth.isValidAuthToken, workdayApi.router);
 // Attendance ERP (HRMS › Work & Leave Tracker › Attendance ERP + /employee portal)
 app.use('/api/attendance-erp', adminAuth.isValidAuthToken, erpApi.router);
+app.use('/api/hire', adminAuth.isValidAuthToken, hireApi.adminRouter);
 app.use('/api/erp-agent', adminAuth.isValidAuthToken, erpApi.agentAuthed);
 app.use('/api/whatsapp', adminAuth.isValidAuthToken, whatsappApi.router);
 app.use('/api/email-center', adminAuth.isValidAuthToken, emailCenterApi);

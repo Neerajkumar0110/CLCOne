@@ -29,6 +29,11 @@ const VerifyCertificate = lazy(() => import('@/pages/Lms/VerifyCertificate'));
 const FinanceKycForm = lazy(() => import('@/pages/Payments/FinanceKycForm'));
 const PublicProfile = lazy(() => import('@/pages/Lms/Growth/PublicProfile'));
 const Verify360Page = lazy(() => import('@/pages/Lms/Growth/PublicProfile').then((m) => ({ default: m.Verify360 })));
+// College Student Assessment & Hiring Portal — public student pages (no login,
+// no header, no sidebar): /assessment, /assessment/start/:token, /assessment/privacy|terms
+const HireRegister = lazy(() => import('@/pages/HireAssessment/Register'));
+const HireStart = lazy(() => import('@/pages/HireAssessment/StartFlow'));
+const HirePolicy = lazy(() => import('@/pages/HireAssessment/Policy'));
 
 const DefaultApp = () => {
   const current = useSelector(selectCurrentAdmin);
@@ -119,6 +124,21 @@ export default function IdurarOs() {
   //     window.removeEventListener('offline', handleStatusChange);
   //   };
   // }, [navigator.onLine]);
+
+  // College Student Assessment & Hiring Portal — open to anyone, signed in or not.
+  if (location.pathname === '/assessment' || location.pathname.startsWith('/assessment/')) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/assessment" element={<HireRegister />} />
+          <Route path="/assessment/start/:token/*" element={<HireStart />} />
+          <Route path="/assessment/privacy" element={<HirePolicy />} />
+          <Route path="/assessment/terms" element={<HirePolicy />} />
+          <Route path="*" element={<Navigate to="/assessment" replace />} />
+        </Routes>
+      </Suspense>
+    );
+  }
 
   // Public certificate verification — no login. Certificates already issued
   // carry a "/#/verify/<id>" link from before this route existed; send those

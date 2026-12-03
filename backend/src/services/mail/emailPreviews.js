@@ -235,6 +235,11 @@ const P = {
     const vars = { first: NAME.split(' ')[0], leaveType: 'Casual Leave', dates: '28 Nov 2026', from: '28 Nov 2026', reason: 'Month-end admissions push on 28 Nov. Please take 30 Nov instead.', link: `${BASE}/employee/apply-leave` };
     return { ...L('../hr/erpLeave').decisionEmail(vars, false), vars };
   },
+  'hire-assessment-link': () => L('../hr/hireAdmin').emailPreview('hire-assessment-link'),
+  'hire-assessment-score': () => L('../hr/hireAdmin').emailPreview('hire-assessment-score'),
+  'hire-eligible': () => L('../hr/hireAdmin').emailPreview('hire-eligible'),
+  'hire-programme': () => L('../hr/hireAdmin').emailPreview('hire-programme'),
+  'hire-test-ended': () => L('../hr/hireAdmin').emailPreview('hire-test-ended'),
   'auth-otp': () => {
     const vars = { name: NAME, otp: '482913' };
     return { subject: '482913 is your Career Lab Consulting login code', html: L('../../emailTemplate/otpEmail').otpEmail({ name: NAME, otp: '482913', brand: 'Career Lab Consulting', minutes: 10 }), vars };
