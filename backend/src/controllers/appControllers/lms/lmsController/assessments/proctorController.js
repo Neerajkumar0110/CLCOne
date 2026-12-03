@@ -43,13 +43,14 @@ const REASON = {
 };
 
 const MAX_WARNINGS = 3;
-const MAX_SNAPSHOT = 200000; // ~150 KB JPEG as a data URL
+const MAX_SNAPSHOT = 450000; // ~330 KB JPEG as a data URL
 
 const TEST_LABELS = { BASIC: 'Basic', MAJOR: 'Major', MICRO: 'Micro', NLP_MICRO: 'NLP Micro', NLP_MAJOR: 'NLP Major', LLM_MAJOR: 'LLM Major' };
 
 // Email + in-app notice to the learner, notice to management. Best-effort —
 // never blocks ending the test.
-async function announceSuspension(attempt, type) {
+// evidence = { snapshot, screen } of the event that ended the test — emailed with the reason (2026-12-03)
+async function announceSuspension(attempt, type, evidence = {}) {
   const testType = TEST_LABELS[attempt.testType] || attempt.testType;
   const reason = attempt.suspendReason || REASON[type] || 'A proctoring rule was broken during the test.';
   const when = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -68,8 +69,13 @@ async function announceSuspension(attempt, type) {
   try {
     if (attempt.candidateEmail) {
       const vars = { name: attempt.candidateName || '', testType, reason, when };
+      const toBuf = (d) => Buffer.from(String(d).split(',')[1] || '', 'base64');
+      const attachments = [];
+      if (evidence.snapshot) attachments.push({ filename: 'camera-photo.jpg', content: toBuf(evidence.snapshot), cid: 'lms-cam', contentType: 'image/jpeg' });
+      if (evidence.screen) attachments.push({ filename: 'screenshot.jpg', content: toBuf(evidence.screen), cid: 'lms-scr', contentType: 'image/jpeg' });
       await require('../../../../../services/lms/mailer').sendMail([attempt.candidateEmail], {
-        ...require('../../../../../services/mail/inlineEmails').assessmentSuspended(vars),
+        ...require('../../../../../services/mail/inlineEmails').assessmentSuspended({ ...vars, hasCamera: !!evidence.snapshot, hasScreen: !!evidence.screen }),
+        attachments,
         templateKey: 'lms-assessment-suspended',
         vars,
       });
@@ -101,6 +107,8 @@ async function logProctorEvent(req, res) {
       typeof req.body.snapshot === 'string' && req.body.snapshot.startsWith('data:image/jpeg;base64,') && req.body.snapshot.length <= MAX_SNAPSHOT
         ? req.body.snapshot
         : undefined;
+    const screen =
+      typeof req.body.screen === 'string' && req.body.screen.startsWith('data:image/jpeg;base64,') && req.body.screen.length <= MAX_SNAPSHOT ? req.body.screen : undefined;
 
     if (!VALID_EVENT_TYPES.includes(type)) {
       return res.status(400).json({ success: false, message: 'Invalid proctor event type.' });
@@ -120,7 +128,7 @@ async function logProctorEvent(req, res) {
     }
 
     const severe = SEVERE.includes(type);
-    await AssessmentProctorEvent.create({ attemptId, type, detail, snapshot, severe });
+    await AssessmentProctorEvent.create({ attemptId, type, detail, snapshot, screen, severe });
 
     const newWarningCount = attempt.warningCount + 1;
     const shouldSuspend = severe || newWarningCount >= MAX_WARNINGS;
@@ -133,7 +141,7 @@ async function logProctorEvent(req, res) {
       attempt.suspendReason = REASON[type] || 'A proctoring rule was broken during the test.';
     }
     await attempt.save();
-    if (shouldSuspend) announceSuspension(attempt, type).catch(() => {});
+    if (shouldSuspend) announceSuspension(attempt, type, { snapshot, screen }).catch(() => {});
 
     return res.status(200).json({
       success: true,

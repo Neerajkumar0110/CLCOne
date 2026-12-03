@@ -222,7 +222,7 @@ const lmsApi = {
     request.post({ entity: 'lms/assessments/gate-issue', jsonData: { ...b, device: navigator.userAgent } }).catch(() => {}),
   submitAssessment: (attemptId, b) => request.post({ entity: `lms/assessments/${attemptId}/submit`, jsonData: b }),
   runAssessmentCode: (code) => request.post({ entity: 'lms/assessments/run-code', jsonData: { code } }),
-  // extra: { detail, snapshot } — AI proctoring evidence (camera JPEG data URL)
+  // extra: { detail, snapshot, screen } — evidence: camera photo + screenshot (JPEG data URLs)
   reportAssessmentProctorEvent: (attemptId, type, extra = {}) =>
     request.post({ entity: `lms/assessments/${attemptId}/proctor-event`, jsonData: { type, ...extra } }),
   myAssessmentResults: () => request.get({ entity: 'lms/assessments/my-results' }),

@@ -33,6 +33,7 @@ const TeamChat = lazy(() =>
 // Sales' Leads / Customers sub-tabs reuse the existing full pages.
 const Leads = lazy(() => import('@/pages/Leads'));
 const WorkTracker = lazy(() => import('@/pages/WorkTracker'));
+const HireAssessmentAdmin = lazy(() => import('@/pages/HireAssessment/admin'));
 const Sales360 = lazy(() => import('@/pages/WorkTracker/Sales360'));
 const Customer = lazy(() => import('@/pages/Customer'));
 // Sales' Pipeline tab — live funnel computed from the Deals (salesdeal) list.
@@ -95,6 +96,7 @@ const EMBED = {
   emailCenter: EmailCenter,
   leads: Leads,
   workTracker: WorkTracker,
+  hireAssessment: HireAssessmentAdmin,
   // Sales › Team & Attendance = the people half of Sales 360° (design split).
   sales360: () => <Sales360 view="team" />,
   customer: Customer,

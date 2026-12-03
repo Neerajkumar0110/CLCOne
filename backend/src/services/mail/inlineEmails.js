@@ -22,11 +22,12 @@ const assessmentResult = ({ name, testType, score, total, pct, status }) => ({
 });
 
 // a proctored test ended by proctoring (assessments/proctorController.js)
-const assessmentSuspended = ({ name, testType, reason, when }) => ({
+const assessmentSuspended = ({ name, testType, reason, when, hasCamera, hasScreen }) => ({
   subject: `Your ${testType} test was ended — proctoring violation`,
   html: card(`<p>Hi ${esc(name)},</p>
     <p>Your <b>${esc(testType)}</b> test was <b>ended automatically</b> on ${esc(when)} because our proctoring system detected a breach of the test rules:</p>
     <p style="padding:10px 14px;border-left:4px solid #dc2626;background:#fef2f2;border-radius:6px"><b>${esc(reason)}</b></p>
+    ${hasCamera || hasScreen ? `<p style="margin:0 0 6px"><b>Taken at that moment:</b></p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>${hasCamera ? '<td valign="top" style="padding:0 6px 0 0;width:50%"><div style="font-size:12px;color:#667085;margin:0 0 4px">Camera photo</div><img src="cid:lms-cam" alt="Camera photo" width="250" style="display:block;width:100%;max-width:250px;height:auto;border:1px solid #e2e8f0;border-radius:8px"></td>' : ''}${hasScreen ? '<td valign="top" style="padding:0 0 0 6px;width:50%"><div style="font-size:12px;color:#667085;margin:0 0 4px">Screenshot of your screen</div><img src="cid:lms-scr" alt="Screenshot" width="250" style="display:block;width:100%;max-width:250px;height:auto;border:1px solid #e2e8f0;border-radius:8px"></td>' : ''}</tr></table>` : ''}
     <p>This is treated as <b>unfair means (cheating)</b>, and this attempt counts as used. Tests must be taken alone, without a phone, with the camera and screen sharing on and without leaving the test tab.</p>
     <p>If you believe this is a mistake, reply to this email or contact your project manager within 48 hours — the recorded evidence will be reviewed.</p>
     <p style="color:#667085;font-size:13px">— Career Lab Consulting</p>`),

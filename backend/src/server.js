@@ -167,6 +167,9 @@ if (!RUN_BACKGROUND_JOBS) {
   // Attendance ERP: inactive / offline / auto lunch / needs-review (see jobs/erpAttendanceTick.js).
   require('./jobs/erpAttendanceTick')();
 
+  // Assessment & Hiring portal: score attempts whose timer ran out (jobs/hireAssessmentTick.js).
+  require('./jobs/hireAssessmentTick')();
+
   // End-of-day email to every agent who missed at least one routed call today
   // (never picked up — see CallRecord.missedByAgent / plivoAnswer.js's
   // leg=agent-hangup branch). No-op unless CALLING_PROVIDER=cloud, since

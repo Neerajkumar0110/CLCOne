@@ -1383,6 +1383,8 @@ export const FEATURE_SECTIONS = [
       },
       // Live login / breaks / leave approvals (pages/WorkTracker, /api/workday/admin).
       { key: 'work-tracker', label: 'Work & Leave Tracker', Icon: FieldTimeOutlined, embed: 'workTracker' },
+      // College Student Assessment & Hiring Portal admin (pages/HireAssessment/admin, /api/hire).
+      { key: 'assessment-hiring', label: 'Assessment & Hiring', Icon: AuditOutlined, embed: 'hireAssessment' },
       {
         key: 'users',
         label: 'Users',

@@ -215,8 +215,11 @@ export default function AttemptReport({ attempt: a, report, testLabel, onNeedQue
           <div className="ar-plog">
             {report.proctorEvents.map((e, i) => (
               <div key={i} className={`ar-pev${e.severe ? ' severe' : ''}`}>
-                {e.snapshot ? (
-                  <Image src={e.snapshot} width={120} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Camera at ${PROCTOR_LABEL[e.type] || e.type}`} />
+                {e.snapshot || e.screen ? (
+                  <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
+                    {e.snapshot ? <Image src={e.snapshot} width={120} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Camera at ${PROCTOR_LABEL[e.type] || e.type}`} /> : null}
+                    {e.screen ? <Image src={e.screen} width={160} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Screenshot at ${PROCTOR_LABEL[e.type] || e.type}`} /> : null}
+                  </span>
                 ) : (
                   <span className="ar-pnoimg" aria-hidden="true">{e.severe ? <StopOutlined /> : <WarningOutlined />}</span>
                 )}

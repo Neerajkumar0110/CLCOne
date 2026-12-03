@@ -249,6 +249,7 @@ async function getAttemptReport(req, res) {
           detail: e.detail,
           severe: !!e.severe,
           snapshot: e.snapshot,
+          screen: e.screen,
           at: e.timestamp,
         }))
       : [];

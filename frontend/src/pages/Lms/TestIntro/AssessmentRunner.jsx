@@ -48,6 +48,7 @@ export default function AssessmentRunner({ testType, title, onExit }) {
   codeRef.current = code;
 
   const { warningCount, reportViolation } = useAssessmentProctor(attemptId, {
+    getStreams: () => streamsRef.current,
     onSuspended: (reason) => {
       stopAllMedia();
       setSuspendReason(reason || '');
