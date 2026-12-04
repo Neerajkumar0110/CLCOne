@@ -140,6 +140,7 @@ const DB_MAP = {
   Appraisal: 'hrmsDb',
   Candidate: 'hrmsDb',
   Employee: 'hrmsDb',
+  HireCandidate: 'hrmsDb',
   ExitRecord: 'hrmsDb',
   ExpenseClaim: 'hrmsDb',
   Holiday: 'hrmsDb',
