@@ -35,7 +35,29 @@ if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
   console.log('⚠️  GMAIL_USER / GMAIL_APP_PASSWORD not set — OTP login emails will fail.');
 }
 
-mongoose.connect(process.env.DATABASE);
+let mongoRetryAttempt = 0;
+const connectToMongo = async () => {
+  try {
+    await mongoose.connect(process.env.DATABASE, {
+      family: 4,
+      connectTimeoutMS: 10000,
+      serverSelectionTimeoutMS: 10000,
+    });
+    mongoRetryAttempt = 0;
+    console.log('[database] MongoDB connected.');
+  } catch (error) {
+    mongoRetryAttempt += 1;
+    const retryDelayMs = Math.min(5000 * 2 ** (mongoRetryAttempt - 1), 30000);
+    console.error(`[database] Connection attempt ${mongoRetryAttempt} failed: ${error.message}`);
+    console.error(
+      `[database] Retrying in ${Math.round(retryDelayMs / 1000)}s. Check DATABASE, Atlas Network Access, and outbound TCP access to port 27017.`,
+    );
+    setTimeout(() => {
+      void connectToMongo();
+    }, retryDelayMs);
+  }
+};
+void connectToMongo();
 
 // Routes every model to its own per-module database (salesDb, marketingDb,
 // lmsDb, financeDb, hrmsDb, operationDb, coreDb) within this same cluster —
@@ -45,10 +67,7 @@ require('./config/multiDb').installMultiDbRouting();
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 
 mongoose.connection.on('error', (error) => {
-  console.log(
-    `1. 🔥 Common Error caused issue → : check your .env file first and add your mongodb url`
-  );
-  console.error(`2. 🚫 Error → : ${error.message}`);
+  console.error(`[database] MongoDB connection error: ${error.message}`);
 });
 
 const modelsFiles = globSync('./src/models/**/*.js');

@@ -151,6 +151,71 @@
   color: #fff !important;
 }
 
+/* Sidebar icons — uniform size so every icon looks the same and sits in one
+   straight column. Applied to both top-level items and sub-module items. */
+.navigation .ant-menu-item .ant-menu-item-icon,
+.navigation .ant-menu-item .anticon,
+.navigation .ant-menu-submenu-title .ant-menu-item-icon,
+.navigation .ant-menu-submenu-title .anticon {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  margin-inline-end: 10px !important;
+  overflow: visible !important;
+}
+
+/* Size the icon wrapper container itself so antd doesn't constrain it. */
+.navigation .ant-menu-item .ant-menu-item-icon {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  margin-inline-end: 10px !important;
+}
+
+/* Nested sub-module items — same uniform icon size so the whole sidebar
+   reads as one clean column of identical icons. */
+.navigation .ant-menu-sub.ant-menu-inline .ant-menu-item .ant-menu-item-icon,
+.navigation .ant-menu-sub.ant-menu-inline .ant-menu-item .anticon {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  margin-inline-end: 8px !important;
+  overflow: visible !important;
+}
+
+.navigation .ant-menu-sub.ant-menu-inline .ant-menu-item .ant-menu-item-icon {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  margin-inline-end: 8px !important;
+}
+
 /* ---- Expandable feature sections (Sales / Marketing / … / Messenger) ---- */
 .navigation .ant-menu-submenu-title {
   color: var(--nav-text) !important;
@@ -218,6 +283,22 @@
   border-radius: 10px;
   padding: 4px !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Submenu popups are rendered in a portal outside .navigation, so the
+   sidebar's scrollbar rules above don't reach these flyouts. */
+.ant-menu-submenu-popup,
+.ant-menu-submenu-popup .ant-menu,
+.ant-menu-submenu-popup .ant-menu-sub {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.ant-menu-submenu-popup::-webkit-scrollbar,
+.ant-menu-submenu-popup *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .ant-menu-submenu-popup .ant-menu-item {

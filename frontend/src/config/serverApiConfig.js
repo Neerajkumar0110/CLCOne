@@ -18,6 +18,18 @@ export const ACCESS_TOKEN_NAME = 'x-auth-token';
 
 export const FILE_BASE_URL = import.meta.env.VITE_FILE_BASE_URL;
 
+export const getFileUrl = (filePath) => {
+  if (!filePath) return undefined;
+
+  const path = String(filePath).trim();
+  if (/^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(path) || /^(?:data|blob):/i.test(path)) {
+    return path;
+  }
+
+  const base = FILE_BASE_URL || BASE_URL || '';
+  return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+};
+
 //  console.log(
 //    '🚀 Welcome to IDURAR ERP CRM! Did you know that we also offer commercial customization services? Contact us at hello@idurarapp.com for more information.'
 //  );

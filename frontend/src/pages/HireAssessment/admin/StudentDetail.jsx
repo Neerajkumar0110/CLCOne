@@ -222,15 +222,22 @@ export default function StudentDetail({ id, onBack }) {
         <div className="hpa-alert bad" style={{ alignItems: 'flex-start' }}>
           <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
           <span>
-            <b>Assessment ended for breaking a proctoring rule</b> — {d.ended.reason} {fmtDT(d.ended.at)}
-            {d.ended.q ? ` · Question ${d.ended.q}` : ''}. The student was emailed the reason with the camera photo and screenshot, and is not eligible. Use Allow re-attempt if the review finds it was a mistake.
+            <b>{d.ended.suspended ? 'Assessment suspended — 60 s recovery window expired' : 'Assessment ended for breaking a proctoring rule'}</b> — {d.ended.reason} {fmtDT(d.ended.at)}
+            {d.ended.q ? ` · Question ${d.ended.q}` : ''}.{' '}
+            {d.ended.suspended
+              ? 'The student was emailed the reason and is not eligible. Use Allow re-attempt if the review finds the connection problem was genuine.'
+              : 'The student was emailed the reason with the camera photo and screenshot, and is not eligible. Use Allow re-attempt if the review finds it was a mistake.'}
           </span>
         </div>
       ) : null}
       {d.running ? (
         <div className="hpa-alert info">
           <Ic name="timer" size={18} style={{ flex: 'none', marginTop: 1 }} />
-          <span>The student is taking the assessment now. It ends at {fmtDT(d.endsAt)}; this page refreshes every 20 seconds.</span>
+          <span>
+            {d.recovery
+              ? `The student is taking the assessment and the timer is paused for a 60 s technical recovery (${d.recovery.reason === 'SCREEN_SHARE' ? 'screen sharing stopped' : 'internet dropped'}). If it is not restored in time the attempt is suspended.`
+              : `The student is taking the assessment now. It ends at ${fmtDT(d.endsAt)}; this page refreshes every 20 seconds.`}
+          </span>
         </div>
       ) : null}
 

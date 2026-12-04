@@ -14,6 +14,19 @@ const BRAND = () => process.env.GMAIL_SENDER_NAME || 'Career Lab Consulting';
 const BASE = () => String(process.env.LMS_CRM_BASE_URL || 'https://clcone.careerlabconsulting.com').replace(/\/+$/, '');
 const FONT = "'Plus Jakarta Sans',Arial,Helvetica,sans-serif";
 
+// The company logo in the email header. It is hosted with the frontend
+// (public/assessment-mail/clc-logo.png) so every inbox can load it; the copy
+// kept here is only used to inline it for on-screen previews, where the live
+// site may not have the new file yet.
+const LOGO_FILE = require('path').join(__dirname, 'assets', 'clc-logo.png');
+const LOGO_OK = require('fs').existsSync(LOGO_FILE);
+const LOGO_SRC = `${BASE()}/assessment-mail/clc-logo.png`;
+const logoDataUri = () => (LOGO_OK ? `data:image/png;base64,${require('fs').readFileSync(LOGO_FILE).toString('base64')}` : '');
+const withInlineLogo = (html) => {
+  const uri = logoDataUri();
+  return uri ? String(html || '').split(LOGO_SRC).join(uri) : html;
+};
+
 // ── building blocks ──────────────────────────────────────────────────────────
 const p = (html, css = '') => `<p style="margin:0 0 18px;font-family:${FONT};font-size:15px;line-height:24px;color:#334155;${css}">${html}</p>`;
 const hello = (name) => `<p style="margin:0 0 18px;font-family:${FONT};font-size:16px;line-height:24px;font-weight:600;color:#0F172A">Hello ${esc(name)},</p>`;
@@ -67,10 +80,12 @@ function documentHtml({ subject, preheader, body, footer }) {
 <tr><td align="center">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #E2E8F0;border-radius:16px">
     <tr><td style="padding:28px 40px;border-bottom:1px solid #E2E8F0">
-      <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      ${LOGO_OK
+        ? `<img src="${esc(LOGO_SRC)}" alt="${esc(BRAND())}" width="190" height="44" style="display:block;width:190px;height:44px;border:0">`
+        : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
         <td style="width:34px;height:34px;border-radius:9px;background:#1E40AF;color:#ffffff;font-family:${FONT};font-size:13px;font-weight:800;text-align:center;vertical-align:middle">CL</td>
         <td style="padding-left:10px;font-family:${FONT};font-size:15px;font-weight:700;color:#0F172A;vertical-align:middle">${esc(BRAND())}</td>
-      </tr></table>
+      </tr></table>`}
     </td></tr>
     <tr><td style="padding:36px 40px 18px">
 ${body}
@@ -244,15 +259,17 @@ function programmeEmail({ name, result, unsubscribeUrl, S }) {
   };
 }
 
-// ── 5 · Assessment ended — proctoring rule broken (with the photo + screenshot) ──
-function endedEmail({ name, reason, at, q, total, hasCamera, hasScreen, S }) {
-  const subject = `Your assessment was ended — proctoring violation`;
+// ── 5 · Assessment ended — proctoring rule broken / recovery window expired ──
+function endedEmail({ name, reason, at, q, total, hasCamera, hasScreen, S, suspended = false }) {
+  const subject = suspended ? 'Your assessment was suspended — connection not restored' : 'Your assessment was ended — proctoring violation';
   const shot = (cid, label) =>
     `<td valign="top" style="padding:0 6px;width:50%"><div style="font-family:${FONT};font-size:12px;font-weight:700;color:#64748B;margin:0 0 6px">${label}</div><img src="cid:${cid}" alt="${label}" width="250" style="display:block;width:100%;max-width:250px;height:auto;border:1px solid #E2E8F0;border-radius:10px"></td>`;
   const shots = [hasCamera ? shot('hire-cam', 'Camera photo') : '', hasScreen ? shot('hire-scr', 'Screenshot of your screen') : ''].filter(Boolean);
   const body = [
     hello(name),
-    p(`Your <b>${esc(S.title)}</b> was <b>ended automatically</b> because our proctoring system detected a breach of the assessment rules:`),
+    suspended
+      ? p(`Your <b>${esc(S.title)}</b> was <b>suspended automatically</b> because the assessment was paused for a technical problem and did not resume within 60 seconds:`)
+      : p(`Your <b>${esc(S.title)}</b> was <b>ended automatically</b> because our proctoring system detected a breach of the assessment rules:`),
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td style="padding:14px 16px;border-left:4px solid #DC2626;background:#FEF2F2;border-radius:8px;font-family:${FONT};font-size:15px;line-height:23px;font-weight:700;color:#991B1B">${esc(reason)}</td></tr></table>`,
     detailsCard({
       label: 'WHAT WAS RECORDED',
@@ -260,13 +277,15 @@ function endedEmail({ name, reason, at, q, total, hasCamera, hasScreen, S }) {
       rows: [
         ['Time', fmtIST(at)],
         ['Question on screen', q ? `Question ${q} of ${total}` : '—'],
-        ['Status', 'Assessment ended', '#B91C1C'],
+        ['Status', suspended ? 'Assessment suspended' : 'Assessment ended', '#B91C1C'],
       ],
     }),
     shots.length
       ? `<p style="margin:0 0 10px;font-family:${FONT};font-size:15px;font-weight:700;color:#0F172A">Taken at that moment</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${shots.join('')}</tr></table>`
       : '',
-    p('This is treated as the use of <b>unfair means</b>, and this attempt counts as used. The assessment must be taken alone, without a phone, with the camera and screen sharing on and without leaving the assessment tab.'),
+    suspended
+      ? p('The assessment pauses for up to 60 seconds when screen sharing stops or the internet drops, so a short interruption does not affect your answers. This attempt counts as used.')
+      : p('This is treated as the use of <b>unfair means</b>, and this attempt counts as used. The assessment must be taken alone, without a phone, with the camera and screen sharing on and without leaving the assessment tab.'),
     p('If you believe this is a mistake, reply to this email within 48 hours — our team will review the recorded evidence.', 'font-size:13px;line-height:21px;color:#64748B'),
   ].join('\n');
   return {
@@ -276,4 +295,4 @@ function endedEmail({ name, reason, at, q, total, hasCamera, hasScreen, S }) {
   };
 }
 
-module.exports = { linkEmail, scoreEmail, eligibleEmail, programmeEmail, endedEmail, fmtIST, esc };
+module.exports = { linkEmail, scoreEmail, eligibleEmail, programmeEmail, endedEmail, fmtIST, esc, withInlineLogo, logoDataUri };

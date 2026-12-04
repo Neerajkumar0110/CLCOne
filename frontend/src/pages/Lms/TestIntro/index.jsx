@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Skeleton } from 'antd';
+import { Skeleton, Tooltip } from 'antd';
 import {
   PlayCircleOutlined, FileDoneOutlined, LockOutlined, InfoCircleOutlined, QuestionCircleOutlined, ClockCircleOutlined, TrophyOutlined,
   RedoOutlined, VideoCameraOutlined, EyeOutlined, SafetyOutlined, HistoryOutlined, BarChartOutlined, CheckCircleFilled, CloseCircleFilled, ReadOutlined,
@@ -116,7 +116,14 @@ export default function TestIntro({ icon, eyebrow, title, description, testType 
               </div>
               <div className="tix-tile">
                 <span className="tix-tile-ic p"><TrophyOutlined /></span>
-                <div><small>Pass mark</small><b>{rules ? `${rules.qualifyPct}%` : '—'}</b></div>
+                <div>
+                  <small>
+                    <Tooltip title="This is the minimum test score needed to pass. For example, 90 / 100 means you need at least 90 points; it is not the percentage of candidates expected to qualify.">
+                      <span>Minimum passing score: <InfoCircleOutlined /></span>
+                    </Tooltip>
+                  </small>
+                  <b>{rules ? `${Math.round(rules.qualifyPct)} / 100` : '—'}</b>
+                </div>
               </div>
               <div className="tix-tile">
                 <span className="tix-tile-ic a"><RedoOutlined /></span>

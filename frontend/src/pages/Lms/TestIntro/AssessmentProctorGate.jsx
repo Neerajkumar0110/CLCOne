@@ -1,6 +1,15 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Card, Button, Typography, Space, Alert } from 'antd';
-import { VideoCameraOutlined, DesktopOutlined, CheckCircleFilled, ExpandOutlined, LaptopOutlined } from '@ant-design/icons';
+import {
+  VideoCameraOutlined,
+  DesktopOutlined,
+  CheckCircleFilled,
+  ExclamationCircleOutlined,
+  ExpandOutlined,
+  LaptopOutlined,
+  WifiOutlined,
+  RefreshOutlined,
+} from '@ant-design/icons';
 import lmsApi from '@/pages/Lms/api';
 
 const { Title, Paragraph, Text } = Typography;
@@ -37,6 +46,22 @@ function screenError(err) {
 }
 
 /**
+ * Preferred camera constraints for face-detection accuracy:
+ * • environment (rear) camera first on phones, user-facing on laptops
+ * • 1280×720 @ 30fps gives the proctor enough detail without hogging bandwidth
+ * • falls back gracefully if the exact constraints aren't supported
+ */
+const CAMERA_CONSTRAINTS = {
+  audio: true,
+  video: {
+    facingMode: 'user', // learner-facing camera so the face is visible
+    width: { ideal: 1280 },
+    height: { ideal: 720 },
+    frameRate: { ideal: 30 },
+  },
+};
+
+/**
  * Camera + mic + screen-share + fullscreen gate for the proctored assessment
  * runner, ported from python-test-platform's frontend/components/ProctorGate.tsx.
  * Kept separate from the CRM's existing `components/ProctorGate.jsx` (camera/mic
@@ -51,7 +76,21 @@ export default function AssessmentProctorGate({ testType, onReady }) {
   const [screenGranted, setScreenGranted] = useState(false);
   const [error, setError] = useState('');
   const [requesting, setRequesting] = useState(false);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const unsupported = !canShareScreen() || !canUseCamera();
+
+  // Track online/offline so the learner gets a clear recovery path if the
+  // network drops mid-setup (assessment data still posts when back online).
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   const fail = (step, message, err) => {
     setError(message);
@@ -61,7 +100,14 @@ export default function AssessmentProctorGate({ testType, onReady }) {
   async function requestCameraAndMic() {
     setError('');
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      // Try ideal constraints first (better face detail), fall back to basic
+      // if the browser can't honour them (older devices, virtual cameras).
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
+      } catch (constraintErr) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      }
       cameraStreamRef.current = stream;
       if (videoRef.current) videoRef.current.srcObject = stream;
       setCameraGranted(true);
@@ -81,7 +127,20 @@ export default function AssessmentProctorGate({ testType, onReady }) {
     }
   }
 
+  const handleRetryCamera = useCallback(() => {
+    // Stop any existing stream before retrying
+    cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+    cameraStreamRef.current = null;
+    setCameraGranted(false);
+    setError('');
+    requestCameraAndMic();
+  }, []);
+
   async function handleStart() {
+    if (!isOnline) {
+      setError('No internet connection — please reconnect before starting the test.');
+      return;
+    }
     setRequesting(true);
     setError('');
     const el = document.documentElement;
@@ -122,6 +181,25 @@ export default function AssessmentProctorGate({ testType, onReady }) {
 
   return (
     <div className="lms-portal" style={{ padding: 4, display: 'flex', justifyContent: 'center' }}>
+      {!isOnline && (
+        <div className="hub-alert-soft warn" style={{ maxWidth: 480, marginBottom: 16 }}>
+          <div className="hub-alert-icon"> <WifiOutlined style={{ fontSize: 18 }} /> </div>
+          <div className="hub-alert-body">
+            <div className="hub-alert-title">No internet connection</div>
+            <div className="hub-alert-desc">
+              Your test data will not sync until you're back online. Check your network and click Retry.
+            </div>
+          </div>
+          <Button
+            size="small"
+            icon={<RefreshOutlined />}
+            onClick={() => window.location.reload()}
+            style={{ marginLeft: 8, padding: '4px 12px', fontSize: 12 }}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
       <Card style={{ maxWidth: 480, width: '100%' }}>
         <Text type="secondary" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
           Proctoring Setup
@@ -133,14 +211,26 @@ export default function AssessmentProctorGate({ testType, onReady }) {
         <div
           style={{
             width: '100%',
-            aspectRatio: '16 / 9',
+            aspectRatio: '4 / 3',
             background: '#0b1120',
-            borderRadius: 10,
+            borderRadius: 12,
             overflow: 'hidden',
             marginBottom: 16,
+            position: 'relative',
           }}
         >
           <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {cameraGranted && (
+            <div style={{
+              position: 'absolute',
+              inset: '15%',
+              border: '2px solid #22c55e',
+              borderRadius: 12,
+              boxShadow: '0 0 0 1px #22c55e',
+              animation: 'hub-face-scan 2.2s ease-in-out infinite',
+              pointerEvents: 'none',
+            }} />
+          )}
         </div>
 
         <Space direction="vertical" size={10} style={{ width: '100%', marginBottom: 16 }}>
@@ -153,6 +243,9 @@ export default function AssessmentProctorGate({ testType, onReady }) {
           >
             {cameraGranted ? 'Camera & Microphone — Granted' : 'Enable Camera & Microphone'}
           </Button>
+          {!cameraGranted && error && <Button block size="small" onClick={handleRetryCamera} style={{ textAlign: 'left', fontSize: 12 }}>
+            Try again
+          </Button>}
           <Button
             block
             icon={screenGranted ? <CheckCircleFilled style={{ color: '#22c55e' }} /> : <DesktopOutlined />}
@@ -166,6 +259,17 @@ export default function AssessmentProctorGate({ testType, onReady }) {
 
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
 
+        <div className="hub-face-grid" style={{ marginBottom: 16 }}>
+          <div className="hub-face-tip ok">
+            <CheckCircleFilled style={{ fontSize: 14, marginRight: 6, verticalAlign: 'middle' }} />
+            Sit alone in a well-lit room, facing the camera
+          </div>
+          <div className="hub-face-tip warn">
+            <ExclamationCircleOutlined style={{ fontSize: 14, marginRight: 6, verticalAlign: 'middle' }} />
+            Keep your face fully inside the frame during the test
+          </div>
+        </div>
+
         <Paragraph type="secondary" style={{ fontSize: 12 }}>
           This test is AI-proctored through your camera, microphone and screen. <b>The test ends immediately</b> (counted as
           cheating, an email is sent) if you switch tab or open a new one, another person or a mobile phone is seen on
@@ -173,8 +277,8 @@ export default function AssessmentProctorGate({ testType, onReady }) {
           quiet place. Leaving fullscreen is a warning — 3 warnings also end the test.
         </Paragraph>
 
-        <Button type="primary" block size="large" icon={<ExpandOutlined />} disabled={!allGranted || requesting} onClick={handleStart}>
-          {requesting ? 'Starting...' : 'Start Test (Enter Fullscreen)'}
+        <Button type="primary" block size="large" icon={<ExpandOutlined />} disabled={!allGranted || requesting || !isOnline} onClick={handleStart}>
+          {requesting ? 'Starting...' : !isOnline ? 'Reconnect to start' : 'Start Test (Enter Fullscreen)'}
         </Button>
       </Card>
     </div>

@@ -117,14 +117,14 @@ const request = {
     }
   },
 
-  filter: async ({ entity, options = {} }) => {
+  filter: async ({ entity, options = {}, signal }) => {
     try {
       includeToken();
       let filter = options.filter ? 'filter=' + options.filter : '';
       let equal = options.equal ? '&equal=' + options.equal : '';
       let query = `?${filter}${equal}`;
 
-      const response = await axios.get(entity + '/filter' + query);
+      const response = await axios.get(entity + '/filter' + query, { signal });
       successHandler(response, {
         notifyOnSuccess: false,
         notifyOnFailed: false,
@@ -135,7 +135,7 @@ const request = {
     }
   },
 
-  search: async ({ entity, options = {} }) => {
+  search: async ({ entity, options = {}, signal }) => {
     try {
       includeToken();
       let query = '?';
@@ -143,8 +143,7 @@ const request = {
         query += key + '=' + options[key] + '&';
       }
       query = query.slice(0, -1);
-      // headersInstance.cancelToken = source.token;
-      const response = await axios.get(entity + '/search' + query);
+      const response = await axios.get(entity + '/search' + query, { signal });
 
       successHandler(response, {
         notifyOnSuccess: false,
@@ -156,7 +155,7 @@ const request = {
     }
   },
 
-  list: async ({ entity, options = {} }) => {
+  list: async ({ entity, options = {}, signal }) => {
     try {
       includeToken();
       let query = '?';
@@ -165,7 +164,7 @@ const request = {
       }
       query = query.slice(0, -1);
 
-      const response = await axios.get(entity + '/list' + query);
+      const response = await axios.get(entity + '/list' + query, { signal });
 
       successHandler(response, {
         notifyOnSuccess: false,
@@ -176,7 +175,7 @@ const request = {
       return errorHandler(error);
     }
   },
-  listAll: async ({ entity, options = {} }) => {
+  listAll: async ({ entity, options = {}, signal }) => {
     try {
       includeToken();
       let query = '?';
@@ -185,7 +184,7 @@ const request = {
       }
       query = query.slice(0, -1);
 
-      const response = await axios.get(entity + '/listAll' + query);
+      const response = await axios.get(entity + '/listAll' + query, { signal });
 
       successHandler(response, {
         notifyOnSuccess: false,
@@ -207,10 +206,10 @@ const request = {
       return errorHandler(error);
     }
   },
-  get: async ({ entity }) => {
+  get: async ({ entity, signal }) => {
     try {
       includeToken();
-      const response = await axios.get(entity);
+      const response = await axios.get(entity, { signal });
       return response.data;
     } catch (error) {
       return errorHandler(error);
@@ -267,7 +266,7 @@ const request = {
     return source;
   },
 
-  summary: async ({ entity, options = {} }) => {
+  summary: async ({ entity, options = {}, signal }) => {
     try {
       includeToken();
       let query = '?';
@@ -275,7 +274,7 @@ const request = {
         query += key + '=' + options[key] + '&';
       }
       query = query.slice(0, -1);
-      const response = await axios.get(entity + '/summary' + query);
+      const response = await axios.get(entity + '/summary' + query, { signal });
 
       successHandler(response, {
         notifyOnSuccess: false,

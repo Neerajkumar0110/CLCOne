@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useSelector } from 'react-redux';
-import { selectCurrentAdmin } from '@/redux/auth/selectors';
+import clcMark from '@/style/images/clc-mark.png';
 import { admin } from '../api';
 import { usePortalFont } from '../shared';
 import { ToastProvider, Spinner, ErrorBox } from './ui';
@@ -26,7 +25,6 @@ const TABS = [
 
 export default function HireAdmin() {
   usePortalFont();
-  const me = useSelector(selectCurrentAdmin);
   const [params, setParams] = useSearchParams();
   const view = TABS.some(([k]) => k === params.get('hire')) ? params.get('hire') : 'students';
   const student = params.get('student');
@@ -47,14 +45,6 @@ export default function HireAdmin() {
     setParams(p);
     window.scrollTo(0, 0);
   };
-  const name = (me && (me.name || me.email)) || 'Admin';
-  const initials = String(name)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
-
   let body;
   if (access === null) body = <div className="hpa-page"><Spinner /></div>;
   else if (access !== true) body = <div className="hpa-page"><ErrorBox message={access} /></div>;
@@ -70,9 +60,7 @@ export default function HireAdmin() {
       <div className="hpa">
         <div className="hpa-bar hpa-noprint">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="hp-logo sm" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 9, background: '#1E40AF', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13 }}>
-              CL
-            </div>
+            <img src={clcMark} alt="Career Lab Consulting" style={{ width: 32, height: 32, objectFit: 'contain', display: 'block', flex: 'none' }} />
             <b style={{ fontSize: 15 }}>Assessment Admin</b>
           </div>
           <nav aria-label="Assessment admin">
@@ -82,10 +70,6 @@ export default function HireAdmin() {
               </button>
             ))}
           </nav>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="hpa-av">{initials}</span>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>{name}</span>
-          </div>
         </div>
         {body}
       </div>

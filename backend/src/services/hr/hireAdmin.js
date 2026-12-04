@@ -150,6 +150,8 @@ const EVENT_LABEL = {
   DEVTOOLS_OPEN: ['Developer tools', 'tried to open the browser developer tools', 'amber'],
   FULLSCREEN_EXIT: ['Full-screen exit', '', 'amber'],
   SCREEN_SHARE_STOPPED: ['Screen sharing stopped', '', 'amber'],
+  NETWORK_LOST: ['Internet connection lost', '', 'amber'],
+  RECOVERED: ['Connection / screen sharing restored', '', 'green'],
   CAMERA_OFF: ['Camera turned off', '', 'amber'],
   MIC_OFF: ['Microphone turned off', '', 'amber'],
   NO_FACE: ['No face on camera', '', 'red'],
@@ -172,7 +174,7 @@ async function detail(id) {
     ['Instructions viewed · consent given', t.consentAt || t.instructionsAt],
     ['System check completed', t.systemCheckAt],
     ['Assessment started', t.startedAt],
-    [d.status === 'Test Ended' ? 'Ended — proctoring rule broken' : d.attempt && d.attempt.autoSubmitted ? 'Submitted automatically (time up) · evaluated' : 'Submitted · evaluated', t.submittedAt],
+    [d.status === 'Test Ended' ? d.attempt && d.attempt.suspended ? 'Suspended — 60 s recovery window expired' : 'Ended — proctoring rule broken' : d.attempt && d.attempt.autoSubmitted ? 'Submitted automatically (time up) · evaluated' : 'Submitted · evaluated', t.submittedAt],
   ].map(([label, at]) => ({ label, at: at || null, when: at ? fmtDayTime(at) : '' }));
   const ev = d.events || [];
   const count = (types) => ev.filter((e) => types.includes(e.type)).length;
@@ -237,7 +239,8 @@ async function detail(id) {
     eventCount: ev.length,
     events,
     systemCheck: d.systemCheck || null,
-    ended: d.status === 'Test Ended' ? { type: d.attempt.endedType, reason: d.attempt.endedReason, at: d.attempt.endedAt, q: d.attempt.endedQ, evidence: d.attempt.endedEvidence ? String(d.attempt.endedEvidence) : null } : null,
+    ended: d.status === 'Test Ended' ? { type: d.attempt.endedType, reason: d.attempt.endedReason, at: d.attempt.endedAt, q: d.attempt.endedQ, suspended: !!d.attempt.suspended, evidence: d.attempt.endedEvidence ? String(d.attempt.endedEvidence) : null } : null,
+    recovery: d.attempt && d.attempt.recovery && d.attempt.recovery.startedAt ? { reason: d.attempt.recovery.reason, startedAt: d.attempt.recovery.startedAt, deadlineAt: d.attempt.recovery.deadlineAt, totalMs: d.attempt.recoveryTotalMs || 0 } : null,
     warningCount: d.warningCount || 0,
     evidence: await mongoose.model('HireEvidence').find({ candidate: d._id }).sort({ at: 1 }).select('type q at ended camera screen').lean().then((list) => list.map((x) => ({ id: String(x._id), type: x.type, label: (EVENT_LABEL[x.type] || [x.type])[0], q: x.q, at: x.at, ended: !!x.ended, camera: !!x.camera, screen: !!x.screen }))),
     reviewerNote: d.reviewerNote || '',
@@ -540,7 +543,7 @@ async function emails() {
     return { ...e, sent, failed, enabled: !t || t.enabled !== false, edited: !!(t && t.override) };
   });
 }
-async function emailPreview(key) {
+async function emailPreview(key, { inlineLogo = false } = {}) {
   const S = await H.getSettings();
   const total = (await H.effectiveCount(S)) || S.questionCount;
   const sample = { name: 'Priya Sharma' };
@@ -548,12 +551,16 @@ async function emailPreview(key) {
   const passing = { total, score: Math.round(total * 0.92), questions: total, correct: Math.round(total * 0.92), incorrect: total - Math.round(total * 0.92), unanswered: 0, pct: 92, eligible: true };
   const below = { total, score: Math.round(total * 0.76), questions: total, correct: Math.round(total * 0.76), incorrect: total - Math.round(total * 0.76) - Math.round(total * 0.06), unanswered: Math.round(total * 0.06), pct: 76, eligible: false };
   const SS = { ...S, questionCount: total };
-  if (key === 'hire-assessment-link') return E.linkEmail({ ...sample, link, linkExpires: H.endOfDayIST(new Date(), S.linkValidDays), S: SS });
-  if (key === 'hire-assessment-score') return E.scoreEmail({ ...sample, result: passing, link, S: SS });
-  if (key === 'hire-eligible') return E.eligibleEmail({ ...sample, result: passing, link, S: SS });
-  if (key === 'hire-programme') return E.programmeEmail({ name: 'Rahul Verma', result: below, unsubscribeUrl: `${link}#unsubscribe`, S: SS });
-  if (key === 'hire-test-ended') return E.endedEmail({ name: 'Priya Sharma', reason: 'You switched to another tab or window during the assessment.', at: new Date(), q: 42, total, hasCamera: false, hasScreen: false, S: SS });
-  throw err(404, 'Unknown email.');
+  let mail = null;
+  if (key === 'hire-assessment-link') mail = E.linkEmail({ ...sample, link, linkExpires: H.endOfDayIST(new Date(), S.linkValidDays), S: SS });
+  else if (key === 'hire-assessment-score') mail = E.scoreEmail({ ...sample, result: passing, link, S: SS });
+  else if (key === 'hire-eligible') mail = E.eligibleEmail({ ...sample, result: passing, link, S: SS });
+  else if (key === 'hire-programme') mail = E.programmeEmail({ name: 'Rahul Verma', result: below, unsubscribeUrl: `${link}#unsubscribe`, S: SS });
+  else if (key === 'hire-test-ended') mail = E.endedEmail({ name: 'Priya Sharma', reason: 'You switched to another tab or window during the assessment.', at: new Date(), q: 42, total, hasCamera: false, hasScreen: false, S: SS });
+  if (!mail) throw err(404, 'Unknown email.');
+  // the Emails tab shows the logo from the local file; the Messenger editor
+  // and real sends keep the hosted URL
+  return inlineLogo ? { ...mail, html: E.withInlineLogo(mail.html) } : mail;
 }
 
 module.exports = {

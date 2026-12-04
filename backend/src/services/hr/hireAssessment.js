@@ -30,6 +30,13 @@ const newToken = () => crypto.randomBytes(24).toString('base64url');
 const BASE = () => String(process.env.LMS_CRM_BASE_URL || 'https://clcone.careerlabconsulting.com').replace(/\/+$/, '');
 const linkFor = (token) => `${BASE()}/assessment/start/${token}`;
 const GRACE_MS = 20 * 1000; // network slack after the timer before answers are refused
+// technical recovery (2026-12-04): screen sharing stopped or the internet
+// dropped and the timer is paused for up to 60 s. Reconnecting in time keeps
+// the remaining time and the same answers; taking longer suspends the test.
+const RECOVERY_MS = 60 * 1000;
+// a genuine attempt may hit a few drops; this stops stop/restart from being
+// used to extend the test indefinitely
+const MAX_RECOVERY_TOTAL_MS = 5 * 60 * 1000;
 
 const RESUME_DIR = path.join(__dirname, '..', '..', '..', 'uploads-private', 'hire-resumes');
 
@@ -313,9 +320,45 @@ const initials = (name) =>
     .map((w) => w[0].toUpperCase())
     .join('');
 
-// a running attempt past its time (+ grace) is scored now
+// ── technical recovery (screen share / internet drop) ────────────────────────
+const isRecoveryActive = (a) => !!(a && a.recovery && a.recovery.startedAt);
+function recoveryLeftMs(a, now = Date.now()) {
+  if (!isRecoveryActive(a) || !a.recovery.deadlineAt) return 0;
+  return Math.max(0, new Date(a.recovery.deadlineAt).getTime() - now);
+}
+function recoveryPayload(a, now = Date.now()) {
+  if (!isRecoveryActive(a)) return null;
+  return {
+    reason: a.recovery.reason || 'NETWORK',
+    startedAt: a.recovery.startedAt,
+    deadlineAt: a.recovery.deadlineAt,
+    secondsLeft: Math.max(0, Math.ceil(recoveryLeftMs(a, now) / 1000)),
+  };
+}
+const SUSPENDED_REASON = {
+  SCREEN_SHARE: 'Your screen sharing was stopped and was not shared again within 60 seconds, so the assessment was suspended.',
+  NETWORK: 'Your internet connection was lost and did not come back within 60 seconds, so the assessment was suspended.',
+};
+
+// a running attempt past its time (+ grace) is scored now — unless the timer
+// is paused for a technical recovery, or that recovery window has run out
 async function settle(doc) {
-  if (doc && doc.attempt && doc.attempt.startedAt && !doc.attempt.submittedAt && doc.attempt.endsAt && Date.now() > new Date(doc.attempt.endsAt).getTime() + GRACE_MS) {
+  if (!doc || !doc.attempt || !doc.attempt.startedAt || doc.attempt.submittedAt) return doc;
+  const now = Date.now();
+  const a = doc.attempt;
+  if (isRecoveryActive(a)) {
+    if (recoveryLeftMs(a, now) > 0) return doc; // paused — never scored while paused
+    const reason = a.recovery.reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE' : 'NETWORK';
+    await finalize(doc._id, {
+      suspended: {
+        type: reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE_STOPPED' : 'NETWORK_LOST',
+        reason: SUSPENDED_REASON[reason],
+        q: Number.isInteger(a.current) ? a.current + 1 : undefined,
+      },
+    });
+    return C().findById(doc._id);
+  }
+  if (a.endsAt && now > new Date(a.endsAt).getTime() + GRACE_MS) {
     await finalize(doc._id, { auto: true });
     return C().findById(doc._id);
   }
@@ -355,7 +398,7 @@ async function session(token, { open = false } = {}) {
     assessment: { title: S.title, questionCount: total, durationMin: (doc.attempt && doc.attempt.durationMin) || S.durationMin, passPct: S.passPct, maxScore: total },
     linkExpires: doc.linkExpires,
     ready: total > 0,
-    ended: doc.status === 'Test Ended' ? { reason: doc.attempt.endedReason, at: doc.attempt.endedAt, q: doc.attempt.endedQ } : null,
+    ended: doc.status === 'Test Ended' ? { reason: doc.attempt.endedReason, at: doc.attempt.endedAt, q: doc.attempt.endedQ, suspended: !!doc.attempt.suspended } : null,
   };
 }
 
@@ -463,6 +506,7 @@ async function attemptPayload(doc) {
     marked: a.marked || [],
     current: a.current || 0,
     endsAt: a.endsAt,
+    recovery: recoveryPayload(a),
     serverNow: new Date().toISOString(),
   };
 }
@@ -472,6 +516,7 @@ async function getAttempt(token) {
   if (!doc) throw err(404, 'This assessment link is not valid.');
   doc = await settle(doc);
   if (!(doc.attempt && doc.attempt.startedAt) || doc.attempt.submittedAt) throw err(409, 'There is no assessment in progress.', { code: doc.status === 'Evaluated' ? 'result' : 'system' });
+  await C().updateOne({ _id: doc._id, 'attempt.submittedAt': null }, { $set: { 'attempt.lastSeenAt': new Date() } });
   return attemptPayload(doc);
 }
 
@@ -482,10 +527,11 @@ async function answer(token, b = {}) {
   doc = await settle(doc);
   const a = doc.attempt;
   if (!(a && a.startedAt) || a.submittedAt) throw err(409, 'This assessment has already been submitted.', { code: 'result' });
-  if (Date.now() > new Date(a.endsAt).getTime() + GRACE_MS) throw err(409, 'Time is up.', { code: 'result' });
+  // while the timer is paused for a technical recovery the answers stay open
+  if (!isRecoveryActive(a) && Date.now() > new Date(a.endsAt).getTime() + GRACE_MS) throw err(409, 'Time is up.', { code: 'result' });
   const n = a.questionIds.length;
   const i = Number(b.i);
-  const set = { updated: new Date() };
+  const set = { updated: new Date(), 'attempt.lastSeenAt': new Date() };
   const unset = {};
   const upd = {};
   if (Number.isInteger(i) && i >= 0 && i < n) {
@@ -511,13 +557,16 @@ async function answer(token, b = {}) {
 // third warning ends it. Each event is recorded; when the assessment is ended
 // the camera photo + screenshot taken at that moment are kept as evidence and
 // emailed to the student, and management gets a notification.
-const EVENT_TYPES = ['TAB_SWITCH', 'WINDOW_BLUR', 'FULLSCREEN_EXIT', 'SCREEN_SHARE_STOPPED', 'CAMERA_OFF', 'MIC_OFF', 'NO_FACE', 'MULTIPLE_PEOPLE', 'PHONE', 'LOUD_NOISE', 'COPY_PASTE', 'DEVTOOLS_OPEN'];
-const SEVERE = ['TAB_SWITCH', 'CAMERA_OFF', 'SCREEN_SHARE_STOPPED', 'MULTIPLE_PEOPLE', 'PHONE', 'LOUD_NOISE'];
+const EVENT_TYPES = ['TAB_SWITCH', 'WINDOW_BLUR', 'FULLSCREEN_EXIT', 'SCREEN_SHARE_STOPPED', 'CAMERA_OFF', 'MIC_OFF', 'NO_FACE', 'MULTIPLE_PEOPLE', 'PHONE', 'LOUD_NOISE', 'COPY_PASTE', 'DEVTOOLS_OPEN', 'NETWORK_LOST', 'RECOVERED'];
+// SCREEN_SHARE_STOPPED and NETWORK_LOST are recoverable: the timer pauses for
+// 60 s instead of ending the test at once.
+const RECOVERABLE = ['SCREEN_SHARE_STOPPED', 'NETWORK_LOST'];
+const SEVERE = ['TAB_SWITCH', 'CAMERA_OFF', 'MULTIPLE_PEOPLE', 'PHONE', 'LOUD_NOISE'];
 const MAX_WARNINGS = 3;
 const REASON = {
   TAB_SWITCH: 'You switched to another tab or window during the assessment.',
   CAMERA_OFF: 'Your camera was turned off during the assessment.',
-  SCREEN_SHARE_STOPPED: 'Your screen sharing was stopped during the assessment.',
+  SCREEN_SHARE_STOPPED: 'Your screen sharing was stopped and was not shared again within 60 seconds.',
   MULTIPLE_PEOPLE: 'More than one person was seen on your camera during the assessment.',
   PHONE: 'A mobile phone was seen on your camera during the assessment.',
   LOUD_NOISE: 'Continuous talking or loud background sound was detected during the assessment.',
@@ -527,6 +576,7 @@ const REASON = {
   NO_FACE: 'Your face was not visible on camera too many times (3 warnings).',
   COPY_PASTE: 'You tried to copy or paste too many times (3 warnings).',
   DEVTOOLS_OPEN: 'You tried to open the browser developer tools too many times (3 warnings).',
+  NETWORK_LOST: 'Your internet connection was lost and did not come back within 60 seconds.',
 };
 const MAX_IMG = 450000; // one JPEG as a data URL (~330 KB)
 const MAX_EVIDENCE = 30;
@@ -549,9 +599,10 @@ async function event(token, b = {}) {
   const q = Number(b.q);
   const qn = Number.isInteger(q) && q > 0 ? q : undefined;
   const now = new Date();
-  const severe = SEVERE.includes(type);
-  const warnings = (doc.warningCount || 0) + (severe ? 0 : 1);
-  const ends = severe || warnings >= MAX_WARNINGS;
+  const recoverable = RECOVERABLE.includes(type);
+  const severe = !recoverable && SEVERE.includes(type);
+  const warnings = (doc.warningCount || 0) + (severe || recoverable ? 0 : 1);
+  const ends = !recoverable && (severe || warnings >= MAX_WARNINGS);
 
   // evidence: the camera photo / screenshot taken at that moment
   let evidenceId;
@@ -562,8 +613,19 @@ async function event(token, b = {}) {
     evidenceId = row._id;
   }
   if ((doc.events || []).length < 500) {
-    const row = { at: now, type, q: qn, durationSec: dur, warned: true, note: str(b.note, 200), cid: cid || undefined, severe, ended: ends, evidence: evidenceId };
-    await C().updateOne({ _id: doc._id }, { $push: { events: row }, $inc: { eventCount: 1, warningCount: severe ? 0 : 1 } });
+    const row = { at: now, type, q: qn, durationSec: dur, warned: !recoverable, note: str(b.note, 200), cid: cid || undefined, severe, ended: ends, evidence: evidenceId };
+    const inc = { eventCount: 1 };
+    if (!severe && !recoverable) inc.warningCount = 1;
+    await C().updateOne({ _id: doc._id }, { $push: { events: row }, $inc: inc });
+  }
+
+  // screen share stopped / connection lost: pause the timer for 60 s instead
+  // of ending the test. Repeating the event does not restart the window.
+  if (recoverable) {
+    const reason = type === 'SCREEN_SHARE_STOPPED' ? 'SCREEN_SHARE' : 'NETWORK';
+    const rec = isRecoveryActive(a) ? a.recovery : { reason, startedAt: now, deadlineAt: new Date(now.getTime() + RECOVERY_MS) };
+    await C().updateOne({ _id: doc._id, 'attempt.submittedAt': null }, { $set: { 'attempt.recovery': rec, 'attempt.lastSeenAt': now, updated: now } });
+    return { ok: true, paused: true, recovery: recoveryPayload({ recovery: rec }), warningCount: warnings, warningsLeft: MAX_WARNINGS - warnings };
   }
   if (!ends) return { ok: true, severe: false, warningCount: warnings, warningsLeft: MAX_WARNINGS - warnings };
   const reason = REASON[type] || 'A proctoring rule was broken during the assessment.';
@@ -571,13 +633,111 @@ async function event(token, b = {}) {
   return { ok: true, ended: true, severe, reason, warningCount: warnings };
 }
 
+// ── recovery endpoints (screen share / internet drop) ────────────────────────
+
+// explicitly start the 60 s pause window. The screen-share watcher starts it
+// through event SCREEN_SHARE_STOPPED; the client also calls this for a network
+// loss when it can still reach the server.
+async function pause(token, b = {}) {
+  const doc = await byToken(token);
+  if (!doc) throw err(404, 'This assessment link is not valid.');
+  const a = doc.attempt;
+  if (!(a && a.startedAt) || a.submittedAt) return { ok: true, ignored: true, ended: doc.status === 'Test Ended', reason: a && a.endedReason };
+  const now = new Date();
+  const reason = b.reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE' : 'NETWORK';
+  const rec = isRecoveryActive(a) ? a.recovery : { reason, startedAt: now, deadlineAt: new Date(now.getTime() + RECOVERY_MS) };
+  await C().updateOne({ _id: doc._id, 'attempt.submittedAt': null }, { $set: { 'attempt.recovery': rec, 'attempt.lastSeenAt': now, updated: now } });
+  return { ok: true, paused: true, recovery: recoveryPayload({ recovery: rec }), serverNow: new Date().toISOString() };
+}
+
+// back online / screen shared again: give back the paused time if it fits in
+// the 60 s window, otherwise suspend the assessment.
+async function recover(token, b = {}) {
+  const doc = await byToken(token);
+  if (!doc) throw err(404, 'This assessment link is not valid.');
+  const a = doc.attempt;
+  if (!(a && a.startedAt) || a.submittedAt) return { ok: true, ignored: true, ended: doc.status === 'Test Ended', reason: a && a.endedReason };
+  const now = new Date();
+  const nowMs = now.getTime();
+  const active = isRecoveryActive(a);
+  // the client's 60 s window ran out while it could not reach us: suspend. This
+  // only ever ends the attempt (it cannot be used to gain time), so the client
+  // may report it; it also covers a router / Wi-Fi drop where navigator.onLine
+  // stayed "true" and the server never saw a pause.
+  if (b.expired) {
+    const why = (active && a.recovery.reason) || (b.reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE' : 'NETWORK');
+    const type = why === 'SCREEN_SHARE' ? 'SCREEN_SHARE_STOPPED' : 'NETWORK_LOST';
+    const message = SUSPENDED_REASON[why] || SUSPENDED_REASON.NETWORK;
+    await finalize(doc._id, { suspended: { type, reason: message, q: Number.isInteger(a.current) ? a.current + 1 : undefined } });
+    return { ok: true, suspended: true, reason: message };
+  }
+  // no server-side pause and no explicit offline marker: just a normal touch
+  if (!active && b.offlineMs == null && !b.offline) {
+    await C().updateOne({ _id: doc._id, 'attempt.submittedAt': null }, { $set: { 'attempt.lastSeenAt': now } });
+    return { ok: true, resumed: true, pausedMs: 0, endsAt: a.endsAt, serverNow: now.toISOString() };
+  }
+  const reason = active ? a.recovery.reason || 'NETWORK' : b.reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE' : 'NETWORK';
+  let gap;
+  if (active) {
+    gap = Math.max(0, nowMs - new Date(a.recovery.startedAt).getTime());
+  } else {
+    // the browser was offline and could not call pause(): use the client's
+    // offline duration, but never more than the time the server has not seen it
+    const seen = a.lastSeenAt ? new Date(a.lastSeenAt).getTime() : new Date(a.startedAt).getTime();
+    const serverGap = Math.max(0, nowMs - seen);
+    const clientGap = Number.isFinite(Number(b.offlineMs)) ? Math.max(0, Number(b.offlineMs)) : serverGap;
+    gap = Math.min(serverGap, clientGap);
+  }
+  if (gap > RECOVERY_MS) {
+    const type = reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE_STOPPED' : 'NETWORK_LOST';
+    const message = SUSPENDED_REASON[reason] || SUSPENDED_REASON.NETWORK;
+    await finalize(doc._id, { suspended: { type, reason: message, q: Number.isInteger(a.current) ? a.current + 1 : undefined } });
+    return { ok: true, suspended: true, reason: message };
+  }
+  const extend = Math.max(0, Math.round(gap));
+  const used = Number(a.recoveryTotalMs) || 0;
+  if (used + extend > MAX_RECOVERY_TOTAL_MS) {
+    const type = reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE_STOPPED' : 'NETWORK_LOST';
+    const message = 'The assessment was paused for technical problems (screen sharing or internet) for more than 5 minutes in total, so it was suspended.';
+    await finalize(doc._id, { suspended: { type, reason: message, q: Number.isInteger(a.current) ? a.current + 1 : undefined } });
+    return { ok: true, suspended: true, reason: message };
+  }
+  const endsAt = new Date(new Date(a.endsAt).getTime() + extend);
+  const upd = {
+    $set: { 'attempt.endsAt': endsAt, 'attempt.lastSeenAt': now, updated: now },
+    $unset: { 'attempt.recovery': 1 },
+    $inc: { 'attempt.recoveryTotalMs': extend },
+  };
+  // leave a short audit line in the proctoring log (not a warning)
+  if ((doc.events || []).length < 500) {
+    upd.$push = { events: { at: now, type: 'RECOVERED', q: Number.isInteger(a.current) ? a.current + 1 : undefined, durationSec: Math.round(extend / 1000), warned: false, note: reason === 'SCREEN_SHARE' ? 'screen sharing restored' : 'internet connection restored', recovered: true } };
+    upd.$inc.eventCount = 1;
+  }
+  await C().updateOne({ _id: doc._id, 'attempt.submittedAt': null }, upd);
+  return { ok: true, resumed: true, pausedMs: extend, endsAt: endsAt.toISOString(), serverNow: now.toISOString() };
+}
+
+// heartbeat while the page is open: keeps lastSeenAt fresh so a real network
+// drop can be told apart from the student simply reading a question.
+async function heartbeat(token) {
+  let doc = await byToken(token);
+  if (!doc) throw err(404, 'This assessment link is not valid.');
+  doc = await settle(doc);
+  const a = doc.attempt;
+  if (!(a && a.startedAt) || a.submittedAt) return { ok: true, running: false, ended: doc.status === 'Test Ended', reason: a && a.endedReason };
+  if (!isRecoveryActive(a)) await C().updateOne({ _id: doc._id, 'attempt.submittedAt': null }, { $set: { 'attempt.lastSeenAt': new Date() } });
+  return { ok: true, running: true, endsAt: a.endsAt, recovery: recoveryPayload(a), serverNow: new Date().toISOString() };
+}
+
 // ── scoring ──────────────────────────────────────────────────────────────────
 // cheat = { type, reason, q, evidenceId } when a proctoring rule ended the attempt
-async function finalize(id, { auto = false, cheat = null } = {}) {
+// suspended = { type, reason, q } when the 60 s technical recovery window ran out
+async function finalize(id, { auto = false, cheat = null, suspended = null } = {}) {
   const now = new Date();
+  const endedBy = cheat || suspended;
   // only one caller scores an attempt (submit, time-up sweep, a rule break and a late request can race)
   const set = { 'attempt.submittedAt': now, 'attempt.autoSubmitted': auto };
-  if (cheat) Object.assign(set, { 'attempt.endedType': cheat.type, 'attempt.endedReason': cheat.reason, 'attempt.endedAt': now, 'attempt.endedQ': cheat.q, 'attempt.endedEvidence': cheat.evidenceId });
+  if (endedBy) Object.assign(set, { 'attempt.endedType': endedBy.type, 'attempt.endedReason': endedBy.reason, 'attempt.endedAt': now, 'attempt.endedQ': endedBy.q, 'attempt.endedEvidence': endedBy.evidenceId, 'attempt.suspended': !!suspended });
   const claimed = await C().findOneAndUpdate({ _id: id, 'attempt.startedAt': { $ne: null }, 'attempt.submittedAt': null }, { $set: set }, { new: true });
   if (!claimed) return C().findById(id);
   const a = claimed.attempt;
@@ -617,8 +777,9 @@ async function finalize(id, { auto = false, cheat = null } = {}) {
     incorrect,
     unanswered,
     pct,
-    // an attempt ended for breaking a proctoring rule is never eligible
-    eligible: !cheat && pct >= S.passPct,
+    // an attempt ended for breaking a proctoring rule or suspended for a lost
+    // connection is never eligible
+    eligible: !endedBy && pct >= S.passPct,
     // the starter topics in their usual order, any other topic after them A–Z
     topics: [...topics.values()]
       .sort((x, y) => {
@@ -630,15 +791,15 @@ async function finalize(id, { auto = false, cheat = null } = {}) {
       .map((t) => ({ ...t, pct: t.total ? Math.round((t.correct / t.total) * 100) : 0 })),
     timeTakenMin: Math.max(1, Math.round((ended - new Date(a.startedAt)) / 60000)),
   };
-  await C().updateOne({ _id: id }, { $set: { result, status: cheat ? 'Test Ended' : 'Evaluated', 'timeline.submittedAt': now, updated: now } });
+  await C().updateOne({ _id: id }, { $set: { result, status: endedBy ? 'Test Ended' : 'Evaluated', 'timeline.submittedAt': now, updated: now } });
   const doc = await C().findById(id);
-  if (cheat) sendEndedNotices(doc).catch((e) => console.error('[hire] test-ended notices failed for', doc.email, e.message));
+  if (endedBy) sendEndedNotices(doc, { suspended: !!suspended }).catch((e) => console.error('[hire] test-ended notices failed for', doc.email, e.message));
   else sendResultEmails(doc).catch((e) => console.error('[hire] result emails failed for', doc.email, e.message));
   return doc;
 }
 
 // the student: why and when, with the camera photo + screenshot of that moment; management: a notification
-async function sendEndedNotices(doc) {
+async function sendEndedNotices(doc, { suspended = false } = {}) {
   const S = await getSettings();
   const a = doc.attempt;
   const ev = a.endedEvidence ? await EV().findById(a.endedEvidence).lean() : null;
@@ -646,15 +807,15 @@ async function sendEndedNotices(doc) {
   const toBuf = (d) => Buffer.from(String(d).split(',')[1] || '', 'base64');
   if (ev && ev.camera) attachments.push({ filename: 'camera-photo.jpg', content: toBuf(ev.camera), cid: 'hire-cam', contentType: 'image/jpeg' });
   if (ev && ev.screen) attachments.push({ filename: 'screenshot.jpg', content: toBuf(ev.screen), cid: 'hire-scr', contentType: 'image/jpeg' });
-  const mail = E.endedEmail({ name: doc.name, reason: a.endedReason, at: a.endedAt, q: a.endedQ, total: a.questionIds.length, hasCamera: !!(ev && ev.camera), hasScreen: !!(ev && ev.screen), S });
-  await deliver(doc.email, { ...mail, attachments }, 'hire-test-ended');
+  const mail = E.endedEmail({ name: doc.name, reason: a.endedReason, at: a.endedAt, q: a.endedQ, total: a.questionIds.length, hasCamera: !!(ev && ev.camera), hasScreen: !!(ev && ev.screen), S, suspended });
+  await deliver(doc.email, { ...mail, attachments }, suspended ? 'hire-test-suspended' : 'hire-test-ended');
   await C().updateOne({ _id: doc._id }, { $set: { 'timeline.outcomeEmailAt': new Date() } });
   try {
     await require('../../notify').notify({
       audience: 'admins',
       module: 'HRMS',
-      type: 'hire.test-ended',
-      title: `Assessment ended for malpractice: ${doc.name}`,
+      type: suspended ? 'hire.test-suspended' : 'hire.test-ended',
+      title: suspended ? `Assessment suspended — connection not restored: ${doc.name}` : `Assessment ended for malpractice: ${doc.name}`,
       body: `${S.title} — ${a.endedReason}`,
       link: `/hr/assessment-hiring?hire=students&student=${doc._id}`,
     });
@@ -733,14 +894,51 @@ async function unsubscribe(token) {
   return !!doc;
 }
 
-// time-up sweep: every running attempt past its end (+ grace) is scored
+// time-up sweep: recovery windows that ran out are suspended, every other
+// running attempt past its end (+ grace) is scored
 async function tick() {
+  const now = new Date();
+  const expired = await C()
+    .find({ removed: false, 'attempt.startedAt': { $ne: null }, 'attempt.submittedAt': null, 'attempt.recovery.deadlineAt': { $lt: now } })
+    .select('_id attempt')
+    .limit(50)
+    .lean();
+  for (const d of expired) {
+    const reason = (d.attempt && d.attempt.recovery && d.attempt.recovery.reason) === 'SCREEN_SHARE' ? 'SCREEN_SHARE' : 'NETWORK';
+    // eslint-disable-next-line no-await-in-loop
+    await finalize(d._id, {
+      suspended: {
+        type: reason === 'SCREEN_SHARE' ? 'SCREEN_SHARE_STOPPED' : 'NETWORK_LOST',
+        reason: SUSPENDED_REASON[reason],
+        q: d.attempt && Number.isInteger(d.attempt.current) ? d.attempt.current + 1 : undefined,
+      },
+    }).catch((e) => console.error('[hire] suspend failed', e.message));
+  }
   const due = await C()
-    .find({ removed: false, 'attempt.startedAt': { $ne: null }, 'attempt.submittedAt': null, 'attempt.endsAt': { $lt: new Date(Date.now() - GRACE_MS) } })
-    .select('_id')
+    .find({
+      removed: false,
+      'attempt.startedAt': { $ne: null },
+      'attempt.submittedAt': null,
+      'attempt.recovery': { $exists: false },
+      'attempt.endsAt': { $lt: new Date(Date.now() - GRACE_MS) },
+    })
+    .select('_id attempt')
     .limit(50)
     .lean();
   for (const d of due) {
+    const a = d.attempt || {};
+    const seen = a.lastSeenAt ? new Date(a.lastSeenAt).getTime() : 0;
+    const stale = seen ? Date.now() - seen : 0;
+    // the heartbeats stopped just before the timer ran out: give the student
+    // the full 60 s recovery window instead of scoring while they reconnect
+    if (seen && stale > 20000 && stale <= RECOVERY_MS) {
+      // eslint-disable-next-line no-await-in-loop
+      await C().updateOne(
+        { _id: d._id, 'attempt.submittedAt': null },
+        { $set: { 'attempt.recovery': { reason: 'NETWORK', startedAt: new Date(seen), deadlineAt: new Date(seen + RECOVERY_MS) } } }
+      ).catch(() => {});
+      continue;
+    }
     // eslint-disable-next-line no-await-in-loop
     await finalize(d._id, { auto: true }).catch((e) => console.error('[hire] auto-submit failed', e.message));
   }
@@ -752,6 +950,8 @@ module.exports = {
   PRE_START,
   EVENT_TYPES,
   SEVERE,
+  RECOVERABLE,
+  RECOVERY_MS,
   REASON,
   MAX_WARNINGS,
   RESUME_DIR,
@@ -774,6 +974,9 @@ module.exports = {
   getAttempt,
   answer,
   event,
+  pause,
+  recover,
+  heartbeat,
   submit,
   result,
   review,

@@ -81,6 +81,7 @@ const schema = new mongoose.Schema({
     startedAt: Date,
     endsAt: Date,
     submittedAt: Date,
+    lastSeenAt: Date, // last successful request from the student page (heartbeat)
     autoSubmitted: { type: Boolean, default: false },
     // set when a proctoring rule ended the attempt (services/hr/hireAssessment.js SEVERE / 3 warnings)
     endedType: String,
@@ -88,6 +89,18 @@ const schema = new mongoose.Schema({
     endedAt: Date,
     endedQ: Number,
     endedEvidence: { type: mongoose.Schema.ObjectId, ref: 'HireEvidence' },
+    // suspended = the test was ended because a recovery window expired, not
+    // because a proctoring rule was broken (hireAssessment.js finalize)
+    suspended: { type: Boolean, default: false },
+    // a short technical recovery window (services/hr/hireAssessment.js
+    // RECOVERY_MS): screen sharing stopped or the internet dropped, and the
+    // timer is paused for up to 60 s while the student reconnects
+    recovery: {
+      reason: String, // SCREEN_SHARE | NETWORK
+      startedAt: Date,
+      deadlineAt: Date,
+    },
+    recoveryTotalMs: { type: Number, default: 0 },
   },
   attemptsUsed: { type: Number, default: 0 },
   attemptsAllowed: { type: Number, default: 1 },

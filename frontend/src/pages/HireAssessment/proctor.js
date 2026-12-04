@@ -145,9 +145,14 @@ export function micMeter(stream, onLevel) {
   };
 }
 
-// ── person / phone detection on the camera (TensorFlow.js COCO-SSD, in the browser) ──
+// ── face / person / phone detection on the camera (TensorFlow.js, in the browser) ──
+// COCO-SSD alone is poor at "is a face visible": it looks for a whole body and
+// misses a learner sitting close to the camera. We also run BlazeFace, which
+// detects faces directly, and combine both. If BlazeFace cannot load, the
+// COCO-SSD person detector is still used.
 const TFJS = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
 const COCO = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js';
+const BLAZE = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js';
 let modelPromise = null;
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -175,8 +180,18 @@ export function loadDetector() {
   if (!modelPromise) {
     modelPromise = (async () => {
       if (!window.tf) await loadScript(TFJS);
-      if (!window.cocoSsd) await loadScript(COCO);
-      return window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+      const [objects, faces] = await Promise.all([
+        (async () => {
+          if (!window.cocoSsd) await loadScript(COCO);
+          return window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
+        })(),
+        // a face detector failure must not disable phone / person detection
+        (async () => {
+          if (!window.blazeface) await loadScript(BLAZE);
+          return window.blazeface.load();
+        })().catch(() => null),
+      ]);
+      return { objects, faces };
     })().catch((e) => {
       modelPromise = null;
       throw e;
@@ -184,20 +199,59 @@ export function loadDetector() {
   }
   return modelPromise;
 }
-// every `ms`: onResult({ persons, phone }) — or onResult(null) when the model can't load
-export function watchCamera(video, onResult, ms = 2000) {
+
+// A real learner's face fills a good part of the frame; tiny background people
+// should not count. Detection needs the video actually playing — a paused or
+// hidden tab used to look like "no face".
+const PERSON_MIN = 0.5;
+const PHONE_MIN = 0.5;
+const FACE_MIN = 0.7;
+const MIN_FRAME_SHARE = 0.02;
+const boxShare = (x1, y1, x2, y2, vw, vh) => {
+  const frame = Math.max(1, vw * vh);
+  return (Math.max(0, x2 - x1) * Math.max(0, y2 - y1)) / frame;
+};
+function countPersons(preds, vw, vh) {
+  return preds.filter((p) => {
+    if (p.class !== 'person' || p.score < PERSON_MIN) return false;
+    const [x, y, w, h] = p.bbox || [];
+    return boxShare(x, y, x + w, y + h, vw, vh) >= MIN_FRAME_SHARE;
+  }).length;
+}
+function countFaces(faces, vw, vh) {
+  if (!Array.isArray(faces)) return 0;
+  return faces.filter((f) => {
+    if (f.probability != null && f.probability < FACE_MIN) return false;
+    const tl = f.topLeft || [];
+    const br = f.bottomRight || [];
+    return boxShare(tl[0], tl[1], br[0], br[1], vw, vh) >= MIN_FRAME_SHARE;
+  }).length;
+}
+
+// every `ms`: onResult({ persons, faces, phone, present }) — or onResult(null)
+// when the detector can't load. `persons` is the larger of the face count and
+// the COCO person count, so a close-up face still counts as present.
+export function watchCamera(video, onResult, ms = 1500) {
   let stopped = false;
   let timer = null;
   loadDetector()
-    .then((model) => {
+    .then(({ objects, faces }) => {
       const tick = async () => {
         if (stopped) return;
         try {
-          if (video && video.readyState >= 2 && video.videoWidth) {
-            const preds = await model.detect(video);
-            const persons = preds.filter((p) => p.class === 'person' && p.score >= 0.6).length;
-            const phone = preds.some((p) => p.class === 'cell phone' && p.score >= 0.5);
-            if (!stopped) onResult({ persons, phone });
+          const vw = video && video.videoWidth;
+          const vh = video && video.videoHeight;
+          const playable = video && video.readyState >= 2 && vw > 0 && !video.paused && !video.ended && !document.hidden;
+          if (playable) {
+            const [preds, found] = await Promise.all([
+              objects ? objects.detect(video, 15, 0.3).catch(() => []) : Promise.resolve([]),
+              faces ? faces.estimateFaces(video, false, false).catch(() => []) : Promise.resolve([]),
+            ]);
+            const faceCount = countFaces(found, vw, vh);
+            const bodyCount = countPersons(preds, vw, vh);
+            const persons = Math.max(faceCount, bodyCount);
+            const phone = preds.some((p) => p.class === 'cell phone' && p.score >= PHONE_MIN);
+            if (!stopped) onResult({ persons, faces: faceCount, phone, present: persons > 0 });
           }
         } catch (e) {
           /* a skipped frame */

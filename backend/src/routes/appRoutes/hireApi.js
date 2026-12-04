@@ -61,6 +61,9 @@ publicRouter.post('/session/:token/start', wrap(async (req, res) => ok(res, awai
 publicRouter.get('/session/:token/attempt', wrap(async (req, res) => ok(res, await H.getAttempt(req.params.token))));
 publicRouter.put('/session/:token/answer', wrap(async (req, res) => ok(res, await H.answer(req.params.token, req.body || {}))));
 publicRouter.post('/session/:token/event', wrap(async (req, res) => ok(res, await H.event(req.params.token, req.body || {}))));
+publicRouter.post('/session/:token/pause', wrap(async (req, res) => ok(res, await H.pause(req.params.token, req.body || {}))));
+publicRouter.post('/session/:token/recover', wrap(async (req, res) => ok(res, await H.recover(req.params.token, req.body || {}))));
+publicRouter.post('/session/:token/heartbeat', wrap(async (req, res) => ok(res, await H.heartbeat(req.params.token))));
 publicRouter.post('/session/:token/submit', wrap(async (req, res) => ok(res, await H.submit(req.params.token))));
 publicRouter.get('/session/:token/result', wrap(async (req, res) => ok(res, await H.result(req.params.token))));
 publicRouter.get('/session/:token/review', wrap(async (req, res) => ok(res, await H.review(req.params.token, req.query))));
@@ -153,7 +156,7 @@ adminRouter.post('/questions/:id/active', wrap(async (req, res) => ok(res, await
 adminRouter.delete('/questions/:id', wrap(async (req, res) => ok(res, await A.removeQuestion(req.params.id))));
 
 adminRouter.get('/emails', wrap(async (req, res) => ok(res, await A.emails())));
-adminRouter.get('/emails/:key/preview', wrap(async (req, res) => ok(res, await A.emailPreview(req.params.key))));
+adminRouter.get('/emails/:key/preview', wrap(async (req, res) => ok(res, await A.emailPreview(req.params.key, { inlineLogo: true }))));
 
 adminRouter.get('/settings', wrap(async (req, res) => ok(res, { settings: await H.getSettings(), activeQuestions: await H.effectiveCount({ questionCount: 100000 }) })));
 adminRouter.put('/settings', wrap(async (req, res) => ok(res, await H.saveSettings(req.body || {}, req.hireBy))));

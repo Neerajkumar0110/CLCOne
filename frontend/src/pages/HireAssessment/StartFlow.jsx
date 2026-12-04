@@ -117,8 +117,12 @@ export default function StartFlow() {
   if (step === 'ended') {
     const e = session.ended || {};
     return (
-      <StatePage icon="alert" tone="bad" title="Your assessment was ended">
-        <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Our proctoring system detected a breach of the assessment rules, so the assessment was ended automatically.</p>
+      <StatePage icon="alert" tone="bad" title={e.suspended ? 'Your assessment was suspended' : 'Your assessment was ended'}>
+        <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>
+          {e.suspended
+            ? 'The assessment was paused for a technical problem (screen sharing stopped or the internet dropped) and did not resume within 60 seconds, so it was suspended automatically.'
+            : 'Our proctoring system detected a breach of the assessment rules, so the assessment was ended automatically.'}
+        </p>
         <div className="hp-alert bad" style={{ width: '100%', textAlign: 'left' }}>
           <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
           <b>{e.reason || 'A proctoring rule was broken.'}</b>
@@ -139,7 +143,11 @@ export default function StartFlow() {
             <b style={{ color: '#B91C1C' }}>Attempt used</b>
           </span>
         </div>
-        <p style={{ fontSize: 13, lineHeight: '21px', color: '#64748B' }}>A camera photo and a screenshot of that moment were recorded, and the details have been emailed to {session.student.email}. If you believe this is a mistake, reply to that email within 48 hours.</p>
+        <p style={{ fontSize: 13, lineHeight: '21px', color: '#64748B' }}>
+          {e.suspended
+            ? `The details have been emailed to ${session.student.email}. If you believe this is a mistake, reply to that email within 48 hours.`
+            : `A camera photo and a screenshot of that moment were recorded, and the details have been emailed to ${session.student.email}. If you believe this is a mistake, reply to that email within 48 hours.`}
+        </p>
       </StatePage>
     );
   }
