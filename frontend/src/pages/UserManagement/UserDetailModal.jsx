@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from "react";
 import HubModal from "@/components/HubModal";
 import { request } from "@/request";
-import { stageConfig } from "@/config/leadStages";
+import { getFileUrl } from "@/config/serverApiConfig";
 import { ROLE_DEPARTMENT } from "@/config/roles";
 import "@/pages/Leads/TeamActivity.css";
 
 // User Management → click a user row. Everything about one user in one
 // place, from GET /api/admin/overview/:id: when they joined, profile, who
-// they report to, teams, last 7 days of logins + calls, recent login
-// sessions, assigned leads by stage and Instant Lead Pool state.
+// they report to, teams, last 7 days of logins + calls, and recent login
+// sessions.
 
 function hm(seconds) {
   const m = Math.round((seconds || 0) / 60);
@@ -86,7 +86,7 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
   const stages = Object.entries(u?.leads?.byStage || {}).sort((a, b) => b[1] - a[1]);
 
   return (
-    <HubModal open={open} onClose={onClose} title="User details" width={980}>
+    <HubModal open={open} onClose={onClose} title="User details" width={1280}>
       {!u && !error && <div className="hub-empty">Loading…</div>}
       {error && <div className="hub-empty">{error}</div>}
       {u && (
@@ -94,15 +94,24 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
           {/* header */}
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
             <div
-              className="ta-avatar"
+              className="ta-avatar um-user-detail-avatar"
               style={{
                 width: 56,
                 height: 56,
                 fontSize: 19,
-                ...(u.photo ? { backgroundImage: `url(${u.photo})` } : { background: color || "#2563eb" }),
+                background: color || "#2563eb",
               }}
             >
-              {!u.photo && init}
+              {u.photo ? (
+                <img
+                  src={getFileUrl(u.photo)}
+                  alt=""
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+              ) : null}
+              {init}
               <span className={`ta-dot ${u.online ? "on" : ""}`} style={{ width: 14, height: 14 }} />
             </div>
             <div style={{ flex: 1, minWidth: 200 }}>
@@ -138,7 +147,7 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
             <Kpi label="Assigned leads" value={u.leads.total} sub={stages[0] ? `most in ${stages[0][0]}` : "none"} accent="#0891b2" />
           </div>
 
-          <div className="ta-detail-inner" style={{ padding: 0, borderBottom: "none" }}>
+          <div className="ta-detail-inner um-user-detail-layout" style={{ padding: 0, borderBottom: "none" }}>
             <div>
               <div className="ta-section-title">Profile</div>
               <dl className="ta-facts">
@@ -187,20 +196,6 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
             </div>
 
             <div>
-              <div className="ta-section-title">Assigned leads · {u.leads.total}</div>
-              {stages.length ? (
-                <div className="ta-chips" style={{ marginBottom: 16 }}>
-                  {stages.map(([stage, n]) => (
-                    <span key={stage} className="ta-chip">
-                      <i style={{ background: stageConfig(stage)?.color || "#94a3b8" }} />
-                      {stage} <b>{n}</b>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <div className="ta-sub" style={{ marginBottom: 16 }}>No leads assigned.</div>
-              )}
-
               <div className="ta-section-title">Recent logins</div>
               {u.login.recentSessions.length ? (
                 <table className="ta-week">

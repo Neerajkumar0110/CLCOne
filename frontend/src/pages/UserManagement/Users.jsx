@@ -3,6 +3,7 @@ import { Tooltip, message } from "antd";
 import HubModal from "@/components/HubModal";
 import "./users.css";
 import UserDetailModal from "./UserDetailModal";
+import UserGrid from "./UserGrid";
 import CandidateDetailModal from "@/pages/Lms/components/CandidateDetailModal";
 import { request } from "@/request";
 import { usePermission } from "@/context/permissionContext";
@@ -410,9 +411,6 @@ const isSalesDept = (role) => ROLE_DEPARTMENT[role] === "Sales";
 // their login with the account email and use the header Login) and the owner /
 // Super Admin — Candidates and Teachers included. It makes them an ERP employee.
 const erpInviteable = (role) => !!role && !isSalesDept(role) && !["owner", "Super Admin", "Student"].includes(role);
-// Row click opens a detail modal only for Sales users (UserDetailModal) and
-// Candidates (the LMS CandidateDetailModal) — no detail view for other roles.
-const hasDetail = (u) => isSalesDept(u.role) || u.role === "Student";
 
 // Business line picker (BUSINESS_NAMES), plus a Business Segment picker that
 // only appears for Sales-department roles. Shared by AddUserModal/
@@ -1212,6 +1210,7 @@ export default function Users({
         name: [u.name, u.surname].filter(Boolean).join(" "),
         email: u.email,
         phone: u.phone,
+        photo: u.photo,
         role: resolvedRole,
         subRole: u.subRole,
         reportsTo: u.reportsTo,
@@ -1368,6 +1367,86 @@ export default function Users({
       setUsers((prev) => prev.filter((u) => u._id !== user._id));
     }
   };
+
+  // Card-grid actions (User Management › grid view) — same icon buttons the
+  // old table row used, just rendered inside each user card. stopPropagation
+  // keeps a click on an action from opening the detail modal.
+  const renderUserActions = (u) => (
+    <div className="umg-actions">
+      {!NO_EDIT_ROLES.includes(u.role) && (
+        <Tooltip overlayClassName="um-tip" title="Edit">
+          <button type="button" className="hub-btn um-ico" aria-label={`Edit ${u.name || u.email}`} onClick={() => setEditUserEmail(u._id)}>
+            <EditOutlined />
+          </button>
+        </Tooltip>
+      )}
+      {MANAGER_TEAM_ROLES.includes(u.role) &&
+        !teams.some((t) => t.lead === u.name || t.members.includes(u.name)) && (
+          <Tooltip overlayClassName="um-tip" title="Create Team">
+            <button type="button" className="hub-btn um-ico" aria-label={`Create a team for ${u.name || u.email}`} onClick={() => setTeamsOpen(true)}>
+              <TeamOutlined />
+            </button>
+          </Tooltip>
+        )}
+      <Tooltip overlayClassName="um-tip" title="Permissions">
+        <button type="button" className="hub-btn um-ico" aria-label={`Permissions of ${u.name || u.email}`} onClick={() => setPermUserEmail(u._id)}>
+          <SafetyCertificateOutlined />
+        </button>
+      </Tooltip>
+      {erpInviteable(u.role) && (
+        <Tooltip overlayClassName="um-tip" title={
+          <>
+            Send ERP login email
+            <div style={{ fontSize: 11, opacity: 0.8 }}>
+              {erpInvites[u._id]
+                ? `Last sent ${new Date(erpInvites[u._id].at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${erpInvites[u._id].by ? ` · ${erpInvites[u._id].by}` : ""}`
+                : "Not sent yet"}
+            </div>
+          </>
+        }
+        >
+          <span style={{ display: "inline-flex" }}>
+            <button
+              type="button"
+              className="hub-btn um-ico"
+              aria-label={`Send ERP login email to ${u.email}`}
+              disabled={invitingId === u._id || !u.enabled}
+              style={{ color: "#4f46e5", borderColor: erpInvites[u._id] ? "#c7d2fe" : "#a5b4fc" }}
+              onClick={() => sendErpInvite(u)}
+            >
+              <MailOutlined />
+            </button>
+          </span>
+        </Tooltip>
+      )}
+      <Tooltip overlayClassName="um-tip" title={u.enabled ? "Deactivate — block login, logged out everywhere" : "Activate — allow login again"}>
+        {/* span: a disabled button fires no hover, the tooltip still needs one */}
+        <span style={{ display: "inline-flex" }}>
+          <button
+            type="button"
+            className="hub-btn um-ico"
+            aria-label={`${u.enabled ? "Deactivate" : "Activate"} ${u.name || u.email}`}
+            disabled={enablingId === u._id}
+            style={u.enabled ? { color: "#b45309", borderColor: "#fde68a" } : { color: "#16a34a", borderColor: "#bbf7d0" }}
+            onClick={() => toggleEnabled(u)}
+          >
+            {u.enabled ? <StopOutlined /> : <CheckCircleOutlined />}
+          </button>
+        </span>
+      </Tooltip>
+      <Tooltip overlayClassName="um-tip" title="Delete">
+        <button
+          type="button"
+          className="hub-btn um-ico"
+          aria-label={`Delete ${u.name || u.email}`}
+          style={{ color: "#e11d48", borderColor: "#fecdd3" }}
+          onClick={() => deleteUser(u)}
+        >
+          <DeleteOutlined />
+        </button>
+      </Tooltip>
+    </div>
+  );
 
   // The Department dropdown is built from `depts` (departmentsFor(effectiveRoleOptions)
   // above) — a true CRM admin always gets every department (even one with
@@ -1539,151 +1618,25 @@ export default function Users({
           </div>
         </div>
 
-        <div className="hub-table-wrapper">
-          <table className="hub-table">
-            <thead>
-              <tr>
-                <th style={{ width: 190 }}>User</th>
-                <th style={{ width: 230 }}>Email</th>
-                <th style={{ width: 130 }}>Role</th>
-                <th style={{ width: 120 }}>Joined</th>
-                <th style={{ width: 150 }}>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleUsers.length === 0 && (
-                <tr>
-                  <td colSpan={6}>
-                    <div className="hub-empty">
-                      {filtersOn && users.length ? "No users match these filters." : roleFilter === "Student"
-                        ? "No candidates yet — candidates added from the LMS show up here automatically, or add one directly."
-                        : roleFilter
-                        ? `No ${roleDisplay(roleFilter).toLowerCase()}s yet — add one to get started.`
-                        : departmentFilter.startsWith("role:")
-                        ? `No ${departmentFilterLabel.toLowerCase()} yet.`
-                        : departmentFilter
-                        ? `No users in ${departmentFilter} yet.`
-                        : "No users yet — add one to get started."}
-                    </div>
-                  </td>
-                </tr>
-              )}
-              {visibleUsers.map((u) => (
-                <tr
-                  key={u._id}
-                  className="um-row"
-                  style={hasDetail(u) ? { cursor: "pointer" } : undefined}
-                  title={hasDetail(u) ? "Click for full details" : undefined}
-                  onClick={hasDetail(u) ? () => setDetailUser(u) : undefined}
-                >
-                  <td>
-                    <div className="hub-person">
-                      <div className="hub-avatar" style={{ background: u.color }}>
-                        {u.init}
-                      </div>
-                      {u.name}
-                    </div>
-                  </td>
-                  <td>{u.email}</td>
-                  <td>
-                    <span className="hub-badge hub-badge-blue">
-                      {roleDisplay(u.role)}{u.role === "Finance" && u.subRole ? ` · ${u.subRole}` : ""}
-                    </span>
-                  </td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    {u.created
-                      ? new Date(u.created).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-                      : "—"}
-                  </td>
-                  <td>
-                    <span className={`hub-badge ${u.enabled ? "hub-badge-green" : "hub-badge-gray"}`}>
-                      {u.enabled ? "Active — can log in" : "Deactivated"}
-                    </span>
-                  </td>
-                  <td onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
-                    {/* Icon-only actions; the name shows in a tooltip on hover/focus (user ask 2026-11-28). */}
-                    <div className="hub-row um-actions" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "center" }}>
-                      {!NO_EDIT_ROLES.includes(u.role) && (
-                        <Tooltip overlayClassName="um-tip" title="Edit">
-                          <button type="button" className="hub-btn um-ico" aria-label={`Edit ${u.name || u.email}`} onClick={() => setEditUserEmail(u._id)}>
-                            <EditOutlined />
-                          </button>
-                        </Tooltip>
-                      )}
-                      {MANAGER_TEAM_ROLES.includes(u.role) &&
-                        !teams.some((t) => t.lead === u.name || t.members.includes(u.name)) && (
-                          <Tooltip overlayClassName="um-tip" title="Create Team">
-                            <button type="button" className="hub-btn um-ico" aria-label={`Create a team for ${u.name || u.email}`} onClick={() => setTeamsOpen(true)}>
-                              <TeamOutlined />
-                            </button>
-                          </Tooltip>
-                        )}
-                      <Tooltip overlayClassName="um-tip" title="Permissions">
-                        <button type="button" className="hub-btn um-ico" aria-label={`Permissions of ${u.name || u.email}`} onClick={() => setPermUserEmail(u._id)}>
-                          <SafetyCertificateOutlined />
-                        </button>
-                      </Tooltip>
-                      {erpInviteable(u.role) && (
-                        <Tooltip overlayClassName="um-tip"
-                          title={
-                            <>
-                              Send ERP login email
-                              <div style={{ fontSize: 11, opacity: 0.8 }}>
-                                {erpInvites[u._id]
-                                  ? `Last sent ${new Date(erpInvites[u._id].at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${erpInvites[u._id].by ? ` · ${erpInvites[u._id].by}` : ""}`
-                                  : "Not sent yet"}
-                              </div>
-                            </>
-                          }
-                        >
-                          <span style={{ display: "inline-flex" }}>
-                            <button
-                              type="button"
-                              className="hub-btn um-ico"
-                              aria-label={`Send ERP login email to ${u.email}`}
-                              disabled={invitingId === u._id || !u.enabled}
-                              style={{ color: "#4f46e5", borderColor: erpInvites[u._id] ? "#c7d2fe" : "#a5b4fc" }}
-                              onClick={() => sendErpInvite(u)}
-                            >
-                              <MailOutlined />
-                            </button>
-                          </span>
-                        </Tooltip>
-                      )}
-                      <Tooltip overlayClassName="um-tip" title={u.enabled ? "Deactivate — block login, logged out everywhere" : "Activate — allow login again"}>
-                        {/* span: a disabled button fires no hover, the tooltip still needs one */}
-                        <span style={{ display: "inline-flex" }}>
-                          <button
-                            type="button"
-                            className="hub-btn um-ico"
-                            aria-label={`${u.enabled ? "Deactivate" : "Activate"} ${u.name || u.email}`}
-                            disabled={enablingId === u._id}
-                            style={u.enabled ? { color: "#b45309", borderColor: "#fde68a" } : { color: "#16a34a", borderColor: "#bbf7d0" }}
-                            onClick={() => toggleEnabled(u)}
-                          >
-                            {u.enabled ? <StopOutlined /> : <CheckCircleOutlined />}
-                          </button>
-                        </span>
-                      </Tooltip>
-                      <Tooltip overlayClassName="um-tip" title="Delete">
-                        <button
-                          type="button"
-                          className="hub-btn um-ico"
-                          aria-label={`Delete ${u.name || u.email}`}
-                          style={{ color: "#e11d48", borderColor: "#fecdd3" }}
-                          onClick={() => deleteUser(u)}
-                        >
-                          <DeleteOutlined />
-                        </button>
-                      </Tooltip>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <UserGrid
+          users={visibleUsers}
+          emptyText={
+            filtersOn
+              ? "No users match these filters."
+              : roleFilter === "Student"
+              ? "No candidates yet — candidates added from the LMS show up here automatically, or add one directly."
+              : roleFilter
+              ? `No ${roleDisplay(roleFilter).toLowerCase()}s yet — add one to get started.`
+              : departmentFilter.startsWith("role:")
+              ? `No ${departmentFilterLabel.toLowerCase()} yet.`
+              : departmentFilter
+              ? `No users in ${departmentFilter} yet.`
+              : "No users yet — add one to get started."
+          }
+          dimmed={false}
+          onOpen={(u) => setDetailUser(u)}
+          renderActions={renderUserActions}
+        />
       </div>
 
       {canCreate && (
@@ -1724,7 +1677,7 @@ export default function Users({
       />
 
       <UserDetailModal
-        open={!!detailUser && isSalesDept(detailUser.role)}
+        open={!!detailUser && detailUser.role !== "Student"}
         userId={detailUser?._id}
         color={detailUser?.color}
         init={detailUser?.init}

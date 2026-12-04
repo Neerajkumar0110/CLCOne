@@ -90,7 +90,7 @@
   --hub-border: rgba(255, 255, 255, 0.4);
   --hub-border-strong: rgba(255, 255, 255, 0.55);
   --hub-bg-soft: #222222;
-  --hub-page-bg: #ffffff;
+  --hub-page-bg: #0b1220;
 
   --hub-surface: #171717;
   --hub-surface-2: #222222;
@@ -110,7 +110,7 @@
 }
 
 :root[data-theme='dark'] body {
-  background: #ffffff !important;
+  background: var(--hub-page-bg) !important;
   color: var(--hub-text);
 }
 
@@ -162,8 +162,7 @@
    ============================================================ */
 :root[data-theme='dark'] .hub-page[data-section] {
   color: var(--hub-text);
-  /* Black dark ground for the whole section. */
-  /* background: var(--hub-page-bg); */
+  background: var(--hub-page-bg);
 }
 
 /* --- nested .hub-page from an embedded page (Leads/Calls/Customer/etc.):
@@ -562,7 +561,7 @@
 .hub-page {
   width: 100%;
   padding: 28px 32px 48px;
-  background: #ffffff;
+  background: var(--hub-page-bg, #ffffff);
   min-height: 100%;
 }
 

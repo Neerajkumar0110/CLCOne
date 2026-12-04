@@ -25,19 +25,57 @@
   color: var(--e-ink);
   font-size: 13px;
   line-height: 1.45;
+  position: relative;
+  z-index: 0;
+  /* Transition for dark mode switch - sweeps from right to left over 0.5s */
+  transition: background 0.5s ease, color 0.5s ease;
 }
+
+/* Dark mode overlay pseudo-element (visible only when dark mode is active) */
+.erp::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.3) 50%, transparent 100%);
+  background-size: 200% 100%;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+/* Keyframe: background color transition from light to dark */
+@keyframes e-dark-mode-sweep {
+  from {
+    background: #f6f7fb;
+    color: var(--e-ink);
+  }
+  to {
+    background: #000;
+    color: #e2e8f0;
+  }
+}
+
+/* Apply the sweep animation and show the overlay when dark mode is activated */
 [data-theme='dark'] .erp {
-  --e-ink: #e2e8f0;
-  --e-ink2: #cbd5e1;
-  --e-mut: #94a3b8;
-  --e-mut2: #64748b;
-  --e-line: #243041;
-  --e-line2: #1b2433;
-  --e-bg: #0b1020;
-  --e-card: #111827;
-  --e-soft: #0f172a;
-  --e-priS: #1e1b4b;
-  --e-priD: #a5b4fc;
+  background: #000;
+  color: #e2e8f0;
+  transition: background 0.5s ease, color 0.5s ease;
+}
+
+/* Show the sweep overlay when dark mode is active */
+[data-theme='dark'] .erp::before {
+  opacity: 1;
+  animation: e-sweep 0.5s ease-out forwards;
+}
+
+/* Sweep animation on the::before pseudo-element */
+@keyframes e-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
 }
 .erp *,
 .erp *::before,

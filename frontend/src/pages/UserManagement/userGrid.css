@@ -1,0 +1,121 @@
+/* User Management › Users + Deleted Users — grid view (shared by both tabs) */
+
+.umg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.umg-grid-empty {
+  grid-column: 1 / -1;
+}
+
+.umg-card {
+  background: var(--hub-surface, #ffffff);
+  border: 1px solid var(--hub-border, #e5e7eb);
+  border-radius: var(--hub-r-lg, 16px);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--hub-shadow-sm, 0 1px 2px rgba(16, 24, 40, 0.06));
+}
+
+.umg-card-dimmed {
+  opacity: 0.82;
+}
+
+.umg-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.umg-avatar {
+  position: relative;
+  overflow: hidden;
+  width: 52px;
+  height: 52px;
+  font-size: 15px;
+  flex: none;
+}
+
+.umg-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.umg-id {
+  min-width: 0;
+}
+
+.umg-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--hub-text, #101828);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.umg-email {
+  font-size: 12px;
+  color: var(--hub-muted, #667085);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.umg-phone {
+  font-size: 12px;
+  color: var(--hub-text-soft, #475467);
+}
+
+.umg-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.umg-meta {
+  font-size: 12px;
+  color: var(--hub-muted, #667085);
+}
+
+.umg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-top: 2px;
+}
+
+/* icon-only action buttons (Edit / Permissions / Mail / Activate-Deactivate /
+   Delete / Create team) — same sizing as the old table-row versions */
+.umg-actions .hub-btn.um-ico {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  border-radius: 10px;
+  flex: none;
+}
+.umg-actions .hub-btn.um-ico:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+html[data-theme='dark'] .umg-name { color: var(--hub-text, #e2e8f0); }
+html[data-theme='dark'] .umg-email { color: var(--hub-muted, #94a3b8); }
+html[data-theme='dark'] .umg-phone { color: var(--hub-text-soft, #cbd5e1); }
+html[data-theme='dark'] .umg-meta { color: var(--hub-muted, #94a3b8); }
+html[data-theme='dark'] .umg-card { background: var(--hub-surface, #0f172a); border-color: var(--hub-border, #1e293b); }

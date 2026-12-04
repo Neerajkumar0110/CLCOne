@@ -32,6 +32,8 @@ import Users, {
   NEW_TEAM_COLORS,
   useTeams,
 } from "./Users";
+import UserGrid from "./UserGrid";
+import UserDetailModal from "./UserDetailModal";
 
 // Shows soft-deleted users (GET /api/admin/list?removed=true) with a Restore
 // action (PATCH /api/admin/update/:id { removed: false }) and, for owner /
@@ -62,6 +64,7 @@ function DeletedUsers() {
   const currentAdmin = useSelector(selectCurrentAdmin);
   const canPurge = ["owner", "Super Admin", "Admin"].includes(currentAdmin?.role);
   const [purge, setPurge] = useState(null); // { user, preview, busy, typed }
+  const [detailUser, setDetailUser] = useState(null); // clicked deleted user → full detail popup
   const openPurge = async (user) => {
     setPurge({ user, preview: null, busy: true, typed: "" });
     const r = await request.get({ entity: `admin/purge/${user._id}` });
@@ -80,7 +83,7 @@ function DeletedUsers() {
   const restoreUser = async (user) => {
     const res = await request.update({ entity: "admin", id: user._id, jsonData: { removed: false } });
     if (res?.success) {
-      setUsers((prev) => prev.filter((u) => u.email !== user.email));
+      setUsers((prev) => prev.filter((u) => u._id !== user._id));
     }
   };
 
@@ -99,55 +102,32 @@ function DeletedUsers() {
         <span className="hub-badge hub-badge-gray">{users.length} deleted</span>
       </div>
 
-      <div className="hub-table-wrapper">
-        <table className="hub-table">
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 && (
-              <tr>
-                <td colSpan={4}>
-                  <div className="hub-empty">No deleted users.</div>
-                </td>
-              </tr>
+      <UserGrid
+        users={users}
+        emptyText="No deleted users."
+        dimmed
+        onOpen={(u) => setDetailUser(u)}
+        renderActions={(u) => (
+          <div className="hub-row" style={{ gap: 8, flexWrap: "nowrap" }}>
+            <button type="button" className="hub-btn" onClick={() => restoreUser(u)}>
+              <UndoOutlined /> Restore
+            </button>
+            {canPurge && u.role !== "owner" && (
+              <button type="button" className="hub-btn" style={{ color: "#e11d48", borderColor: "#fecdd3", whiteSpace: "nowrap" }} onClick={() => openPurge(u)}>
+                <DeleteOutlined /> Delete permanently
+              </button>
             )}
-            {users.map((u) => (
-              <tr key={u.email}>
-                <td>
-                  <div className="hub-person">
-                    <div className="hub-avatar" style={{ background: u.color, opacity: 0.6 }}>
-                      {u.init}
-                    </div>
-                    {u.name}
-                  </div>
-                </td>
-                <td>{u.email}</td>
-                <td>
-                  <span className="hub-badge hub-badge-blue">{roleDisplay(u.role)}</span>
-                </td>
-                <td>
-                  <div className="hub-row" style={{ gap: 8, flexWrap: "nowrap" }}>
-                    <button type="button" className="hub-btn" onClick={() => restoreUser(u)}>
-                      <UndoOutlined /> Restore
-                    </button>
-                    {canPurge && u.role !== "owner" && (
-                      <button type="button" className="hub-btn" style={{ color: "#e11d48", borderColor: "#fecdd3", whiteSpace: "nowrap" }} onClick={() => openPurge(u)}>
-                        <DeleteOutlined /> Delete permanently
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        )}
+      />
+
+      <UserDetailModal
+        open={!!detailUser && detailUser.role !== "Student"}
+        userId={detailUser?._id}
+        color={detailUser?.color}
+        init={detailUser?.init}
+        onClose={() => setDetailUser(null)}
+      />
 
       <HubModal
         open={!!purge}
