@@ -37,7 +37,8 @@ const RESUME_DIR = path.join(__dirname, '..', '..', '..', 'uploads-private', 'hi
 const DEFAULTS = {
   title: 'Software Engineering Aptitude 2026',
   questionCount: 10,
-  paperLevel: 'Easy', // Easy | Medium | Hard — every question of a paper is this level
+  paperLevel: 'Easy', // Easy | Medium | Hard — the level of the paper's questions
+  easyCount: 0, // this many Easy questions in every paper, the rest at paperLevel (2026-12-04: 10 Easy + 90 Hard)
   durationMin: 90,
   passPct: 90,
   linkValidDays: 7,
@@ -69,6 +70,7 @@ async function saveSettings(body = {}, by = '') {
     title: str(body.title, 120) || cur.title,
     questionCount: clampInt(body.questionCount, 5, 200, cur.questionCount),
     paperLevel: ['Easy', 'Medium', 'Hard'].includes(body.paperLevel) ? body.paperLevel : cur.paperLevel,
+    easyCount: clampInt(body.easyCount, 0, 200, cur.easyCount || 0),
     durationMin: clampInt(body.durationMin, 5, 300, cur.durationMin),
     passPct: clampInt(body.passPct, 1, 100, cur.passPct),
     linkValidDays: clampInt(body.linkValidDays, 1, 60, cur.linkValidDays),
@@ -470,6 +472,16 @@ async function pickQuestions(count, level = 'Easy') {
   return shuffle(picked);
 }
 
+// Settings › Easy questions: that many Easy ones, the rest at the paper's level
+// (both parts round robin + topic mix as above), shuffled together.
+async function paperQuestions(S) {
+  const easy = S.paperLevel === 'Easy' ? 0 : Math.min(Number(S.easyCount) || 0, S.questionCount);
+  if (!easy) return pickQuestions(S.questionCount, S.paperLevel);
+  const a = await pickQuestions(easy, 'Easy');
+  const b = await pickQuestions(S.questionCount - easy, S.paperLevel);
+  return shuffle([...a, ...b]);
+}
+
 async function nextAssessmentId() {
   const y = new Date().getFullYear();
   const re = new RegExp(`^ASM-${y}-\\d+$`);
@@ -490,7 +502,7 @@ async function start(token) {
   if (step !== 'system') throw err(409, step === 'instructions' ? 'Please read the instructions and agree to the rules first.' : 'This assessment can no longer be started from this link.', { code: step });
   if (!doc.timeline.systemCheckAt) throw err(409, 'Please complete the system check first.', { code: 'system' });
 
-  const ids = await pickQuestions(S.questionCount, S.paperLevel);
+  const ids = await paperQuestions(S);
   if (!ids.length) throw err(503, 'The assessment is not ready yet. Please try again a little later.');
   const now = new Date();
   const assessmentId = doc.assessmentId && doc.attemptsUsed === 0 ? doc.assessmentId : await nextAssessmentId();
