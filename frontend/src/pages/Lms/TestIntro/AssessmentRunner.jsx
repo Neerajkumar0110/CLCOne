@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Button, Typography, Alert, Spin, Result } from 'antd';
-import { LeftOutlined, RightOutlined, PlayCircleOutlined, ClockCircleOutlined, CheckCircleFilled } from '@ant-design/icons';
+import { Button, Typography, Alert, Spin, Result, Tooltip } from 'antd';
+import { LeftOutlined, RightOutlined, PlayCircleOutlined, ClockCircleOutlined, CheckCircleFilled, InfoCircleOutlined } from '@ant-design/icons';
+import { useLocation, useNavigate } from 'react-router-dom';
 import lmsApi from '@/pages/Lms/api';
 import AssessmentProctorGate from './AssessmentProctorGate';
 import useAssessmentProctor from './useAssessmentProctor';
 import useAiProctor from './useAiProctor';
+import FinalResult from './FinalResult';
 import './assessmentRunner.css';
 
 const { Paragraph } = Typography;
@@ -46,6 +48,10 @@ export default function AssessmentRunner({ testType, title, onExit }) {
   const submitOnceRef = useRef(false);
   answersRef.current = answers;
   codeRef.current = code;
+
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const base = pathname.startsWith('/teacher') ? '/teacher' : '/learn';
 
   const { warningCount, reportViolation } = useAssessmentProctor(attemptId, {
     onSuspended: (reason) => {
@@ -173,6 +179,22 @@ export default function AssessmentRunner({ testType, title, onExit }) {
     }
   }
 
+  // Start a fresh attempt (retake): stop media, reset result state, and
+  // re-open the proctor gate so the learner can begin a new attempt.
+  function handleRetake() {
+    stopAllMedia();
+    setResult(null);
+    setPhase('gate');
+    submitOnceRef.current = false;
+    setAnswers({});
+    setCode({});
+    setRunResults({});
+    setRunning({});
+    setTimeLeft({});
+    setError('');
+    setSuspendReason('');
+  }
+
   async function handleSubmit() {
     if (!attemptId || submitOnceRef.current) return;
     submitOnceRef.current = true;
@@ -250,13 +272,22 @@ export default function AssessmentRunner({ testType, title, onExit }) {
   }
 
   if (phase === 'result' && result) {
+    const remaining = meta.maxAttempts
+      ? Math.max(0, meta.maxAttempts - (meta.attemptNumber || 1))
+      : null;
     return (
       <div className="lms-portal" style={{ padding: 4 }}>
-        <Result
-          status="success"
-          title={`${result.score} / ${result.gradableTotal}`}
-          subTitle="Your test has been submitted and scored."
-          extra={<Button type="primary" onClick={onExit}>Back</Button>}
+        <FinalResult
+          attemptId={attemptId}
+          score={result.score}
+          gradableTotal={result.gradableTotal}
+          passPct={meta.passPct}
+          maxAttempts={meta.maxAttempts}
+          attemptNumber={meta.attemptNumber}
+          remainingAttempts={remaining}
+          onExit={onExit}
+          onReview={() => navigate(`${base}/results`)}
+          onRetake={remaining > 0 ? handleRetake : null}
         />
       </div>
     );
@@ -421,7 +452,7 @@ export default function AssessmentRunner({ testType, title, onExit }) {
             </div>
             {meta.maxAttempts ? (
               <div className="ld-muted" style={{ fontSize: 12 }}>
-                Rules: {questions.length} questions · pass {meta.passPct}% · {meta.maxAttempts} attempts{meta.cooldownDays ? ` · ${meta.cooldownDays}-day cooldown` : ''}
+                Rules: {questions.length} questions · <Tooltip title="This is the minimum test score needed to pass. For example, 90 / 100 means you need at least 90 points; it is not the percentage of candidates expected to qualify."><span>Minimum passing score: {meta.passPct} / 100 <InfoCircleOutlined /></span></Tooltip> · {meta.maxAttempts} attempts{meta.cooldownDays ? ` · ${meta.cooldownDays}-day cooldown` : ''}
               </div>
             ) : null}
           </section>

@@ -7,7 +7,7 @@ import { LogoutOutlined, ToolOutlined, UserOutlined, MoonOutlined, SunOutlined, 
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_PANEL_ROLES } from '@/config/roles';
 
-import { FILE_BASE_URL } from '@/config/serverApiConfig';
+import { getFileUrl } from '@/config/serverApiConfig';
 
 import useLanguage from '@/locale/useLanguage';
 import { useTheme } from '@/context/themeContext';
@@ -31,7 +31,7 @@ export default function HeaderContent() {
         <Avatar
           size="large"
           className="last"
-          src={currentAdmin?.photo ? FILE_BASE_URL + currentAdmin?.photo : undefined}
+          src={getFileUrl(currentAdmin?.photo)}
           style={{
             color: '#f56a00',
             backgroundColor: currentAdmin?.photo ? 'none' : '#fde3cf',
@@ -129,7 +129,7 @@ export default function HeaderContent() {
         {/* <Badge dot> */}
         <Avatar
           className="last header-avatar-trigger"
-          src={currentAdmin?.photo ? FILE_BASE_URL + currentAdmin?.photo : undefined}
+          src={getFileUrl(currentAdmin?.photo)}
           style={{
             color: '#f56a00',
             backgroundColor: currentAdmin?.photo ? 'none' : '#fde3cf',

@@ -2,6 +2,7 @@ import { useProfileContext } from '@/context/profileContext';
 import useOnFetch from '@/hooks/useOnFetch';
 import { request } from '@/request';
 import { Form, Input, Modal } from 'antd';
+import { LockOutlined } from '@ant-design/icons';
 
 import useLanguage from '@/locale/useLanguage';
 
@@ -11,7 +12,7 @@ const PasswordModal = () => {
   const { state, profileContextAction } = useProfileContext();
   const { modal } = profileContextAction;
   const { passwordModal } = state;
-  const modalTitle = translate('Update Password');
+  const modalTitle = translate('Change Password');
 
   const [passForm] = Form.useForm();
 
@@ -29,10 +30,17 @@ const PasswordModal = () => {
   };
   return (
     <Modal
-      title={modalTitle}
+      className="profile-password-modal"
+      title={
+        <span className="profile-password-modal__title">
+          <LockOutlined />
+          {modalTitle}
+        </span>
+      }
       open={passwordModal.isOpen}
       onCancel={modal.close}
-      okText="Update"
+      okText={translate('Change Password')}
+      cancelText={translate('Cancel')}
       onOk={() => {
         passForm.submit();
       }}

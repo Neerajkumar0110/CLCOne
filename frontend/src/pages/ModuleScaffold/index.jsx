@@ -189,6 +189,7 @@ export default function SectionHub({ section: sectionProp, tab: tabProp }) {
     tab.embed === 'leads' || // pages/Leads draws its own Sales › Leads header
     tab.embed === 'payments' || // pages/Payments draws its own header
     tab.embed === 'whatsapp' || // pages/WhatsApp draws the design's own header
+    tab.embed === 'hireAssessment' || // pages/HireAssessment draws its own admin bar
     (typeof tab.embed === 'string' && tab.embed.startsWith('lms'));
 
   const page = (

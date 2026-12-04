@@ -41,7 +41,6 @@ import {
   HistoryOutlined,
   ClockCircleOutlined,
   PlayCircleOutlined,
-  CodeOutlined,
   MessageOutlined,
   AppstoreOutlined,
 } from '@ant-design/icons';
@@ -284,13 +283,13 @@ function Sidebar({ collapsible, isMobile = false }) {
         const kids = items.map(([k, l, ic]) => ({ key: `sales-v3/${k}`, icon: svg(SV3_ICON[ic]), label: SV3_MY[k] || l }));
         return name === 'More' ? { key: 'sales-v3-more', label: 'More', icon: <AppstoreOutlined />, children: kids } : { type: 'group', key: `sales-v3-g-${name}`, label: name, children: kids };
       });
-      return { key: 'sales', icon: Ic ? <Ic /> : undefined, label, children: groups, salesMenu: true };
+      return { key: 'sales', icon: Ic ? <Ic /> : undefined, label, children: groups };
     }
     // Management: no old Sales tabs — just "Sales", which opens the new design
     // (full-screen app) in a new browser tab (user ask 2026-11-20).
     if (canSales) {
       const Ic = section.Icon;
-      return { key: 'sales-v3', icon: Ic ? <Ic /> : undefined, label, salesMenu: true };
+      return { key: 'sales-v3', icon: Ic ? <Ic /> : undefined, label };
     }
     const tab = (k) => {
       const t = canSales && section.tabs.find((x) => x.key === k);
@@ -328,7 +327,7 @@ function Sidebar({ collapsible, isMobile = false }) {
       more.length && { key: 'sales-more', label: 'More', icon: <AppstoreOutlined />, children: more },
     ].filter(Boolean);
     const SectionIcon = section.Icon;
-    return { key: 'sales', icon: SectionIcon ? <SectionIcon /> : undefined, label, children, salesMenu: true };
+    return { key: 'sales', icon: SectionIcon ? <SectionIcon /> : undefined, label, children };
   }
 
   const items = [
@@ -400,11 +399,6 @@ function Sidebar({ collapsible, isMobile = false }) {
       icon: <CloudServerOutlined />,
     },
     {
-      key: 'code-editor',
-      label: 'Code Editor',
-      icon: <CodeOutlined />,
-    },
-    {
       key: 'generalSettings',
       label: translate('settings'),
       icon: <SettingOutlined />,
@@ -420,6 +414,10 @@ function Sidebar({ collapsible, isMobile = false }) {
     const mod = NAV_KEY_MODULE[key];
     return mod ? canView(mod) : true;
   };
+  // Sales menu keys are tracked separately so they are not passed as DOM
+  // props on antd Menu items (React rejects unknown props such as
+  // `salesMenu` on rendered <li> elements).
+  const SALES_MENU_KEYS = new Set(['sales', 'sales-v3']);
   const visibleItems = items
     .map((item) =>
       item.children ? { ...item, children: item.children.filter((c) => canSeeKey(c.key)) } : item
@@ -428,7 +426,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     .filter((item) => !(role === 'Support' && item.key === 'support'))
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
-      if (item.salesMenu) return item.children ? item.children.length > 0 : true;
+      if (SALES_MENU_KEYS.has(item.key)) return item.children ? item.children.length > 0 : true;
       // a feature section without its own nav key (Admin & Ops) is gated by its module
       const mod = NAV_KEY_MODULE[item.key] || (FEATURE_SECTIONS.find((s) => s.key === item.key) || {}).module;
       if (mod && OPEN_TABS[item.key]) return true; // has open tabs (Team Chat)

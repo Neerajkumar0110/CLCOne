@@ -27,26 +27,55 @@ export default function useDashboardData(module, query) {
   const qs = buildQuery(query);
   const reqId = useRef(0);
   const timer = useRef(null);
+  const controllerRef = useRef(null);
 
-  const run = useCallback(async () => {
+  const fetchData = useCallback(async (ctrl) => {
     const id = ++reqId.current;
     setLoading(true);
     setError("");
-    const r = await request.get({ entity: `analytics/${module}/summary?${qs}` });
-    if (id !== reqId.current) return; // superseded
-    if (r && r.success) {
-      setData(r.result);
-    } else {
-      setError((r && r.message) || "Couldn't load this dashboard.");
+    try {
+      const r = await request.get({ entity: `analytics/${module}/summary?${qs}`, signal: ctrl?.signal });
+      if (id !== reqId.current) return; // superseded
+      if (r && r.success) {
+        setData(r.result);
+      } else {
+        setError((r && r.message) || "Couldn't load this dashboard.");
+      }
+    } catch (err) {
+      if (id !== reqId.current) return;
+      if (err.name === 'AbortError') return;
+      setError(err?.message || "Couldn't load this dashboard.");
     }
     setLoading(false);
   }, [module, qs]);
 
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(run, 150);
-    return () => timer.current && clearTimeout(timer.current);
-  }, [run]);
+    // Cancel any in-flight request from a previous query
+    if (controllerRef.current) {
+      controllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    timer.current = setTimeout(() => {
+      fetchData(controller);
+    }, 150);
+    return () => {
+      timer.current && clearTimeout(timer.current);
+      controller.abort();
+    };
+  }, [module, qs, fetchData]);
+
+  const run = useCallback(async () => {
+    // Immediate reload: clear debounce timer, cancel in-flight, fetch now
+    if (timer.current) clearTimeout(timer.current);
+    if (controllerRef.current) {
+      controllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    await fetchData(controller);
+  }, [fetchData]);
 
   return { data, loading, error, reload: run };
 }

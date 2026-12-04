@@ -343,15 +343,19 @@ function LeadLog({ base, stages, showUser, initialSub = "" }) {
   useEffect(() => setPage(1), [base, stageKey, sub, items]);
   useEffect(() => {
     let live = true;
+    const controller = new AbortController();
     const p = new URLSearchParams({ ...base, page: String(page), items: String(items) });
     if (stageKey) p.set("stages", stageKey);
     if (sub) p.set("sub", sub);
     setData((d) => (d ? { ...d, loading: true } : d));
-    request.get({ entity: `workday/admin/360/leads?${p}` }).then((r) => {
+    request.get({ entity: `workday/admin/360/leads?${p}`, signal: controller.signal }).then((r) => {
       if (live) setData(r?.success ? { rows: r.result, subs: r.subs, count: r.pagination.count, pages: r.pagination.pages } : { rows: [], subs: [], count: 0, pages: 0 });
+    }).catch((err) => {
+      if (!live || err.name === 'AbortError') return;
     });
     return () => {
       live = false;
+      controller.abort();
     };
   }, [base, stageKey, sub, page, items]);
   return (
@@ -960,18 +964,24 @@ function CallLog({ base, title, cards, initial }) {
   useEffect(() => setPage(1), [base, f, items]);
   useEffect(() => {
     let live = true;
+    const controller = new AbortController();
     (async () => {
       setLoading(true);
       const p = new URLSearchParams({ ...base, page: String(page), items: String(items) });
       if (f.outcome) p.set("outcome", f.outcome);
       if (f.recorded) p.set("recorded", "1");
-      const r = await request.get({ entity: `workday/admin/360/calls?${p}` });
-      if (!live) return;
-      setData(r?.success ? { rows: r.result, count: r.pagination.count, pages: r.pagination.pages } : { rows: [], count: 0, pages: 0 });
+      try {
+        const r = await request.get({ entity: `workday/admin/360/calls?${p}`, signal: controller.signal });
+        if (!live) return;
+        setData(r?.success ? { rows: r.result, count: r.pagination.count, pages: r.pagination.pages } : { rows: [], count: 0, pages: 0 });
+      } catch (err) {
+        if (!live || err.name === 'AbortError') return;
+      }
       setLoading(false);
     })();
     return () => {
       live = false;
+      controller.abort();
     };
   }, [base, f, page, items]);
 
@@ -1709,7 +1719,7 @@ export default function Sales360({ initialUser, view }) {
   // Picks made one after another are fetched once, for the last one.
   const [applied, setApplied] = useState(NO_FILTERS);
   useEffect(() => {
-    const id = setTimeout(() => setApplied(fx), 200);
+    const id = setTimeout(() => setApplied(fx), 100);
     return () => clearTimeout(id);
   }, [fx]);
   const scope = useMemo(() => filterScope(applied), [applied]);
@@ -1809,19 +1819,27 @@ export default function Sales360({ initialUser, view }) {
   const tickSeen = useRef(tick);
   useEffect(() => {
     let live = true;
+    const controller = new AbortController();
     // Refresh means now: nothing kept on the server is good enough.
     const fresh = tickSeen.current !== tick ? "&fresh=1" : "";
     tickSeen.current = tick;
     (async () => {
       setLoading(true);
-      const r = await request.get({ entity: `workday/admin/360?${reportQuery}${fresh}` });
-      if (!live) return;
-      if (r?.success) setData(r.result);
-      else message.error(r?.message || "Could not load the report.");
+      try {
+        const r = await request.get({ entity: `workday/admin/360?${reportQuery}${fresh}`, signal: controller.signal });
+        if (!live) return;
+        if (r?.success) setData(r.result);
+        else message.error(r?.message || "Could not load the report.");
+      } catch (err) {
+        if (!live) return;
+        if (err.name === 'AbortError') return; // request cancelled by a newer filter change
+        message.error(err?.message || "Could not load the report.");
+      }
       setLoading(false);
     })();
     return () => {
       live = false;
+      controller.abort();
     };
   }, [reportQuery, tick]);
 
@@ -1830,9 +1848,13 @@ export default function Sales360({ initialUser, view }) {
   useEffect(() => {
     if (!recordsShown) return undefined;
     let live = true;
-    request.get({ entity: `workday/admin/360/records?${recordQuery}` }).then((r) => live && r?.success && setRec(r.result));
+    const controller = new AbortController();
+    request.get({ entity: `workday/admin/360/records?${recordQuery}`, signal: controller.signal }).then((r) => live && r?.success && setRec(r.result)).catch((err) => {
+      if (!live || err.name === 'AbortError') return;
+    });
     return () => {
       live = false;
+      controller.abort();
     };
   }, [recordQuery, recordsShown, tick]);
 

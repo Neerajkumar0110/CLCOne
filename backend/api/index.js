@@ -45,16 +45,17 @@ try {
   mongoose.set('bufferTimeoutMS', 15000);
   connectDb = () => {
     if (mongoose.connection.readyState === 1) return Promise.resolve();
-    if (!connectDb.promise) {
+    if (mongoose.connection.readyState !== 2 || !connectDb.promise) {
       connectDb.promise = mongoose
         .connect(process.env.DATABASE, {
+          family: 4,
+          connectTimeoutMS: 10000,
           serverSelectionTimeoutMS: 10000,
           socketTimeoutMS: 45000,
           maxPoolSize: 5,
         })
-        .catch((err) => {
+        .finally(() => {
           connectDb.promise = null;
-          throw err;
         });
     }
     return connectDb.promise;
