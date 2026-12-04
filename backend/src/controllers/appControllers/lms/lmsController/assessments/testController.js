@@ -566,6 +566,7 @@ async function getBatchProgress(req, res) {
 
     const admin = req.admin;
     const isManager = !!(admin && LMS_FULL_ACCESS_ROLES.includes(admin.role));
+    let selfId = null; // a learner looking at their own batch: their own unlocks count too (2026-12-04)
     if (!isManager) {
       const isOwnTeacherBatch = trainerIncludes(batchDoc.trainer, admin.name);
       const rxEq = (s) => new RegExp(`^${String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
@@ -574,6 +575,7 @@ async function getBatchProgress(req, res) {
       if (!isOwnTeacherBatch && !isOwnStudentBatch) {
         return res.status(403).json({ success: false, message: 'Not your batch.' });
       }
+      if (isOwnStudentBatch) selfId = admin._id;
     }
 
     const resolvedTrack = await curriculumTracker.trackForBatch(batchDoc);
@@ -581,7 +583,7 @@ async function getBatchProgress(req, res) {
     const unlockedByType = {};
     for (const t of TEST_TYPES) {
       // eslint-disable-next-line no-await-in-loop
-      unlockedByType[t] = await curriculumTracker.isTestUnlocked({ testType: t, curriculumPercent, batch });
+      unlockedByType[t] = await curriculumTracker.isTestUnlocked({ testType: t, curriculumPercent, batch, candidateId: selfId || undefined });
     }
 
     // Foundation (6-month): one card per real curriculum unit instead of the
