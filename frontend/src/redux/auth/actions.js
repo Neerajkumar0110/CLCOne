@@ -65,12 +65,12 @@ export const loginWithPassword =
   };
 
 export const verifyOtp =
-  ({ email, otp, remember }) =>
+  ({ email, otp, remember, portal }) =>
   async (dispatch) => {
     dispatch({
       type: actionTypes.REQUEST_LOADING,
     });
-    const data = await authService.verifyOtp({ email, otp, remember });
+    const data = await authService.verifyOtp({ email, otp, remember, portal });
 
     if (data.success === true) {
       const auth_state = {

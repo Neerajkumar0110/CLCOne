@@ -6,6 +6,8 @@ const OWNER_MAX_SESSIONS = 10; // devices the owner / a teacher can be logged in
 const MULTI_SESSION_ROLES = ['owner', 'Teacher'];
 // Single accounts with their own device limit (email → max devices).
 const EMAIL_MAX_SESSIONS = { 'support@careerlabconsulting.com': 2 };
+// Employee Portal devices one account may be signed in on at once (2026-12-04).
+const PORTAL_MAX_SESSIONS = 5;
 
 // "Mobi" shows up in effectively every phone browser's UA string (Android,
 // iPhone) — iPad's default Safari UA doesn't include it, so a tablet counts
@@ -19,10 +21,28 @@ function deviceCategory(userAgent) {
 // (loginWithPassword.js) — so a session created either way looks identical
 // to the rest of the app (same token shape, same loggedSessions bookkeeping,
 // same leftover-OTP cleanup).
-async function issueSession({ user, UserPasswordModel, remember, req }) {
-  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
+async function issueSession({ user, UserPasswordModel, remember, req, portal }) {
+  const isPortal = portal === 'employee' && user.role !== 'Student';
+  const token = jwt.sign(isPortal ? { id: user._id, portal: 'employee' } : { id: user._id }, process.env.JWT_SECRET, {
     expiresIn: remember ? 365 * 24 + 'h' : '24h',
   });
+
+  // Employee Portal login (/employee/login, user ask 2026-12-04): NOT part of
+  // the one-login rule. It never logs the CRM (or another portal device) out,
+  // and a CRM login never logs it out. Its tokens are also kept in
+  // portalSessions so a CRM login knows which ones to keep. The newest
+  // PORTAL_MAX_SESSIONS stay; the frontend only lets such a token use /employee.
+  if (isPortal) {
+    const cur = await UserPasswordModel.findOne({ user: user._id }, 'portalSessions').lean();
+    const keep = [...((cur && cur.portalSessions) || []), token].slice(-PORTAL_MAX_SESSIONS);
+    const drop = ((cur && cur.portalSessions) || []).filter((t) => !keep.includes(t));
+    if (drop.length) await UserPasswordModel.updateOne({ user: user._id }, { $pull: { loggedSessions: { $in: drop } } }).exec();
+    await UserPasswordModel.findOneAndUpdate(
+      { user: user._id },
+      { $push: { loggedSessions: token }, $set: { portalSessions: keep }, $unset: { otpCode: '', otpSalt: '', otpExpires: '' } }
+    ).exec();
+    return token;
+  }
 
   // Students only: cap concurrent sessions at one mobile + one desktop/laptop
   // device at a time. Logging in again from a device in a category that
@@ -87,9 +107,12 @@ async function issueSession({ user, UserPasswordModel, remember, req }) {
   // the socket (endOtherSessions), else on its next request (its token is
   // gone from loggedSessions → isValidAuthToken 401 → /logout). Tabs of the
   // same browser share the token, so they stay logged in.
+  // Employee Portal sessions are kept (2026-12-04).
+  const cur = await UserPasswordModel.findOne({ user: user._id }, 'loggedSessions portalSessions').lean();
+  const portalKeep = ((cur && cur.portalSessions) || []).filter((t) => ((cur && cur.loggedSessions) || []).includes(t));
   await UserPasswordModel.findOneAndUpdate(
     { user: user._id },
-    { $set: { loggedSessions: [token], deviceSessions: [] }, $unset: { otpCode: '', otpSalt: '', otpExpires: '' } }
+    { $set: { loggedSessions: [token, ...portalKeep], portalSessions: portalKeep, deviceSessions: [] }, $unset: { otpCode: '', otpSalt: '', otpExpires: '' } }
   ).exec();
   try {
     require('../../../socket').endOtherSessions(user._id, token);

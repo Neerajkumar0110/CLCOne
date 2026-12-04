@@ -272,6 +272,13 @@ async function endOtherSessions(userId, keepToken) {
   const sockets = await io.in(`user:${userId}`).fetchSockets();
   for (const s of sockets) {
     if (s.data && s.data.token === keepToken) continue;
+    // an Employee Portal login is not part of the one-login rule (2026-12-04)
+    try {
+      const d = require('jsonwebtoken').decode(s.data && s.data.token);
+      if (d && d.portal === 'employee') continue;
+    } catch (e) {
+      /* not a token we can read — treat as an old CRM session */
+    }
     s.emit('auth:session-replaced', { at: new Date() });
     setTimeout(() => s.disconnect(true), 1500);
   }

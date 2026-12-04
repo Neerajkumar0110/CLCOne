@@ -43,6 +43,18 @@ const DefaultApp = () => {
   // /employee is the Employee Portal for anyone signed in — Candidates / Teachers
   // sent the ERP login email too (the portal itself checks access).
   const isEmployeePortal = location.pathname.startsWith('/employee');
+  // an Employee Portal login (2026-12-04) is only for /employee — it skips the
+  // one-login rule, so the CRM asks for its own login
+  const portalOnly = !!current && current.portal === 'employee' && !isEmployeePortal;
+  useEffect(() => {
+    if (!portalOnly) return;
+    try {
+      window.localStorage.removeItem('auth');
+    } catch (e) {
+      /* storage blocked */
+    }
+    window.location.replace('/login');
+  }, [portalOnly]);
   // Attendance ERP: presence heartbeat (mouse / keyboard used yes-no only)
   // from every CRM and portal tab of a staff account.
   // Staff roles may be in the ERP (Sales always; others once sent the ERP login
@@ -65,7 +77,9 @@ const DefaultApp = () => {
                 <TicketsProvider>
                   <DemoBanner />
                   <Suspense fallback={<PageLoader />}>
-                    {isEmployeePortal ? (
+                    {portalOnly ? (
+                      <PageLoader />
+                    ) : isEmployeePortal ? (
                       <Routes>
                         <Route path="/employee/*" element={<EmployeePortal />} />
                       </Routes>

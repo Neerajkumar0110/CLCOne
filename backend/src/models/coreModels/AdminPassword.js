@@ -41,6 +41,12 @@ const AdminPasswordSchema = new Schema({
   // here always has its token also present in loggedSessions — this array
   // just remembers *which category* each of those tokens belongs to, so a
   // new login knows which old token to evict. Not used for any other role.
+  // Employee Portal tokens (issueSession.js, 2026-12-04): also in
+  // loggedSessions; a CRM login keeps these instead of logging them out.
+  portalSessions: {
+    type: [String],
+    default: [],
+  },
   deviceSessions: {
     type: [{ token: String, deviceCategory: String, issuedAt: Date }],
     default: [],
