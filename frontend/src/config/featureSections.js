@@ -626,6 +626,8 @@ export const FEATURE_SECTIONS = [
   {
     key: 'project-management',
     label: 'Project Management',
+    // admins have the same screens in Operations (projects, delivery, approvals) — one place (2026-12-03)
+    hideFor: LMS_ADMINS,
     module: 'Project Management',
     route: '/project-management',
     Icon: ProjectOutlined,
@@ -805,6 +807,8 @@ export const FEATURE_SECTIONS = [
         key: 'batches',
         label: 'Batches',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'list', label: 'Batches', self: true }, { key: 'scheduler', label: 'Class scheduler', embed: 'lmsSm_classes', roles: LMS_ADMINS_SUPPORT }],
         Icon: TeamOutlined,
         entity: 'batch',
         fields: [
@@ -929,6 +933,8 @@ export const FEATURE_SECTIONS = [
         key: 'students',
         label: 'Candidates',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'list', label: 'All candidates', self: true }, { key: 'status', label: 'Status & import', embed: 'lmsSm_learners', roles: LMS_ADMINS_SUPPORT }],
         Icon: UserOutlined,
         entity: 'student',
         fields: [
@@ -1025,6 +1031,8 @@ export const FEATURE_SECTIONS = [
         key: 'recordings',
         label: 'Recordings',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'library', label: 'Recordings', self: true }, { key: 'recovery', label: 'Recovery & rename', embed: 'lmsSm_recordings', roles: LMS_ADMINS_SUPPORT }],
         Icon: VideoCameraOutlined,
         // Role-scoped: student -> own enrolled courses; teacher -> own classes;
         // admin -> all + manage. See pages/Lms/Recordings + /api/lms/recordings.
@@ -1034,6 +1042,8 @@ export const FEATURE_SECTIONS = [
         key: 'attendance',
         label: 'Attendance',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'dashboard', label: 'Attendance', self: true }, { key: 'escalations', label: 'Corrections & escalations', embed: 'lmsSm_attendance', roles: LMS_ADMINS_SUPPORT }],
         Icon: CheckSquareOutlined,
         // Auto-captured from join/leave events. Admin/teacher -> dashboard
         // (KPIs, filters, table, export). Student -> own attendance only.
@@ -1181,6 +1191,8 @@ export const FEATURE_SECTIONS = [
         key: 'certificates',
         label: 'Certificates',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'roster', label: 'Roster, rules & send', self: true }, { key: 'issue', label: 'Approve & issue', embed: 'lmsSm_certificates', roles: LMS_ADMINS_SUPPORT }],
         Icon: TrophyOutlined,
         // One tab for certificates: the Certificate Center page (rules, run,
         // issue, history, external certificates) with the raw records below
@@ -1259,15 +1271,17 @@ export const FEATURE_SECTIONS = [
         key: 'tickets',
         label: 'Tickets',
         Icon: CustomerServiceOutlined,
+        comboAction: 'supportRequest', // Support only: raise a ticket to owner / Super Admin / Admin (2026-12-04)
         combo: [
-          { key: 'queue', label: 'SLA queue', embed: 'lmsSm_tickets' },
-          { key: 'all', label: 'All tickets', embed: 'supportTickets' },
+          // one list of every ticket (the old 'All tickets' pill showed the same tickets again — removed 2026-12-03)
+          { key: 'queue', label: 'Tickets', embed: 'lmsSm_tickets' },
           { key: 'escalations', label: 'Staff escalations', embed: 'lmsSm_escalations' },
         ],
       },
       {
         key: 'attendance',
         label: 'Attendance',
+        dupOf: 'attendance', // same data as LMS › attendance — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: CheckSquareOutlined,
         combo: [
           { key: 'escalations', label: 'Corrections & escalations', embed: 'lmsSm_attendance' },
@@ -1278,6 +1292,7 @@ export const FEATURE_SECTIONS = [
       {
         key: 'certificates',
         label: 'Certificates',
+        dupOf: 'certificates', // same data as LMS › certificates — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: TrophyOutlined,
         combo: [
           { key: 'issue', label: 'Approve & issue', embed: 'lmsSm_certificates' },
@@ -1287,6 +1302,7 @@ export const FEATURE_SECTIONS = [
       {
         key: 'learners',
         label: 'Learners',
+        dupOf: 'students', // same data as LMS › students — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: TeamOutlined,
         combo: [
           { key: 'status', label: 'Status & import', embed: 'lmsSm_learners' },
@@ -1296,6 +1312,7 @@ export const FEATURE_SECTIONS = [
       {
         key: 'classes',
         label: 'Batches & scheduler',
+        dupOf: 'batches', // same data as LMS › batches — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: CalendarOutlined,
         combo: [
           { key: 'scheduler', label: 'Scheduler', embed: 'lmsSm_classes' },
@@ -1304,11 +1321,12 @@ export const FEATURE_SECTIONS = [
       },
       // their own sidebar entries — Support found them too deep inside
       // "Batches & classes" (LMS testing report #12, #13)
-      { key: 'live-classes', label: 'Live classes', Icon: VideoCameraOutlined, embed: 'lmsLiveClasses' },
-      { key: 'calendar', label: 'Calendar', Icon: CalendarOutlined, embed: 'lmsCalendar' },
+      { key: 'live-classes', label: 'Live classes', Icon: VideoCameraOutlined, embed: 'lmsLiveClasses', dupOf: 'classes' },
+      { key: 'calendar', label: 'Calendar', Icon: CalendarOutlined, embed: 'lmsCalendar', dupOf: 'calendar' },
       {
         key: 'recordings',
         label: 'Recordings',
+        dupOf: 'recordings', // same data as LMS › recordings — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: VideoCameraOutlined,
         combo: [
           { key: 'library', label: 'Recordings', ref: 'lms/recordings' },
@@ -1388,6 +1406,8 @@ export const FEATURE_SECTIONS = [
       {
         key: 'users',
         label: 'Users',
+        // admins manage every user in User Management (same list) — one place (2026-12-03)
+        hideFor: LMS_ADMINS,
         Icon: UserAddOutlined,
         embed: 'hrmsUsers',
         note: 'Create and manage login accounts for every role. Only owner, Super Admin and Admin can add a new user — everyone else with access here can view and filter by role.',

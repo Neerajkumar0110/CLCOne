@@ -193,6 +193,9 @@ const UNLOCK_THRESHOLD_PCT = {
   NLP_MICRO: 80,
   // Open to every candidate without the curriculum gate (24 Oct 2026 exam).
   LLM_MAJOR: 0,
+  // Never by %: only a manager's (scheduled) unlock for a batch opens it —
+  // the ML revision ends on a date, not at a curriculum % (2026-12-04)
+  ML_MAJOR: 101,
 };
 
 // A manager can manually open a test for a whole batch or specific
@@ -206,7 +209,14 @@ async function hasUnlockOverride({ testType, batch, candidateId }) {
   if (batch) or.push({ scope: 'batch', batch });
   if (candidateId) or.push({ scope: 'student', student: candidateId });
   if (!or.length) return false;
-  return AssessmentUnlockOverride.exists({ testType, removed: false, $or: or });
+  // inside its window: opened (or no open time) and not yet closed
+  const now = new Date();
+  return AssessmentUnlockOverride.exists({
+    testType,
+    removed: false,
+    $or: or,
+    $and: [{ $or: [{ opensAt: null }, { opensAt: { $lte: now } }] }, { $or: [{ closesAt: null }, { closesAt: { $gt: now } }] }],
+  });
 }
 
 // Single entry point the gate (testController.js#startTest) and both

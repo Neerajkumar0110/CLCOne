@@ -274,7 +274,7 @@ async function linkCheck(req, res) {
 }
 
 // ── P4: assessments & results for my batches ───────────────────────────────
-const TEST_LABEL = { BASIC: 'Readiness Test', MAJOR: 'Major test', MICRO: 'Micro test', NLP_MICRO: 'NLP micro test', NLP_MAJOR: 'NLP major test', LLM_MAJOR: 'LLM major test' };
+const TEST_LABEL = { BASIC: 'Readiness Test', MAJOR: 'Major test', MICRO: 'Micro test', NLP_MICRO: 'NLP micro test', NLP_MAJOR: 'NLP major test', LLM_MAJOR: 'LLM major test', ML_MAJOR: 'ML major test' };
 async function assessBoard(req, res) {
   return ok(res, await buildAssess(req.admin, req.query.batch));
 }

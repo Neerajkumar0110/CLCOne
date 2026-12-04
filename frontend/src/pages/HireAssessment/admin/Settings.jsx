@@ -86,6 +86,15 @@ export default function Settings() {
           <F label="Questions per attempt" hint={`${active} active question${active === 1 ? '' : 's'} in the bank.`}>
             <input className="hpa-input" type="number" min={5} max={200} value={s.questionCount} onChange={set('questionCount')} />
           </F>
+          <F label="Question level" hint="Every question of a paper is this level, each from a different topic.">
+            <select className="hpa-input" value={s.paperLevel || 'Easy'} onChange={set('paperLevel')}>
+              {['Easy', 'Medium', 'Hard'].map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </F>
           <F label="Duration (minutes)">
             <input className="hpa-input" type="number" min={5} max={300} value={s.durationMin} onChange={set('durationMin')} />
           </F>

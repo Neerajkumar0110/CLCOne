@@ -13,7 +13,7 @@ const mongoose = require('mongoose');
 const schema = new mongoose.Schema({
   removed: { type: Boolean, default: false },
 
-  testType: { type: String, enum: ['BASIC', 'MAJOR', 'MICRO', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR'], required: true },
+  testType: { type: String, enum: ['BASIC', 'MAJOR', 'MICRO', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR', 'ML_MAJOR'], required: true },
   scope: { type: String, enum: ['batch', 'student'], required: true },
 
   batch: { type: String }, // set when scope === 'batch'
@@ -22,6 +22,14 @@ const schema = new mongoose.Schema({
   studentEmail: String,
 
   note: String,
+
+  // a scheduled window (2026-12-04, ML test): open from opensAt, closed after
+  // closesAt; either may be empty (open now / no end). announcedAt = the
+  // learners got the "your assessment opens on …" email (services/lms/assessmentAnnounce.js)
+  opensAt: Date,
+  closesAt: Date,
+  announcedAt: Date,
+  announcedCount: Number,
 
   grantedBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   grantedByName: String,

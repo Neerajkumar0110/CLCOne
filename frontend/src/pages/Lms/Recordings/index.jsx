@@ -543,7 +543,7 @@ export default function Recordings() {
             </select>
           )}
           <span className="rcl-pills">
-            {['All', 'Ready', 'In progress', 'Problem'].map((l) => (
+            {['All', 'Ready', 'In progress'].map((l) => (
               <button key={l} type="button" className={`rcl-pill${lFilter === l ? ' on' : ''}`} onClick={() => setLFilter(l)}>{l}</button>
             ))}
           </span>

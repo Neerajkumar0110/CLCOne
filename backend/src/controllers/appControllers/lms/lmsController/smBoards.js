@@ -80,7 +80,15 @@ function ticketRow(t, roster) {
     internalNotes: (t.internalNotes || []).slice(-10),
     history: (t.history || []).slice(-12),
     resolutionNote: t.resolutionNote || '',
+    resolvedAt: t.resolvedAt || null,
+    resolvedBy: t.resolvedByName || '',
     problem: t.problem ? { id: String(t.problem), code: t.problemCode || '' } : null,
+    toMgmt: !!t.toManagement,
+    raisedByRole: t.toManagement ? t.raisedByRole || 'Support' : null,
+    transferred: t.transferredToMgmt ? { by: t.transferredByName || '', at: t.transferredAt || null } : null,
+    area: t.area || '',
+    links: t.links || [],
+    createdById: t.createdBy ? String(t.createdBy) : null,
     restricted: t.category === require('../../../../config/supportTickets').RESTRICTED_TICKET_CATEGORY,
     sla: slaOf(t),
     created: t.created,
@@ -88,18 +96,45 @@ function ticketRow(t, roster) {
   };
 }
 
+// what management did with a ticket Support sent them — only actions by
+// someone who is NOT Support, after it was sent (2026-12-04). Support's own
+// reply to the learner is not "the admin answered".
+function mgmtAnswer(t, supportNames) {
+  if (!t.toManagement && !t.transferredToMgmt) return null;
+  const since = new Date((t.toManagement ? t.created : t.transferredAt) || t.created).getTime();
+  const isMgmt = (name) => name && !supportNames.has(name) && !/^System/i.test(name);
+  const after = (at) => at && new Date(at).getTime() >= since - 1000;
+  const done = ['Resolved', 'Closed'].includes(stageOf(t));
+  if (done) return { state: 'done', by: t.resolvedByName || '', at: t.resolvedAt || null, text: t.resolutionNote || '', byMgmt: isMgmt(t.resolvedByName) };
+  const acts = [
+    ...(t.history || []).filter((h) => after(h.at) && isMgmt(h.byName) && (h.action === 'status' || h.action === 'note')).map((h) => ({ at: h.at, by: h.byName, kind: h.action === 'note' ? 'note' : 'reply' })),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at));
+  if (!acts.length) return { state: 'wait', by: '', at: null, text: '' };
+  const last = acts[0];
+  const note = [...(t.internalNotes || [])].reverse().find((n) => isMgmt(n.byName) && after(n.at));
+  const replied = acts.find((a) => a.kind === 'reply');
+  return {
+    state: 'replied',
+    by: last.by,
+    at: last.at,
+    text: replied ? t.resolutionNote || '' : '',
+    note: note ? note.text : '',
+  };
+}
+
 // GET /api/lms/admin/sm/tickets
 async function ticketList(req, res) {
   const { scopeMatch } = require('../ticketController/scope');
   const match = scopeMatch(req.admin, { removed: false });
-  const since = new Date(Date.now() - 45 * DAY);
-  match.$or = [{ status: { $ne: 'Resolved' } }, { updated: { $gte: since } }];
-  const [rows, roster, owners] = await Promise.all([
-    M('Ticket').find(match).sort({ created: -1 }).limit(300).lean(),
+  // every ticket, old resolved ones too — the list pages in the browser (2026-12-04)
+  const [rows, roster, owners, admins] = await Promise.all([
+    M('Ticket').find(match).sort({ created: -1 }).limit(5000).lean(),
     rosterMap(),
     M('Admin').find({ removed: false, enabled: true, role: { $in: LMS_FULL_ACCESS_ROLES } }).select('name surname role').lean(),
+    M('Admin').find({ removed: false, enabled: true, role: { $in: CRM_ADMIN_ROLES } }).select('name surname role').sort({ role: 1, name: 1 }).lean(),
   ]);
-  const list = rows.map((t) => ticketRow(t, roster));
+  const supportNames = new Set((await M('Admin').find({ role: 'Support' }).select('name surname email').lean()).map(nameOf));
+  const list = rows.map((t) => ({ ...ticketRow(t, roster), mgmt: mgmtAnswer(t, supportNames) }));
   const open = list.filter((t) => !['Resolved', 'Closed'].includes(t.stage));
   return ok(res, {
     rows: list,
@@ -111,6 +146,8 @@ async function ticketList(req, res) {
       restricted: open.filter((t) => t.restricted).length,
     },
     owners: owners.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
+    // who a Support → management request can go to
+    admins: admins.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
     slaHours: SLA_H,
   });
 }
@@ -123,7 +160,13 @@ async function ticketUpdate(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Ticket not found.');
   const t = await M('Ticket').findOne({ _id: req.params.id, removed: false });
   if (!t || (t.category === RESTRICTED_TICKET_CATEGORY && !canSeeRestricted(req.admin))) return bad(res, 404, 'Ticket not found.');
-  const b = req.body || {};
+  let b = req.body || {};
+  if (t.toManagement && !CRM_ADMIN_ROLES.includes(req.admin.role)) {
+    // the Support raiser follows its request; owner / Super Admin / Admin work it
+    if (String(t.createdBy) !== String(req.admin._id)) return bad(res, 404, 'Ticket not found.');
+    if (!b.note || !String(b.note).trim()) return bad(res, 403, 'Only owner, Super Admin or Admin can change this request — you can add a note.');
+    b = { note: b.note };
+  }
   const by = nameOf(req.admin);
   if (!t.history) t.history = [];
   const hist = (action, status, note) => t.history.push({ at: new Date(), action, status, byName: by, note });
@@ -141,14 +184,31 @@ async function ticketUpdate(req, res) {
   }
   if (b.ownerId !== undefined) {
     if (b.ownerId) {
-      const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, role: { $in: LMS_FULL_ACCESS_ROLES } }).lean() : null;
-      if (!o) return bad(res, 400, 'Pick a support owner.');
+      const ownerRoles = t.toManagement ? CRM_ADMIN_ROLES : LMS_FULL_ACCESS_ROLES;
+      const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, role: { $in: ownerRoles } }).lean() : null;
+      if (!o) return bad(res, 400, t.toManagement ? 'Pick an owner, Super Admin or Admin.' : 'Pick a support owner.');
+      const moved = t.toManagement && String(t.owner || '') !== String(o._id);
       t.owner = o._id;
       t.ownerName = nameOf(o);
-      hist('assigned', t.status, `Owner: ${t.ownerName}`);
+      if (!t.toManagement) {
+        if (CRM_ADMIN_ROLES.includes(o.role)) {
+          // handed to management — by Support (or kept there by an admin)
+          if (req.admin.role === 'Support' || t.transferredToMgmt) {
+            if (!t.transferredToMgmt) { t.transferredByName = by; t.transferredAt = new Date(); }
+            t.transferredToMgmt = true;
+          }
+        } else {
+          t.transferredToMgmt = undefined;
+        }
+      }
+      hist('assigned', t.status, t.toManagement ? `Transferred to ${t.ownerName}` : `Owner: ${t.ownerName}`);
+      if (moved && String(o._id) !== String(req.admin._id)) {
+        require('../../../../notify').notifyUser({ recipient: o._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.transferred', title: `Support request transferred to you: ${t.subject}`, body: `${by} transferred it · ${t.category}${t.area ? ` › ${t.area}` : ''}`, link: '/support-mgr/tickets' });
+      }
     } else {
       t.owner = undefined;
       t.ownerName = undefined;
+      t.transferredToMgmt = undefined;
     }
   }
   if (b.nextActionAt !== undefined) t.nextActionAt = b.nextActionAt ? new Date(b.nextActionAt) : undefined;
@@ -210,6 +270,19 @@ async function ticketUpdate(req, res) {
       link: '/learn/support',
       actorName: by,
     });
+  }
+  // the Support person who raised a management request hears back in the CRM
+  if (t.toManagement && t.createdBy && String(t.createdBy) !== String(req.admin._id) && (resolvedNow || b.reply || files.length || b.stage || (b.note && String(b.note).trim()))) {
+    const raiser = await M('Admin').findById(t.createdBy).select('role').lean();
+    const msg = {
+      title: resolvedNow ? `✅ Your request is resolved: ${t.subject}` : b.reply ? `💬 Reply on your request: ${t.subject}` : b.stage ? `Your request moved to ${b.stage}: ${t.subject}` : `Update on your request: ${t.subject}`,
+      body: String(b.reply || b.note || t.resolutionNote || '').slice(0, 200),
+    };
+    if (raiser && raiser.role === 'Teacher') {
+      await realtime.notify([t.createdBy], { type: 'lms.ticket.update', ...msg, link: '/teacher?tickets=1', actorName: by }).catch(() => {});
+    } else {
+      require('../../../../notify').notifyUser({ recipient: t.createdBy, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.update', ...msg, link: '/support-mgr/tickets' });
+    }
   }
   if (resolvedNow) await require('../../../../services/support/ticketMail').sendResolvedAndRecord(t._id).catch((e) => console.error('[tickets] resolved mail:', e.message));
   await audit.record({ module: 'ticket', action: 'sm.update', entityType: 'Ticket', entityId: t._id, admin: req.admin, before, after: { stage: stageOf(t), owner: t.ownerName, priority: t.priority, escalatedTo: t.escalatedTo } });
@@ -881,7 +954,118 @@ async function commsBoard(req, res) {
   });
 }
 
+// POST /api/lms/admin/sm/support-requests — a Support user raises a ticket
+// for themselves to owner / Super Admin / Admin (2026-12-04).
+// { subject, description, category, area, priority, links[], attachments[{name,url}], toId? }
+async function supportRequestCreate(req, res) {
+  // Support (Support Manager › Tickets) and Teacher (header button, 2026-12-04)
+  if (!['Support', 'Teacher'].includes(req.admin.role)) return bad(res, 403, 'Only Support or a teacher raises requests here.');
+  const b = req.body || {};
+  const str = (v, n) => String(v || '').trim().slice(0, n);
+  const subject = str(b.subject, 200);
+  const category = str(b.category, 80);
+  if (!subject) return bad(res, 400, 'Write a short subject.');
+  if (!category) return bad(res, 400, 'Pick the page (category) it is about.');
+  const priority = SLA_H[b.priority] ? b.priority : 'Medium';
+  const links = (Array.isArray(b.links) ? b.links : [])
+    .map((u) => str(u, 600))
+    .filter((u) => /^https?:\/\/[^\s]+$/i.test(u))
+    .slice(0, 10);
+  const attachments = (Array.isArray(b.attachments) ? b.attachments : [])
+    .filter((x) => x && /^public\/uploads\/tickets\/support\/[\w.-]+$/.test(String(x.url || '')))
+    .slice(0, 10)
+    .map((x) => ({ name: str(x.name, 120) || 'file', url: String(x.url) }));
+  let to = null;
+  if (b.toId) {
+    to = mongoose.isValidObjectId(b.toId) ? await M('Admin').findOne({ _id: b.toId, removed: false, enabled: true, role: { $in: CRM_ADMIN_ROLES } }).lean() : null;
+    if (!to) return bad(res, 400, 'Pick an owner, Super Admin or Admin to send it to.');
+  }
+  const by = nameOf(req.admin);
+  const now = new Date();
+  const t = await M('Ticket').create({
+    removed: false,
+    subject,
+    description: str(b.description, 5000),
+    category,
+    area: str(b.area, 120) || undefined,
+    priority,
+    status: 'Open',
+    stage: to ? 'Assigned' : 'New',
+    owner: to ? to._id : undefined,
+    ownerName: to ? nameOf(to) : undefined,
+    toManagement: true,
+    raisedByRole: req.admin.role,
+    source: 'crm',
+    createdBy: req.admin._id,
+    raisedByName: by,
+    raisedByEmail: req.admin.email,
+    links: links.length ? links : undefined,
+    attachments: attachments.length ? attachments : undefined,
+    slaDueAt: new Date(now.getTime() + SLA_H[priority] * HOUR),
+    ackAt: now, // no "we have your ticket" notice to Support itself
+    history: [
+      { at: now, action: 'created', status: 'Open', byName: by, note: `${req.admin.role === 'Teacher' ? 'Teacher' : 'Support'} request to ${to ? nameOf(to) : 'owner / Super Admin / Admin'}` },
+      ...(to ? [{ at: now, action: 'assigned', status: 'Open', byName: by, note: `Sent to ${nameOf(to)}` }] : []),
+    ],
+    created: now,
+    updated: now,
+  });
+  const notify = require('../../../../notify');
+  const msg = { actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.created', title: `${req.admin.role === 'Teacher' ? 'Teacher' : 'Support'} request: ${subject}`, body: `${by} · ${category}${t.area ? ` › ${t.area}` : ''} · ${priority}`, link: '/support-mgr/tickets' };
+  if (to) notify.notifyUser({ recipient: to._id, ...msg });
+  else notify.notify({ audience: 'admins', ...msg });
+  await audit.record({ module: 'ticket', action: 'support.request', entityType: 'Ticket', entityId: t._id, admin: req.admin, after: { subject, category, area: t.area, to: to ? nameOf(to) : 'admins' } });
+  return ok(res, ticketRow(t.toObject(), null), to ? `Sent to ${nameOf(to)}.` : 'Sent to owner, Super Admin and Admin.');
+}
+
+// GET /api/lms/admin/sm/support-requests — who a Support request can go to
+async function supportRequestPeople(req, res) {
+  const rows = await M('Admin').find({ removed: false, enabled: true, role: { $in: CRM_ADMIN_ROLES } }).select('name surname role').sort({ name: 1 }).lean();
+  const rank = (r) => CRM_ADMIN_ROLES.indexOf(r);
+  rows.sort((a, b) => rank(a.role) - rank(b.role));
+  return ok(res, rows.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })));
+}
+
+// GET /api/lms/teacher/requests — the teacher's own requests to management,
+// with what management did, plus who they can send a new one to
+async function teacherRequests(req, res) {
+  if (req.admin.role !== 'Teacher') return bad(res, 403, 'Teachers only.');
+  const [rows, people] = await Promise.all([
+    M('Ticket').find({ removed: false, toManagement: true, createdBy: req.admin._id }).sort({ created: -1 }).limit(200).lean(),
+    M('Admin').find({ removed: false, enabled: true, role: { $in: CRM_ADMIN_ROLES } }).select('name surname role').sort({ name: 1 }).lean(),
+  ]);
+  const supportNames = new Set([nameOf(req.admin)]);
+  const rank = (r) => CRM_ADMIN_ROLES.indexOf(r);
+  people.sort((a, b) => rank(a.role) - rank(b.role));
+  return ok(res, {
+    rows: rows.map((t) => ({ ...ticketRow(t, null), mgmt: mgmtAnswer(t, supportNames) })),
+    people: people.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
+  });
+}
+
+// POST /api/lms/teacher/requests/:id/note { note } — the raiser adds detail
+async function teacherRequestNote(req, res) {
+  if (req.admin.role !== 'Teacher') return bad(res, 403, 'Teachers only.');
+  if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Ticket not found.');
+  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false, toManagement: true, createdBy: req.admin._id });
+  if (!t) return bad(res, 404, 'Ticket not found.');
+  const text = String((req.body && req.body.note) || '').trim().slice(0, 1000);
+  if (!text) return bad(res, 400, 'Write the note first.');
+  const by = nameOf(req.admin);
+  const now = new Date();
+  t.internalNotes = [...(t.internalNotes || []), { at: now, byName: by, text }];
+  t.history = [...(t.history || []), { at: now, action: 'note', status: t.status, byName: by, note: 'Note added by the teacher' }];
+  t.updated = now;
+  await t.save();
+  if (t.owner) require('../../../../notify').notifyUser({ recipient: t.owner, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.update', title: `Teacher added a note: ${t.subject}`, body: text.slice(0, 200), link: '/support-mgr/tickets' });
+  return ok(res, { ...ticketRow(t.toObject(), null), mgmt: mgmtAnswer(t.toObject(), new Set([by])) }, 'Note added.');
+}
+
 module.exports = {
+  teacherRequests,
+  teacherRequestNote,
+  supportRequestCreate,
+  supportRequestPeople,
   autoAbsenceEmails,
   dashboard,
   ticketList,

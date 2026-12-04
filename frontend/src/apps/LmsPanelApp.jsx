@@ -56,6 +56,8 @@ import { logout as logoutAction } from '@/redux/auth/actions';
 import PageLoader from '@/components/PageLoader';
 import LmsNotificationBell from '@/apps/Header/LmsNotificationBell';
 import WhatsAppButton from '@/apps/Header/WhatsAppButton';
+// teacher header: Raise a ticket / My tickets (loaded only for teachers)
+const TeacherTickets = React.lazy(() => import('@/pages/Lms/SMBoards/TeacherTickets'));
 import '@/apps/Header/chatChannels.css';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { useAppContext } from '@/context/appContext';
@@ -423,6 +425,12 @@ function quizzesGroup(base, label, { withBasic = true } = {}) {
             'LLM APIs & Prompt Engineering',
             <FormOutlined />,
             <TestIntro testType="LLM_MAJOR" icon={<FormOutlined />} eyebrow="Comprehensive Assessment" title="LLM APIs & Prompt Engineering" description="LLM API fundamentals, advanced prompt engineering, structured output & function calling, LangChain, LlamaIndex & RAG, and vector databases & semantic search." />,
+          ],
+          [
+            `${base}/tests/major/ml`,
+            'ML & Probability Basics for Agent Builders',
+            <FormOutlined />,
+            <TestIntro testType="ML_MAJOR" icon={<FormOutlined />} eyebrow="Comprehensive Assessment" title="ML & Probability Basics for Agent Builders" description="Python, NumPy & Pandas, probability & statistics, ML fundamentals, preprocessing & feature engineering, model evaluation and AI-agent decision logic — 17 MCQ, 17 output-based and 16 programming questions." />,
           ],
         ],
       ],
@@ -938,52 +946,107 @@ export default function LmsPanelApp() {
               {isMobile ? '' : `${isTeacher ? 'Project Manager' : 'Candidate'} · `}{admin.name} {admin.surname || ''}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
-            <LmsNotificationBell
-              notifications={updates.notifications || []}
-              unread={updates.unread || 0}
-              onOpenItem={openNotification}
-              onMarkAllRead={markAllNotificationsRead}
-            />
-            <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)' }} title={admin.email}>
-              {isMobile ? null : admin.email}
-            </Button>
-            {isTeacher && (<>
-            <button
-              type="button"
-              className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
-              onClick={toggleTheme}
-              role="switch"
-              aria-checked={isDark}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDark ? 'Light mode' : 'Dark mode'}
-            >
-              <span className="theme-toggle-track">
-                <SunOutlined className="tt-icon tt-sun" />
-                <MoonOutlined className="tt-icon tt-moon" />
-                <span className="theme-toggle-knob" />
-              </span>
-            </button>
-            <select
-              className="theme-picker"
-              value={palette}
-              onChange={(e) => setPalette(e.target.value)}
-              aria-label="Colour theme"
-              title="Colour theme"
-            >
-              {(palettes || []).map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.emoji} {p.label}
-                </option>
-              ))}
-            </select>
-            </>)}
-            {/* teacher: link their own WhatsApp; chats with learners also show in Team Chat */}
-            {isTeacher && <WhatsAppButton />}
-            <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
-              Logout
-            </Button>
-          </div>
+          {isTeacher ? (
+            // teacher header (2026-12-04): tickets · look · me, then bell + WhatsApp next to Logout
+            <div className="pm-hdr" style={{ overflowX: isMobile ? 'auto' : 'visible' }}>
+              <React.Suspense fallback={null}><TeacherTickets /></React.Suspense>
+              <span className="pm-hdr-sep" aria-hidden="true" />
+              <div className="pm-hdr-grp">
+                <button
+                  type="button"
+                  className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
+                  onClick={toggleTheme}
+                  role="switch"
+                  aria-checked={isDark}
+                  aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                  title={isDark ? 'Light mode' : 'Dark mode'}
+                >
+                  <span className="theme-toggle-track">
+                    <SunOutlined className="tt-icon tt-sun" />
+                    <MoonOutlined className="tt-icon tt-moon" />
+                    <span className="theme-toggle-knob" />
+                  </span>
+                </button>
+                <select
+                  className="theme-picker"
+                  value={palette}
+                  onChange={(e) => setPalette(e.target.value)}
+                  aria-label="Colour theme"
+                  title="Colour theme"
+                >
+                  {(palettes || []).map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.emoji} {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span className="pm-hdr-sep" aria-hidden="true" />
+              <button type="button" className="pm-hdr-me" onClick={() => go(base)} title={`${admin.name} ${admin.surname || ''} · ${admin.email}`} aria-label={`My dashboard — ${admin.email}`}>
+                <span className="pm-hdr-av" aria-hidden="true">{String(admin.name || admin.email || '?').trim().charAt(0).toUpperCase()}</span>
+                {!isMobile && <span className="pm-hdr-nm">{admin.name}</span>}
+              </button>
+              <div className="pm-hdr-grp">
+                <LmsNotificationBell
+                  notifications={updates.notifications || []}
+                  unread={updates.unread || 0}
+                  onOpenItem={openNotification}
+                  onMarkAllRead={markAllNotificationsRead}
+                />
+                <WhatsAppButton />
+              </div>
+              <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
+                {isMobile ? null : 'Logout'}
+              </Button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
+                          <LmsNotificationBell
+                notifications={updates.notifications || []}
+                unread={updates.unread || 0}
+                onOpenItem={openNotification}
+                onMarkAllRead={markAllNotificationsRead}
+              />
+              <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)' }} title={admin.email}>
+                {isMobile ? null : admin.email}
+              </Button>
+              {isTeacher && (<>
+              <button
+                type="button"
+                className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
+                onClick={toggleTheme}
+                role="switch"
+                aria-checked={isDark}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Light mode' : 'Dark mode'}
+              >
+                <span className="theme-toggle-track">
+                  <SunOutlined className="tt-icon tt-sun" />
+                  <MoonOutlined className="tt-icon tt-moon" />
+                  <span className="theme-toggle-knob" />
+                </span>
+              </button>
+              <select
+                className="theme-picker"
+                value={palette}
+                onChange={(e) => setPalette(e.target.value)}
+                aria-label="Colour theme"
+                title="Colour theme"
+              >
+                {(palettes || []).map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.emoji} {p.label}
+                  </option>
+                ))}
+              </select>
+              </>)}
+              {/* teacher: link their own WhatsApp; chats with learners also show in Team Chat */}
+              {isTeacher && <WhatsAppButton />}
+              <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
+                Logout
+              </Button>
+            </div>
+            )}
         </Header>
         <Content style={{ margin: 10, overflow: 'initial', width: 'calc(100% - 20px)', padding: 0, maxWidth: 'none' }}>
           <LmsUi>{routes}</LmsUi>

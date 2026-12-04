@@ -74,6 +74,7 @@ const TEST_NAMES = {
   MAJOR: 'Major Test — Python Programming Foundations & SQL Basics',
   NLP_MAJOR: 'Major Test — NLP Fundamentals & Introduction to LLMs',
   LLM_MAJOR: 'Major Test — LLM APIs & Prompt Engineering',
+  ML_MAJOR: 'Major Test — ML & Probability Basics for Agent Builders',
   MICRO: 'Micro Test — SQL-Backed Keyword Database',
   NLP_MICRO: 'Micro Test — NLP on a SERP Dataset',
 };
@@ -244,12 +245,15 @@ async function softwareSetup(ctx) {
 async function ticketCreation(ctx) {
   const T = M('Ticket');
   const { ticketNo, slaDueFor, RESTRICTED_TICKET_CATEGORY } = require('../../config/supportTickets');
-  const open = await T.find({ removed: false, status: { $ne: 'Resolved' } }).select('subject description category priority status created slaDueAt slaMailAt ackAt createdBy source escalatedTo waiting raisedByName raisedByEmail raisedByPhone ownerName reference').lean();
+  const open = await T.find({ removed: false, status: { $ne: 'Resolved' } }).select('subject description category priority status created slaDueAt slaMailAt ackAt createdBy source escalatedTo waiting raisedByName raisedByEmail raisedByPhone ownerName reference toManagement').lean();
   let mailed = 0;
   let sla = 0;
   let acked = 0;
   let escalated = 0;
   for (const t of open) {
+    // Support's own request to management: no ack to Support, no escalation
+    // to Support Manager, no overdue mail to the Support inbox
+    if (t.toManagement) continue;
     // 48 h from when it was raised, whatever the priority (older tickets
     // carried a 1/4/24/72 h target — moved onto the same 48 h)
     const due = slaDueFor(t);

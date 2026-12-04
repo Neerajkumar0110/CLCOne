@@ -515,6 +515,13 @@ const lmsApi = {
   smDashboard: (f = {}) => request.get({ entity: `lms/admin/sm/dashboard${qs(f)}` }),
   smTickets: () => request.get({ entity: 'lms/admin/sm/tickets' }),
   smTicketUpdate: (id, b) => request.post({ entity: `lms/admin/sm/tickets/${id}`, jsonData: b }),
+  // Support → owner / Super Admin / Admin requests (2026-12-04)
+  smSupportPeople: () => request.get({ entity: 'lms/admin/sm/support-requests' }),
+  smSupportRequest: (b) => request.post({ entity: 'lms/admin/sm/support-requests', jsonData: b }),
+  // a teacher's own tickets to management (header button)
+  teacherRequests: () => request.get({ entity: 'lms/teacher/requests' }),
+  teacherRequestCreate: (b) => request.post({ entity: 'lms/teacher/requests', jsonData: b }),
+  teacherRequestNote: (id, note) => request.post({ entity: `lms/teacher/requests/${id}/note`, jsonData: { note } }),
   smAttendance: (f = {}) => request.get({ entity: `lms/admin/sm/attendance${qs(f)}` }),
   smCorrect: (sessionId, b) => request.post({ entity: `lms/live-classes/${sessionId}/attendance/correct`, jsonData: b }),
   smEscalations: () => request.get({ entity: 'lms/admin/sm/escalations' }),

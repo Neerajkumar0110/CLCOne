@@ -132,6 +132,19 @@ const schema = new mongoose.Schema({
   internalNotes: { type: [{ _id: false, at: Date, byName: String, text: String }], default: undefined },
   // spec §13.4 problem record (LmsProblem) this ticket is one symptom of
   problem: { type: mongoose.Schema.ObjectId, ref: 'LmsProblem', index: true },
+  // Support's own request to management (2026-12-04): raised by a Support
+  // user from Support Manager › Tickets, worked by owner / Super Admin /
+  // Admin. `area` = the part of the chosen page it is about; `links` = URLs.
+  toManagement: { type: Boolean, index: true },
+  area: String,
+  // the raiser's role on a management request: 'Support' | 'Teacher'
+  raisedByRole: String,
+  links: { type: [String], default: undefined },
+  // a learner / staff ticket a Support user handed to owner / Super Admin / Admin
+  // (owner set to one of them) — shows in Task Manager › Incoming tickets
+  transferredToMgmt: { type: Boolean, index: true },
+  transferredByName: String,
+  transferredAt: Date,
   problemCode: String,
 
   created: {

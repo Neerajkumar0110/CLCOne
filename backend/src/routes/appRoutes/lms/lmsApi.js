@@ -194,6 +194,18 @@ router.route('/student/attendance').get(catchErrors(lms.studentAttendance));
 
 // ── teacher ────────────────────────────────────────────────────────
 router.route('/teacher/dashboard').get(catchErrors(lms.teacherDashboard));
+// a teacher's own tickets to owner / Super Admin / Admin (header "Raise a ticket", 2026-12-04)
+router.route('/teacher/requests').get(catchErrors(lms.teacherRequests)).post(catchErrors(lms.smSupportRequest));
+router.route('/teacher/requests/:id/note').post(catchErrors(lms.teacherRequestNote));
+router.post(
+  '/teacher/requests/upload',
+  (req, res, next) => (req.admin && req.admin.role === 'Teacher' ? next() : res.status(403).json({ success: false, result: null, message: 'Teachers only.' })),
+  learnerUpload({ dir: 'tickets/support', prefix: () => 'teacher', exts: ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.txt'], maxMB: 20 }),
+  (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'Attach an image, PDF, Word, Excel, PowerPoint or text file (up to 20 MB).' });
+    return res.status(200).json({ success: true, result: { name: req.file.originalname, url: `public/uploads/tickets/support/${req.file.filename}` }, message: 'Attached.' });
+  }
+);
 router.route('/teacher/students').get(catchErrors(lms.teacherStudents));
 // Project Manager boards (design P1–P10) — each handler scopes to the PM's
 // own batches (Batch.trainer); management sees all.
@@ -388,12 +400,14 @@ router.route('/admin/sm/escalations/:id').post(requireManager, catchErrors(lms.e
 router.post(
   '/admin/sm/tickets/upload',
   requireManager,
-  learnerUpload({ dir: 'tickets/support', prefix: () => 'support', exts: ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg'], maxMB: 20 }),
+  // screenshots / images / PDF / office files — also used by Support's own requests (2026-12-04)
+  learnerUpload({ dir: 'tickets/support', prefix: () => 'support', exts: ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.txt'], maxMB: 20 }),
   (req, res) => {
-    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'Attach a PDF, Word file or image (up to 20 MB).' });
+    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'Attach an image, PDF, Word, Excel, PowerPoint or text file (up to 20 MB).' });
     return res.status(200).json({ success: true, result: { name: req.file.originalname, url: `public/uploads/tickets/support/${req.file.filename}` }, message: 'Attached.' });
   }
 );
+router.route('/admin/sm/support-requests').get(requireManager, catchErrors(lms.smSupportPeople)).post(requireManager, catchErrors(lms.smSupportRequest));
 router.route('/admin/sm/tickets/:id').post(requireManager, catchErrors(lms.smTicketUpdate));
 router.route('/admin/sm/attendance').get(requireManager, catchErrors(lms.smAttendance));
 router.route('/admin/sm/escalations').get(requireManager, catchErrors(lms.smEscalations));

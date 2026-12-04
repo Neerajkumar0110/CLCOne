@@ -216,6 +216,9 @@ async function listRecordings(req, res) {
   // so it matches the class's own (ended) status (LMS testing report #38)
   const stuck = (r) => ['RECORDING', 'PROCESSING', 'AWAITING_UPLOAD'].includes(r.status) && now - new Date(r.endedAt || r.startedAt || r.created) > 24 * 3600 * 1000;
   const shownStatus = (r) => (stuck(r) ? 'FAILED' : r.status === 'AVAILABLE' && !ownTaught(r) && !releasedToStudents(r) ? 'PROCESSING' : r.status);
+  // learners never see a failed / deleted recording (user ask 2026-12-03); the
+  // teacher of that class and managers still do, so they can recover it
+  rows = rows.filter((r) => ownTaught(r) || !['FAILED', 'DELETED'].includes(shownStatus(r)));
   // one entry per class: a failed / deleted copy is hidden when the same class has a
   // playable one; same-named classes that remain get their date in the name (report #38)
   const keyOf = (r) => `${r.batchName}|${r.className}`;
