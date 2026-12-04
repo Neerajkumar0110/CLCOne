@@ -42,6 +42,13 @@ const errorHandler = (error) => {
       return { success: false, result: null, message: 'The demo login has ended.' };
     }
     const result = window.localStorage.getItem('auth');
+    // an ended Employee Portal login is not kept for next time (2026-12-04)
+    try {
+      const cur = result && JSON.parse(result);
+      if (cur && cur.current && cur.current.portal === 'employee') window.localStorage.removeItem('portalAuth');
+    } catch (e) {
+      /* not JSON */
+    }
     const jsonFile = window.localStorage.getItem('isLogout');
     const { isLogout } = (jsonFile && JSON.parse(jsonFile)) || false;
     window.localStorage.removeItem('auth');

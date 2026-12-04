@@ -44,16 +44,12 @@ const DefaultApp = () => {
   // sent the ERP login email too (the portal itself checks access).
   const isEmployeePortal = location.pathname.startsWith('/employee');
   // an Employee Portal login (2026-12-04) is only for /employee — it skips the
-  // one-login rule, so the CRM asks for its own login
+  // one-login rule, so the CRM uses its own login (auth/portalAuth.js)
   const portalOnly = !!current && current.portal === 'employee' && !isEmployeePortal;
   useEffect(() => {
     if (!portalOnly) return;
-    try {
-      window.localStorage.removeItem('auth');
-    } catch (e) {
-      /* storage blocked */
-    }
-    window.location.replace('/login');
+    // reload: store.js puts the CRM/LMS login back (or shows the login page)
+    window.location.reload();
   }, [portalOnly]);
   // Attendance ERP: presence heartbeat (mouse / keyboard used yes-no only)
   // from every CRM and portal tab of a staff account.
