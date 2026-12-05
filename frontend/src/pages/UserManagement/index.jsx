@@ -17,6 +17,7 @@ import {
 } from "@ant-design/icons";
 import { fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
 import { ROLE_COLORS } from "@/config/roles";
+import { getFileUrl } from "@/config/serverApiConfig";
 import { usePermission } from "@/context/permissionContext";
 import { useSelector } from "react-redux";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
@@ -99,54 +100,42 @@ function DeletedUsers() {
         <span className="hub-badge hub-badge-gray">{users.length} deleted</span>
       </div>
 
-      <div className="hub-table-wrapper">
-        <table className="hub-table">
-          <thead>
-            <tr>
-              <th>User</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length === 0 && (
-              <tr>
-                <td colSpan={4}>
-                  <div className="hub-empty">No deleted users.</div>
-                </td>
-              </tr>
-            )}
-            {users.map((u) => (
-              <tr key={u.email}>
-                <td>
-                  <div className="hub-person">
-                    <div className="hub-avatar" style={{ background: u.color, opacity: 0.6 }}>
-                      {u.init}
-                    </div>
-                    {u.name}
-                  </div>
-                </td>
-                <td>{u.email}</td>
-                <td>
-                  <span className="hub-badge hub-badge-blue">{roleDisplay(u.role)}</span>
-                </td>
-                <td>
-                  <div className="hub-row" style={{ gap: 8, flexWrap: "nowrap" }}>
-                    <button type="button" className="hub-btn" onClick={() => restoreUser(u)}>
-                      <UndoOutlined /> Restore
-                    </button>
-                    {canPurge && u.role !== "owner" && (
-                      <button type="button" className="hub-btn" style={{ color: "#e11d48", borderColor: "#fecdd3", whiteSpace: "nowrap" }} onClick={() => openPurge(u)}>
-                        <DeleteOutlined /> Delete permanently
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="um-user-grid um-deleted-grid">
+        {users.length === 0 && (
+          <div className="hub-empty">No deleted users.</div>
+        )}
+        {users.map((u) => (
+          <article key={u._id || u.email} className="hub-card um-user-card um-deleted-card">
+            <div className="um-user-card-head">
+              <div className="um-user-identity">
+                <div className="um-user-avatar" style={{ "--um-avatar-color": u.color }}>
+                  <span>{u.init}</span>
+                  {u.photo && (
+                    <img src={getFileUrl(u.photo)} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />
+                  )}
+                </div>
+                <div className="um-user-copy">
+                  <b>{u.name || "Unnamed user"}</b>
+                  <span title={u.email}>{u.email}</span>
+                </div>
+              </div>
+              <span className="hub-badge hub-badge-blue">{roleDisplay(u.role)}</span>
+            </div>
+            <div className="um-user-facts">
+              <div><span>Joined</span><b>{u.created ? new Date(u.created).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable"}</b></div>
+            </div>
+            <div className="um-deleted-actions">
+              <button type="button" className="hub-btn" onClick={() => restoreUser(u)}>
+                <UndoOutlined /> Restore
+              </button>
+              {canPurge && u.role !== "owner" && (
+                <button type="button" className="hub-btn um-purge-btn" onClick={() => openPurge(u)}>
+                  <DeleteOutlined /> Delete permanently
+                </button>
+              )}
+            </div>
+          </article>
+        ))}
       </div>
 
       <HubModal
@@ -1093,7 +1082,7 @@ export default function UserManagement() {
   }, [isSalesScoped]);
 
   return (
-    <div className="hub-page">
+    <div className="hub-page user-management-page">
       <div className="hub-header">
         <div>
           <h2>User Management</h2>

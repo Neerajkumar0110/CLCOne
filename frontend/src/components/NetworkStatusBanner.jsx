@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { ExclamationCircleOutlined, RefreshOutlined, WifiOutlined } from '@ant-design/icons';
+import { useEffect, useState, useCallback } from 'react';
+import { ReloadOutlined, WifiOutlined } from '@ant-design/icons';
 
 /**
  * Non-intrusive top banner that appears when the browser loses internet.
@@ -35,7 +35,7 @@ export default function NetworkStatusBanner({ onRetry }) {
 
   return (
     <div className={`hub-net-banner ${reconnecting ? 'reconnecting' : 'offline'}`} role="alert" aria-live="polite">
-      <div className={`net-icon ${reconnecting ? 'net-spin' : ''}`}>{reconnecting ? <RefreshOutlined /> : <WifiOutlined />}</div>
+      <div className={`net-icon ${reconnecting ? 'net-spin' : ''}`}>{reconnecting ? <ReloadOutlined /> : <WifiOutlined />}</div>
       <div className="net-text">
         <span className="net-pulse" aria-hidden="true" />
         {reconnecting
@@ -44,7 +44,7 @@ export default function NetworkStatusBanner({ onRetry }) {
       </div>
       <div className="net-actions">
         <button type="button" className="net-btn retry" onClick={handleRetry} aria-label="Retry connection">
-          <RefreshOutlined /> Retry
+          <ReloadOutlined /> Retry
         </button>
       </div>
     </div>

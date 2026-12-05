@@ -5,6 +5,7 @@ import "./users.css";
 import UserDetailModal from "./UserDetailModal";
 import CandidateDetailModal from "@/pages/Lms/components/CandidateDetailModal";
 import { request } from "@/request";
+import { getFileUrl } from "@/config/serverApiConfig";
 import { usePermission } from "@/context/permissionContext";
 import {
   SafetyCertificateOutlined,
@@ -1212,6 +1213,7 @@ export default function Users({
         name: [u.name, u.surname].filter(Boolean).join(" "),
         email: u.email,
         phone: u.phone,
+        photo: u.photo,
         role: resolvedRole,
         subRole: u.subRole,
         reportsTo: u.reportsTo,
@@ -1539,71 +1541,57 @@ export default function Users({
           </div>
         </div>
 
-        <div className="hub-table-wrapper">
-          <table className="hub-table">
-            <thead>
-              <tr>
-                <th style={{ width: 190 }}>User</th>
-                <th style={{ width: 230 }}>Email</th>
-                <th style={{ width: 130 }}>Role</th>
-                <th style={{ width: 120 }}>Joined</th>
-                <th style={{ width: 150 }}>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="um-user-grid">
               {visibleUsers.length === 0 && (
-                <tr>
-                  <td colSpan={6}>
-                    <div className="hub-empty">
-                      {filtersOn && users.length ? "No users match these filters." : roleFilter === "Student"
-                        ? "No candidates yet — candidates added from the LMS show up here automatically, or add one directly."
-                        : roleFilter
-                        ? `No ${roleDisplay(roleFilter).toLowerCase()}s yet — add one to get started.`
-                        : departmentFilter.startsWith("role:")
-                        ? `No ${departmentFilterLabel.toLowerCase()} yet.`
-                        : departmentFilter
-                        ? `No users in ${departmentFilter} yet.`
-                        : "No users yet — add one to get started."}
-                    </div>
-                  </td>
-                </tr>
+                <div className="hub-empty">
+                  {filtersOn && users.length ? "No users match these filters." : roleFilter === "Student"
+                    ? "No candidates yet — candidates added from the LMS show up here automatically, or add one directly."
+                    : roleFilter
+                    ? `No ${roleDisplay(roleFilter).toLowerCase()}s yet — add one to get started.`
+                    : departmentFilter.startsWith("role:")
+                    ? `No ${departmentFilterLabel.toLowerCase()} yet.`
+                    : departmentFilter
+                    ? `No users in ${departmentFilter} yet.`
+                    : "No users yet — add one to get started."}
+                </div>
               )}
               {visibleUsers.map((u) => (
-                <tr
-                  key={u._id}
-                  className="um-row"
-                  style={hasDetail(u) ? { cursor: "pointer" } : undefined}
+                <article key={u._id} className={`hub-card um-user-card${u.enabled ? "" : " is-disabled"}`}
                   title={hasDetail(u) ? "Click for full details" : undefined}
                   onClick={hasDetail(u) ? () => setDetailUser(u) : undefined}
                 >
-                  <td>
-                    <div className="hub-person">
-                      <div className="hub-avatar" style={{ background: u.color }}>
-                        {u.init}
+                  <div className="um-user-card-head">
+                    <div className="um-user-identity">
+                      <button
+                        type="button"
+                        className="um-user-avatar"
+                        style={{ "--um-avatar-color": u.color }}
+                        aria-label={`View details for ${u.name || u.email}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setDetailUser(u);
+                        }}
+                      >
+                        <span>{u.init}</span>
+                        {u.photo && (
+                          <img src={getFileUrl(u.photo)} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />
+                        )}
+                      </button>
+                      <div className="um-user-copy">
+                        <b>{u.name || "Unnamed user"}</b>
+                        <span title={u.email}>{u.email}</span>
                       </div>
-                      {u.name}
                     </div>
-                  </td>
-                  <td>{u.email}</td>
-                  <td>
-                    <span className="hub-badge hub-badge-blue">
-                      {roleDisplay(u.role)}{u.role === "Finance" && u.subRole ? ` · ${u.subRole}` : ""}
-                    </span>
-                  </td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    {u.created
-                      ? new Date(u.created).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-                      : "—"}
-                  </td>
-                  <td>
                     <span className={`hub-badge ${u.enabled ? "hub-badge-green" : "hub-badge-gray"}`}>
                       {u.enabled ? "Active — can log in" : "Deactivated"}
                     </span>
-                  </td>
-                  <td onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
-                    {/* Icon-only actions; the name shows in a tooltip on hover/focus (user ask 2026-11-28). */}
-                    <div className="hub-row um-actions" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "center" }}>
+                  </div>
+                  <div className="um-user-facts">
+                    <div><span>Role</span><b>{roleDisplay(u.role)}{u.role === "Finance" && u.subRole ? ` · ${u.subRole}` : ""}</b></div>
+                    <div><span>Joined</span><b>{u.created ? new Date(u.created).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"}</b></div>
+                    {u.phone && <div><span>Phone</span><b>{u.phone}</b></div>}
+                  </div>
+                  <div className="hub-row um-actions" onClick={(event) => event.stopPropagation()}>
                       {!NO_EDIT_ROLES.includes(u.role) && (
                         <Tooltip overlayClassName="um-tip" title="Edit">
                           <button type="button" className="hub-btn um-ico" aria-label={`Edit ${u.name || u.email}`} onClick={() => setEditUserEmail(u._id)}>
@@ -1678,13 +1666,10 @@ export default function Users({
                         </button>
                       </Tooltip>
                     </div>
-                  </td>
-                </tr>
+                </article>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </div>
+          </div>
 
       {canCreate && (
         <>
@@ -1724,7 +1709,7 @@ export default function Users({
       />
 
       <UserDetailModal
-        open={!!detailUser && isSalesDept(detailUser.role)}
+        open={!!detailUser && detailUser.role !== "Student"}
         userId={detailUser?._id}
         color={detailUser?.color}
         init={detailUser?.init}

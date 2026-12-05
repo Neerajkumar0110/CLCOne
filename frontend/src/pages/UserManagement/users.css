@@ -59,6 +59,222 @@ html[data-theme='dark'] .um-filters { background: #111827; border-color: #1f2937
 html[data-theme='dark'] .um-chip, html[data-theme='dark'] .um-search, html[data-theme='dark'] .um-range input { background: #0b1220; border-color: #1f2937; color: #cbd5e1; }
 html[data-theme='dark'] .um-search input { color: #e2e8f0; }
 
+.user-management-page {
+  min-height: 100vh;
+}
+
+.um-user-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.um-user-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 18px;
+}
+
+.um-user-card-head,
+.um-user-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.um-user-card-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.um-user-avatar {
+  position: relative;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--um-avatar-color, #2563eb);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px var(--hub-surface), 0 0 0 3px var(--hub-border);
+}
+
+.um-user-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.um-user-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.um-user-copy b {
+  overflow: hidden;
+  color: var(--hub-text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.um-user-copy span {
+  overflow: hidden;
+  color: var(--hub-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.um-user-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.um-user-facts > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.um-user-facts span {
+  color: var(--hub-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.um-user-facts b {
+  overflow-wrap: anywhere;
+  color: var(--hub-text);
+  font-size: 12.5px;
+}
+
+.um-user-card .um-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--hub-border);
+}
+
+.um-deleted-card {
+  cursor: default;
+}
+
+.um-deleted-card .um-user-avatar {
+  cursor: default;
+}
+
+.um-deleted-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--hub-border);
+}
+
+.um-purge-btn {
+  color: #e11d48 !important;
+  border-color: #fecdd3 !important;
+  white-space: nowrap;
+}
+
+.ta-detail-inner.um-user-detail-layout {
+  grid-template-columns: minmax(240px, 0.9fr) minmax(440px, 1.3fr) minmax(260px, 0.9fr);
+  align-items: start;
+}
+
+.um-user-detail-layout > div {
+  min-width: 0;
+}
+
+.um-user-detail-layout > div:nth-child(2),
+.um-user-detail-layout > div:nth-child(3) {
+  overflow-x: auto;
+}
+
+.um-user-detail-layout .ta-week {
+  width: 100%;
+}
+
+.um-user-detail-layout > div:nth-child(2) .ta-week {
+  min-width: 440px;
+}
+
+.um-user-detail-layout > div:nth-child(3) .ta-week {
+  min-width: 280px;
+}
+
+.um-user-detail-layout .ta-week th,
+.um-user-detail-layout .ta-week td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.um-assigned-leads {
+  padding-top: 16px;
+  border-top: 1px solid var(--hub-border);
+}
+
+.um-user-detail-avatar img {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.um-user-detail-avatar .ta-dot {
+  z-index: 2;
+}
+
+@media (max-width: 1100px) {
+  .ta-detail-inner.um-user-detail-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .um-user-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .um-user-card-head {
+    align-items: flex-start;
+  }
+
+  .um-deleted-actions > .hub-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
 /* Edit Candidate — second department (2026-11-30) */
 .um-d2 { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: linear-gradient(180deg, #f5f8ff, #fff); border: 1px solid #dbe4f3; box-shadow: 0 4px 12px rgba(15,23,42,.04); }
 .um-d2-hd { display: flex; gap: 10px; align-items: flex-start; }

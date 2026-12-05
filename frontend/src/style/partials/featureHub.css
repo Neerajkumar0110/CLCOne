@@ -162,8 +162,7 @@
    ============================================================ */
 :root[data-theme='dark'] .hub-page[data-section] {
   color: var(--hub-text);
-  /* Black dark ground for the whole section. */
-  /* background: var(--hub-page-bg); */
+  /* The dark page background is set by the app-wide theme stylesheet. */
 }
 
 /* --- nested .hub-page from an embedded page (Leads/Calls/Customer/etc.):
@@ -3589,8 +3588,6 @@
 }
 .hub-combo-bar button:hover { color: var(--hub-text, #0f172a); }
 .hub-combo-bar button.on { background: var(--hub-surface, #fff); color: var(--hub-text, #0f172a); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
-<<<<<<< HEAD
-
 /* =========================================================
    MODERN DESIGN SYSTEM ENHANCEMENTS (additive — existing
    classes are untouched; new classes opt-in to the new look)

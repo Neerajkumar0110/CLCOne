@@ -1,11 +1,5 @@
 // =============================================================================
-// THEME PALETTES — standalone colour definitions.
-//
-// This file only DEFINES the palettes. Nothing imports it yet and no styles
-// consume it — it's a reference / future single-source-of-truth. To wire a
-// palette later, map these tokens onto the --hub-* CSS variables (see
-// frontend/src/style/partials/featureHub.css :root block) under a
-// [data-palette="<key>"] selector, or feed them to an antd ConfigProvider.
+// Theme palettes used by ThemeProvider, the navbar picker, and Ant Design.
 //
 // Token roles:
 //   cardBg        – surface / card background
@@ -36,11 +30,11 @@ export const THEMES = {
     emoji: '🌑',
     mode: 'dark',
     tokens: {
-      cardBg: '#1E293B',
-      textPrimary: '#F8FAFC',
-      textSecondary: '#94A3B8',
+      cardBg: '#141414',
+      textPrimary: '#FFFFFF',
+      textSecondary: '#B3B3B3',
       accent: '#8B5CF6',
-      border: '#334155',
+      border: '#383838',
     },
   },
 
