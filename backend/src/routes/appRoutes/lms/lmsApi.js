@@ -173,6 +173,8 @@ router.route('/recordings/:id/play').get(requirePoliciesAccepted, catchErrors(lm
   // caption track for the player's Subtitles / CC (inline WebVTT, auth checked)
   router.route('/recordings/:id/captions.vtt').get(requirePoliciesAccepted, catchErrors(tr.captionsVtt));
   router.route('/transcripts/status').get(catchErrors(tr.transcriptQueue));
+  // keyword / topic search across the transcripts the caller may watch (PDF #26)
+  router.route('/transcripts/search').get(requirePoliciesAccepted, catchErrors(tr.searchTranscripts));
   // manager / support: failed list, retry, re-write old ones (night queue)
   router.route('/transcripts').get(catchErrors(tr.listTranscripts));
   router.route('/transcripts/retry').post(catchErrors(tr.retryTranscripts));
@@ -194,6 +196,18 @@ router.route('/student/attendance').get(catchErrors(lms.studentAttendance));
 
 // ── teacher ────────────────────────────────────────────────────────
 router.route('/teacher/dashboard').get(catchErrors(lms.teacherDashboard));
+// a teacher's own tickets to owner / Super Admin / Admin (header "Raise a ticket", 2026-12-04)
+router.route('/teacher/requests').get(catchErrors(lms.teacherRequests)).post(catchErrors(lms.smSupportRequest));
+router.route('/teacher/requests/:id/note').post(catchErrors(lms.teacherRequestNote));
+router.post(
+  '/teacher/requests/upload',
+  (req, res, next) => (req.admin && req.admin.role === 'Teacher' ? next() : res.status(403).json({ success: false, result: null, message: 'Teachers only.' })),
+  learnerUpload({ dir: 'tickets/support', prefix: () => 'teacher', exts: ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.txt'], maxMB: 20 }),
+  (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'Attach an image, PDF, Word, Excel, PowerPoint or text file (up to 20 MB).' });
+    return res.status(200).json({ success: true, result: { name: req.file.originalname, url: `public/uploads/tickets/support/${req.file.filename}` }, message: 'Attached.' });
+  }
+);
 router.route('/teacher/students').get(catchErrors(lms.teacherStudents));
 // Project Manager boards (design P1–P10) — each handler scopes to the PM's
 // own batches (Batch.trainer); management sees all.
@@ -222,11 +236,14 @@ router.route('/my/overview').get(catchErrors(lms.myOverview));
 router.route('/my/data-export').get(catchErrors(lms.myDataExport));
 router.route('/my/data-deletion-request').post(catchErrors(lms.myDataDeletionRequest));
 router.route('/my/fees').get(catchErrors(lms.lmsMyFees));
+// PDF 2026-12-05 #23: pay whatever is outstanding (₹1 included)
+router.route('/my/fees/pay').post(catchErrors(lms.lmsMyFeesPay));
 router.route('/my/fees/receipt').get(catchErrors(lms.lmsMyFeesReceipt));
 // Student support tickets (Help & Support) — see lmsController/supportTickets.js.
 router.route('/my/tickets').get(catchErrors(lms.lmsMyTickets)).post(catchErrors(lms.lmsMyTicketCreate));
 router.route('/my/tickets/payments').get(catchErrors(lms.lmsMyTicketPayments));
 router.route('/my/tickets/:id/confirm').post(catchErrors(lms.lmsMyTicketConfirm));
+router.route('/my/tickets/:id/reply').post(catchErrors(lms.lmsMyTicketReply));
 // screenshot for a ticket (design L9) — png / jpg / webp up to 5 MB
 router.route('/my/tickets/attachment').post(
   learnerUpload({ dir: 'tickets', prefix: (req) => String(req.admin._id), exts: ['.png', '.jpg', '.jpeg', '.webp'], maxMB: 5 }),
@@ -382,18 +399,63 @@ router.route('/admin/communication/delivery-summary').get(requireManager, catchE
 // ── Support Manager boards (design S1–S7, S9) ───────────────────────
 router.route('/admin/sm/dashboard').get(requireManager, catchErrors(lms.smDashboard));
 router.route('/admin/sm/tickets').get(requireManager, catchErrors(lms.smTickets));
+// PDF 2026-12-05 #21 — weekly study hours report + target
+{
+  const pdf = require('../../../controllers/appControllers/lms/lmsController/pdfOps');
+  router.route('/admin/study-hours').get(requireManager, catchErrors(pdf.studyHours));
+  router.route('/admin/study-hours/settings').post(requireManager, catchErrors(pdf.studyHoursSettings));
+  // PDF #9/#10 — assessment first-attempt deadlines + re-attempt windows
+  router.route('/admin/assessment-deadlines').get(requireManager, catchErrors(pdf.deadlines));
+  router.route('/admin/assessment-deadlines/settings').post(requireManager, catchErrors(pdf.deadlineSettings));
+  router.route('/admin/assessment-deadlines/:id/waive').post(requireManager, catchErrors(pdf.deadlineWaive));
+  // PDF #7/#8 — topic kits (prep, topic test, revision, assignment) + per-batch topic flow
+  router.route('/teacher/topic-kits').get(catchErrors(pdf.topicKits));
+  router.route('/teacher/topic-kits/:sessionId').put(catchErrors(pdf.saveTopicKit)).patch(catchErrors(pdf.saveTopicKit));
+  router.route('/teacher/topic-flow').get(catchErrors(pdf.topicFlow));
+  router.route('/teacher/topic-flow/prep').post(catchErrors(pdf.topicOpenPrep));
+  router.route('/my/topics').get(catchErrors(pdf.myTopics));
+  // PDF #28 — a learner's WhatsApp / email / class-notice history (staff)
+  router.route('/admin/learner-comms').get(requireManager, catchErrors(pdf.learnerComms));
+  // PDF #14/#15 — project eligibility, learner requests, staff decisions
+  router.route('/my/project-eligibility').get(catchErrors(pdf.myProjectEligibility));
+  // PDF #17 — AI coding assistant (server-side Claude; off until Management turns it on)
+  router.route('/ai/status').get(catchErrors(pdf.aiStatus));
+  // PDF #20 — coding numbers for Learner 360°
+  router.route('/admin/learner-coding').get(catchErrors(pdf.learnerCoding));
+  // PDF #12 — code evaluation report (tests, metrics, explainable score, optional AI review)
+  router.route('/assessments/admin/attempts/:attemptId/code-report').get(catchErrors(pdf.codeReport));
+  // PDF #18 — copy attempts on protected learner pages (audit + alert)
+  router.route('/my/copy-attempt').post(catchErrors(pdf.copyAttempt));
+  // PDF #19 — learner device rule (one device / one mobile + one desktop)
+  router.route('/admin/learner-session').get(requireManager, catchErrors(pdf.learnerSession)).post(requireManager, catchErrors(pdf.learnerSession));
+  router.route('/ai/assist').post(catchErrors(pdf.aiAssist));
+  router.route('/admin/ai-assistant').get(requireManager, catchErrors(pdf.aiAdmin)).post(requireManager, catchErrors(pdf.aiSettings));
+  // PDF #16 — learner GitHub: connect / revoke, repos, branches (commit snapshotted at submission)
+  const gh = require('../../../controllers/appControllers/lms/lmsController/learnerGithub');
+  router.route('/my/github').get(catchErrors(gh.status)).delete(catchErrors(gh.disconnect));
+  router.route('/my/github/connect').post(catchErrors(gh.connect));
+  router.route('/my/github/repos').get(catchErrors(gh.repos));
+  router.route('/my/github/branches').get(catchErrors(gh.branches));
+  router.route('/my/project-requests').post(catchErrors(pdf.myProjectRequest));
+  router.route('/admin/project-requests').get(catchErrors(pdf.projectRequests));
+  router.route('/admin/project-requests/:id/decide').post(catchErrors(pdf.decideProjectRequest));
+  router.route('/admin/project-eligibility').post(requireManager, catchErrors(pdf.projectEligibilityRules));
+}
+router.route('/admin/sm/tickets-routing').post(requireManager, catchErrors(lms.smTicketRoutingSave));
 // staff escalations (LMS testing report #01)
 router.route('/admin/sm/escalations').get(requireManager, catchErrors(lms.escalationList)).post(requireManager, catchErrors(lms.escalationCreate));
 router.route('/admin/sm/escalations/:id').post(requireManager, catchErrors(lms.escalationUpdate));
 router.post(
   '/admin/sm/tickets/upload',
   requireManager,
-  learnerUpload({ dir: 'tickets/support', prefix: () => 'support', exts: ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg'], maxMB: 20 }),
+  // screenshots / images / PDF / office files — also used by Support's own requests (2026-12-04)
+  learnerUpload({ dir: 'tickets/support', prefix: () => 'support', exts: ['.pdf', '.doc', '.docx', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.xls', '.xlsx', '.csv', '.ppt', '.pptx', '.txt'], maxMB: 20 }),
   (req, res) => {
-    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'Attach a PDF, Word file or image (up to 20 MB).' });
+    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'Attach an image, PDF, Word, Excel, PowerPoint or text file (up to 20 MB).' });
     return res.status(200).json({ success: true, result: { name: req.file.originalname, url: `public/uploads/tickets/support/${req.file.filename}` }, message: 'Attached.' });
   }
 );
+router.route('/admin/sm/support-requests').get(requireManager, catchErrors(lms.smSupportPeople)).post(requireManager, catchErrors(lms.smSupportRequest));
 router.route('/admin/sm/tickets/:id').post(requireManager, catchErrors(lms.smTicketUpdate));
 router.route('/admin/sm/attendance').get(requireManager, catchErrors(lms.smAttendance));
 router.route('/admin/sm/escalations').get(requireManager, catchErrors(lms.smEscalations));
@@ -401,6 +463,11 @@ router.route('/admin/sm/escalations/send').post(requireManager, catchErrors(lms.
 router.route('/admin/sm/batches').get(requireManager, catchErrors(lms.smBatches));
 router.route('/admin/sm/batches/:id/time').post(requireManager, catchErrors(lms.smBatchTime));
 router.route('/admin/sm/recordings').get(requireManager, catchErrors(lms.smRecordings));
+// PDF 2026-12-05 #26: recording names from the curriculum topic + class date
+{
+  const rt = require('../../../controllers/appControllers/lms/lmsController/recordingTopics');
+  router.route('/admin/sm/recordings/topic-names').get(requireManager, catchErrors(rt.topicNames)).post(requireManager, catchErrors(rt.applyTopicNames));
+}
 router.route('/admin/sm/recordings/:sessionId/rename').post(requireManager, catchErrors(lms.smRecordingRename));
 router.route('/admin/sm/learners').get(requireManager, catchErrors(lms.smLearners));
 router.route('/admin/sm/learners/:id/status').post(requireManager, catchErrors(lms.smLearnerStatus));
@@ -539,6 +606,7 @@ router.route('/admin/ops/reports/:key').get(requireManager, catchErrors(lms.opsR
 router.route('/admin/ops/readiness-gate').get(requireManager, catchErrors(lms.opsReadinessGate)).post(requireManager, catchErrors(lms.opsReadinessGateSet));
 router.route('/admin/ops/automation').get(requireManager, catchErrors(lms.opsAutomation));
 router.route('/admin/ops/automation/:key').post(requireManager, catchErrors(lms.opsAutomationToggle));
+router.route('/admin/ops/automation/:key/run').post(requireManager, catchErrors(lms.opsAutomationRunNow));
 router.route('/admin/ops/security').get(requireManager, catchErrors(lms.opsSecurity));
 router.route('/admin/ops/feedback-lock').get(requireManager, catchErrors(lms.feedbackLockGet)).post(requireManager, catchErrors(lms.feedbackLockSet));
 router.route('/admin/ops/evidence').get(requireManager, catchErrors(lms.opsEvidence)).post(requireManager, catchErrors(lms.opsEvidenceAdd));

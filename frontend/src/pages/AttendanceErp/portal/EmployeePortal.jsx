@@ -48,7 +48,7 @@ export default function EmployeePortal() {
   const { isDark, toggleTheme } = useTheme();
   const [today, setToday] = useState(null);
   // admin preview as a real employee (read-only) — owner / Super Admin / Admin
-  const canPreview = me && ['owner', 'Super Admin', 'Admin'].includes(me.role);
+  const canPreview = !!me && ['owner', 'Super Admin', 'Admin'].includes(me.role) && !me.demoAccount;
   const [preview, setPreviewState] = useState(() => (canPreview ? erpPreview.get() : null));
   const [people, setPeople] = useState(null);
   const [pickId, setPickId] = useState('');

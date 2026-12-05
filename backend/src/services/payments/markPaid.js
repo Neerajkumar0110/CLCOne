@@ -44,6 +44,7 @@ async function markPaid({ query, razorpayPaymentId, amountPaidPaise, webhookEven
         { _id: doc._id },
         { $set: { amountMismatch: true, razorpayAmountPaid: amountPaidPaise / 100 } }
       );
+      require('../lms/automationLog').record('razorpay-sync', { ok: false, summary: `amount mismatch on ${doc.studentEmail}: expected ₹${doc.amount}, gateway ₹${amountPaidPaise / 100} — flagged, not marked paid` });
       return { ok: false, mismatch: true, doc };
     }
   }
@@ -76,6 +77,11 @@ async function markPaid({ query, razorpayPaymentId, amountPaidPaise, webhookEven
   notifyPaid(claimed);
   unblockIfClear(claimed.studentEmail);
   syncStudentFees(claimed.studentEmail);
+  require('../lms/automationLog').record('razorpay-sync', { ok: true, summary: `₹${claimed.amount} verified paid (${source || (webhookEventId ? 'webhook' : 'return')}) · ${claimed.studentEmail}` });
+  // a no-plan balance the learner paid from LMS › Fees (PDF 2026-12-05 #23)
+  if (claimed.balanceFor === 'student') {
+    require('../../controllers/appControllers/lms/lmsController/feePay').applyBalancePayment(claimed).then(() => unblockIfClear(claimed.studentEmail)).catch((e) => console.error('[payments] balance apply:', e.message));
+  }
   syncSalesDealFromPayment(claimed).catch(() => {});
 
   // Spec §17 "every sensitive change records who/what/when" — an admin

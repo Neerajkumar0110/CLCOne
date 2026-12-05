@@ -14,6 +14,7 @@ const G = {
   sales: 'Sales',
   hr: 'HR & accounts',
   auth: 'Login',
+  hiring: 'Assessment & Hiring (students)',
 };
 
 const CATALOG = [
@@ -26,6 +27,7 @@ const CATALOG = [
   { key: 'lms-class-rescheduled', group: G.lmsLearner, name: 'Class time changed', to: 'Learners of the batch', when: 'Automation (every 10 min) — a class time was edited after the batch was told', vars: ['classTitle', 'course', 'fromTime', 'toTime'] },
   { key: 'lms-marked-absent', group: G.lmsLearner, name: 'Marked absent', to: 'Learner marked absent', when: 'When a class ends and attendance marks the learner absent', vars: ['classTitle', 'course', 'classTime'] },
   { key: 'lms-attendance-escalation', group: G.lmsLearner, name: 'Attendance check-in / warning (level 1–3)', to: 'Learner with low attendance', when: 'When Support Manager sends an escalation from the Attendance queue (the level text is written by the queue)', vars: ['name', 'level', 'status', 'bodyHtml'], dataBody: 'bodyHtml' },
+  { key: 'lms-assessment-scheduled', group: G.lmsLearner, name: 'Assessment scheduled (before it opens)', to: 'Every active learner of the batch', when: 'When a manager schedules a test for a batch (Assessments › Schedule… with an open time and deadline) — once per schedule', vars: ['name', 'testTitle', 'topic', 'opens', 'closes', 'total', 'pattern', 'duration', 'link'] },
   { key: 'lms-assessment-result', group: G.lmsLearner, name: 'Assessment result', to: 'Learner who took the test', when: 'Right after a test is submitted and scored', vars: ['name', 'testType', 'score', 'total', 'pct', 'status'] },
   { key: 'lms-assessment-suspended', group: G.lmsLearner, name: 'Test ended — proctoring violation', to: 'Learner whose test was ended', when: 'Right when proctoring ends a test (tab switch, camera / screen share off, another person, a phone, loud talking, or 3 warnings)', vars: ['name', 'testType', 'reason', 'when'] },
   { key: 'lms-project-review', group: G.lmsLearner, name: 'Project reviewed', to: 'Learner', when: 'When the PM reviews a project submission', vars: ['projectTitle', 'decision', 'feedback'] },
@@ -72,6 +74,13 @@ const CATALOG = [
   { key: 'hr-erp-leave-request', group: G.hr, name: 'New leave request (Employee Portal)', to: 'LEAVE_ADMIN_EMAIL + LEAVE_NOTIFICATION_EMAIL', when: 'When an employee applies for leave in /employee', vars: ['employee', 'leaveType', 'from', 'to', 'duration', 'reason', 'link'] },
   { key: 'hr-erp-leave-approved', group: G.hr, name: 'Your leave is approved', to: 'Employee', when: 'When an admin approves a leave in Attendance ERP', vars: ['first', 'leaveType', 'dates', 'by', 'balance', 'link'] },
   { key: 'hr-erp-leave-rejected', group: G.hr, name: 'Your leave was not approved', to: 'Employee', when: 'When an admin rejects a leave in Attendance ERP', vars: ['first', 'leaveType', 'dates', 'reason', 'link'] },
+
+  // ── Assessment & Hiring portal (students — services/hr/hireEmails.js) ──
+  { key: 'hire-assessment-link', group: G.hiring, name: 'Your assessment link', to: 'Registered student', when: 'Right after registration on /assessment, and when the link is resent', vars: ['name', 'assessment', 'link', 'validUntil'] },
+  { key: 'hire-assessment-score', group: G.hiring, name: 'Your assessment results', to: 'Student who finished the assessment', when: 'Right after the assessment is scored', vars: ['name', 'score', 'pct', 'status', 'link'] },
+  { key: 'hire-eligible', group: G.hiring, name: 'Eligible for the next hiring stage', to: 'Student at or above the pass mark', when: 'Right after scoring', vars: ['name', 'pct', 'link'] },
+  { key: 'hire-programme', group: G.hiring, name: 'Results & learning opportunity', to: 'Student below the pass mark', when: 'Right after scoring', vars: ['name', 'pct', 'programme'] },
+  { key: 'hire-test-ended', group: G.hiring, name: 'Assessment ended — proctoring violation', to: 'Student whose assessment was ended', when: 'At once, when a proctoring rule ends the assessment (camera photo + screenshot attached)', vars: ['name', 'reason', 'when', 'question'] },
 
   // ── Login ────────────────────────────────────────────────────────────────
   { key: 'auth-otp', group: G.auth, name: 'Login code (OTP)', to: 'Person signing in', when: 'On every login request — valid 10 minutes', vars: ['name', 'otp'], sensitive: ['otp'], locked: true },

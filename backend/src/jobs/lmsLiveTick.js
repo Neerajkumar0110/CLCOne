@@ -82,15 +82,17 @@ async function runNotifications() {
       const minsAway = Math.round((new Date(session.scheduledStart) - now) / 60000);
       for (const m of s.notifyBeforeMins) {
         if (minsAway <= m && !session.notifiedBeforeMins.includes(m)) {
+          // claim first (atomic), then send — a slow send must not let the
+          // next 30s tick (or a second process) send the same reminder again
+          const c = await LmsLiveSession.updateOne({ _id: session._id, notifiedBeforeMins: { $ne: m } }, { $addToSet: { notifiedBeforeMins: m } });
+          if (!c.modifiedCount) continue;
           await fanout(session, {
             type: 'live.reminder',
             title: `Live class ${m >= 60 ? `in ${Math.round(m / 60)}h` : `in ${m} min`}`,
             body: `${session.title} · ${session.courseTitle || ''}`.trim(),
           });
-          session.notifiedBeforeMins.push(m);
         }
       }
-      await session.save();
     }
   }
 
@@ -98,9 +100,9 @@ async function runNotifications() {
   if (s.notifyOnStart) {
     const started = await LmsLiveSession.find({ removed: false, status: 'live', notifiedStart: false }).limit(30);
     for (const session of started) {
+      const c = await LmsLiveSession.updateOne({ _id: session._id, notifiedStart: false }, { $set: { notifiedStart: true } });
+      if (!c.modifiedCount) continue;
       await fanout(session, { type: 'live.started', title: 'Live class has started', body: session.title });
-      session.notifiedStart = true;
-      await session.save();
     }
   }
 
@@ -119,6 +121,12 @@ async function runNotifications() {
   for (const session of dueForEmail) {
     const minsAway = Math.round((new Date(session.scheduledStart) - now) / 60000);
     if (minsAway > emailMins) continue;
+    // Claim the session BEFORE sending (2026-12-03). The flag used to be set
+    // only after every email went out (~1.7 s each), so a batch of 18+
+    // learners took longer than one 30 s tick and the next tick mailed the
+    // whole batch a second time.
+    const claimed = await LmsLiveSession.updateOne({ _id: session._id, notifiedEmail10min: false }, { $set: { notifiedEmail10min: true } });
+    if (!claimed.modifiedCount) continue;
     try {
       const rec = await recipients(session);
       const studentIds = [...rec.entries()].filter(([, role]) => role === 'student').map(([id]) => id);
@@ -144,21 +152,19 @@ async function runNotifications() {
     } catch (e) {
       console.error('lmsLiveTick email reminder:', e.message);
     }
-    session.notifiedEmail10min = true;
-    await session.save();
   }
 
   // recording available
   if (s.notifyOnRecording) {
     const ready = await LmsLiveSession.find({ removed: false, status: 'recording_available', notifiedRecording: false }).limit(30);
     for (const session of ready) {
+      const c = await LmsLiveSession.updateOne({ _id: session._id, notifiedRecording: false }, { $set: { notifiedRecording: true } });
+      if (!c.modifiedCount) continue;
       await fanout(session, {
         type: 'live.recording',
         title: 'Class recording is now available',
         body: session.title,
       });
-      session.notifiedRecording = true;
-      await session.save();
     }
   }
 }
@@ -171,6 +177,12 @@ async function runNotifications() {
 // rows that are actually due.
 async function runOnce() {
   require('../services/lms/health').ping('lmsLiveTick');
+  // scheduled assessments: email the batch once, before the test opens
+  try {
+    await require('../services/lms/assessmentAnnounce').run();
+  } catch (e) {
+    console.error('lmsLiveTick assessment announce:', e.message);
+  }
   try {
     await liveClassService.autoLifecycleTick();
   } catch (e) {
@@ -194,7 +206,18 @@ async function runOnce() {
 }
 
 function start() {
-  setInterval(runOnce, TICK_MS);
+  // never two ticks at once in this process — a slow tick (many emails) is
+  // skipped over, not stacked
+  let busy = false;
+  setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      await runOnce();
+    } finally {
+      busy = false;
+    }
+  }, TICK_MS);
   console.log(`[lms] live tick every ${Math.round(TICK_MS / 1000)}s — provider: ${lmsConfig.meeting.effectiveProvider}`);
 }
 

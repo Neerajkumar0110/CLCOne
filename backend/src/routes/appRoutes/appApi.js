@@ -72,6 +72,9 @@ const routerApp = (entity, controller) => {
       );
     router.route(`/${entity}/thread/:userId`).get(catchErrors(controller['thread']));
     router.route(`/${entity}/conversations`).get(catchErrors(controller['conversations']));
+    router.route(`/${entity}/linked`).get(catchErrors(controller['linked']));
+    router.route(`/${entity}/find`).get(catchErrors(controller['find']));
+    router.route(`/${entity}/link-targets`).get(catchErrors(controller['linkTargets']));
     router.route(`/${entity}/read-all`).patch(catchErrors(controller['markAllRead']));
     // Team Chat groups (LMS testing report #40)
     router.route(`/${entity}/groups`).get(catchErrors(controller['groupList'])).post(catchErrors(controller['groupCreate']));

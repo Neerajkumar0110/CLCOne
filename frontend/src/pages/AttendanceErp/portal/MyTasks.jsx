@@ -9,10 +9,34 @@ import { useToast } from '../ui';
 import SubmitTaskModal from './SubmitTaskModal';
 import { TASK_ST_C, PRIORITY_C, useTasks, progressOf, todayIst, isClosed, roleName, closeDemo } from './tasksStore';
 import { KeyOutlined } from '@ant-design/icons';
-import { erpPreview } from '../api';
+import api, { erpPreview } from '../api';
+import { PlayCircleOutlined, PauseCircleOutlined, HourglassOutlined } from '@ant-design/icons';
 import { AppstoreOutlined, FieldTimeOutlined as TimeIc } from '@ant-design/icons';
 
 const fmtTime = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
+const fmtLeft = (min) => {
+  const s = Math.max(0, Math.round(min * 60));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s % 60).padStart(2, '0')}s`;
+};
+
+// one task at a time (2026-12-04): the server runs the clock; between loads the
+// running one counts down here while the employee is on duty
+function Clock({ c, now }) {
+  if (!c) return null;
+  if (c.state === 'running') {
+    const gone = c.moving ? (now - new Date(c.at).getTime()) / 60000 : 0;
+    const left = Math.max(0, c.leftMin - gone);
+    return (
+      <span className={`tk-clock ${c.moving ? 'run' : 'pause'}`} title="Only working time counts — lunch, breaks and class time don't">
+        {c.moving ? <HourglassOutlined /> : <PauseCircleOutlined />} {fmtLeft(left)} left{c.moving ? '' : ` · paused (${c.pausedFor})`}
+      </span>
+    );
+  }
+  if (c.state === 'ended') return <span className={`tk-clock ${c.endReason === 'time' ? 'over' : 'done'}`}>{c.endReason === 'time' ? "Time over — ask for more time" : `Time used ${fmtTime(Math.round(c.usedMin))}`}</span>;
+  return null;
+}
 
 // /employee/tasks — the tasks given to me (server: GET /me/tasks, 2026-12-01).
 // Each task opens its own sheet (e.g. testing cases) in a new tab; when it's
@@ -30,6 +54,22 @@ export default function MyTasks() {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('Open');
   const [submitting, setSubmitting] = useState(null);
+  const [starting, setStarting] = useState('');
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const running = tasks.find((t) => t.clock && t.clock.state === 'running' && !isClosed(t));
+  const startTask = async (t) => {
+    setStarting(t.id);
+    const r = await api.post(`me/tasks/${encodeURIComponent(t.id)}/start`, {});
+    setStarting('');
+    if (r && r.success) {
+      toast.res({ success: true }, `Started — ${fmtTime(t.timeMin)} of working time`);
+      tq.reload();
+    } else toast.res({ success: false, message: (r && r.message) || 'Could not start the task.' });
+  };
 
 
   const tk = todayIst();
@@ -86,6 +126,7 @@ export default function MyTasks() {
           const p = progressOf(t);
           const over = isOver(t);
           const sent = isClosed(t);
+          const waiting = !sent && (!t.clock || t.clock.state === 'waiting');
           return (
             <article key={t.id} className={`tk${sent ? ' sent' : over ? ' over' : ''}`} style={{ '--c': PRIORITY_C[t.priority] }}>
               <button type="button" className="tk-main" onClick={() => openSheet(t)} title="Open the sheet in a new tab">
@@ -104,6 +145,7 @@ export default function MyTasks() {
                     <span className={over ? 'late' : ''}><CalendarOutlined /> {over ? 'Overdue · ' : 'Due '}{t.due}</span>
                     <i className="ts-chip" style={{ '--c': PRIORITY_C[t.priority] }}>{t.priority}</i>
                     <i className="ts-chip" style={{ '--c': TASK_ST_C[t.status] }}>{t.status}</i>
+                    {!sent && <Clock c={t.clock} now={now} />}
                   </div>
                 </div>
               </button>
@@ -116,8 +158,14 @@ export default function MyTasks() {
                   <span className="tk-sent"><CheckCircleFilled /> {t.status === 'Done' ? `Done${t.reviewedBy ? ` · by ${t.reviewedBy}` : ''}` : `Sent to ${(t.submittedTo || []).join(', ')} · waiting for review`}</span>
                 ) : (
                   <div className="tk-acts">
-                    {t.demoRole && t.demoUrl && <a className="e-btn tk-demo" href={t.demoUrl} target="_blank" rel="noopener noreferrer" title="Logs this browser in to the demo account — real data"><KeyOutlined /> Login as {roleName(t.demoRole)}</a>}
-                    <button type="button" className="e-btn" onClick={() => openSheet(t)}><TableOutlined /> Open sheet</button>
+                    {waiting && running && <span className="tk-wait" title="One task at a time — this one starts on its own when the running task's time ends or it is submitted"><HourglassOutlined /> Starts after “{running.title}”</span>}
+                    {waiting && !running && !pv && (
+                      <button type="button" className="e-btn tk-start" disabled={starting === t.id} onClick={() => startTask(t)} title="Start this task's time now — only working time counts">
+                        <PlayCircleOutlined /> {starting === t.id ? 'Starting…' : 'Start'}
+                      </button>
+                    )}
+                    {t.demoRole && t.demoUrl && !(waiting && running) && <a className="e-btn tk-demo" href={t.demoUrl} target="_blank" rel="noopener noreferrer" title="Logs this browser in to the demo account — real data"><KeyOutlined /> Login as {roleName(t.demoRole)}</a>}
+                    <button type="button" className="e-btn tk-sheet" onClick={() => openSheet(t)} title="Open sheet in a new tab" aria-label="Open sheet"><TableOutlined /></button>
                     <button type="button" className="e-btn p" onClick={() => setSubmitting(t)}><SendOutlined /> Submit</button>
                   </div>
                 )}

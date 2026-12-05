@@ -797,7 +797,7 @@
 
 :root[data-theme='dark'] .settings-module-shell,
 :root[data-theme='dark'] .about-module-shell {
-  background: #ffffff;
+  background: #000000;
   color: #ffffff;
 }
 
@@ -822,7 +822,7 @@
 :root[data-theme='dark'] .about-module-shell .hub-card p,
 :root[data-theme='dark'] .about-module-shell .hub-card > div[style*="color"],
 :root[data-theme='dark'] .settings-module-shell .hub-card > div[style*="color"] {
-  color: rgba(255, 255, 255, 0.4) !important;
+  color: var(--hub-muted) !important;
 }
 
 :root[data-theme='dark'] .settings-module-shell > div > .hub-card button {
@@ -836,7 +836,7 @@
 
 :root[data-theme='dark'] .settings-module-shell,
 :root[data-theme='dark'] .about-module-shell {
-  background: #ffffff !important;
+  background: #000000 !important;
 }
 
 :root[data-theme='dark'] .settings-module-shell .hub-card,
@@ -862,8 +862,26 @@
 :root[data-theme='dark'] .about-module-shell [style*="#667085"],
 :root[data-theme='dark'] .about-module-shell [style*="#98a2b3"],
 :root[data-theme='dark'] .about-module-shell [style*="#f2f4f7"] {
-  color: rgba(255, 255, 255, 0.4) !important;
+  color: var(--hub-muted) !important;
   border-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+:root[data-theme='dark'] .git-management-shell,
+:root[data-theme='dark'] .vercel-management-shell,
+:root[data-theme='dark'] .user-management-shell {
+  background: #000000 !important;
+  color: var(--hub-text) !important;
+}
+
+:root[data-theme='dark'] .about-module-shell .about-hero:hover {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  color: #000000 !important;
+}
+
+:root[data-theme='dark'] .about-module-shell .about-hero:hover > div,
+:root[data-theme='dark'] .about-module-shell .about-hero:hover > div > div {
+  color: #000000 !important;
 }
 
 /* Settings controls need explicit dark surfaces because many subsection
@@ -3570,7 +3588,6 @@
 }
 .hub-combo-bar button:hover { color: var(--hub-text, #0f172a); }
 .hub-combo-bar button.on { background: var(--hub-surface, #fff); color: var(--hub-text, #0f172a); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
-
 /* =========================================================
    MODERN DESIGN SYSTEM ENHANCEMENTS (additive — existing
    classes are untouched; new classes opt-in to the new look)
@@ -3960,6 +3977,11 @@
 :root[data-theme='dark'] .hub-net-banner.reconnecting { background: #1c2a3a; color: #93c5fd; border-bottom-color: #2563eb; }
 :root[data-theme='dark'] .hub-face-panel { background: var(--hub-surface, #171717); border-color: var(--hub-border, rgba(255,255,255,0.4)); }
 :root[data-theme='dark'] .hub-face-tip { background: var(--hub-surface-2, #222222); border-color: rgba(255,255,255,0.2); color: var(--hub-text-soft); }
+/* Admin panel dark mode: white background for cards and KPIs only */
+:root[data-theme='dark'] .hub-card,
+:root[data-theme='dark'] .hub-kpi {
+  background: #fff !important;
+}
 
 /* Reduce motion for accessibility */
 @media (prefers-reduced-motion: reduce) {
@@ -3971,3 +3993,7 @@
   .hub-progress-ring circle.progress { transition: none !important; }
   .hub-face-frame { animation: none !important; }
 }
+
+/* pill bar + an optional action button on the right (comboAction) */
+.hub-combo-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.hub-combo-top > .hub-combo-bar { margin: 0; }

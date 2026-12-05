@@ -169,14 +169,24 @@ async function saveDelivery(req, res) {
     recordedByName: req.admin.name,
     updatedAt: new Date(),
   };
-  if (status === 'DELIVERED') set.actualDate = s.actualStart || s.scheduledStart || new Date();
+  if (status === 'DELIVERED') {
+    set.actualDate = s.actualStart || s.scheduledStart || new Date();
+    // PDF 2026-12-05 #7: who confirmed "Topic delivered" and when
+    set.confirmedBy = String(req.admin._id);
+    set.confirmedByName = [req.admin.name, req.admin.surname].filter(Boolean).join(' ');
+    set.confirmedAt = new Date();
+  }
   const record = await M('AssessmentDeliveryRecord').findOneAndUpdate(
     { sessionId: String(session._id), batch: s.batchName },
     { $set: set, $setOnInsert: { _id: new mongoose.Types.ObjectId().toString(), sessionId: String(session._id), batch: s.batchName } },
     { upsert: true, new: true }
   );
   await audit.record({ module: 'curriculum', action: 'delivery.record', entityType: 'LmsLiveSession', entityId: s._id, admin: req.admin, after: { session: session.code, coverage, deliveredTopic: set.deliveredTopic } });
-  return ok(res, { status: record.status, coverage }, 'Delivery record saved.');
+  // PDF 2026-12-05 #7/#8: a confirmed, fully covered topic releases revision,
+  // topic test, assignment and the next topic's preparation for the batch
+  const flow = await require('../../../../services/lms/topicWorkflow').confirmDelivered({ batch: s.batchName, sessionId: session._id, coverage, admin: req.admin }).catch((e) => ({ error: e.message }));
+  const ranText = flow && flow.ran && flow.ran.length ? ` Released: ${flow.ran.join(', ')}.` : flow && flow.carried ? ' Topic carried to the next class.' : '';
+  return ok(res, { status: record.status, coverage, flow }, `Delivery record saved.${ranText}`);
 }
 
 // GET /api/lms/teacher/pm/curriculum?batch= — planned vs delivered (P6)
@@ -274,7 +284,7 @@ async function linkCheck(req, res) {
 }
 
 // ── P4: assessments & results for my batches ───────────────────────────────
-const TEST_LABEL = { BASIC: 'Readiness Test', MAJOR: 'Major test', MICRO: 'Micro test', NLP_MICRO: 'NLP micro test', NLP_MAJOR: 'NLP major test', LLM_MAJOR: 'LLM major test' };
+const TEST_LABEL = { BASIC: 'Readiness Test', MAJOR: 'Major test', MICRO: 'Micro test', NLP_MICRO: 'NLP micro test', NLP_MAJOR: 'NLP major test', LLM_MAJOR: 'LLM major test', ML_MAJOR: 'ML major test' };
 async function assessBoard(req, res) {
   return ok(res, await buildAssess(req.admin, req.query.batch));
 }

@@ -46,13 +46,15 @@ const schema = new mongoose.Schema({
       demoUrl: String,
       note: String,
       files: [fileSchema],
+      // PDF 2026-12-05 #16: the GitHub repository / branch / exact commit at submission
+      github: { _id: false, repo: String, url: String, private: Boolean, branch: String, commit: String, commitUrl: String, commitMessage: String, commitAt: Date, by: String },
       at: Date,
       by: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
       byName: String,
       _id: false,
     },
   ],
-  submission: { version: Number, githubUrl: String, demoUrl: String, files: [fileSchema], at: Date }, // latest
+  submission: { version: Number, githubUrl: String, demoUrl: String, files: [fileSchema], at: Date, github: { _id: false, repo: String, url: String, branch: String, commit: String, commitUrl: String, commitMessage: String } }, // latest
 
   remindersSent: { h48: Date, h24: Date, h1: Date, custom: Date },
   disqualifiedAt: Date,

@@ -23,7 +23,14 @@ function canSeeRestricted(admin) {
 // Row-level visibility shared by list / read / counts / stats.
 function scopeMatch(admin, match) {
   if (!isTicketFullAccess(admin)) match.createdBy = admin._id;
-  else if (!canSeeRestricted(admin)) match.$and = [...(match.$and || []), { category: { $ne: RESTRICTED_TICKET_CATEGORY } }];
+  else if (!canSeeRestricted(admin)) {
+    match.$and = [
+      ...(match.$and || []),
+      { category: { $ne: RESTRICTED_TICKET_CATEGORY } },
+      // a Support → management request is the raiser's own, not the Support queue's
+      { $or: [{ toManagement: { $ne: true } }, { createdBy: admin._id }] },
+    ];
+  }
   return match;
 }
 

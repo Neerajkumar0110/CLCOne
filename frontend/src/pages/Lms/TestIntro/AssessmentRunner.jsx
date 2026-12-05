@@ -18,7 +18,7 @@ const TYPE_LABELS = { MCQ: 'Multiple choice', OUTPUT_BASED: 'Predict the output'
 // and proctoring rules. PROGRAMMING questions use a plain textarea, matching
 // the reference (it doesn't use a code-editor library either).
 export const TIME_LIMITS = { MCQ: 45, OUTPUT_BASED: 60, PROGRAMMING: 210, DEFAULT: 60 };
-const TEST_TYPE_LABELS = { BASIC: 'Basic', MAJOR: 'Major', MICRO: 'Micro', NLP_MICRO: 'NLP Micro', NLP_MAJOR: 'NLP Major', LLM_MAJOR: 'LLM Major' };
+const TEST_TYPE_LABELS = { BASIC: 'Basic', MAJOR: 'Major', MICRO: 'Micro', NLP_MICRO: 'NLP Micro', NLP_MAJOR: 'NLP Major', LLM_MAJOR: 'LLM Major', ML_MAJOR: 'ML Major' };
 
 export default function AssessmentRunner({ testType, title, onExit }) {
   const [phase, setPhase] = useState('gate'); // gate | loading | testing | suspended | result | error
@@ -54,6 +54,7 @@ export default function AssessmentRunner({ testType, title, onExit }) {
   const base = pathname.startsWith('/teacher') ? '/teacher' : '/learn';
 
   const { warningCount, reportViolation } = useAssessmentProctor(attemptId, {
+    getStreams: () => streamsRef.current,
     onSuspended: (reason) => {
       stopAllMedia();
       setSuspendReason(reason || '');

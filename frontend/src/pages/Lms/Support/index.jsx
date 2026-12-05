@@ -26,6 +26,7 @@ const HISTORY_LABEL = {
 // ticket — "That solved it" closes the form without creating a ticket.
 const FAQ = {
   'Live class / join': 'Send a screenshot and session details. Refresh and try Join again — a new link is made every time. The team will verify the live-session state and your join access; a confirmed issue is logged and escalated.',
+  'Camera issue': 'Check that the browser has camera permission (lock icon in the address bar → Camera → Allow), close other apps using the camera (Zoom, Teams, WhatsApp), then rejoin. If it still fails, attach a screenshot and tell us your device + browser — Support will troubleshoot with you.',
   'Recording / material': 'Recordings reach the Recordings page about 2 hours after class; study material is on the Study material page. Tell us which class / module is missing or wrong.',
   Attendance: 'Attendance is calculated from join/leave events. If it looks wrong, send a correction request for that class from My Attendance — or tell us here with the class date.',
   Assessment: 'If a technical issue (network, camera) happened during a test, tell us the date / time and what you saw — a technical failure does not use up an attempt; the team will review.',
@@ -67,6 +68,8 @@ export default function SupportTickets() {
   const [payments, setPayments] = useState(null);
   const [viewingId, setViewingId] = useState(null);
   const [reopenNote, setReopenNote] = useState('');
+  const [replyText, setReplyText] = useState('');
+  const [replying, setReplying] = useState(false);
   const [confirming, setConfirming] = useState(null); // 'yes' | 'no' while saving
   const [shots, setShots] = useState([]); // uploaded screenshots for the new ticket
   const [shotBusy, setShotBusy] = useState(false);
@@ -104,6 +107,20 @@ export default function SupportTickets() {
     }
     message.success(r.message);
     setReopenNote('');
+    setTickets((xs) => xs.map((x) => (x._id === r.result._id ? r.result : x)));
+  };
+  // PDF 2026-12-05 #2: Support asked for information — the learner answers here
+  const sendReply = async () => {
+    if (!replyText.trim()) return;
+    setReplying(true);
+    const r = await lmsApi.replyTicket(viewing._id, replyText.trim()).catch(() => null);
+    setReplying(false);
+    if (!r || r.success === false) {
+      message.error((r && r.message) || 'Could not send your answer.');
+      return;
+    }
+    message.success(r.message);
+    setReplyText('');
     setTickets((xs) => xs.map((x) => (x._id === r.result._id ? r.result : x)));
   };
   const needsPayment = paymentCategories.includes(f.category);
@@ -302,6 +319,21 @@ export default function SupportTickets() {
                   {viewing.expected && <div><span className="ld-muted">Expected: </span>{viewing.expected}</div>}
                   {(viewing.attachments || []).map((a) => (
                     <div key={a.url}><a href={`${BASE_URL}${a.url}`} target="_blank" rel="noopener noreferrer">{a.name}</a></div>
+                  ))}
+                </div>
+              )}
+              {viewing.waitingForYou && (
+                <div className="ld-soft" style={{ borderLeft: '3px solid #b45309', background: '#fffbeb' }} role="alert">
+                  <b>Support needs information from you</b>
+                  {viewing.supportQuestion && <div style={{ whiteSpace: 'pre-wrap', margin: '4px 0 8px' }}>{viewing.supportQuestion}</div>}
+                  <textarea className="ld-inp" rows={3} placeholder="Write your answer…" value={replyText} onChange={(e) => setReplyText(e.target.value)} aria-label="Your answer to Support" style={{ width: '100%' }} />
+                  <div style={{ marginTop: 6 }}><button type="button" className="ld-btn" disabled={replying || !replyText.trim()} onClick={sendReply}>{replying ? 'Sending…' : 'Send answer'}</button></div>
+                </div>
+              )}
+              {(viewing.myReplies || []).length > 0 && (
+                <div className="ld-soft">
+                  {viewing.myReplies.slice(-3).map((m, k) => (
+                    <div key={k} style={{ whiteSpace: 'pre-wrap' }}><span className="ld-muted">You · {when(m.at)}: </span>{m.text}</div>
                   ))}
                 </div>
               )}

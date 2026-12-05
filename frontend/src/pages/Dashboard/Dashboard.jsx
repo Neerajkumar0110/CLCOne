@@ -59,9 +59,12 @@ export default function Dashboard() {
 
   const raiseTicketActions = (
     <>
-      <button type="button" className="hub-btn" onClick={() => navigate("/support")}>
-        <ProfileOutlined /> My Tickets{myOpen ? ` (${myOpen})` : ""}
-      </button>
+      {/* Support works every ticket from its own Tickets tab — no "My Tickets" here (user ask 2026-12-04) */}
+      {!isSupport && (
+        <button type="button" className="hub-btn" onClick={() => navigate("/support")}>
+          <ProfileOutlined /> My Tickets{myOpen ? ` (${myOpen})` : ""}
+        </button>
+      )}
       {/* Support works tickets — it doesn't raise them. */}
       {!isSupport && (
         <button type="button" className="hub-btn hub-btn-primary" onClick={() => setTicketOpen(true)}>

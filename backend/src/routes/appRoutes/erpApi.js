@@ -19,7 +19,8 @@ const PREVIEW_ROLES = ['owner', 'Super Admin', 'Admin'];
 router.use('/me', async (req, res, next) => {
   const id = req.headers['x-erp-preview'];
   if (!id) return next();
-  if (!req.admin || !PREVIEW_ROLES.includes(req.admin.role)) return res.status(403).json({ success: false, result: null, message: 'Only an admin can preview the Employee Portal.' });
+  // a Task demo login can carry an Admin role, but it is still an employee — no preview
+  if (!req.admin || !PREVIEW_ROLES.includes(req.admin.role) || req.admin.demoAccount) return res.status(403).json({ success: false, result: null, message: 'Only an admin can preview the Employee Portal.' });
   if (req.method !== 'GET') return res.status(403).json({ success: false, result: null, preview: true, message: 'Preview is read-only — nothing is saved while you preview an employee.' });
   if (!/^[0-9a-f]{24}$/i.test(String(id))) return res.status(400).json({ success: false, result: null, message: 'Bad employee.' });
   const target = await require('mongoose').model('Admin').findOne({ _id: id, removed: false });
@@ -75,6 +76,7 @@ const tWrap = (fn) => async (req, res) => {
   }
 };
 router.get('/me/tasks', tWrap((req) => T.list(req.admin, { mine: true })));
+router.post('/me/tasks/:key/start', tWrap((req) => T.startTask(req.admin, req.params.key)));
 router.get('/tasks-recipients', tWrap(() => T.recipients()));
 router.get('/tasks', tWrap((req) => T.list(req.admin)));
 router.delete('/tasks', tWrap((req) => T.removeAll(req.admin)));

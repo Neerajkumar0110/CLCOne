@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import HubModal from "@/components/HubModal";
 import { request } from "@/request";
 import { getFileUrl } from "@/config/serverApiConfig";
 import { ROLE_DEPARTMENT } from "@/config/roles";
+import { stageConfig } from "@/config/leadStages";
 import "@/pages/Leads/TeamActivity.css";
 
 // User Management → click a user row. Everything about one user in one
@@ -62,12 +63,19 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
 
   useEffect(() => {
     if (!open || !userId) return;
+    let active = true;
     setU(null);
     setError(null);
-    request.get({ entity: `admin/overview/${userId}` }).then((r) => {
-      if (r?.success) setU(r.result);
-      else setError(r?.message || "Could not load this user.");
-    });
+    request.get({ entity: `admin/overview/${userId}` })
+      .then((r) => {
+        if (!active) return;
+        if (r?.success) setU(r.result);
+        else setError(r?.message || "Could not load this user.");
+      })
+      .catch((e) => {
+        if (active) setError(e?.message || "Could not load this user.");
+      });
+    return () => { active = false; };
   }, [open, userId]);
 
   const todayKey = u?.days?.[u.days.length - 1]?.day;
@@ -93,25 +101,9 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* header */}
           <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-            <div
-              className="ta-avatar um-user-detail-avatar"
-              style={{
-                width: 56,
-                height: 56,
-                fontSize: 19,
-                background: color || "#2563eb",
-              }}
-            >
-              {u.photo ? (
-                <img
-                  src={getFileUrl(u.photo)}
-                  alt=""
-                  onError={(event) => {
-                    event.currentTarget.style.display = "none";
-                  }}
-                />
-              ) : null}
-              {init}
+            <div className="ta-avatar um-user-detail-avatar" style={{ width: 56, height: 56, fontSize: 19, background: color || "#2563eb" }}>
+              <span>{init}</span>
+              {u.photo && <img src={getFileUrl(u.photo)} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
               <span className={`ta-dot ${u.online ? "on" : ""}`} style={{ width: 14, height: 14 }} />
             </div>
             <div style={{ flex: 1, minWidth: 200 }}>
@@ -144,7 +136,6 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
             <Kpi label="Logged in today" value={hm(today?.loginSeconds)} sub={`${today?.sessions || 0} session(s)`} accent="#16a34a" />
             <Kpi label="Last 7 days" value={hm(week.login)} sub={`${week.active} active day(s)`} accent="#ea580c" />
             <Kpi label="Calls · 7 days" value={week.calls} sub={`${week.connected} connected · ${u.totalCalls} all-time`} accent="#7c3aed" />
-            <Kpi label="Assigned leads" value={u.leads.total} sub={stages[0] ? `most in ${stages[0][0]}` : "none"} accent="#0891b2" />
           </div>
 
           <div className="ta-detail-inner um-user-detail-layout" style={{ padding: 0, borderBottom: "none" }}>
@@ -199,6 +190,9 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
               <div className="ta-section-title">Recent logins</div>
               {u.login.recentSessions.length ? (
                 <table className="ta-week">
+                  <thead>
+                    <tr><th>Login</th><th>Duration</th></tr>
+                  </thead>
                   <tbody>
                     {u.login.recentSessions.map((s) => (
                       <tr key={s.loginAt}>
@@ -213,6 +207,19 @@ export default function UserDetailModal({ open, userId, color, init, onClose }) 
               )}
             </div>
           </div>
+          {stages.length > 0 && (
+            <div className="um-assigned-leads">
+              <div className="ta-section-title">Assigned leads</div>
+              <div className="ta-chips">
+                {stages.map(([stage, n]) => (
+                  <span key={stage} className="ta-chip">
+                    <i style={{ background: stageConfig(stage)?.color || "#94a3b8" }} />
+                    {stage} <b>{n}</b>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </HubModal>

@@ -626,6 +626,8 @@ export const FEATURE_SECTIONS = [
   {
     key: 'project-management',
     label: 'Project Management',
+    // admins have the same screens in Operations (projects, delivery, approvals) — one place (2026-12-03)
+    hideFor: LMS_ADMINS,
     module: 'Project Management',
     route: '/project-management',
     Icon: ProjectOutlined,
@@ -805,6 +807,8 @@ export const FEATURE_SECTIONS = [
         key: 'batches',
         label: 'Batches',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'list', label: 'Batches', self: true }, { key: 'scheduler', label: 'Class scheduler', embed: 'lmsSm_classes', roles: LMS_ADMINS_SUPPORT }],
         Icon: TeamOutlined,
         entity: 'batch',
         fields: [
@@ -929,6 +933,8 @@ export const FEATURE_SECTIONS = [
         key: 'students',
         label: 'Candidates',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'list', label: 'All candidates', self: true }, { key: 'status', label: 'Status & import', embed: 'lmsSm_learners', roles: LMS_ADMINS_SUPPORT }],
         Icon: UserOutlined,
         entity: 'student',
         fields: [
@@ -1025,6 +1031,8 @@ export const FEATURE_SECTIONS = [
         key: 'recordings',
         label: 'Recordings',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'library', label: 'Recordings', self: true }, { key: 'recovery', label: 'Recovery & rename', embed: 'lmsSm_recordings', roles: LMS_ADMINS_SUPPORT }],
         Icon: VideoCameraOutlined,
         // Role-scoped: student -> own enrolled courses; teacher -> own classes;
         // admin -> all + manage. See pages/Lms/Recordings + /api/lms/recordings.
@@ -1034,6 +1042,8 @@ export const FEATURE_SECTIONS = [
         key: 'attendance',
         label: 'Attendance',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'dashboard', label: 'Attendance', self: true }, { key: 'escalations', label: 'Corrections & escalations', embed: 'lmsSm_attendance', roles: LMS_ADMINS_SUPPORT }],
         Icon: CheckSquareOutlined,
         // Auto-captured from join/leave events. Admin/teacher -> dashboard
         // (KPIs, filters, table, export). Student -> own attendance only.
@@ -1147,6 +1157,7 @@ export const FEATURE_SECTIONS = [
         combo: [
           { key: 'tests', label: 'Assessments', embed: 'lmsAssessmentDashboard' },
           { key: 'attempts', label: 'Test attempts', embed: 'lmsAttemptsAdmin' },
+          { key: 'deadlines', label: 'Deadlines', embed: 'lmsAssessDeadlines', roles: LMS_ADMINS_SUPPORT },
           { key: 'bank', label: 'Question bank', embed: 'lmsQuestionBank' },
           { key: 'rules', label: 'Rules', embed: 'lmsAo_rules', roles: LMS_ADMINS_SUPPORT },
         ],
@@ -1181,6 +1192,8 @@ export const FEATURE_SECTIONS = [
         key: 'certificates',
         label: 'Certificates',
         hideFor: ['Support'], // in Support Manager › one tab per data
+        // owner side: the Support Manager board on the same data is a sub-tab here, not a second menu item (2026-12-03)
+        combo: [{ key: 'roster', label: 'Roster, rules & send', self: true }, { key: 'issue', label: 'Approve & issue', embed: 'lmsSm_certificates', roles: LMS_ADMINS_SUPPORT }],
         Icon: TrophyOutlined,
         // One tab for certificates: the Certificate Center page (rules, run,
         // issue, history, external certificates) with the raw records below
@@ -1236,6 +1249,8 @@ export const FEATURE_SECTIONS = [
       { key: 'roles', label: 'Roles & permissions', Icon: TeamOutlined, embed: 'lmsAo_roles', roles: LMS_ADMINS },
       { key: 'policies', label: 'Policy centre', Icon: FileProtectOutlined, embed: 'lmsAo_policies', hideInNav: true }, // inside LMS › Policies
       { key: 'health', label: 'System health', Icon: HeartOutlined, embed: 'lmsAo_health', roles: LMS_ADMINS },
+      // PDF 2026-12-05 #17 — AI assistant on/off, limits, token usage
+      { key: 'ai-assistant', label: 'AI assistant', Icon: DeploymentUnitOutlined, embed: 'lmsAiAdmin', roles: LMS_ADMINS },
     ],
   },
 
@@ -1259,15 +1274,17 @@ export const FEATURE_SECTIONS = [
         key: 'tickets',
         label: 'Tickets',
         Icon: CustomerServiceOutlined,
+        comboAction: 'supportRequest', // Support only: raise a ticket to owner / Super Admin / Admin (2026-12-04)
         combo: [
-          { key: 'queue', label: 'SLA queue', embed: 'lmsSm_tickets' },
-          { key: 'all', label: 'All tickets', embed: 'supportTickets' },
+          // one list of every ticket (the old 'All tickets' pill showed the same tickets again — removed 2026-12-03)
+          { key: 'queue', label: 'Tickets', embed: 'lmsSm_tickets' },
           { key: 'escalations', label: 'Staff escalations', embed: 'lmsSm_escalations' },
         ],
       },
       {
         key: 'attendance',
         label: 'Attendance',
+        dupOf: 'attendance', // same data as LMS › attendance — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: CheckSquareOutlined,
         combo: [
           { key: 'escalations', label: 'Corrections & escalations', embed: 'lmsSm_attendance' },
@@ -1278,6 +1295,7 @@ export const FEATURE_SECTIONS = [
       {
         key: 'certificates',
         label: 'Certificates',
+        dupOf: 'certificates', // same data as LMS › certificates — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: TrophyOutlined,
         combo: [
           { key: 'issue', label: 'Approve & issue', embed: 'lmsSm_certificates' },
@@ -1287,6 +1305,7 @@ export const FEATURE_SECTIONS = [
       {
         key: 'learners',
         label: 'Learners',
+        dupOf: 'students', // same data as LMS › students — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: TeamOutlined,
         combo: [
           { key: 'status', label: 'Status & import', embed: 'lmsSm_learners' },
@@ -1296,6 +1315,7 @@ export const FEATURE_SECTIONS = [
       {
         key: 'classes',
         label: 'Batches & scheduler',
+        dupOf: 'batches', // same data as LMS › batches — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: CalendarOutlined,
         combo: [
           { key: 'scheduler', label: 'Scheduler', embed: 'lmsSm_classes' },
@@ -1304,11 +1324,12 @@ export const FEATURE_SECTIONS = [
       },
       // their own sidebar entries — Support found them too deep inside
       // "Batches & classes" (LMS testing report #12, #13)
-      { key: 'live-classes', label: 'Live classes', Icon: VideoCameraOutlined, embed: 'lmsLiveClasses' },
-      { key: 'calendar', label: 'Calendar', Icon: CalendarOutlined, embed: 'lmsCalendar' },
+      { key: 'live-classes', label: 'Live classes', Icon: VideoCameraOutlined, embed: 'lmsLiveClasses', dupOf: 'classes' },
+      { key: 'calendar', label: 'Calendar', Icon: CalendarOutlined, embed: 'lmsCalendar', dupOf: 'calendar' },
       {
         key: 'recordings',
         label: 'Recordings',
+        dupOf: 'recordings', // same data as LMS › recordings — hidden for whoever sees that tab (owner side, 2026-12-03)
         Icon: VideoCameraOutlined,
         combo: [
           { key: 'library', label: 'Recordings', ref: 'lms/recordings' },
@@ -1319,6 +1340,8 @@ export const FEATURE_SECTIONS = [
       // LMS Additional Requirements (Figma 2F / 3D / 1B visibility: support sees every 360° read-only)
       { key: 'extension-desk', label: 'Extension desk', Icon: ClockCircleOutlined, embed: 'lmsGr_extensionDesk' },
       { key: 'inactive', label: 'Inactive learners', Icon: AlertOutlined, embed: 'lmsGr_inactive' },
+      // PDF 2026-12-05 #21 — weekly active study hours, low-hours list, target
+      { key: 'study-hours', label: 'Study hours', Icon: FieldTimeOutlined, embed: 'lmsSm_studyhours' },
       // Learner 360° lookup: same screen as Learner Growth › Learner 360° (it is read-only for Support itself)
     ],
   },
@@ -1338,6 +1361,8 @@ export const FEATURE_SECTIONS = [
       { key: 'scoring', label: '360° & Scoring', Icon: AimOutlined, embed: 'lmsGr_scoring', hideInNav: true }, // inside LMS › Learner 360
       { key: 'learner-360', label: 'Learner 360° · one learner', Icon: ProfileOutlined, embed: 'lmsGr_lookup', hideInNav: true }, // inside LMS › Learner 360
       { key: 'projects', label: 'Project allocation', Icon: ProjectOutlined, embed: 'lmsGr_projects', roles: LMS_ADMINS_SUPPORT },
+      // PDF 2026-12-05 #14 — learner project requests + eligibility rules
+      { key: 'project-requests', label: 'Project requests', Icon: ProjectOutlined, embed: 'lmsGr_projectRequests', roles: LMS_ADMINS_SUPPORT },
       { key: 'automations', label: 'Project automations', Icon: ApartmentOutlined, embed: 'lmsGr_flow', roles: LMS_ADMINS_SUPPORT },
       { key: 'engagement', label: 'Engagement rules', Icon: ControlOutlined, embed: 'lmsGr_rules' },
     ],
@@ -1383,9 +1408,13 @@ export const FEATURE_SECTIONS = [
       },
       // Live login / breaks / leave approvals (pages/WorkTracker, /api/workday/admin).
       { key: 'work-tracker', label: 'Work & Leave Tracker', Icon: FieldTimeOutlined, embed: 'workTracker' },
+      // College Student Assessment & Hiring Portal admin (pages/HireAssessment/admin, /api/hire).
+      { key: 'assessment-hiring', label: 'Assessment & Hiring', Icon: AuditOutlined, embed: 'hireAssessment' },
       {
         key: 'users',
         label: 'Users',
+        // admins manage every user in User Management (same list) — one place (2026-12-03)
+        hideFor: LMS_ADMINS,
         Icon: UserAddOutlined,
         embed: 'hrmsUsers',
         note: 'Create and manage login accounts for every role. Only owner, Super Admin and Admin can add a new user — everyone else with access here can view and filter by role.',

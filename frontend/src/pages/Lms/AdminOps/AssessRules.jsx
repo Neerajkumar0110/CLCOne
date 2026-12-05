@@ -46,21 +46,34 @@ function ReadinessGate() {
   );
 }
 
-// Feedback lock switch (LMS testing report #10) — off by default
+// Feedback lock switch (LMS testing report #10; PDF 2026-12-05 #1: lock after N
+// days without feedback, default 7) — off by default, Management decides
 function FeedbackLock() {
-  const [on, setOn] = React.useState(null);
+  const [st, setSt] = React.useState(null);
+  const [days, setDays] = React.useState(7);
   React.useEffect(() => {
-    request.get({ entity: 'lms/admin/ops/feedback-lock' }).then((r) => setOn(!!(r && r.result && r.result.on)));
+    request.get({ entity: 'lms/admin/ops/feedback-lock' }).then((r) => {
+      const v = (r && r.result) || {};
+      setSt({ on: !!v.on, afterDays: v.afterDays || 7 });
+      setDays(v.afterDays || 7);
+    });
   }, []);
-  const flip = async () => {
-    const r = await request.post({ entity: 'lms/admin/ops/feedback-lock', jsonData: { on: !on } });
-    if (r && r.success) setOn(!on);
+  const save = async (patch) => {
+    const r = await request.post({ entity: 'lms/admin/ops/feedback-lock', jsonData: patch });
+    if (r && r.success) setSt({ on: !!r.result.on, afterDays: r.result.afterDays });
   };
+  const on = st && st.on;
   return (
     <div className="ao-card" style={{ gap: 6 }}>
-      <div className="ao-hd"><b>Weekly feedback lock</b><span className={`ao-chip ${on ? 'hai' : 'gray'}`}>{on === null ? '…' : on ? 'ON' : 'OFF'}</span></div>
-      <div className="ao-muted" style={{ fontSize: 13 }}>When ON: a learner whose weekly feedback is past its due time cannot open live classes, recordings, tests or projects until they send it (Support, policies and the dashboard stay open). Sending the feedback unlocks at once.</div>
-      <button type="button" className={on ? 'ao-btn2 md' : 'ao-btn sm'} style={{ alignSelf: 'flex-start' }} disabled={on === null} onClick={flip}>{on ? 'Turn OFF' : 'Turn ON'}</button>
+      <div className="ao-hd"><b>Weekly feedback lock</b><span className={`ao-chip ${on ? 'hai' : 'gray'}`}>{st === null ? '…' : on ? `ON · after ${st.afterDays} day(s)` : 'OFF'}</span></div>
+      <div className="ao-muted" style={{ fontSize: 13 }}>When ON: a learner who has not sent a week&apos;s feedback within the days below (counted from when that week&apos;s form opened) cannot open live classes, recordings, tests or projects (Support, policies, fees and the dashboard stay open). They get a pop-up and reminders first; sending the feedback — even late — unlocks at once. Turn ON only once the rule is in the learner policy.</div>
+      <label className="ao-muted" style={{ fontSize: 13, display: 'flex', gap: 8, alignItems: 'center' }}>
+        Lock after
+        <input type="number" min={1} max={14} value={days} onChange={(e) => setDays(e.target.value)} style={{ width: 64 }} className="ld-inp" aria-label="Days without feedback before the lock" />
+        days without feedback
+        {st && Number(days) !== st.afterDays && <button type="button" className="ao-btn2 md" onClick={() => save({ afterDays: Number(days) })}>Save</button>}
+      </label>
+      <button type="button" className={on ? 'ao-btn2 md' : 'ao-btn sm'} style={{ alignSelf: 'flex-start' }} disabled={st === null} onClick={() => save({ on: !on })}>{on ? 'Turn OFF' : 'Turn ON'}</button>
     </div>
   );
 }

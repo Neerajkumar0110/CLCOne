@@ -25,7 +25,9 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { request } from '@/request';
 import lmsApi from '@/pages/Lms/api';
-import { BasicTest, MajorTestPythonSql, MajorTestNlp, MajorTestLlm, MicroTestSqlDb, MicroTestNlpSerp } from '../TestIntro/variants';
+import { BasicTest, MajorTestPythonSql, MajorTestNlp, MajorTestLlm, MajorTestMl, MicroTestSqlDb, MicroTestNlpSerp } from '../TestIntro/variants';
+import { DatePicker } from 'antd';
+import dayjs from 'dayjs';
 import './AssessmentDashboard.css';
 import './asx.css';
 
@@ -60,6 +62,7 @@ const TESTS = [
   { key: 'micro-sql-db', testType: 'MICRO', path: 'tests/micro/sql-db', Component: MicroTestSqlDb, eyebrow: 'Applied Project', title: 'Micro Test — SQL-Backed Keyword Database', description: 'Design and query a SQL-backed keyword database.', duration: '~45 mins' },
   { key: 'micro-nlp-serp', testType: 'NLP_MICRO', path: 'tests/micro/nlp-serp', Component: MicroTestNlpSerp, eyebrow: 'Applied Project', title: 'Micro Test — NLP on a SERP Dataset', description: 'Given 20 scraped article titles: extract keywords, classify intent, output ranked report.', duration: '~60 mins' },
   { key: 'major-nlp', testType: 'NLP_MAJOR', path: 'tests/major/nlp', Component: MajorTestNlp, eyebrow: 'Comprehensive Assessment', title: 'NLP Fundamentals & Introduction to LLMs', description: 'Text preprocessing, POS tagging & NER, TF-IDF/YAKE keyword extraction, embeddings, sentiment analysis, and LLM fundamentals.', duration: '~90 mins' },
+  { key: 'major-ml', testType: 'ML_MAJOR', path: 'tests/major/ml', Component: MajorTestMl, eyebrow: 'Comprehensive Assessment', title: 'ML & Probability Basics for Agent Builders', description: 'Python, NumPy & Pandas, probability & statistics, ML fundamentals, preprocessing & feature engineering, model evaluation and AI-agent decision logic — 17 MCQ, 17 output-based and 16 programming questions.', duration: '~86 mins', scheduled: true },
   { key: 'major-llm', testType: 'LLM_MAJOR', path: 'tests/major/llm', Component: MajorTestLlm, eyebrow: 'Comprehensive Assessment', title: 'LLM APIs & Prompt Engineering', description: 'LLM API fundamentals, advanced prompt engineering, structured output & function calling, LangChain, LlamaIndex & RAG, and vector databases & semantic search.', duration: '~90 mins' },
 ];
 
@@ -129,8 +132,10 @@ export default function AssessmentDashboard() {
         batch: v.scope === 'batch' ? batch : undefined,
         studentEmail: v.scope === 'student' ? v.studentEmail : undefined,
         note: v.note,
+        opensAt: v.opensAt ? v.opensAt.toISOString() : undefined,
+        closesAt: v.closesAt ? v.closesAt.toISOString() : undefined,
       });
-      msgApi.success('Unlocked.');
+      msgApi.success(v.opensAt && v.opensAt.isAfter(dayjs()) ? `Scheduled — opens ${v.opensAt.format('D MMM, h:mm A')}.` : 'Unlocked.');
       setUnlockModal(null);
       loadOverrides();
       lmsApi.assessmentBatchProgress(batch).then((res) => setProgress((res && res.result) || null)).catch(() => {});
@@ -206,6 +211,11 @@ export default function AssessmentDashboard() {
 
   const clickLocked = (card) => {
     const req = thresholds[card.testType] || 0;
+    if (req > 100) {
+      const o = batchOverrideByType[card.testType];
+      msgApi.info(o && o.opensAt ? `"${card.title}" opens on ${dayjs(o.opensAt).format('D MMM YYYY, h:mm A')}.` : `"${card.title}" opens on the date the team sets for your batch — you will get an email before it opens.`, 5);
+      return;
+    }
     const cur = (progress && progress.curriculumPercent) || 0;
     msgApi.info(`"${card.title}" unlocks once ${req}% of your batch's curriculum has been delivered (currently ${cur}%).`, 4);
   };
@@ -226,8 +236,9 @@ export default function AssessmentDashboard() {
   const staff = isTeacher || isManagerRole;
   const cur = (progress && progress.curriculumPercent) || 0;
   const openN = cards.filter((c) => !c.locked).length;
-  const nextLocked = cards.filter((c) => c.locked).sort((a, b) => (thresholds[a.testType] || 0) - (thresholds[b.testType] || 0))[0];
+  const nextLocked = cards.filter((c) => c.locked && (thresholds[c.testType] || 0) <= 100).sort((a, b) => (thresholds[a.testType] || 0) - (thresholds[b.testType] || 0))[0];
   const marks = cards
+    .filter((c) => (thresholds[c.testType] || 0) <= 100)
     .map((c) => ({ key: c.key, at: Math.min(100, thresholds[c.testType] || 0), color: c.color, title: c.title, open: !c.locked }))
     .sort((a, b) => a.at - b.at);
   const batchRow = batches.find((b) => b.name === batch);
@@ -328,9 +339,20 @@ export default function AssessmentDashboard() {
                 <p className="asx-desc">{c.description}</p>
                 <div className="asx-meta">
                   <span><ClockCircleOutlined /> {c.duration}</span>
-                  <span>{need ? <><AimOutlined /> Unlocks at {need}%</> : <><UnlockOutlined /> Always open</>}</span>
+                  <span>{need > 100 ? <><AimOutlined /> Opens on a set date</> : need ? <><AimOutlined /> Unlocks at {need}%</> : <><UnlockOutlined /> Always open</>}</span>
                 </div>
-                {c.locked && (
+                {!c.locked && progress && progress.deadlines && progress.deadlines[c.testType] && (() => {
+                  // PDF 2026-12-05 #9/#10 — first-attempt deadline and re-attempt window
+                  const d = progress.deadlines[c.testType];
+                  const fmtD = (x) => dayjs(x).format('ddd D MMM, h:mm A');
+                  if (d.status === 'disqualified') return <Tag color="red" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Disqualified · {d.reason || 'deadline missed'}</Tag>;
+                  if (d.retakeStatus === 'open' && d.retakeDueAt) return <Tag color="orange" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Re-attempt {dayjs().isBefore(d.retakeFrom) ? `from ${fmtD(d.retakeFrom)} ` : ''}by {fmtD(d.retakeDueAt)}</Tag>;
+                  if (d.retakeStatus === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Re-attempt window missed</Tag>;
+                  if (d.status === 'due') return <Tag color={dayjs(d.dueAt).diff(dayjs(), 'hour') < 24 ? 'red' : 'blue'} style={{ margin: 0, alignSelf: 'flex-start' }}>Due · first attempt by {fmtD(d.dueAt)}</Tag>;
+                  if (d.status === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Deadline passed — attempt now</Tag>;
+                  return null;
+                })()}
+                {c.locked && need <= 100 && (
                   <div className="asx-reach">
                     <div className="asx-reach-bar"><div style={{ width: `${reach}%` }} /></div>
                     <small>{cur}% of {need}% · {Math.max(0, need - cur)}% to go</small>
@@ -344,13 +366,15 @@ export default function AssessmentDashboard() {
                     onClose={(e) => { e.preventDefault(); e.stopPropagation(); revokeOverride(ov.id); }}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    Manually unlocked for this batch
+                    {ov.opensAt || ov.closesAt
+                      ? `${ov.opensAt && new Date(ov.opensAt) > new Date() ? `Opens ${dayjs(ov.opensAt).format('D MMM, h:mm A')}` : 'Open'}${ov.closesAt ? ` · closes ${dayjs(ov.closesAt).format('D MMM, h:mm A')}` : ''}`
+                      : 'Manually unlocked for this batch'}
                   </Tag>
                 )}
                 <div className="asx-foot">
                   {c.locked ? (
                     isManagerRole ? (
-                      <Button icon={<UnlockOutlined />} onClick={(e) => { e.stopPropagation(); openUnlockModal(c); }}>Unlock early…</Button>
+                      ov ? null : <Button icon={<UnlockOutlined />} onClick={(e) => { e.stopPropagation(); openUnlockModal(c); }}>{need > 100 ? 'Schedule…' : 'Unlock early…'}</Button>
                     ) : (
                       <span className="asx-foot-lock"><LockOutlined /> Opens automatically</span>
                     )
@@ -367,17 +391,18 @@ export default function AssessmentDashboard() {
       <Modal
         className="crud-modal"
         centered
-        title={unlockModal ? `Unlock "${unlockModal.title}" early` : ''}
+        title={unlockModal ? (unlockModal.scheduled ? `Schedule "${unlockModal.title}"` : `Unlock "${unlockModal.title}" early`) : ''}
         open={!!unlockModal}
         onCancel={() => setUnlockModal(null)}
         onOk={submitUnlock}
         confirmLoading={unlockSaving}
-        okText="Unlock"
+        okText={unlockModal && unlockModal.scheduled ? 'Schedule & email learners' : 'Unlock'}
         destroyOnClose
       >
         <p style={{ color: '#667085', marginTop: -4 }}>
-          Opens this test without waiting for the curriculum % threshold — the threshold itself is unchanged for
-          everyone else.
+          {unlockModal && unlockModal.scheduled
+            ? 'This test opens only on a date you set for this batch. A deadline is optional — earlier tests stayed open.'
+            : 'Opens this test without waiting for the curriculum % threshold — the threshold itself is unchanged for everyone else.'}
         </p>
         <Form form={unlockForm} layout="vertical" preserve={false}>
           <Form.Item name="scope" label="Who should this open for?">
@@ -401,6 +426,15 @@ export default function AssessmentDashboard() {
               ) : null
             }
           </Form.Item>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <Form.Item name="opensAt" label={unlockModal && unlockModal.scheduled ? 'Opens at' : 'Opens at (optional)'} extra={unlockModal && unlockModal.scheduled ? 'After the revision is over' : 'Empty = open now'} rules={unlockModal && unlockModal.scheduled ? [{ required: true, message: 'Pick when it opens' }] : []}>
+              <DatePicker showTime={{ format: 'hh:mm A', use12Hours: true, minuteStep: 15 }} format="DD MMM YYYY, hh:mm A" style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="closesAt" label="Deadline (optional)" extra="Empty = stays open, like the earlier tests">
+              <DatePicker showTime={{ format: 'hh:mm A', use12Hours: true, minuteStep: 15 }} format="DD MMM YYYY, hh:mm A" style={{ width: '100%' }} />
+            </Form.Item>
+          </div>
+          {unlockModal && unlockModal.scheduled && <p style={{ color: '#667085', marginTop: -4, fontSize: 13 }}>Every active learner of the batch gets the assessment email (topic, dates, 50 questions, pattern, time, rules) as soon as you save — before it opens.</p>}
           <Form.Item name="note" label="Note (optional)">
             <Input.TextArea rows={2} placeholder="e.g. Scheduled assessment on Friday, delivery tracker is lagging actual classes" />
           </Form.Item>

@@ -11,6 +11,8 @@ const TYPE_MIX = {
   MAJOR: { MCQ: 15, OUTPUT_BASED: 20, PROGRAMMING: 15 },
   NLP_MAJOR: { MCQ: 30, OUTPUT_BASED: 15, PROGRAMMING: 5 },
   LLM_MAJOR: { MCQ: 30, OUTPUT_BASED: 15, PROGRAMMING: 5 },
+  // ML & Probability (question bank 2nd edition, mail 2026-12-04): 17 + 17 + 16 = 50
+  ML_MAJOR: { MCQ: 17, OUTPUT_BASED: 17, PROGRAMMING: 16 },
 };
 
 async function pickFromPool(testType, questionType, count) {

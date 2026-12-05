@@ -1,3 +1,4 @@
+import ProjectRequestCard from './ProjectRequestCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Card, Table, Tag, Button, Modal, Form, Input, InputNumber, Select, Radio, Space, Empty, Skeleton, message, Typography, DatePicker, Steps, Checkbox, List, Divider, Timeline, Alert, Popconfirm,
@@ -899,6 +900,9 @@ function MyProjects() {
           </div>
         )}
       </div>
+
+      {/* PDF 2026-12-05 #14 — eligibility + request a project */}
+      <ProjectRequestCard />
 
       {rows.length === 0 ? (
         <div className="pjl-card"><div className="pjl-empty big"><span><ProjectOutlined /></span><b>No project assigned yet</b><small>Your Project Manager assigns projects — they appear here with the brief, deadline and submission.</small></div></div>

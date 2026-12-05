@@ -21,6 +21,11 @@ export const MajorTestLlm = () => (
   <TestIntro testType="LLM_MAJOR" icon={<FormOutlined />} eyebrow="Comprehensive Assessment" title="LLM APIs & Prompt Engineering" description="LLM API fundamentals, advanced prompt engineering, structured output & function calling, LangChain, LlamaIndex & RAG, and vector databases & semantic search." />
 );
 
+// ML & Probability major test (2026-12-04) — opens only on the team's scheduled date per batch
+export const MajorTestMl = () => (
+  <TestIntro testType="ML_MAJOR" icon={<FormOutlined />} eyebrow="Comprehensive Assessment" title="ML & Probability Basics for Agent Builders" description="Python, NumPy & Pandas, probability & statistics, ML fundamentals, preprocessing & feature engineering, model evaluation and AI-agent decision logic — 17 MCQ, 17 output-based and 16 programming questions." />
+);
+
 export const MicroTestSqlDb = () => (
   <TestIntro testType="MICRO" icon={<ExperimentOutlined />} eyebrow="Applied Project" title="Micro Test — SQL-Backed Keyword Database" description="Design and query a SQL-backed keyword database." />
 );

@@ -48,6 +48,7 @@ import {
   FireOutlined,
   AlertOutlined,
   ApartmentOutlined,
+  RobotOutlined,
 } from '@ant-design/icons';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -56,6 +57,8 @@ import { logout as logoutAction } from '@/redux/auth/actions';
 import PageLoader from '@/components/PageLoader';
 import LmsNotificationBell from '@/apps/Header/LmsNotificationBell';
 import WhatsAppButton from '@/apps/Header/WhatsAppButton';
+// teacher header: Raise a ticket / My tickets (loaded only for teachers)
+const TeacherTickets = React.lazy(() => import('@/pages/Lms/SMBoards/TeacherTickets'));
 import '@/apps/Header/chatChannels.css';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { useAppContext } from '@/context/appContext';
@@ -65,6 +68,8 @@ import useSidebarLogo from '@/hooks/useSidebarLogo';
 // one LMS design system (radius / type / tables / modals / tooltip) — look only
 import LmsUi from '@/components/LmsUi';
 import PolicyConsentModal from '@/pages/Lms/Policies/PolicyConsentModal';
+import FeedbackPrompt from '@/pages/Lms/components/FeedbackPrompt';
+import ContentGuard from '@/pages/Lms/components/ContentGuard';
 import { logoSlot } from '@/config/logoSlots';
 import { settingsAction } from '@/redux/settings/actions';
 
@@ -184,6 +189,8 @@ const GrScoring = lazy(() => import('@/pages/Lms/Growth/Scoring360'));
 const GrLookup = lazy(() => import('@/pages/Lms/Growth/Learner360Lookup'));
 const GrRules = lazy(() => import('@/pages/Lms/Growth/EngagementRules'));
 const PMCurriculum = lazy(() => import('@/pages/Lms/PMBoards/Curriculum'));
+const GrProjectRequests = lazy(() => import('@/pages/Lms/Growth/ProjectRequests'));
+const AiAssistant = lazy(() => import('@/pages/Lms/AiAssistant'));
 const PMCandidates = lazy(() => import('@/pages/Lms/PMBoards/Candidates'));
 const PMProjectSetup = lazy(() => import('@/pages/Lms/PMBoards/ProjectSetup'));
 const PMDoubts = lazy(() => import('@/pages/Lms/PMBoards/Doubts'));
@@ -292,7 +299,19 @@ function FinanceHoldScreen({ info }) {
             </Button>
           </a>
         ) : (
-          <p style={{ fontSize: 13, color: '#94a3b8' }}>Contact your program coordinator for the payment link.</p>
+          // no link made yet — the learner makes one for what is outstanding (PDF 2026-12-05 #23)
+          <Button
+            type="primary"
+            size="large"
+            block
+            onClick={async () => {
+              const r = await request.post({ entity: 'lms/my/fees/pay', jsonData: {} }).catch(() => null);
+              if (r && r.success && r.result && r.result.shortUrl) window.open(r.result.shortUrl, '_blank', 'noopener');
+              else message.error((r && r.message) || 'Could not open the payment — please contact Support.');
+            }}
+          >
+            Pay now
+          </Button>
         )}
         <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 18 }}>This page updates automatically once your payment is confirmed.</p>
       </div>
@@ -424,6 +443,12 @@ function quizzesGroup(base, label, { withBasic = true } = {}) {
             <FormOutlined />,
             <TestIntro testType="LLM_MAJOR" icon={<FormOutlined />} eyebrow="Comprehensive Assessment" title="LLM APIs & Prompt Engineering" description="LLM API fundamentals, advanced prompt engineering, structured output & function calling, LangChain, LlamaIndex & RAG, and vector databases & semantic search." />,
           ],
+          [
+            `${base}/tests/major/ml`,
+            'ML & Probability Basics for Agent Builders',
+            <FormOutlined />,
+            <TestIntro testType="ML_MAJOR" icon={<FormOutlined />} eyebrow="Comprehensive Assessment" title="ML & Probability Basics for Agent Builders" description="Python, NumPy & Pandas, probability & statistics, ML fundamentals, preprocessing & feature engineering, model evaluation and AI-agent decision logic — 17 MCQ, 17 output-based and 16 programming questions." />,
+          ],
         ],
       ],
       [
@@ -504,6 +529,7 @@ const TEACHER_NAV = [
       ['/teacher/growth/scoring', '360° & Scoring', <AimOutlined />, <GrScoring />],
       ['/teacher/growth/learner-360', 'Learner 360° · one learner', <ProfileOutlined />, <GrLookup />],
       ['/teacher/project-dashboard', 'Project allocation & timers', <FieldTimeOutlined />, <GrProjectsHub />],
+      ['/teacher/project-requests', 'Project requests', <ProjectOutlined />, <GrProjectRequests />],
       ['/teacher/project-automation', 'Project status flow', <ApartmentOutlined />, <GrStatusFlow />],
       ['/teacher/growth/engagement-rules', 'Engagement rules', <ControlOutlined />, <GrRules />],
     ],
@@ -531,8 +557,9 @@ const STUDENT_NAV = [
   ['#LEARN'],
   ['/learn/classes', 'My Classes (live)', <VideoCameraOutlined />, <LiveClasses />],
   ['/learn/calendar', 'Calendar', <CalendarOutlined />, <LmsCalendar />],
-  ['/learn/recordings', 'Recordings', <PlayCircleOutlined />, <Recordings />],
-  ['/learn/material', 'Study material', <FolderOpenOutlined />, <StudyMaterial />],
+  // PDF 2026-12-05 #18 — learner copy protection + watermark on course content
+  ['/learn/recordings', 'Recordings', <PlayCircleOutlined />, <ContentGuard page="recordings"><Recordings /></ContentGuard>],
+  ['/learn/material', 'Study material', <FolderOpenOutlined />, <ContentGuard page="material"><StudyMaterial /></ContentGuard>],
   ['/learn/curriculum', 'Curriculum progress', <ScheduleOutlined />, <Curriculum />],
   ['/learn/assessment-dashboard', 'Assessments & tests', <RocketOutlined />, <AssessmentDashboard />],
   ['/learn/results', 'My Results', <LineChartOutlined />, <Results />],
@@ -540,6 +567,8 @@ const STUDENT_NAV = [
   ['/learn/projects', 'My Project', <ProjectOutlined />, <Projects />],
   ['/learn/project-tasks', 'Allocated projects', <FieldTimeOutlined />, <GrMyProjects />],
   ['/learn/practice', 'Practice Tracker', <FireOutlined />, <GrPractice />],
+  // PDF 2026-12-05 #17 — AI coding help (shows "not on yet" until Management turns it on)
+  ['/learn/ai-assistant', 'AI coding help', <RobotOutlined />, <AiAssistant />],
   ['/learn/content-progress', 'Content Progress', <ReadOutlined />, <GrContent />],
   ['#ME'],
   ['/learn/report', '360° Report', <AimOutlined />, <GrReport />],
@@ -828,6 +857,8 @@ export default function LmsPanelApp() {
           onDone={pollUpdates}
         />
       )}
+      {/* weekly feedback pop-up (PDF 2026-12-05 #1) — learners only, not over the policy gate / holds */}
+      {!isTeacher && !policyGate && !accessHold && !financeHold && <FeedbackPrompt />}
       {accessHold ? (
         <AccessHoldScreen info={updates.access} onRequested={pollUpdates} />
       ) : financeHold ? (
@@ -938,52 +969,107 @@ export default function LmsPanelApp() {
               {isMobile ? '' : `${isTeacher ? 'Project Manager' : 'Candidate'} · `}{admin.name} {admin.surname || ''}
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
-            <LmsNotificationBell
-              notifications={updates.notifications || []}
-              unread={updates.unread || 0}
-              onOpenItem={openNotification}
-              onMarkAllRead={markAllNotificationsRead}
-            />
-            <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)' }} title={admin.email}>
-              {isMobile ? null : admin.email}
-            </Button>
-            {isTeacher && (<>
-            <button
-              type="button"
-              className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
-              onClick={toggleTheme}
-              role="switch"
-              aria-checked={isDark}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDark ? 'Light mode' : 'Dark mode'}
-            >
-              <span className="theme-toggle-track">
-                <SunOutlined className="tt-icon tt-sun" />
-                <MoonOutlined className="tt-icon tt-moon" />
-                <span className="theme-toggle-knob" />
-              </span>
-            </button>
-            <select
-              className="theme-picker"
-              value={palette}
-              onChange={(e) => setPalette(e.target.value)}
-              aria-label="Colour theme"
-              title="Colour theme"
-            >
-              {(palettes || []).map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.emoji} {p.label}
-                </option>
-              ))}
-            </select>
-            </>)}
-            {/* teacher: link their own WhatsApp; chats with learners also show in Team Chat */}
-            {isTeacher && <WhatsAppButton />}
-            <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
-              Logout
-            </Button>
-          </div>
+          {isTeacher ? (
+            // teacher header (2026-12-04): tickets · look · me, then bell + WhatsApp next to Logout
+            <div className="pm-hdr" style={{ overflowX: isMobile ? 'auto' : 'visible' }}>
+              <React.Suspense fallback={null}><TeacherTickets /></React.Suspense>
+              <span className="pm-hdr-sep" aria-hidden="true" />
+              <div className="pm-hdr-grp">
+                <button
+                  type="button"
+                  className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
+                  onClick={toggleTheme}
+                  role="switch"
+                  aria-checked={isDark}
+                  aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                  title={isDark ? 'Light mode' : 'Dark mode'}
+                >
+                  <span className="theme-toggle-track">
+                    <SunOutlined className="tt-icon tt-sun" />
+                    <MoonOutlined className="tt-icon tt-moon" />
+                    <span className="theme-toggle-knob" />
+                  </span>
+                </button>
+                <select
+                  className="theme-picker"
+                  value={palette}
+                  onChange={(e) => setPalette(e.target.value)}
+                  aria-label="Colour theme"
+                  title="Colour theme"
+                >
+                  {(palettes || []).map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.emoji} {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <span className="pm-hdr-sep" aria-hidden="true" />
+              <button type="button" className="pm-hdr-me" onClick={() => go(base)} title={`${admin.name} ${admin.surname || ''} · ${admin.email}`} aria-label={`My dashboard — ${admin.email}`}>
+                <span className="pm-hdr-av" aria-hidden="true">{String(admin.name || admin.email || '?').trim().charAt(0).toUpperCase()}</span>
+                {!isMobile && <span className="pm-hdr-nm">{admin.name}</span>}
+              </button>
+              <div className="pm-hdr-grp">
+                <LmsNotificationBell
+                  notifications={updates.notifications || []}
+                  unread={updates.unread || 0}
+                  onOpenItem={openNotification}
+                  onMarkAllRead={markAllNotificationsRead}
+                />
+                <WhatsAppButton />
+              </div>
+              <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
+                {isMobile ? null : 'Logout'}
+              </Button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
+                          <LmsNotificationBell
+                notifications={updates.notifications || []}
+                unread={updates.unread || 0}
+                onOpenItem={openNotification}
+                onMarkAllRead={markAllNotificationsRead}
+              />
+              <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)' }} title={admin.email}>
+                {isMobile ? null : admin.email}
+              </Button>
+              {isTeacher && (<>
+              <button
+                type="button"
+                className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
+                onClick={toggleTheme}
+                role="switch"
+                aria-checked={isDark}
+                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={isDark ? 'Light mode' : 'Dark mode'}
+              >
+                <span className="theme-toggle-track">
+                  <SunOutlined className="tt-icon tt-sun" />
+                  <MoonOutlined className="tt-icon tt-moon" />
+                  <span className="theme-toggle-knob" />
+                </span>
+              </button>
+              <select
+                className="theme-picker"
+                value={palette}
+                onChange={(e) => setPalette(e.target.value)}
+                aria-label="Colour theme"
+                title="Colour theme"
+              >
+                {(palettes || []).map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.emoji} {p.label}
+                  </option>
+                ))}
+              </select>
+              </>)}
+              {/* teacher: link their own WhatsApp; chats with learners also show in Team Chat */}
+              {isTeacher && <WhatsAppButton />}
+              <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
+                Logout
+              </Button>
+            </div>
+            )}
         </Header>
         <Content style={{ margin: 10, overflow: 'initial', width: 'calc(100% - 20px)', padding: 0, maxWidth: 'none' }}>
           <LmsUi>{routes}</LmsUi>

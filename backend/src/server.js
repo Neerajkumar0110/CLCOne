@@ -196,6 +196,9 @@ if (!RUN_BACKGROUND_JOBS) {
   // Attendance ERP: inactive / offline / auto lunch / needs-review (see jobs/erpAttendanceTick.js).
   require('./jobs/erpAttendanceTick')();
 
+  // Assessment & Hiring portal: score attempts whose timer ran out (jobs/hireAssessmentTick.js).
+  require('./jobs/hireAssessmentTick')();
+
   // End-of-day email to every agent who missed at least one routed call today
   // (never picked up — see CallRecord.missedByAgent / plivoAnswer.js's
   // leg=agent-hangup branch). No-op unless CALLING_PROVIDER=cloud, since
@@ -242,6 +245,9 @@ if (!RUN_BACKGROUND_JOBS) {
   // tickets, query help, class time changes, projects, referrals, qualified
   // + management reports) — see services/lms/automationRules.js.
   require('./jobs/lmsAutomationTick')();
+
+  // Support mailbox → tickets (PDF 2026-12-05 #3) — off until SUPPORT_IMAP_* is set.
+  require('./jobs/emailTicketTick')();
 
   // Recorded-class transcripts (Whisper, night window, paused while a class
   // is live) — services/lms/transcriber.js.

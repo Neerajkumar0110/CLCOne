@@ -29,6 +29,11 @@ const VerifyCertificate = lazy(() => import('@/pages/Lms/VerifyCertificate'));
 const FinanceKycForm = lazy(() => import('@/pages/Payments/FinanceKycForm'));
 const PublicProfile = lazy(() => import('@/pages/Lms/Growth/PublicProfile'));
 const Verify360Page = lazy(() => import('@/pages/Lms/Growth/PublicProfile').then((m) => ({ default: m.Verify360 })));
+// College Student Assessment & Hiring Portal — public student pages (no login,
+// no header, no sidebar): /assessment, /assessment/start/:token, /assessment/privacy|terms
+const HireRegister = lazy(() => import('@/pages/HireAssessment/Register'));
+const HireStart = lazy(() => import('@/pages/HireAssessment/StartFlow'));
+const HirePolicy = lazy(() => import('@/pages/HireAssessment/Policy'));
 
 const DefaultApp = () => {
   const current = useSelector(selectCurrentAdmin);
@@ -38,6 +43,14 @@ const DefaultApp = () => {
   // /employee is the Employee Portal for anyone signed in — Candidates / Teachers
   // sent the ERP login email too (the portal itself checks access).
   const isEmployeePortal = location.pathname.startsWith('/employee');
+  // an Employee Portal login (2026-12-04) is only for /employee — it skips the
+  // one-login rule, so the CRM uses its own login (auth/portalAuth.js)
+  const portalOnly = !!current && current.portal === 'employee' && !isEmployeePortal;
+  useEffect(() => {
+    if (!portalOnly) return;
+    // reload: store.js puts the CRM/LMS login back (or shows the login page)
+    window.location.reload();
+  }, [portalOnly]);
   // Attendance ERP: presence heartbeat (mouse / keyboard used yes-no only)
   // from every CRM and portal tab of a staff account.
   // Staff roles may be in the ERP (Sales always; others once sent the ERP login
@@ -58,7 +71,9 @@ const DefaultApp = () => {
                 <TicketsProvider>
                   <DemoBanner />
                   <Suspense fallback={<PageLoader />}>
-                    {isEmployeePortal ? (
+                    {portalOnly ? (
+                      <PageLoader />
+                    ) : isEmployeePortal ? (
                       <Routes>
                         <Route path="/employee/*" element={<EmployeePortal />} />
                       </Routes>
@@ -119,6 +134,21 @@ export default function IdurarOs() {
   //     window.removeEventListener('offline', handleStatusChange);
   //   };
   // }, [navigator.onLine]);
+
+  // College Student Assessment & Hiring Portal — open to anyone, signed in or not.
+  if (location.pathname === '/assessment' || location.pathname.startsWith('/assessment/')) {
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          <Route path="/assessment" element={<HireRegister />} />
+          <Route path="/assessment/start/:token/*" element={<HireStart />} />
+          <Route path="/assessment/privacy" element={<HirePolicy />} />
+          <Route path="/assessment/terms" element={<HirePolicy />} />
+          <Route path="*" element={<Navigate to="/assessment" replace />} />
+        </Routes>
+      </Suspense>
+    );
+  }
 
   // Public certificate verification — no login. Certificates already issued
   // carry a "/#/verify/<id>" link from before this route existed; send those

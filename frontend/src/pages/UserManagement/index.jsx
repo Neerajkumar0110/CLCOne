@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import HubTabs from "@/components/HubTabs";
 import HubModal from "@/components/HubModal";
 import { request } from "@/request";
@@ -1073,7 +1073,7 @@ export default function UserManagement() {
   }, [isSalesScoped]);
 
   return (
-    <div className="hub-page">
+    <div className="hub-page user-management-page">
       <div className="hub-header">
         <div>
           <h2>User Management</h2>

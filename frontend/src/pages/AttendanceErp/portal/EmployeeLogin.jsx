@@ -43,7 +43,8 @@ export default function EmployeeLogin() {
   const verify = (e) => {
     e.preventDefault();
     if (otp.trim().length < 4) return;
-    dispatch(verifyOtp({ email: otpEmail, otp: otp.trim(), remember }));
+    // portal login: not part of the one-login rule — the CRM elsewhere stays logged in (2026-12-04)
+    dispatch(verifyOtp({ email: otpEmail, otp: otp.trim(), remember, portal: 'employee' }));
   };
   const resend = async () => {
     await dispatch(resendOtp({ email: otpEmail }));

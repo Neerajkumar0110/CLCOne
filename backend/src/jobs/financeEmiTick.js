@@ -153,20 +153,39 @@ async function enforceOverdueBlocks() {
 
 async function tick() {
   require('../services/lms/health').ping('financeEmiTick');
-  try {
-    await autoCreateDueInstallments();
-  } catch (e) {
-    console.error('[finance] auto-create tick failed:', e.message);
+  // PDF 2026-12-05 #30: pausable from Admin & Ops › Automation, every run logged
+  const automation = require('../services/lms/automation');
+  const log = require('../services/lms/automationLog');
+  const mongoose = require('mongoose');
+  const started = new Date();
+  const errs = { rem: [], hold: [] };
+  if (!(await automation.isPaused('fee-reminders'))) {
+    try {
+      await autoCreateDueInstallments();
+    } catch (e) {
+      errs.rem.push(`auto-create: ${e.message}`);
+      console.error('[finance] auto-create tick failed:', e.message);
+    }
+    try {
+      await sendEmiReminders();
+    } catch (e) {
+      errs.rem.push(`reminders: ${e.message}`);
+      console.error('[finance] reminder tick failed:', e.message);
+    }
+    const sent = await mongoose.model('PaymentRequest').countDocuments({ lastReminderSentAt: { $gte: started } }).catch(() => 0);
+    const links = await mongoose.model('PaymentRequest').countDocuments({ created: { $gte: started }, createdByName: /auto|system/i }).catch(() => 0);
+    await log.record('fee-reminders', { ok: !errs.rem.length, summary: errs.rem.length ? `failed: ${errs.rem.join(' · ')}` : `${sent} reminder(s) · ${links} installment link(s) created` });
   }
-  try {
-    await sendEmiReminders();
-  } catch (e) {
-    console.error('[finance] reminder tick failed:', e.message);
-  }
-  try {
-    await enforceOverdueBlocks();
-  } catch (e) {
-    console.error('[finance] overdue-block tick failed:', e.message);
+  if (!(await automation.isPaused('fee-hold'))) {
+    try {
+      await enforceOverdueBlocks();
+    } catch (e) {
+      errs.hold.push(e.message);
+      console.error('[finance] overdue-block tick failed:', e.message);
+    }
+    const held = await mongoose.model('Admin').countDocuments({ financeHold: true, financeHoldAt: { $gte: started } }).catch(() => 0);
+    const onHold = await mongoose.model('Admin').countDocuments({ financeHold: true, removed: { $ne: true } }).catch(() => 0);
+    await log.record('fee-hold', { ok: !errs.hold.length, summary: errs.hold.length ? `failed: ${errs.hold.join(' · ')}` : `${held} put on hold now · ${onHold} on hold in total` });
   }
 }
 

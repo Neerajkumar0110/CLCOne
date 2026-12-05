@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   CheckSquareOutlined, PlusOutlined, CustomerServiceOutlined, AppstoreOutlined, FieldTimeOutlined, UserOutlined,
   CalendarOutlined, DeleteOutlined, EditOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined, ReloadOutlined, TableOutlined, SearchOutlined, SendOutlined,
@@ -12,6 +12,9 @@ import { TASK_ST_C, PRIORITY_C, uid, useTasks, progressOf, todayIst, TASK_ST, is
 import api from '../api';
 import TASK_TEMPLATES from './taskTemplates';
 import { KeyOutlined } from '@ant-design/icons';
+
+// the Support Manager ticket detail, opened from an incoming ticket card
+const TicketModal = lazy(() => import('@/pages/Lms/SMBoards/Tickets').then((m) => ({ default: m.TicketModal })));
 
 // HRMS › Attendance ERP › Task Manager (2026-11-30; tasks on the server since 2026-12-01 — earlier
 // kept in this browser until the task API exists; employees and tickets are
@@ -139,12 +142,14 @@ export default function TaskManager() {
   const people = lite && lite.list;
   const [tasks, setTasks, tq] = useTasks('all');
   const [tickets, setTickets] = useState(null);
+  const [openTicket, setOpenTicket] = useState(null);
   const [modal, setModal] = useState(null); // null | {initial}
   const [f, setF] = useState({ q: '', who: '', panel: '', status: 'Open' });
 
   const loadTickets = async () => {
     setTickets(null);
-    const r = await request.listAll({ entity: 'ticket' });
+    // only what Support raised to management or transferred to an admin
+    const r = await request.get({ entity: 'ticket/list?forTasks=1&items=100' });
     setTickets(r && r.success ? (r.result || []).filter((t) => t.status !== 'Resolved') : []);
   };
   useEffect(() => {
@@ -382,28 +387,33 @@ export default function TaskManager() {
         <aside className="e-card tm-tickets">
           <div className="tm-tk-hd">
             <span className="tm-h-ic sm"><CustomerServiceOutlined /></span>
-            <div><b>Incoming tickets</b><small>Open support tickets — make one a task</small></div>
+            <div><b>Incoming tickets</b><small>Raised or transferred by Support — make one a task</small></div>
             <button type="button" className="tm-ref" title="Refresh" onClick={loadTickets}><ReloadOutlined /></button>
           </div>
           <div className="tm-tk-list">
             {tickets === null && <div className="mt-empty">Loading tickets…</div>}
-            {tickets && tickets.length === 0 && <div className="mt-empty">No open tickets.</div>}
+            {tickets && tickets.length === 0 && <div className="mt-empty">No ticket from Support right now.</div>}
             {(tickets || []).slice(0, 40).map((t) => {
               const done = linked.has(String(t._id));
               return (
-                <div key={t._id} className={`tm-tk${done ? ' linked' : ''}`}>
+                <div key={t._id} className={`tm-tk${done ? ' linked' : ''}`} role="button" tabIndex={0} title="Open the ticket" onClick={() => setOpenTicket(String(t._id))} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && (e.preventDefault(), setOpenTicket(String(t._id)))}>
                   <div className="tm-tk-top">
                     <i className="ts-chip" style={{ '--c': t.priority === 'Urgent' || t.priority === 'High' ? '#DC2626' : t.priority === 'Low' ? '#16A34A' : '#F59E0B' }}>{t.priority || 'Medium'}</i>
                     <small>{t.category || 'General'} · {t.status}</small>
                   </div>
                   <b>{t.subject || '(no subject)'}</b>
-                  <small>{t.raisedByName || t.raisedByEmail || ''}{t.created ? ` · ${new Date(t.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}</small>
-                  {done ? <span className="tm-tk-done"><CheckCircleOutlined /> Task made</span> : <button type="button" className="e-btn sm p" onClick={() => fromTicket(t)}><PlusOutlined /> Make task</button>}
+                  <small>{t.toManagement ? `Raised by ${t.raisedByName || 'Support'}` : `${t.raisedByName || t.raisedByEmail || ''} · transferred by ${t.transferredByName || 'Support'}`}{t.created ? ` · ${new Date(t.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}{t.ownerName ? ` · to ${t.ownerName}` : ''}</small>
+                  {done ? <span className="tm-tk-done"><CheckCircleOutlined /> Task made</span> : <button type="button" className="e-btn sm p" onClick={(e) => { e.stopPropagation(); fromTicket(t); }}><PlusOutlined /> Make task</button>}
                 </div>
               );
             })}
           </div>
         </aside>
+        {openTicket && (
+          <Suspense fallback={null}>
+            <TicketModal id={openTicket} onClose={() => setOpenTicket(null)} onChanged={loadTickets} />
+          </Suspense>
+        )}
       </div>
 
       <AssignModal open={!!modal} onClose={() => setModal(null)} people={people} initial={modal && modal.initial} onSave={save} />

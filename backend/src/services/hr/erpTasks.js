@@ -12,7 +12,12 @@ const EMPLOYEE_STATUS = ['Assigned', 'In progress', 'Submitted'];
 const MAX_BYTES = 1.8 * 1024 * 1024; // under the 2 MB request limit (app.js); uploaded images make sheets big
 
 const err = (status, message) => Object.assign(new Error(message), { status });
-const out = (doc) => ({ ...(doc.data || {}), id: doc.key, updatedAt: doc.updated });
+const out = (doc, clock) => ({ ...(doc.data || {}), id: doc.key, updatedAt: doc.updated, clock: clock || undefined });
+const C = () => require('./taskClock');
+async function withClocks(docs) {
+  const v = await C().view(docs);
+  return docs.map((d) => out(d, v.get(d.key)));
+}
 const oid = (v) => (/^[0-9a-f]{24}$/i.test(String(v || '')) ? String(v) : null);
 const fullName = (u) => `${(u && u.name) || ''} ${(u && u.surname) || ''}`.trim() || (u && u.email) || '';
 const fmtMin = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
@@ -67,15 +72,20 @@ function afterSave(me, before, after) {
 async function list(me, { mine = false } = {}) {
   const q = { removed: false };
   if (mine || !isAdmin(me)) q.assignee = me._id;
+  // clocks first: end a task whose time is used up, start the next waiting one
+  const who = q.assignee ? [me._id] : await M().distinct('assignee', { removed: false, 'clock.state': 'running' });
+  for (const a of who) await C().advance(a).catch((e) => console.error('[task-clock]', e.message)); // eslint-disable-line no-await-in-loop
   const docs = await M().find(q).sort({ created: -1 }).lean();
-  return docs.map(out);
+  return withClocks(docs);
 }
 
 async function get(me, key) {
   const d = await M().findOne({ key: String(key), removed: false }).lean();
   if (!d) throw err(404, 'Task not found.');
   if (!isAdmin(me) && String(d.assignee) !== String(me._id)) throw err(403, 'This task is not yours.');
-  return out(d);
+  if (d.assignee) await C().advance(d.assignee).catch(() => {});
+  const fresh = await M().findOne({ _id: d._id }).lean();
+  return (await withClocks([fresh]))[0];
 }
 
 // Save one task (create or update) — body = the task object from the screen.
@@ -84,6 +94,7 @@ async function put(me, key, body) {
   const t = { ...(body || {}) };
   delete t.id;
   delete t.updatedAt;
+  delete t.clock; // the server keeps the clock
   if (Buffer.byteLength(JSON.stringify(t)) > MAX_BYTES) throw err(413, 'This task is too big (over 2 MB with uploaded images) — use image links instead of uploads.');
   const cur = await M().findOne({ key: String(key) });
   if (isAdmin(me)) {
@@ -93,7 +104,10 @@ async function put(me, key, body) {
       afterSave(me, null, t);
       return out(d);
     }
-    const before = cur.data;
+    const before = cur.data || {};
+    const reopened = CLOSED.includes(before.status) && !CLOSED.includes(t.status);
+    const moved = String(cur.assignee || '') !== String(assignee || '');
+    const moreTime = Number(t.timeMin) > Number(before.timeMin);
     cur.data = t;
     cur.assignee = assignee;
     cur.status = t.status;
@@ -102,8 +116,11 @@ async function put(me, key, body) {
     cur.updated = new Date();
     cur.markModified('data');
     await cur.save();
+    if (reopened || moved) await C().reset(cur.key);
+    else if (moreTime) await C().moreTime(cur.key);
+    if (CLOSED.includes(t.status) && cur.assignee) await C().advance(cur.assignee).catch(() => {});
     afterSave(me, before, t);
-    return out(cur);
+    return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
   }
   // employee: only their own task, only the sheet + start / submit
   if (!cur || cur.removed) throw err(404, 'Task not found.');
@@ -128,8 +145,15 @@ async function put(me, key, body) {
   cur.updated = new Date();
   cur.markModified('data');
   await cur.save();
+  // submitted: its clock stops and the next waiting task starts
+  if (next.status !== was.status) await C().advance(me._id).catch((e) => console.error('[task-clock]', e.message));
   afterSave(me, was, next);
-  return out(cur);
+  return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
+}
+
+async function startTask(me, key) {
+  await C().start(me, key);
+  return get(me, key);
 }
 
 async function remove(me, key) {
@@ -144,4 +168,4 @@ async function removeAll(me) {
   return { removed: r.modifiedCount || 0 };
 }
 
-module.exports = { list, get, put, remove, removeAll, isAdmin, recipients };
+module.exports = { list, get, put, remove, removeAll, isAdmin, recipients, startTask };

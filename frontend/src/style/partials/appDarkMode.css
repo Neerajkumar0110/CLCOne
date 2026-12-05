@@ -1,0 +1,272 @@
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --app-page-bg: #000000;
+  --app-surface: #141414;
+  --app-surface-raised: #1d1d1d;
+  --app-border: #383838;
+  --app-text: #ffffff;
+  --app-text-soft: #e5e7eb;
+  --app-text-muted: #a3a3a3;
+  --app-accent: #a78bfa;
+
+  --hub-blue: #a78bfa;
+  --hub-blue-dark: #8b5cf6;
+  --hub-blue-soft: #241a3b;
+  --hub-green: #86efac;
+  --hub-green-soft: #102d22;
+  --hub-red: #fda4af;
+  --hub-red-soft: #3b1d2a;
+  --hub-yellow: #fcd34d;
+  --hub-yellow-soft: #342c18;
+  --hub-purple: #c4b5fd;
+  --hub-purple-soft: #201a38;
+  --hub-cyan: #67e8f9;
+  --hub-cyan-soft: #102d3c;
+  --hub-page-bg: var(--app-page-bg);
+  --hub-surface: var(--app-surface);
+  --hub-surface-2: var(--app-surface-raised);
+  --hub-bg-soft: var(--app-surface-raised);
+  --hub-text: var(--app-text);
+  --hub-text-soft: var(--app-text-soft);
+  --hub-muted: var(--app-text-muted);
+  --hub-border: var(--app-border);
+  --hub-border-strong: #555555;
+  --hub-card-blue: #111111;
+  --hub-card-yellow: #111111;
+  --hub-card-green: #111111;
+  --hub-card-hover: #252525;
+  --hub-card-text: #ffffff;
+  --hub-card-muted: #b0b0b0;
+  --hub-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --hub-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --hub-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.5), 0 2px 5px rgba(0, 0, 0, 0.4);
+  --hub-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.4);
+  --hub-focus-ring: 0 0 0 4px rgba(139, 92, 246, 0.28);
+
+  --ar-bg: #141414;
+  --ar-line: #383838;
+  --ar-soft: #1d1d1d;
+  --ar-text: #ffffff;
+  --ar-muted: #a3a3a3;
+  --ar-accent: #a78bfa;
+  --ar-accent-soft: rgba(167, 139, 250, 0.16);
+  --ar-danger: #f87171;
+}
+
+:root[data-theme='dark'] body,
+:root[data-theme='dark'] #root,
+:root[data-theme='dark'] .App {
+  background-color: var(--app-page-bg) !important;
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ant-layout:not(.navigation),
+:root[data-theme='dark'] .ant-layout-content,
+:root[data-theme='dark'] .site-layout,
+:root[data-theme='dark'] .site-layout-background,
+:root[data-theme='dark'] .hub-page,
+:root[data-theme='dark'] .hub-page[data-section],
+:root[data-theme='dark'] main {
+  background-color: var(--app-page-bg) !important;
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ant-layout-header:not(.navigation) {
+  background-color: var(--app-surface) !important;
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ant-card,
+:root[data-theme='dark'] .ant-modal-content,
+:root[data-theme='dark'] .ant-drawer-content,
+:root[data-theme='dark'] .ant-popover-inner,
+:root[data-theme='dark'] .ant-dropdown-menu,
+:root[data-theme='dark'] .ant-select-dropdown,
+:root[data-theme='dark'] .ant-picker-dropdown,
+:root[data-theme='dark'] .hub-modal,
+:root[data-theme='dark'] .hub-card,
+:root[data-theme='dark'] .hub-kpi,
+:root[data-theme='dark'] .hub-notice,
+:root[data-theme='dark'] .hub-empty,
+:root[data-theme='dark'] .hub-callpanel,
+:root[data-theme='dark'] .hub-callmini,
+:root[data-theme='dark'] .hub-player,
+:root[data-theme='dark'] .crud-section,
+:root[data-theme='dark'] .ta-kpi,
+:root[data-theme='dark'] .um-user-card,
+:root[data-theme='dark'] .um-deleted-card {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border);
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ant-modal-header,
+:root[data-theme='dark'] .ant-modal-body,
+:root[data-theme='dark'] .ant-card-head,
+:root[data-theme='dark'] .ant-drawer-header,
+:root[data-theme='dark'] .ant-drawer-footer,
+:root[data-theme='dark'] .ant-table,
+:root[data-theme='dark'] .ant-table-container,
+:root[data-theme='dark'] .ant-table-thead > tr > th,
+:root[data-theme='dark'] .ant-table-tbody > tr > td,
+:root[data-theme='dark'] .hub-table,
+:root[data-theme='dark'] .hub-table thead th,
+:root[data-theme='dark'] .hub-table tbody td,
+:root[data-theme='dark'] .ta-week th,
+:root[data-theme='dark'] .ta-week td {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft);
+}
+
+:root[data-theme='dark'] .ant-table-tbody > tr:hover > td,
+:root[data-theme='dark'] .hub-table tbody tr:hover td {
+  background-color: var(--app-surface-raised) !important;
+}
+
+:root[data-theme='dark'] .ant-input,
+:root[data-theme='dark'] .ant-input-affix-wrapper,
+:root[data-theme='dark'] .ant-input-number,
+:root[data-theme='dark'] .ant-picker,
+:root[data-theme='dark'] .ant-select-selector,
+:root[data-theme='dark'] .hub-input,
+:root[data-theme='dark'] .hub-select,
+:root[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not([type='range']),
+:root[data-theme='dark'] textarea,
+:root[data-theme='dark'] select {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] input::placeholder,
+:root[data-theme='dark'] textarea::placeholder,
+:root[data-theme='dark'] .ant-input::placeholder,
+:root[data-theme='dark'] .ant-select-selection-placeholder {
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .ant-typography,
+:root[data-theme='dark'] .ant-card-head-title,
+:root[data-theme='dark'] .ant-modal-title,
+:root[data-theme='dark'] .ant-drawer-title,
+:root[data-theme='dark'] .ant-form-item-label > label,
+:root[data-theme='dark'] .hub-page h1,
+:root[data-theme='dark'] .hub-page h2,
+:root[data-theme='dark'] .hub-page h3,
+:root[data-theme='dark'] .hub-page h4,
+:root[data-theme='dark'] .hub-page h5,
+:root[data-theme='dark'] .hub-page h6 {
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .ant-btn-default:not(.ant-btn-dangerous),
+:root[data-theme='dark'] .hub-btn:not(.hub-btn-primary) {
+  background-color: var(--app-surface-raised);
+  border-color: var(--app-border);
+  color: var(--app-text-soft);
+}
+
+:root[data-theme='dark'] .ant-btn-default:not(.ant-btn-dangerous):hover,
+:root[data-theme='dark'] .hub-btn:not(.hub-btn-primary):hover {
+  background-color: #292929;
+  border-color: #666666;
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] a {
+  color: var(--app-accent);
+}
+
+:root[data-theme='dark'] .navigation,
+:root[data-theme='dark'] .navigation.ant-layout-sider,
+:root[data-theme='dark'] .navigation .ant-layout-sider-trigger {
+  background-color: var(--nav-bg) !important;
+  color: var(--nav-text) !important;
+}
+
+:root[data-theme='dark'] .navigation .ant-layout-sider-children {
+  background-image: linear-gradient(165deg, #020617 0%, #042430 45%, #0c3a4e 75%, #020617 100%);
+}
+
+:root[data-theme='dark'] .ar-l11 {
+  background-color: var(--app-page-bg) !important;
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-bar64,
+:root[data-theme='dark'] .ar-l11 .ar-card,
+:root[data-theme='dark'] .ar-l11 .ar-scard {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-bar64-l b,
+:root[data-theme='dark'] .ar-l11 .ar-qtext,
+:root[data-theme='dark'] .ar-l11 .ar-kv,
+:root[data-theme='dark'] .ar-l11 .ar-scard > b {
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-topic,
+:root[data-theme='dark'] .ar-l11 .ar-qno,
+:root[data-theme='dark'] .ar-l11 .ar-answered,
+:root[data-theme='dark'] .ar-l11 .ld-muted {
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-line,
+:root[data-theme='dark'] .ar-l11 .ar-qtime {
+  background-color: var(--app-border) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-line > div,
+:root[data-theme='dark'] .ar-l11 .ar-qtime > span {
+  background-color: var(--app-accent) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-option,
+:root[data-theme='dark'] .ar-l11 .ar-num {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-option:hover {
+  background-color: #292929 !important;
+  border-color: #777777 !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-option.on {
+  background-color: var(--ar-accent-soft) !important;
+  border-color: var(--ar-accent) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-letter {
+  background-color: #292929 !important;
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-option.on .ar-letter,
+:root[data-theme='dark'] .ar-l11 .ar-num.cur {
+  background-color: var(--app-accent) !important;
+  border-color: var(--app-accent) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-num.ans {
+  background-color: #123523 !important;
+  border-color: #2f855a !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-timer:not(.urgent) {
+  background-color: #3a1515 !important;
+  color: #fecaca !important;
+}
+
+:root[data-theme='dark'] .ar-l11 .ar-timer:not(.urgent) .anticon {
+  color: #fecaca !important;
+}

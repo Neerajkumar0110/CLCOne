@@ -222,7 +222,7 @@ const lmsApi = {
     request.post({ entity: 'lms/assessments/gate-issue', jsonData: { ...b, device: navigator.userAgent } }).catch(() => {}),
   submitAssessment: (attemptId, b) => request.post({ entity: `lms/assessments/${attemptId}/submit`, jsonData: b }),
   runAssessmentCode: (code) => request.post({ entity: 'lms/assessments/run-code', jsonData: { code } }),
-  // extra: { detail, snapshot } — AI proctoring evidence (camera JPEG data URL)
+  // extra: { detail, snapshot, screen } — evidence: camera photo + screenshot (JPEG data URLs)
   reportAssessmentProctorEvent: (attemptId, type, extra = {}) =>
     request.post({ entity: `lms/assessments/${attemptId}/proctor-event`, jsonData: { type, ...extra } }),
   myAssessmentResults: () => request.get({ entity: 'lms/assessments/my-results' }),
@@ -374,10 +374,12 @@ const lmsApi = {
   requestReactivation: (note) => request.post({ entity: 'lms/my/reactivation-request', jsonData: { note } }),
   setCandidateAccess: (id, active, reason) => request.post({ entity: `lms/students/${id}/access`, jsonData: { active, reason } }),
   myFees: (f = {}) => request.get({ entity: `lms/my/fees${qs(f)}` }),
+  payFees: () => request.post({ entity: 'lms/my/fees/pay', jsonData: {} }),
   // Help & Support tickets (backend lmsController/supportTickets.js)
   myTickets: () => request.get({ entity: 'lms/my/tickets' }),
   myTicketPayments: () => request.get({ entity: 'lms/my/tickets/payments' }),
   createTicket: (b) => request.post({ entity: 'lms/my/tickets', jsonData: b }),
+  replyTicket: (id, text) => request.post({ entity: `lms/my/tickets/${id}/reply`, jsonData: { text } }),
   confirmTicket: (id, resolved, note) => request.post({ entity: `lms/my/tickets/${id}/confirm`, jsonData: { resolved, note } }),
   ticketAttachment: (file) => {
     const fd = new FormData();
@@ -462,6 +464,7 @@ const lmsApi = {
   opsHealth: () => request.get({ entity: 'lms/admin/ops/health' }),
   opsReports: () => request.get({ entity: 'lms/admin/ops/reports' }),
   opsAutomation: () => request.get({ entity: 'lms/admin/ops/automation' }),
+  opsAutomationRun: (key, dry) => request.post({ entity: `lms/admin/ops/automation/${key}/run`, jsonData: { dry: !!dry } }),
   opsAutomationToggle: (key, running) => request.post({ entity: `lms/admin/ops/automation/${key}`, jsonData: { running } }),
   opsSecurity: (f = {}) => request.get({ entity: `lms/admin/ops/security${qs(f)}` }),
   opsApprovalEdit: (id, b) => request.post({ entity: `lms/admin/ops/approvals/${id}/edit`, jsonData: b }),
@@ -515,6 +518,13 @@ const lmsApi = {
   smDashboard: (f = {}) => request.get({ entity: `lms/admin/sm/dashboard${qs(f)}` }),
   smTickets: () => request.get({ entity: 'lms/admin/sm/tickets' }),
   smTicketUpdate: (id, b) => request.post({ entity: `lms/admin/sm/tickets/${id}`, jsonData: b }),
+  // Support → owner / Super Admin / Admin requests (2026-12-04)
+  smSupportPeople: () => request.get({ entity: 'lms/admin/sm/support-requests' }),
+  smSupportRequest: (b) => request.post({ entity: 'lms/admin/sm/support-requests', jsonData: b }),
+  // a teacher's own tickets to management (header button)
+  teacherRequests: () => request.get({ entity: 'lms/teacher/requests' }),
+  teacherRequestCreate: (b) => request.post({ entity: 'lms/teacher/requests', jsonData: b }),
+  teacherRequestNote: (id, note) => request.post({ entity: `lms/teacher/requests/${id}/note`, jsonData: { note } }),
   smAttendance: (f = {}) => request.get({ entity: `lms/admin/sm/attendance${qs(f)}` }),
   smCorrect: (sessionId, b) => request.post({ entity: `lms/live-classes/${sessionId}/attendance/correct`, jsonData: b }),
   smEscalations: () => request.get({ entity: 'lms/admin/sm/escalations' }),

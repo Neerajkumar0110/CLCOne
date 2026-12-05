@@ -1,8 +1,8 @@
 import { useSelector } from 'react-redux';
 import { Link, useNavigate } from 'react-router-dom';
-import { Avatar, Dropdown, Layout, Badge, Button } from 'antd';
+import { Avatar, Dropdown, Layout } from 'antd';
 
-import { LogoutOutlined, ToolOutlined, UserOutlined, MoonOutlined, SunOutlined, FieldTimeOutlined } from '@ant-design/icons';
+import { LogoutOutlined, ToolOutlined, UserOutlined, FieldTimeOutlined } from '@ant-design/icons';
 
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_PANEL_ROLES } from '@/config/roles';
@@ -19,10 +19,11 @@ import WorkdayWidget from '@/components/Workday';
 
 export default function HeaderContent() {
   const currentAdmin = useSelector(selectCurrentAdmin);
-  const { isDark, toggleTheme, palette, setPalette, palettes } = useTheme();
+  const { palette, setPalette, palettes } = useTheme();
   const { Header } = Layout;
 
   const translate = useLanguage();
+  const lightPalettes = (palettes || []).filter((item) => item.mode !== 'dark');
 
   const ProfileDropdown = () => {
     const navigate = useNavigate();
@@ -124,7 +125,7 @@ export default function HeaderContent() {
         }}
         trigger={['click']}
         placement="bottomRight"
-        stye={{ width: '280px', float: 'right' }}
+        style={{ width: '280px', float: 'right' }}
       >
         {/* <Badge dot> */}
         <Avatar
@@ -152,22 +153,6 @@ export default function HeaderContent() {
       {/* own WhatsApp (QR to link, then chats) — users allowed in Messenger › WhatsApp */}
       <WhatsAppButton />
 
-      <button
-        type="button"
-        className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
-        onClick={toggleTheme}
-        role="switch"
-        aria-checked={isDark}
-        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        title={isDark ? 'Light mode' : 'Dark mode'}
-      >
-        <span className="theme-toggle-track">
-          <SunOutlined className="tt-icon tt-sun" />
-          <MoonOutlined className="tt-icon tt-moon" />
-          <span className="theme-toggle-knob" />
-        </span>
-      </button>
-
       <select
         className="theme-picker"
         value={palette}
@@ -175,7 +160,7 @@ export default function HeaderContent() {
         aria-label="Colour theme"
         title="Colour theme"
       >
-        {(palettes || []).map((p) => (
+        {lightPalettes.map((p) => (
           <option key={p.key} value={p.key}>
             {p.emoji} {p.label}
           </option>

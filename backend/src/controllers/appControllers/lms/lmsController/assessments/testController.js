@@ -17,7 +17,7 @@ const { UNLOCK_THRESHOLD_PCT } = curriculumTracker;
 // see routes/appRoutes/lms/lmsApi.js's /admin/assessment-settings. These were
 // previously hardcoded constants independently duplicated in
 // adminController.js too (spec §10 "not admin-configurable").
-const TEST_TYPES = ['BASIC', 'MAJOR', 'MICRO', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR'];
+const TEST_TYPES = ['BASIC', 'MAJOR', 'MICRO', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR', 'ML_MAJOR'];
 
 // Cooldown lifts at midnight UTC on the Nth calendar day after submission,
 // not at the exact submission time — so a 3pm submission doesn't require
@@ -86,6 +86,10 @@ async function startTest(req, res) {
     if (existing) {
       return res.status(200).json({ success: true, result: { ...(await resumePayload(existing)), ...(await attemptMeta(admin._id, testType)) } });
     }
+
+    // PDF 2026-12-05 #9: a learner disqualified by the deadline rule cannot start it
+    const dqMsg = await require('../../../../../services/lms/assessmentDeadlines').blockFor(admin._id, testType).catch(() => null);
+    if (dqMsg) return res.status(403).json({ success: false, message: dqMsg, disqualified: true });
 
     const totalAttempts = await AssessmentAttempt.countDocuments({
       candidate: admin._id,
@@ -566,6 +570,7 @@ async function getBatchProgress(req, res) {
 
     const admin = req.admin;
     const isManager = !!(admin && LMS_FULL_ACCESS_ROLES.includes(admin.role));
+    let selfId = null; // a learner looking at their own batch: their own unlocks count too (2026-12-04)
     if (!isManager) {
       const isOwnTeacherBatch = trainerIncludes(batchDoc.trainer, admin.name);
       const rxEq = (s) => new RegExp(`^${String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
@@ -574,6 +579,7 @@ async function getBatchProgress(req, res) {
       if (!isOwnTeacherBatch && !isOwnStudentBatch) {
         return res.status(403).json({ success: false, message: 'Not your batch.' });
       }
+      if (isOwnStudentBatch) selfId = admin._id;
     }
 
     const resolvedTrack = await curriculumTracker.trackForBatch(batchDoc);
@@ -581,7 +587,7 @@ async function getBatchProgress(req, res) {
     const unlockedByType = {};
     for (const t of TEST_TYPES) {
       // eslint-disable-next-line no-await-in-loop
-      unlockedByType[t] = await curriculumTracker.isTestUnlocked({ testType: t, curriculumPercent, batch });
+      unlockedByType[t] = await curriculumTracker.isTestUnlocked({ testType: t, curriculumPercent, batch, candidateId: selfId || undefined });
     }
 
     // Foundation (6-month): one card per real curriculum unit instead of the
@@ -602,9 +608,15 @@ async function getBatchProgress(req, res) {
       }
     }
 
+    // PDF 2026-12-05 #9: the learner's own deadlines (Due / Missed / Disqualified, re-attempt window)
+    let deadlines = null;
+    if (selfId) {
+      const rows = await mongoose.model('AssessmentDeadline').find({ candidate: selfId }).select('testType status dueAt firstAttemptAt retakeFrom retakeDueAt retakeStatus disqualifiedReason').lean();
+      deadlines = Object.fromEntries(rows.map((d) => [d.testType, { status: d.status, dueAt: d.dueAt, firstAttemptAt: d.firstAttemptAt || null, retakeFrom: d.retakeFrom || null, retakeDueAt: d.retakeDueAt || null, retakeStatus: d.retakeStatus || null, reason: d.disqualifiedReason || null }]));
+    }
     return res.status(200).json({
       success: true,
-      result: { batch, resolvedTrack, curriculumPercent, unlockedByType, thresholds: UNLOCK_THRESHOLD_PCT, units },
+      result: { batch, resolvedTrack, curriculumPercent, unlockedByType, thresholds: UNLOCK_THRESHOLD_PCT, units, deadlines },
     });
   } catch (err) {
     console.error('Get batch assessment progress error:', err);

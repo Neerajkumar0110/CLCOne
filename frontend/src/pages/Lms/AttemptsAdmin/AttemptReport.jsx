@@ -1,3 +1,4 @@
+import CodeEvaluation from './CodeEvaluation';
 import React, { useMemo, useState } from 'react';
 import { Button, Image, Skeleton, message } from 'antd';
 import {
@@ -113,6 +114,8 @@ export default function AttemptReport({ attempt: a, report, testLabel, onNeedQue
 
   return (
     <div className="ar">
+      {/* PDF 2026-12-05 #12 — code evaluation report */}
+      {a && a.attemptId && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><CodeEvaluation attemptId={a.attemptId} /></div>}
       <div className="ar-top">
         <div className="ar-score">
           <div className={`ar-ring ${tone(scorePct)}`} style={{ '--p': submitted ? scorePct : 0 }}>
@@ -215,8 +218,11 @@ export default function AttemptReport({ attempt: a, report, testLabel, onNeedQue
           <div className="ar-plog">
             {report.proctorEvents.map((e, i) => (
               <div key={i} className={`ar-pev${e.severe ? ' severe' : ''}`}>
-                {e.snapshot ? (
-                  <Image src={e.snapshot} width={120} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Camera at ${PROCTOR_LABEL[e.type] || e.type}`} />
+                {e.snapshot || e.screen ? (
+                  <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
+                    {e.snapshot ? <Image src={e.snapshot} width={120} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Camera at ${PROCTOR_LABEL[e.type] || e.type}`} /> : null}
+                    {e.screen ? <Image src={e.screen} width={160} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Screenshot at ${PROCTOR_LABEL[e.type] || e.type}`} /> : null}
+                  </span>
                 ) : (
                   <span className="ar-pnoimg" aria-hidden="true">{e.severe ? <StopOutlined /> : <WarningOutlined />}</span>
                 )}

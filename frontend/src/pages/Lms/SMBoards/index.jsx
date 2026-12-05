@@ -15,6 +15,7 @@ const SCREENS = {
   classes: lazy(() => import('./Scheduler')),
   recordings: lazy(() => import('./RecordingOps')),
   feedback: lazy(() => import('../Feedback/FeedbackCentre')),
+  studyhours: lazy(() => import('./StudyHours')),
 };
 
 export default function SupportManagerScreen({ screen = 'dashboard' }) {

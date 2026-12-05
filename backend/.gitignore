@@ -19,3 +19,6 @@ notes.md
 src/public/uploads/
 # desktop agent installer (served by /api/erp-agent-public/download)
 downloads/
+
+# College assessment resumes — private, never served or committed
+uploads-private/

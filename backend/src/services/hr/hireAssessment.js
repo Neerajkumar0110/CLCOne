@@ -43,7 +43,9 @@ const RESUME_DIR = path.join(__dirname, '..', '..', '..', 'uploads-private', 'hi
 // ── settings ─────────────────────────────────────────────────────────────────
 const DEFAULTS = {
   title: 'Software Engineering Aptitude 2026',
-  questionCount: 100,
+  questionCount: 10,
+  paperLevel: 'Easy', // Easy | Medium | Hard — the level of the paper's questions
+  easyCount: 0, // this many Easy questions in every paper, the rest at paperLevel (2026-12-04: 10 Easy + 90 Hard)
   durationMin: 90,
   passPct: 90,
   linkValidDays: 7,
@@ -74,6 +76,8 @@ async function saveSettings(body = {}, by = '') {
   const data = {
     title: str(body.title, 120) || cur.title,
     questionCount: clampInt(body.questionCount, 5, 200, cur.questionCount),
+    paperLevel: ['Easy', 'Medium', 'Hard'].includes(body.paperLevel) ? body.paperLevel : cur.paperLevel,
+    easyCount: clampInt(body.easyCount, 0, 200, cur.easyCount || 0),
     durationMin: clampInt(body.durationMin, 5, 300, cur.durationMin),
     passPct: clampInt(body.passPct, 1, 100, cur.passPct),
     linkValidDays: clampInt(body.linkValidDays, 1, 60, cur.linkValidDays),
@@ -446,6 +450,81 @@ function shuffle(a) {
   return a;
 }
 
+// One student's paper (user ask 2026-12-04):
+// - one level only — Settings › "Question level" (paperLevel, default Easy);
+//   the nearest other level is used only if that level runs short;
+// - mixed: each question from a different topic (10 questions = 10 topics);
+// - round robin, never the same: only questions given out the fewest times
+//   are picked, and each is CLAIMED with an atomic `served` check — two
+//   students starting at the same moment can never get the same question.
+//   A question comes round again only after every question of the level was used once.
+// Topics are drawn in proportion to how many unused questions they still
+// have, so big and small topics run out together.
+const LEVELS = ['Easy', 'Medium', 'Hard'];
+async function pickQuestions(count, level = 'Easy') {
+  const all = await Q().find({ active: true, removed: false }).select('_id topic difficulty served').lean();
+  if (!all.length) return [];
+  const want0 = LEVELS.includes(level) ? level : 'Easy';
+  const dist = (q) => Math.abs(LEVELS.indexOf(q.difficulty || 'Medium') - LEVELS.indexOf(want0));
+  const same = all.filter((q) => (q.difficulty || 'Medium') === want0);
+  const pool = same.length >= count ? same : all.sort((a, b) => dist(a) - dist(b)).slice(0, Math.max(count, same.length));
+  const byTopic = new Map();
+  for (const q of pool) {
+    const t = q.topic || 'General';
+    if (!byTopic.has(t)) byTopic.set(t, []);
+    byTopic.get(t).push({ ...q, served: q.served || 0, r: Math.random() });
+  }
+  for (const list of byTopic.values()) list.sort((a, b) => a.served - b.served || a.r - b.r);
+  const want = Math.min(count, pool.length);
+  const picked = [];
+  const taken = new Set();
+  const fresh = (t) => {
+    const list = byTopic.get(t).filter((q) => !taken.has(String(q._id)));
+    if (!list.length) return { list, w: 0 };
+    const low = list[0].served;
+    return { list, w: list.filter((q) => q.served === low).length, low };
+  };
+  // claim one question of topic t (least-served first); false if none left
+  const claimFrom = async (t) => {
+    for (const q of fresh(t).list) {
+      taken.add(String(q._id));
+      // eslint-disable-next-line no-await-in-loop
+      const r = await Q().updateOne({ _id: q._id, served: q.served }, { $inc: { served: 1 } });
+      if (r.modifiedCount) {
+        picked.push(q._id);
+        return true;
+      }
+    }
+    return false;
+  };
+  while (picked.length < want) {
+    // one round: each topic at most once, lowest usage level first, weighted by fresh count
+    let left = [...byTopic.keys()].map((t) => ({ t, ...fresh(t) })).filter((x) => x.w > 0);
+    if (!left.length) break;
+    const level = Math.min(...left.map((x) => x.low));
+    left = left.filter((x) => x.low === level);
+    while (left.length && picked.length < want) {
+      const total = left.reduce((s, x) => s + x.w, 0);
+      let roll = crypto.randomInt(total);
+      const i = left.findIndex((x) => (roll -= x.w) < 0);
+      const [x] = left.splice(i, 1);
+      // eslint-disable-next-line no-await-in-loop
+      await claimFrom(x.t);
+    }
+  }
+  return shuffle(picked);
+}
+
+// Settings › Easy questions: that many Easy ones, the rest at the paper's level
+// (both parts round robin + topic mix as above), shuffled together.
+async function paperQuestions(S) {
+  const easy = S.paperLevel === 'Easy' ? 0 : Math.min(Number(S.easyCount) || 0, S.questionCount);
+  if (!easy) return pickQuestions(S.questionCount, S.paperLevel);
+  const a = await pickQuestions(easy, 'Easy');
+  const b = await pickQuestions(S.questionCount - easy, S.paperLevel);
+  return shuffle([...a, ...b]);
+}
+
 async function nextAssessmentId() {
   const y = new Date().getFullYear();
   const re = new RegExp(`^ASM-${y}-\\d+$`);
@@ -466,9 +545,8 @@ async function start(token) {
   if (step !== 'system') throw err(409, step === 'instructions' ? 'Please read the instructions and agree to the rules first.' : 'This assessment can no longer be started from this link.', { code: step });
   if (!doc.timeline.systemCheckAt) throw err(409, 'Please complete the system check first.', { code: 'system' });
 
-  const pool = await Q().find({ active: true, removed: false }).select('_id').lean();
-  if (!pool.length) throw err(503, 'The assessment is not ready yet. Please try again a little later.');
-  const ids = shuffle(pool.map((q) => q._id)).slice(0, S.questionCount);
+  const ids = await paperQuestions(S);
+  if (!ids.length) throw err(503, 'The assessment is not ready yet. Please try again a little later.');
   const now = new Date();
   const assessmentId = doc.assessmentId && doc.attemptsUsed === 0 ? doc.assessmentId : await nextAssessmentId();
   // only one start wins, even if the button is pressed twice

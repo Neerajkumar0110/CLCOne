@@ -17,6 +17,12 @@ const list = async (req, res) => {
   if (req.query.category) match.category = req.query.category;
   if (req.query.source === 'student' || req.query.source === 'crm') match.source = req.query.source === 'crm' ? { $ne: 'student' } : 'student';
   if (req.query.status && req.query.status !== 'All') match.status = req.query.status;
+  // Task Manager › Incoming tickets: only the tickets Support raised to
+  // management or transferred to an owner / Super Admin / Admin (2026-12-04)
+  if (req.query.forTasks) {
+    match.$or = [{ toManagement: true }, { transferredToMgmt: true }];
+    if (!req.query.status) match.status = { $ne: 'Resolved' };
+  }
   // Row-level visibility — only the Support role (plus management) sees
   // every module's tickets from every raiser; everyone else only ever sees
   // tickets they personally raised (see scope.js).

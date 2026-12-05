@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { Card, Button, Typography, Space, Alert } from 'antd';
 import {
   VideoCameraOutlined,
@@ -8,7 +8,7 @@ import {
   ExpandOutlined,
   LaptopOutlined,
   WifiOutlined,
-  RefreshOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import lmsApi from '@/pages/Lms/api';
 
@@ -127,14 +127,14 @@ export default function AssessmentProctorGate({ testType, onReady }) {
     }
   }
 
-  const handleRetryCamera = useCallback(() => {
+  const handleRetryCamera = () => {
     // Stop any existing stream before retrying
     cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
     cameraStreamRef.current = null;
     setCameraGranted(false);
     setError('');
     requestCameraAndMic();
-  }, []);
+  };
 
   async function handleStart() {
     if (!isOnline) {
@@ -171,7 +171,7 @@ export default function AssessmentProctorGate({ testType, onReady }) {
           <LaptopOutlined style={{ fontSize: 40, color: '#2563eb' }} />
           <Title level={4} style={{ marginTop: 12 }}>Open this test on a laptop or desktop</Title>
           <Paragraph type="secondary">
-            This test is proctored with screen sharing, which phones and tablets can't do from a browser. Open the CRM on a
+            This test is proctored with screen sharing, which phones and tablets can&apos;t do from a browser. Open the CRM on a
             laptop or desktop in <b>Google Chrome</b> or <b>Microsoft Edge</b> and start the test there.
           </Paragraph>
         </Card>
@@ -187,12 +187,12 @@ export default function AssessmentProctorGate({ testType, onReady }) {
           <div className="hub-alert-body">
             <div className="hub-alert-title">No internet connection</div>
             <div className="hub-alert-desc">
-              Your test data will not sync until you're back online. Check your network and click Retry.
+              Your test data will not sync until you&apos;re back online. Check your network and click Retry.
             </div>
           </div>
           <Button
             size="small"
-            icon={<RefreshOutlined />}
+            icon={<ReloadOutlined />}
             onClick={() => window.location.reload()}
             style={{ marginLeft: 8, padding: '4px 12px', fontSize: 12 }}
           >

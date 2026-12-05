@@ -74,6 +74,13 @@ const DB_MAP = {
   AssessmentQuestion: 'lmsDb',
   AssessmentRoundRobinCursor: 'lmsDb',
   AssessmentUnlockOverride: 'lmsDb',
+  // LMS Pending Implementation PDF (2026-12-05)
+  AssessmentDeadline: 'lmsDb', // #9/#10 first-attempt deadline + retake window
+  TopicKit: 'lmsDb', // #7/#8 topic preparation + test + assignment kit
+  TopicRelease: 'lmsDb', // #7/#8 per-batch topic delivered + releases
+  ClassNotice: 'lmsDb', // #5 WhatsApp class notices (dedupe + delivery log)
+  ProjectRequest: 'lmsDb', // #14 learner project requests
+  AiUsage: 'lmsDb', // #17 AI assistant usage log
   AttendanceRecord: 'lmsDb',
   Batch: 'lmsDb',
   BatchChapterProgress: 'lmsDb',
@@ -166,6 +173,11 @@ const DB_MAP = {
   DemoLink: 'hrmsDb',
   // Task Manager / My Tasks (services/hr/erpTasks.js, 2026-12-01)
   ErpTask: 'hrmsDb',
+  // College Student Assessment & Hiring Portal (services/hr/hireAssessment.js, 2026-12-01)
+  HireCandidate: 'hrmsDb',
+  HireQuestion: 'hrmsDb',
+  HireSetting: 'hrmsDb',
+  HireEvidence: 'hrmsDb',
   AttendanceCorrection: 'hrmsDb',
   SundayRoster: 'hrmsDb',
   PolicyCase: 'hrmsDb',

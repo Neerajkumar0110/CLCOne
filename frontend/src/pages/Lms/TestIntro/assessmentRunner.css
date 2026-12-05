@@ -16,16 +16,6 @@
   padding: 24px 16px 40px;
   box-sizing: border-box;
 }
-[data-theme='dark'] .ar-wrap {
-  --ar-bg: #111827;
-  --ar-line: #253041;
-  --ar-soft: #0f1623;
-  --ar-text: #e5e7eb;
-  --ar-muted: #94a3b8;
-  --ar-accent: #22b8cf;
-  --ar-accent-soft: rgba(34, 184, 207, 0.12);
-}
-
 .ar-shell { width: 100%; max-width: 780px; }
 .ar-alert {
   margin-bottom: 14px;
@@ -71,7 +61,6 @@
 .ar-type.t-mcq { color: #1f5fc4; background: #e8f1ff; }
 .ar-type.t-output_based { color: #8a4b00; background: #fff4dc; }
 .ar-type.t-programming { color: #6b2fc0; background: #f1e9ff; }
-[data-theme='dark'] .ar-type { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
 .ar-qtime { flex: 1; height: 4px; border-radius: 999px; background: var(--ar-line); overflow: hidden; }
 .ar-qtime > span { display: block; height: 100%; background: var(--ar-accent); transition: width 1s linear; }
 .ar-qtime > span.urgent { background: var(--ar-danger); }
