@@ -4,6 +4,7 @@ import lang from '@/locale/translation/en_us';
 
 import rootReducer from './rootReducer';
 import storePersist from './storePersist';
+import { swapAuthForPath } from '@/auth/portalAuth';
 
 // localStorageHealthCheck();
 
@@ -13,6 +14,9 @@ const AUTH_INITIAL_STATE = {
   isLoading: false,
   isSuccess: false,
 };
+
+// the Employee Portal login and the CRM/LMS login are kept apart (2026-12-04)
+swapAuthForPath();
 
 const auth_state = storePersist.get('auth') ? storePersist.get('auth') : AUTH_INITIAL_STATE;
 

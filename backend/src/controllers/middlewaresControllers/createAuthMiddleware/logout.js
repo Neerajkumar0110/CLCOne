@@ -11,7 +11,7 @@ const logout = async (req, res, { userModel }) => {
   if (token)
     await UserPassword.findOneAndUpdate(
       { user: req.admin._id },
-      { $pull: { loggedSessions: token, deviceSessions: { token } } },
+      { $pull: { loggedSessions: token, portalSessions: token, deviceSessions: { token } } },
       {
         new: true,
       }
@@ -19,7 +19,7 @@ const logout = async (req, res, { userModel }) => {
   else
     await UserPassword.findOneAndUpdate(
       { user: req.admin._id },
-      { loggedSessions: [], deviceSessions: [] },
+      { loggedSessions: [], portalSessions: [], deviceSessions: [] },
       {
         new: true,
       }

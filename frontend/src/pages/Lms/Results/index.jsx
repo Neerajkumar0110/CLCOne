@@ -23,8 +23,9 @@ const TESTS = {
   NLP_MICRO: { label: 'NLP Micro Test', icon: <ExperimentOutlined /> },
   NLP_MAJOR: { label: 'NLP Major Test', icon: <BulbOutlined /> },
   LLM_MAJOR: { label: 'LLM Major Test', icon: <RobotOutlined /> },
+  ML_MAJOR: { label: 'ML Major Test', icon: <ExperimentOutlined /> },
 };
-const ORDER = ['BASIC', 'MAJOR', 'MICRO', 'NLP_MAJOR', 'NLP_MICRO', 'LLM_MAJOR'];
+const ORDER = ['BASIC', 'MAJOR', 'MICRO', 'NLP_MAJOR', 'NLP_MICRO', 'LLM_MAJOR', 'ML_MAJOR'];
 const label = (t) => (TESTS[t] && TESTS[t].label) || t;
 const icon = (t) => (TESTS[t] && TESTS[t].icon) || <FileDoneOutlined />;
 const pctOf = (a) => (a.status === 'SUBMITTED' && a.totalCount ? Math.round((a.score / a.totalCount) * 100) : null);

@@ -11,6 +11,7 @@ import { LMS_TEACHER_ROLES, LMS_FULL_ACCESS_ROLES } from '@/config/roles';
 import lmsApi from '@/pages/Lms/api';
 import '../Policies/policyDesign.css';
 import './cur.css';
+import MyTopics from './MyTopics';
 import { LearnerListControls, useLearnerList } from '../components/LearnerListControls';
 
 // Wired to GET /api/lms/assessments/admin/curriculum/sessions?batch&track and
@@ -514,6 +515,7 @@ function StudentCurriculum() {
         <div className="pol-empty"><span className="pol-empty-ic"><ScheduleOutlined /></span><b>You&apos;re not on a batch yet</b></div>
       ) : (
         <>
+          <MyTopics />
           <BatchHeader
             title="Curriculum Progress"
             percent={stats.percent}

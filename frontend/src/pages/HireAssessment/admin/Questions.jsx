@@ -5,8 +5,10 @@ import { Badge, Filter, Modal, Spinner, ErrorBox, useToast, useDebounced, n } fr
 
 // Admin › Question bank — the MCQs the assessment draws from.
 const KEYS = ['A', 'B', 'C', 'D'];
-const BLANK = { text: '', options: ['', '', '', ''], answer: -1, topic: '', explanation: '', marks: 1, active: true };
-const CSV_SAMPLE = 'question,option A,option B,option C,option D,correct,topic,explanation\n"What is 2 + 2?",3,4,5,22,B,Logical reasoning,"2 + 2 = 4"\n';
+const BLANK = { text: '', options: ['', '', '', ''], answer: -1, topic: '', explanation: '', marks: 1, active: true, difficulty: 'Medium' };
+const DIFFS = ['Hard', 'Medium', 'Easy'];
+const DIFF_TONE = { Hard: 'red', Medium: 'amber', Easy: 'green' };
+const CSV_SAMPLE = 'question,option A,option B,option C,option D,correct,topic,explanation,difficulty\n"What is 2 + 2?",3,4,5,22,B,Logical reasoning,"2 + 2 = 4",Easy\n';
 
 function Editor({ initial, topics, onClose, onSaved }) {
   const toast = useToast();
@@ -18,11 +20,11 @@ function Editor({ initial, topics, onClose, onSaved }) {
     setErr('');
     if (q.text.trim().length < 5) return setErr('Write the question (at least 5 characters).');
     if (q.options.some((o) => !o.trim())) return setErr('Fill in all four options (A–D).');
-    if (new Set(q.options.map((o) => o.trim().toLowerCase())).size !== 4) return setErr('The four options must be different.');
+    if (new Set(q.options.map((o) => o.trim().replace(/\s+/g, ' '))).size !== 4) return setErr('The four options must be different.');
     if (q.answer < 0) return setErr('Choose the correct option.');
     setBusy(true);
     try {
-      const body = { text: q.text, options: q.options, answer: q.answer, topic: q.topic, explanation: q.explanation, marks: Number(q.marks) || 1, active: q.active };
+      const body = { text: q.text, options: q.options, answer: q.answer, topic: q.topic, explanation: q.explanation, marks: Number(q.marks) || 1, active: q.active, difficulty: q.difficulty || 'Medium' };
       if (initial && initial.id) await admin.updateQuestion(initial.id, body);
       else await admin.createQuestion(body);
       toast(initial && initial.id ? 'Question saved.' : 'Question added.');
@@ -76,6 +78,17 @@ function Editor({ initial, topics, onClose, onSaved }) {
           <span>Marks</span>
           <input className="hpa-input" type="number" min={1} max={10} value={q.marks} onChange={(e) => set('marks', e.target.value)} />
         </label>
+        <label className="hpa-field">
+          <span>Difficulty</span>
+          <select className="hpa-input" value={q.difficulty || 'Medium'} onChange={(e) => set('difficulty', e.target.value)}>
+            {DIFFS.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+          <small>Hard questions are given first.</small>
+        </label>
       </div>
       <label className="hpa-field">
         <span>Explanation (shown to the student after submitting)</span>
@@ -124,7 +137,7 @@ function ImportCsv({ onClose, onDone }) {
   return (
     <Modal title="Import questions (CSV)" onClose={() => !busy && onClose()} wide>
       <p>
-        One question a row: <b>question, option A, option B, option C, option D, correct (A–D), topic, explanation</b>. The first row may be a header. Nothing is added if any row has a problem.
+        One question a row: <b>question, option A, option B, option C, option D, correct (A–D), topic, explanation, difficulty (Easy / Medium / Hard — optional, Medium if empty)</b>. The first row may be a header. Nothing is added if any row has a problem.
       </p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
         <button type="button" className="hpa-btn" onClick={() => file.current && file.current.click()}>
@@ -183,6 +196,7 @@ export default function Questions() {
   const dq = useDebounced(q.trim(), 300);
   const [topic, setTopic] = useState('');
   const [active, setActive] = useState('');
+  const [diff, setDiff] = useState('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -195,18 +209,18 @@ export default function Questions() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await admin.questions({ q: dq, topic, active, page, limit: 20 }));
+      setData(await admin.questions({ q: dq, topic, active, difficulty: diff, page, limit: 20 }));
       setError('');
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [dq, topic, active, page]);
+  }, [dq, topic, active, diff, page]);
   useEffect(() => {
     load();
   }, [load]);
-  useEffect(() => setPage(1), [dq, topic, active]);
+  useEffect(() => setPage(1), [dq, topic, active, diff]);
 
   const starter = async () => {
     setBusy(true);
@@ -248,7 +262,7 @@ export default function Questions() {
       <div className="hpa-head">
         <div>
           <h1>Question bank</h1>
-          <p>{data ? `${n(data.active)} active of ${n(data.all)} · each attempt uses ${n(Math.min(data.needed, data.active))} questions in random order` : 'Loading…'}</p>
+          <p>{data ? `${n(data.active)} active of ${n(data.all)} · each attempt uses ${n(Math.min(data.needed, data.active))} questions of the level chosen in Settings, each from a different topic — round robin, a question goes to one student only until every question of that level has been used` : 'Loading…'}</p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {data && data.all === 0 ? (
@@ -282,6 +296,7 @@ export default function Questions() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions" aria-label="Search questions" />
         </label>
         <Filter label="Topic" value={topic} onChange={setTopic} options={(data && data.topics) || []} />
+        <Filter label="Difficulty" value={diff} onChange={setDiff} options={DIFFS} />
         <Filter
           label="Status"
           value={active}
@@ -310,6 +325,7 @@ export default function Questions() {
                   <th style={{ width: 48 }}>#</th>
                   <th>Question</th>
                   <th>Topic</th>
+                  <th>Level</th>
                   <th>Correct</th>
                   <th>Marks</th>
                   <th>Status</th>
@@ -322,6 +338,10 @@ export default function Questions() {
                     <td style={{ color: '#64748B' }}>{(data.page - 1) * data.size + i + 1}</td>
                     <td className="hpa-qtext">{r.text}</td>
                     <td>{r.topic}</td>
+                    <td>
+                      <Badge tone={DIFF_TONE[r.difficulty] || 'amber'}>{r.difficulty || 'Medium'}</Badge>
+                      {r.served ? <small style={{ display: 'block', color: '#64748B', marginTop: 2 }}>given {r.served}×</small> : null}
+                    </td>
                     <td style={{ whiteSpace: 'normal', minWidth: 160, maxWidth: 260 }}>
                       <b style={{ color: '#15803D' }}>{KEYS[r.answer]}</b> · {r.options[r.answer]}
                     </td>

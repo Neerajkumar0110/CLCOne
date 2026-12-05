@@ -29,6 +29,10 @@ const schema = new mongoose.Schema({
   recordingTitle: { type: String },
   recordedBy: { type: String },
   recordedByName: { type: String },
+  // PDF 2026-12-05 #7: who confirmed "Topic delivered" and when
+  confirmedBy: { type: String },
+  confirmedByName: { type: String },
+  confirmedAt: { type: Date },
   updatedAt: { type: Date, default: Date.now },
 });
 

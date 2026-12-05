@@ -11,7 +11,7 @@ import '../components/LearnerDesign.css';
 // and the batch's curriculum sessions (/assessments/admin/curriculum/sessions,
 // same call the Curriculum progress page makes).
 
-const TEST_LABEL = { BASIC: 'Readiness test', MAJOR: 'Major test', MICRO: 'Micro test', NLP_MICRO: 'NLP micro test', NLP_MAJOR: 'NLP major test', LLM_MAJOR: 'LLM major test' };
+const TEST_LABEL = { BASIC: 'Readiness test', MAJOR: 'Major test', MICRO: 'Micro test', NLP_MICRO: 'NLP micro test', NLP_MAJOR: 'NLP major test', LLM_MAJOR: 'LLM major test', ML_MAJOR: 'ML major test' };
 const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 // timeline stamp as on the board: "28 Oct 6:02"
 const evWhen = (v) => {

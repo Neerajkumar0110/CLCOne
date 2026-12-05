@@ -12,6 +12,7 @@ const verifyOtp = async (req, res, { userModel }) => {
   const UserModel = mongoose.model(userModel);
 
   const { email, otp, remember } = req.body;
+  const portal = req.body && req.body.portal === 'employee' ? 'employee' : undefined; // Employee Portal login (2026-12-04)
 
   const objectSchema = Joi.object({
     email: Joi.string()
@@ -80,7 +81,7 @@ const verifyOtp = async (req, res, { userModel }) => {
     });
   }
 
-  const token = await issueSession({ user, UserPasswordModel, remember, req });
+  const token = await issueSession({ user, UserPasswordModel, remember, req, portal });
 
   return res.status(200).json({
     success: true,
@@ -93,6 +94,7 @@ const verifyOtp = async (req, res, { userModel }) => {
       photo: user.photo,
       token,
       maxAge: remember ? 365 : null,
+      ...(portal && user.role !== 'Student' ? { portal } : {}),
     },
     message: 'Successfully login user',
   });

@@ -16,6 +16,7 @@ const TESTS = [
   { key: 'MAJOR', label: 'Major — Python Programming Foundations & SQL Basics' },
   { key: 'NLP_MAJOR', label: 'Major — NLP Fundamentals & Introduction to LLMs' },
   { key: 'LLM_MAJOR', label: 'Major — LLM APIs & Prompt Engineering' },
+  { key: 'ML_MAJOR', label: 'Major — ML & Probability Basics for Agent Builders' },
   { key: 'MICRO', label: 'Micro — SQL-Backed Keyword Database' },
   { key: 'NLP_MICRO', label: 'Micro — NLP on a SERP Dataset' },
 ];

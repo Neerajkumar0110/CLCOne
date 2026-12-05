@@ -152,8 +152,28 @@ async function publish(req, res) {
   doc.updated = new Date();
   await doc.save();
 
+  // PDF 2026-12-05 #27 — versions: the version this one replaces is archived
+  // (kept with its acknowledgement trail), and for a MINOR change (Policy
+  // Centre "Minor change — no re-acceptance") whoever accepted that version
+  // keeps their consent, carried over to this one; a MATERIAL change asks
+  // everyone again.
+  const prevVersions = await PolicyDocument.find({ slug: doc.slug, _id: { $ne: doc._id }, status: 'published', removed: { $ne: true } }).select('_id version').lean();
+  let carriedFrom = new Set();
+  if (prevVersions.length) {
+    if (doc.materialChange === false) {
+      const accepted = await PolicyAcknowledgement.find({ policy: { $in: prevVersions.map((v) => v._id) }, status: 'acknowledged', removed: { $ne: true } }).select('student').lean();
+      carriedFrom = new Set(accepted.map((x) => String(x.student)));
+    }
+    await PolicyDocument.updateMany({ _id: { $in: prevVersions.map((v) => v._id) } }, { $set: { status: 'archived', archivedAt: new Date(), updated: new Date(), supersededBy: doc._id } });
+    // pending rows of the replaced version would lock learners on a version nobody can open any more
+    await PolicyAcknowledgement.updateMany({ policy: { $in: prevVersions.map((v) => v._id) }, status: 'pending' }, { $set: { removed: true, supersededBy: doc._id } });
+  }
+  const prevVersionNo = prevVersions.length ? Math.max(...prevVersions.map((v) => v.version || 0)) : null;
+
   let created = 0;
+  let carried = 0;
   for (const a of admins) {
+    const keep = carriedFrom.has(String(a._id));
     try {
       await PolicyAcknowledgement.create({
         policy: doc._id,
@@ -163,9 +183,11 @@ async function publish(req, res) {
         student: a._id,
         studentName: a.name,
         studentEmail: a.email,
-        status: 'pending',
+        status: keep ? 'acknowledged' : 'pending',
+        ...(keep ? { acknowledgedAt: new Date(), carriedFromVersion: prevVersionNo, consentNote: `Minor revision — consent to v${prevVersionNo} carried over` } : {}),
       });
       created += 1;
+      if (keep) carried += 1;
     } catch (e) {
       // duplicate (policy, student) row — already pending/acknowledged for this exact version
     }
@@ -174,8 +196,8 @@ async function publish(req, res) {
   if (admins.length) {
     await realtime.notify(admins.map((a) => a._id), {
       type: 'lms.policy.published',
-      title: `📄 New policy to acknowledge: ${doc.title}`,
-      body: doc.mandatory ? 'This acknowledgement is mandatory.' : 'Please review when you can.',
+      title: carried && doc.materialChange === false ? `📄 Policy updated (minor change): ${doc.title}` : `📄 New policy to acknowledge: ${doc.title}`,
+      body: carried && doc.materialChange === false ? `v${doc.version} — a minor change; if you accepted v${prevVersionNo} you do not need to accept again.` : doc.mandatory ? 'This acknowledgement is mandatory.' : 'Please review when you can.',
       link: '/learn/policies',
       actorName: req.admin.name,
     });
@@ -208,7 +230,7 @@ async function publish(req, res) {
     admin: req.admin,
     after: { recipients: admins.length, version: doc.version },
   });
-  return ok(res, { id: String(doc._id), recipients: admins.length, created }, `Published to ${admins.length} candidate(s).`);
+  return ok(res, { id: String(doc._id), recipients: admins.length, created, carried, archivedVersions: prevVersions.map((v) => v.version) }, `Published to ${admins.length} candidate(s)${carried ? ` · ${carried} keep their consent (minor change)` : ''}${prevVersions.length ? ` · v${prevVersionNo} archived` : ''}.`);
 }
 
 async function archive(req, res) {

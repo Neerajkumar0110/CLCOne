@@ -106,11 +106,18 @@ async function redeem(code, me, req) {
   if (!isAssignee && !REVIEW_ROLES.includes(me.role)) throw Object.assign(new Error('This link is for the employee the task was given to.'), { status: 403 });
   const now = Date.now();
   if (link.notAfter && now > link.notAfter.getTime()) throw Object.assign(new Error('The task is past its due date — ask for a new link.'), { status: 410 });
-  if (link.expiresAt && now > link.expiresAt.getTime()) throw Object.assign(new Error("The task's time is over — ask for more time."), { status: 410 });
-  if (!link.usedAt) {
-    link.usedAt = new Date(now);
-    link.expiresAt = new Date(Math.min(now + link.minutes * 60000, link.notAfter ? link.notAfter.getTime() : Infinity));
+  // the task's clock decides (2026-12-04): one task at a time, only working
+  // time counts — lunch, breaks and class time don't use the task's time up
+  const clock = require('./taskClock');
+  let v = await clock.leftFor(link.taskId);
+  if (isAssignee && v && v.state === 'waiting') {
+    await clock.start(me, link.taskId); // opening the demo = choosing this task (refused if another one is running)
+    v = await clock.leftFor(link.taskId);
   }
+  if (v && v.state === 'ended') throw Object.assign(new Error(v.endReason === 'time' ? "The task's time is over — ask for more time." : 'This task is closed.'), { status: 410 });
+  const leftMs = v && v.state === 'running' ? Math.max(60000, v.leftMin * 60000) : link.minutes * 60000;
+  if (!link.usedAt) link.usedAt = new Date(now);
+  link.expiresAt = new Date(Math.min(now + leftMs, link.notAfter ? link.notAfter.getTime() : Infinity));
   const demo = await M('Admin').findOne({ _id: link.demoUser, removed: false });
   if (!demo) throw Object.assign(new Error('The demo account is gone — ask for a new link.'), { status: 410 });
   const secs = Math.max(60, Math.floor((link.expiresAt.getTime() - now) / 1000));

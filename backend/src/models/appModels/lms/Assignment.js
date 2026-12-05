@@ -33,6 +33,11 @@ const schema = new mongoose.Schema({
   attachments: { type: [attachmentSchema], default: [] },
   submissionType: { type: String, enum: ['pdf', 'doc', 'image', 'text', 'file', 'link'], default: 'file' },
   allowResubmission: { type: Boolean, default: true },
+  // PDF 2026-12-05 #10 — attempts: up to maxAttempts; after a resubmission
+  // request the next attempt is open from retryMinHours to retryMaxDays later
+  maxAttempts: { type: Number, default: 3 },
+  retryMinHours: { type: Number, default: 24 },
+  retryMaxDays: { type: Number, default: 7 },
   published: { type: Boolean, default: true },
   // empty = the whole batch; else only these learners (LMS testing report #9)
   assignedTo: { type: [{ type: mongoose.Schema.ObjectId, ref: 'Admin' }], default: undefined },

@@ -64,7 +64,9 @@ async function call(method, path, { query, body, raw } = {}) {
 function normaliseStatus(s) {
   const v = String(s || '').toLowerCase();
   if (['connected', 'open', 'online', 'authenticated', 'ready'].includes(v)) return 'connected';
-  if (['connecting', 'qr', 'pending', 'scan', 'initializing', 'starting'].includes(v)) return 'connecting';
+  // DeroPo reports a device waiting for its QR scan as "scanning" (seen 2026-12-03);
+  // it used to land in 'disconnected', so the QR showed under a red "Disconnected"
+  if (['connecting', 'qr', 'pending', 'scan', 'scanning', 'qr_ready', 'waiting', 'initializing', 'starting'].includes(v)) return 'connecting';
   return 'disconnected';
 }
 

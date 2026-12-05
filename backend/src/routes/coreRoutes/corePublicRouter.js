@@ -53,13 +53,16 @@ router.route('/git/callback').get(catchErrors(gitController.callback));
 
 router.route('/vercel/callback').get(catchErrors(vercelController.callback));
 
-router.route('/:subPath/:directory/:file').get(function (req, res) {
+// uploads/<folder>/<file>, and one level deeper (uploads/tickets/support/<file>,
+// the Support reply + Support request files — 2026-12-04); the same
+// inside-public check guards both
+function serveFile(req, res) {
   try {
-    const { subPath, directory, file } = req.params;
+    const { subPath, directory, sub, file } = req.params;
 
     // Decode each parameter separately
     const decodedSubPath = decodeURIComponent(subPath);
-    const decodedDirectory = decodeURIComponent(directory);
+    const decodedDirectory = sub ? path.join(decodeURIComponent(directory), decodeURIComponent(sub)) : decodeURIComponent(directory);
     const decodedFile = decodeURIComponent(file);
 
     // Define the trusted root directory
@@ -100,6 +103,8 @@ router.route('/:subPath/:directory/:file').get(function (req, res) {
       error: error,
     });
   }
-});
+}
+router.route('/:subPath/:directory/:file').get(serveFile);
+router.route('/:subPath/:directory/:sub/:file').get(serveFile);
 
 module.exports = router;

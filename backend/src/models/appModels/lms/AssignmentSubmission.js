@@ -16,6 +16,32 @@ const schema = new mongoose.Schema({
   files: { type: [fileSchema], default: [] },
   text: { type: String },
   attempt: { type: Number, default: 1 },
+  // PDF 2026-12-05 #10 — every attempt kept separately (number, time, files,
+  // marks, evaluation status, feedback, late) — the fields above are the latest
+  attempts: {
+    type: [
+      {
+        _id: false,
+        attempt: Number,
+        submittedAt: Date,
+        late: Boolean,
+        text: String,
+        files: { type: [fileSchema], default: [] },
+        status: String,
+        marks: Number,
+        grade: String,
+        feedback: String,
+        evaluatedByName: String,
+        evaluatedAt: Date,
+      },
+    ],
+    default: undefined,
+  },
+  late: { type: Boolean },
+  resubmitRequestedAt: { type: Date },
+  result: { type: String, enum: ['qualified', 'not-qualified', 'disqualified'] },
+  dueReminderAt: { type: Date },
+  overdueNoticeAt: { type: Date },
 
   status: { type: String, enum: ['submitted', 'evaluated', 'resubmit_requested'], default: 'submitted' },
   marks: { type: Number },

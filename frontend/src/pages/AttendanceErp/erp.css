@@ -2143,6 +2143,10 @@ button.e-kpi {
 .tm-ref { border: 1px solid #E2E8F0; background: #fff; border-radius: 9px; width: 32px; height: 32px; cursor: pointer; color: #64748B; }
 .tm-tk-list { max-height: 62vh; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .tm-tk { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid #EEF2F7; background: #fff; box-shadow: 0 3px 10px rgba(15,23,42,.05); }
+/* the card opens the ticket (2026-12-04) */
+.tm-tk[role="button"] { cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.tm-tk[role="button"]:hover { border-color: #0e7490; box-shadow: 0 8px 18px rgba(14,116,144,.12); transform: translateY(-1px); }
+.tm-tk[role="button"]:focus-visible { outline: 2px solid #0e7490; outline-offset: 2px; }
 .tm-tk.linked { opacity: .7; background: #F8FAFC; }
 .tm-tk-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .tm-tk-top small, .tm-tk > small { font-size: 11.5px; color: var(--e-mut); }
@@ -2393,3 +2397,29 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
 /* Assign task — templates (2026-12-01) */
 .tm-tpl { padding: 12px; border-radius: 12px; background: linear-gradient(120deg, #EEF2FF, #F5F3FF); border: 1px solid #C7D2FE; }
 .tm-tpl-note { font-style: normal; font-size: 12px; color: #4338CA; }
+
+/* My tasks — one task at a time clock (2026-12-04) */
+.tk-clock { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-variant-numeric: tabular-nums; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; }
+.tk-clock.run { color: #1D4ED8; background: #EFF6FF; }
+.tk-clock.pause { color: #92400E; background: #FFFBEB; }
+.tk-clock.over { color: #B91C1C; background: #FEF2F2; }
+.tk-clock.done { color: #475569; background: #F1F5F9; }
+.tk-wait { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12.5px; font-weight: 600; color: #64748B; background: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 10px; padding: 0 10px; height: 36px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tk-start { color: #047857 !important; background: #ECFDF5; border-color: #6EE7B7; }
+.tk-start:hover { background: #D1FAE5; }
+
+/* My tasks card — compact right side (2026-12-04) */
+.tk { align-items: center; gap: 18px; }
+.tk-side { flex: 0 0 340px; max-width: 100%; gap: 12px; padding-left: 18px; border-left: 1px solid #EEF2F7; align-self: stretch; justify-content: center; }
+.tk-prog { flex-direction: column-reverse; gap: 6px; }
+.tk-prog .ts-prog-bar { height: 6px; }
+.tk-acts { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.tk-acts .e-btn { height: 34px; padding: 0 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tk-acts .e-btn.p { padding: 0 16px; }
+.tk-acts .tk-sheet { width: 34px; padding: 0; justify-content: center; font-size: 15px; color: #475569; }
+.tk-acts .tk-sheet:hover { color: #4F46E5; border-color: #C7D2FE; background: #EEF2FF; }
+.tk-acts .tk-wait { flex: 1 0 100%; max-width: none; height: 30px; justify-content: center; }
+@media (max-width: 900px) {
+  .tk-side { flex: 1 1 100%; padding-left: 0; border-left: 0; border-top: 1px solid #EEF2F7; padding-top: 12px; }
+  .tk-acts { justify-content: flex-start; }
+}

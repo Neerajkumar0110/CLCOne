@@ -2,6 +2,7 @@ import * as actionTypes from './types';
 import * as authService from '@/auth';
 import { request } from '@/request';
 import { disconnectSocket } from '@/socket';
+import { rememberPortalAuth, forgetPortalAuth } from '@/auth/portalAuth';
 
 export const login =
   ({ loginData }) =>
@@ -65,12 +66,12 @@ export const loginWithPassword =
   };
 
 export const verifyOtp =
-  ({ email, otp, remember }) =>
+  ({ email, otp, remember, portal }) =>
   async (dispatch) => {
     dispatch({
       type: actionTypes.REQUEST_LOADING,
     });
-    const data = await authService.verifyOtp({ email, otp, remember });
+    const data = await authService.verifyOtp({ email, otp, remember, portal });
 
     if (data.success === true) {
       const auth_state = {
@@ -80,6 +81,7 @@ export const verifyOtp =
         isSuccess: true,
       };
       window.localStorage.setItem('auth', JSON.stringify(auth_state));
+      rememberPortalAuth(auth_state); // the portal login is kept apart (2026-12-04)
       window.localStorage.removeItem('isLogout');
       dispatch({
         type: actionTypes.REQUEST_SUCCESS,
@@ -192,6 +194,7 @@ export const logout = () => async (dispatch) => {
   });
   const result = window.localStorage.getItem('auth');
   const tmpAuth = JSON.parse(result);
+  if (tmpAuth && tmpAuth.current && tmpAuth.current.portal === 'employee') forgetPortalAuth();
   const settings = window.localStorage.getItem('settings');
   const tmpSettings = JSON.parse(settings);
   window.localStorage.removeItem('auth');

@@ -39,7 +39,7 @@ const setEnabled = async (userModel, req, res) => {
     // End every open session and any login code already sent.
     await mongoose
       .model(`${userModel}Password`)
-      .updateOne({ user: target._id }, { $set: { loggedSessions: [], deviceSessions: [] }, $unset: { otpCode: 1, otpExpires: 1 } })
+      .updateOne({ user: target._id }, { $set: { loggedSessions: [], portalSessions: [], deviceSessions: [] }, $unset: { otpCode: 1, otpExpires: 1 } })
       .catch(() => {});
     // …and take them out of the dialer: a deactivated user left "Available" in the
     // Instant Lead Pool kept being counted as an agent (Calls page "Agents In Pool").

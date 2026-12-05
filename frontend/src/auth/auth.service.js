@@ -26,11 +26,11 @@ export const login = async ({ loginData }) => {
   }
 };
 
-export const verifyOtp = async ({ email, otp, remember }) => {
+export const verifyOtp = async ({ email, otp, remember, portal }) => {
   try {
     const response = await axios.post(
       API_BASE_URL + `login/verify-otp?timestamp=${new Date().getTime()}`,
-      { email, otp, remember }
+      { email, otp, remember, ...(portal ? { portal } : {}) }
     );
 
     const { status, data } = response;
