@@ -63,11 +63,11 @@ export default function Analytics() {
       </div>
     );
 
-  const k = d.kpis;
-  const top = Math.max(1, d.funnel[0].count);
-  const elDeg = Math.round(((k.completed ? k.eligible / k.completed : 0) * 360));
-  const maxReg = Math.max(1, ...d.colleges.map((c) => c.registrations));
-  const mid = d.series[Math.floor((d.series.length - 1) / 2)];
+  const k = d?.kpis || {};
+  const top = Math.max(1, (d?.funnel?.[0]?.count) || 1);
+  const elDeg = Math.round(((k.completed ? k.eligible / Math.max(k.completed, 1) : 0) * 360));
+  const maxReg = Math.max(1, ...((d?.colleges || []).map((c) => c.registrations) || [1]));
+  const mid = d?.series?.[Math.floor((d?.series?.length || 0) / 2)];
 
   return (
     <div className="hpa-page" style={{ opacity: loading ? 0.7 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
