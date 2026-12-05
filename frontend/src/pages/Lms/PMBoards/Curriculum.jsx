@@ -1,6 +1,7 @@
 import React, { lazy, useRef, useState } from 'react';
 import { Alert, Progress, message } from 'antd';
 import lmsApi from '../api';
+import TopicFlow from './TopicFlow';
 import { PMPage, PMTabs, Legacy, Loading, useLoad, useTab, res, fmtDay, BatchSelect } from './shared';
 
 const CurriculumTracker = lazy(() => import('../Curriculum'));
@@ -159,8 +160,8 @@ function Board() {
 export default function PMCurriculum() {
   const [tab, setTab] = useTab('board');
   return (
-    <PMPage title="Curriculum tracker & study material" right={<PMTabs tabs={[['board', 'Planned vs delivered'], ['tracker', 'Full tracker']]} value={tab} onChange={setTab} />}>
-      {tab === 'board' ? <Board /> : <Legacy><CurriculumTracker /></Legacy>}
+    <PMPage title="Curriculum tracker & study material" right={<PMTabs tabs={[['board', 'Planned vs delivered'], ['topics', 'Topic kits & flow'], ['tracker', 'Full tracker']]} value={tab} onChange={setTab} />}>
+      {tab === 'board' ? <Board /> : tab === 'topics' ? <TopicFlow /> : <Legacy><CurriculumTracker /></Legacy>}
     </PMPage>
   );
 }

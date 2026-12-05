@@ -431,7 +431,7 @@ async function updateAssessmentSettings(req, res) {
   return res.status(200).json({ success: true, result: s });
 }
 
-const OVERRIDE_TEST_TYPES = ['BASIC', 'MAJOR', 'MICRO', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR'];
+const OVERRIDE_TEST_TYPES = ['BASIC', 'MAJOR', 'MICRO', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR', 'ML_MAJOR'];
 
 // Manual bypass of the curriculum-delivery % gate (see
 // services/lms/curriculumTracker.js's UNLOCK_THRESHOLD_PCT) — requested
@@ -454,6 +454,14 @@ async function grantUnlockOverride(req, res) {
 
   const AssessmentUnlockOverride = mongoose.model('AssessmentUnlockOverride');
   const doc = { testType: b.testType, scope: b.scope, note: String(b.note || ''), grantedBy: req.admin._id, grantedByName: req.admin.name };
+  // optional schedule: opens / closes on its own
+  const when = (v) => (v ? new Date(v) : null);
+  const opensAt = when(b.opensAt);
+  const closesAt = when(b.closesAt);
+  if ((opensAt && Number.isNaN(opensAt.getTime())) || (closesAt && Number.isNaN(closesAt.getTime()))) return res.status(400).json({ success: false, message: 'Pick a valid open / close time.' });
+  if (opensAt && closesAt && closesAt <= opensAt) return res.status(400).json({ success: false, message: 'The close time must be after the open time.' });
+  if (opensAt) doc.opensAt = opensAt;
+  if (closesAt) doc.closesAt = closesAt;
 
   if (b.scope === 'batch') {
     const batch = String(b.batch || '').trim();
@@ -480,7 +488,7 @@ async function grantUnlockOverride(req, res) {
       entityType: 'AssessmentUnlockOverride',
       entityId: created._id,
       admin: req.admin,
-      after: { testType: doc.testType, scope: doc.scope, batch: doc.batch, studentEmail: doc.studentEmail },
+      after: { testType: doc.testType, scope: doc.scope, batch: doc.batch, studentEmail: doc.studentEmail, opensAt: doc.opensAt, closesAt: doc.closesAt },
     });
   } catch (e) {
     /* best-effort */

@@ -17,7 +17,7 @@ const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null);
 const COMPONENTS = ['attendance', 'assessment', 'coding', 'project'];
 const MICRO = ['MICRO', 'NLP_MICRO'];
-const UNIT = ['MAJOR', 'NLP_MAJOR', 'LLM_MAJOR'];
+const UNIT = ['MAJOR', 'NLP_MAJOR', 'LLM_MAJOR', 'ML_MAJOR'];
 
 // Radar axes (1A "Skill strengths") — question topics mapped by keyword
 const AXES = [

@@ -1515,7 +1515,9 @@ async function endSession(id, admin, { auto = false } = {}) {
     }
   }
 
-  // finalise attendance
+  // finalise attendance — one row per learner first (PDF 2026-12-05 #25)
+  const mergedRows = mergeDuplicateParticipants(session, s);
+  require('./automationLog').record('attendance-validation', { ok: true, summary: mergedRows ? (mergedRows + ' duplicate row(s) merged · ' + session.title) : ('checked · ' + session.title + ' · one record per learner') });
   let present = 0;
   for (const p of session.participants) {
     if (p.online) closeInterval(p, now, 'reconcile');
@@ -1627,13 +1629,78 @@ async function endSession(id, admin, { auto = false } = {}) {
   };
 }
 
+// PDF 2026-12-05 #25: who a participant row is — email first, then the CRM
+// login, then the name (a guest who joined by name only)
+function studentKeyOf(p) {
+  if (p.email) return String(p.email).trim().toLowerCase();
+  if (p.crmUser) return `u:${p.crmUser}`;
+  return `n:${String(p.name || '').trim().toLowerCase()}`;
+}
+
+// Two participant rows for the same learner in one class (two join events
+// landing at the same moment both pushed a row — seen 4 Dec, Sep266730PM
+// Class 41) are merged into one: intervals, join/leave counts and any manual
+// correction are kept, then the status is recomputed from the merged time.
+// Mutates the session doc; returns how many rows were merged away.
+function mergeDuplicateParticipants(session, s) {
+  const seen = new Map();
+  const drop = [];
+  for (const p of session.participants || []) {
+    if (p.role !== 'student') continue;
+    const key = p.crmUser ? `u:${p.crmUser}` : studentKeyOf(p);
+    const keep = seen.get(key) || (p.email && seen.get(String(p.email).toLowerCase()));
+    if (!keep) {
+      seen.set(key, p);
+      if (p.email) seen.set(String(p.email).toLowerCase(), p);
+      continue;
+    }
+    const sigs = new Set((keep.sessions || []).map((x) => `${new Date(x.joinedAt || 0).getTime()}|${x.source || ''}`));
+    for (const x of p.sessions || []) {
+      if (!sigs.has(`${new Date(x.joinedAt || 0).getTime()}|${x.source || ''}`)) keep.sessions.push(x.toObject ? x.toObject() : x);
+    }
+    keep.joinCount = Math.max(keep.joinCount || 0, p.joinCount || 0);
+    keep.leaveCount = Math.max(keep.leaveCount || 0, p.leaveCount || 0);
+    if (!keep.email && p.email) keep.email = p.email;
+    if (!keep.crmUser && p.crmUser) keep.crmUser = p.crmUser;
+    if (p.correctedAt && (!keep.correctedAt || new Date(p.correctedAt) > new Date(keep.correctedAt))) {
+      ['attendanceStatus', 'present', 'correctedBy', 'correctedByName', 'correctedAt', 'correctedReason', 'excusedReason'].forEach((f) => {
+        keep[f] = p[f];
+      });
+    }
+    drop.push(p);
+  }
+  drop.forEach((p) => session.participants.pull(p._id));
+  if (drop.length && s) {
+    for (const p of seen.values()) {
+      if (!p.correctedAt && (p.sessions || []).length) recompute(p, session, s);
+    }
+  }
+  return drop.length;
+}
+
 async function writeAttendanceMirror(session, p) {
   const AttendanceRecord = mongoose.model('AttendanceRecord');
+  // only learners have an attendance record (the teacher / guests do not)
+  if (p.role && p.role !== 'student') return;
   const map = { PRESENT: 'Present', LATE: 'Late', PARTIAL: 'Late', ABSENT: 'Absent', EXCUSED: 'Excused' };
-  await AttendanceRecord.findOneAndUpdate(
-    { student: p.name, sessionTopic: session.title, date: session.actualStart || session.scheduledStart || session.created },
+  const key = { sessionId: String(session._id), studentKey: studentKeyOf(p) };
+  // adopt an old-style row of this learner + class (no sessionId yet) instead of
+  // adding a second one; older duplicates of it are retired
+  if (!(await AttendanceRecord.exists({ ...key, removed: false }))) {
+    const nameRx = new RegExp(`^${String(p.name || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const legacy = await AttendanceRecord.find({ removed: false, sessionId: { $exists: false }, sessionTopic: session.title, student: nameRx }).sort({ updated: -1 }).select('_id').lean();
+    if (legacy.length) {
+      await AttendanceRecord.updateOne({ _id: legacy[0]._id }, { $set: key });
+      if (legacy.length > 1) await AttendanceRecord.updateMany({ _id: { $in: legacy.slice(1).map((x) => x._id) } }, { $set: { removed: true, remarks: `${TAG} duplicate merged into ${legacy[0]._id}` } });
+    }
+  }
+  const upsert = () => AttendanceRecord.findOneAndUpdate(
+    { ...key, removed: false },
     {
       $set: {
+        ...key,
+        studentEmail: p.email ? String(p.email).toLowerCase() : undefined,
+        crmUser: p.crmUser ? String(p.crmUser) : undefined,
         student: p.name,
         batch: session.batchName,
         course: session.courseTitle,
@@ -1644,12 +1711,20 @@ async function writeAttendanceMirror(session, p) {
         leaveTime: p.lastLeftAt ? new Date(p.lastLeftAt).toISOString().slice(11, 16) : undefined,
         durationMin: p.totalDurationMin || 0,
         markedBy: 'Auto',
-        remarks: `${TAG} ${session.meetingProvider} · ${p.attendancePct}% · joins ${p.joinCount}`,
+        remarks: `${TAG} ${session.meetingProvider} · ${p.attendancePct}% · joins ${p.joinCount}${p.correctedAt ? ` · corrected by ${p.correctedByName || 'staff'}: ${p.correctedReason || ''}` : ''}`,
         updated: new Date(),
       },
     },
     { upsert: true }
   );
+  try {
+    await upsert();
+  } catch (e) {
+    // two writers raced on the unique (class, learner) key — the other one
+    // created the row; this write becomes an update of it
+    if (e && e.code === 11000) await upsert();
+    else throw e;
+  }
 }
 
 /* ───────────────────────── join ───────────────────────── */
@@ -1930,6 +2005,8 @@ async function handleBbbEvent(evt) {
   if (evt.id) {
     session.handledWebhookEvents = [...(session.handledWebhookEvents || []).slice(-200), evt.id];
   }
+  // a second row for a learner who is already in the class is folded in (PDF #25)
+  if (evt.type === 'user-joined') mergeDuplicateParticipants(session, s);
   session.updated = new Date();
   await session.save();
   return { ok: true };
@@ -2567,6 +2644,8 @@ async function getOne(id, admin) {
 }
 
 module.exports = {
+  mergeDuplicateParticipants,
+  studentKeyOf,
   computeRoomName,
   computeBatchRoomName,
   createSession,

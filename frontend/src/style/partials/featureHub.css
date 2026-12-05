@@ -3571,6 +3571,7 @@
 }
 .hub-combo-bar button:hover { color: var(--hub-text, #0f172a); }
 .hub-combo-bar button.on { background: var(--hub-surface, #fff); color: var(--hub-text, #0f172a); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+<<<<<<< HEAD
 
 /* =========================================================
    MODERN DESIGN SYSTEM ENHANCEMENTS (additive — existing
@@ -3972,3 +3973,7 @@
   .hub-progress-ring circle.progress { transition: none !important; }
   .hub-face-frame { animation: none !important; }
 }
+
+/* pill bar + an optional action button on the right (comboAction) */
+.hub-combo-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
+.hub-combo-top > .hub-combo-bar { margin: 0; }

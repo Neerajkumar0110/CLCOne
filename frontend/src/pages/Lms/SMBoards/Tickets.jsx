@@ -1,9 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Modal, message } from 'antd';
+import { Alert, DatePicker, Image, Modal, message } from 'antd';
+import dayjs from 'dayjs';
+import { useSelector } from 'react-redux';
+import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { BASE_URL } from '@/config/serverApiConfig';
 import lmsApi from '../api';
 import { request } from '@/request';
 import { SMPage, useLoad, Loading, res, fmtDayTime, shortName, errText } from './shared';
+import './tickets.css';
+import LinkedMessages from '@/pages/Communication/LinkedMessages';
 
 // S3 — ticket queue with SLA: filter pills (open / SLA at risk / unassigned
 // / waiting / restricted), table with P-level, owner, workflow status and SLA,
@@ -13,15 +18,7 @@ import { SMPage, useLoad, Loading, res, fmtDayTime, shortName, errText } from '.
 const STAGES = ['New', 'Triaged', 'Assigned', 'In progress', 'Resolved', 'Closed'];
 const PCHIP = { P0: 'red', P1: 'red', P2: 'gray', P3: 'gray' };
 const PRIORITIES = [['Urgent', 'P0 — Critical'], ['High', 'P1 — High'], ['Medium', 'P2 — Normal'], ['Low', 'P3 — Low']];
-const CATEGORIES = ['Live class / join', 'Login / Technical', 'Attendance', 'Assessment', 'Recording / material', 'Project', 'Payment / Fees', 'Certificate', 'How-to', 'Other'];
-const FILTERS = [
-  ['open', 'All open', (t) => !['Resolved', 'Closed'].includes(t.stage)],
-  ['risk', 'SLA at risk', (t) => ['risk', 'breached'].includes(t.sla.state)],
-  ['unassigned', 'Unassigned', (t) => !t.owner && !['Resolved', 'Closed'].includes(t.stage)],
-  ['waiting', 'Waiting', (t) => !!t.waiting],
-  ['restricted', 'Restricted (grievance/privacy)', (t) => t.restricted],
-  ['done', 'Resolved', (t) => ['Resolved', 'Closed'].includes(t.stage)],
-];
+const CATEGORIES = ['Live class / join', 'Camera issue', 'Login / Technical', 'Attendance', 'Assessment', 'Recording / material', 'Project', 'Payment / Fees', 'Certificate', 'How-to', 'Other'];
 const statusLabel = (t) => (t.waiting ? `Waiting · ${t.waiting}` : t.stage);
 // live SLA clock: the server sends dueAt; the browser counts it down every
 // second (state flips to risk / breached on its own, no reload needed)
@@ -87,14 +84,16 @@ function ProblemLink({ t, problems, onSaved }) {
     );
   }
   return (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-      <span className="ld-muted">Problem record (PRB):</span>
-      <select className="ld-inp" style={{ maxWidth: 220 }} aria-label="Problem record" value={pick} onChange={(e) => setPick(e.target.value)}>
-        <option value="">— link to an open problem</option>
-        {open.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}
-      </select>
-      <button type="button" className="ld-btn2 xs" disabled={busy || !pick} onClick={() => run(() => lmsApi.smProblemUpdate(pick, { linkTicket: t.id }), 'Linked.')}>Link</button>
-      <button type="button" className="ld-btn2 xs" disabled={busy} onClick={() => run(() => lmsApi.smProblemCreate({ title: t.subject, category: t.category, ticketIds: [t.id] }), 'Problem opened.')}>New problem from this ticket</button>
+    <div className="tq-prb">
+      <span className="tq-prb-help">Same issue as other tickets? Link it, and one answer goes to all of them.</span>
+      <div className="tq-prb-row">
+        <select className="ld-inp" aria-label="Repeated problem" value={pick} disabled={!open.length} onChange={(e) => setPick(e.target.value)}>
+          <option value="">{open.length ? 'Choose a repeated problem…' : 'No open repeated problem yet'}</option>
+          {open.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.title}</option>)}
+        </select>
+        <button type="button" className="ld-btn" disabled={busy || !pick} onClick={() => run(() => lmsApi.smProblemUpdate(pick, { linkTicket: t.id }), 'Linked.')}>Link</button>
+      </div>
+      <button type="button" className="tq-prb-new" disabled={busy} onClick={() => run(() => lmsApi.smProblemCreate({ title: t.subject, category: t.category, ticketIds: [t.id] }), 'Problem opened.')}>+ Start a new repeated problem from this ticket</button>
     </div>
   );
 }
@@ -187,15 +186,8 @@ function Problems({ data, reload }) {
   );
 }
 
-function SlaLive({ sla, cell }) {
-  const now = useNow(1000);
-  const v = liveSla(sla, now);
-  const hot = ['breached', 'risk'].includes(v.state);
-  const style = { color: slaColor(v.state) || (cell ? undefined : '#0f172a'), fontWeight: hot || !cell ? 600 : 400, fontSize: 13, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
-  return <span className={['paused', 'done'].includes(v.state) ? 'ld-muted' : ''} style={style}>{v.label}</span>;
-}
 
-function Detail({ t, owners, problems, onSaved }) {
+function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
   const [f, setF] = useState({});
   const [note, setNote] = useState('');
   const [reply, setReply] = useState('');
@@ -206,7 +198,11 @@ function Detail({ t, owners, problems, onSaved }) {
     setNote('');
     setReply(t.resolutionNote || '');
     setFiles([]);
-  }, [t]);
+    // only when another ticket opens or the saved ticket comes back — `t` is a
+    // new object on every list render, which used to wipe the picked date,
+    // the reply and the note every 30 s (fixed 2026-12-04)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.id, t.updated]);
   const attach = async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -228,7 +224,13 @@ function Detail({ t, owners, problems, onSaved }) {
       if (f.priority !== t.priority) body.priority = f.priority;
       if ((f.ownerId || '') !== (t.ownerId || '')) body.ownerId = f.ownerId || null;
       if (f.nextActionAt !== toLocal(t.nextActionAt)) body.nextActionAt = f.nextActionAt ? new Date(f.nextActionAt).toISOString() : null;
-      if ((f.waiting || '') !== (t.waiting || '')) body.waiting = f.waiting || null;
+      if ((f.waiting || '') !== (t.waiting || '')) {
+        body.waiting = f.waiting || null;
+        if (f.waiting === 'learner') {
+          if (!String(f.ask || '').trim()) throw new Error('Write what you need from the learner — they get it in the LMS and by email.');
+          body.waitNote = String(f.ask).trim();
+        } else if (f.waiting === 'tech' && String(f.ask || '').trim()) body.waitNote = String(f.ask).trim();
+      }
       if (note.trim()) body.note = note.trim();
       if (files.length && (body.reply || key === 'files')) body.files = files;
       const r = await lmsApi.smTicketUpdate(t.id, body);
@@ -244,9 +246,12 @@ function Detail({ t, owners, problems, onSaved }) {
   const move = () => {
     if (!next) return save('move', { stage: 'In progress' }, 'Reopened.');
     if (next === 'Assigned' && !f.ownerId) return message.warning('Pick an owner first.');
-    if (next === 'Resolved' && !reply.trim()) return message.warning('Write a reply to the learner before resolving.');
+    if (next === 'Resolved' && !reply.trim()) return message.warning(t.toMgmt ? 'Write a reply to the Support person before resolving.' : 'Write a reply to the learner before resolving.');
     return save('move', { stage: next, ...(next === 'Resolved' ? { reply: reply.trim() } : {}) }, `Moved to ${next}.`);
   };
+  // the Support person who raised a request to management follows it here
+  if (t.toMgmt && isSupport) return <RequestView t={t} onSaved={onSaved} />;
+  const ownerList = t.toMgmt ? admins : owners;
   return (
     <div className="tk-modal" aria-label="Ticket detail">
       <header className="tk-head">
@@ -280,8 +285,10 @@ function Detail({ t, owners, problems, onSaved }) {
       <div className="tk-grid">
         <div className="tk-col">
           <section className="tk-box">
-            <div className="tk-cap">Learner's issue</div>
+            <div className="tk-cap">{t.toMgmt ? `Request from ${t.learner} (${t.raisedByRole || 'Support'})` : "Learner's issue"}</div>
+            {t.area && <div className="tq-area">Part of the page: <b>{t.area}</b></div>}
             {t.description ? <div className="tk-desc">{t.description}</div> : <div className="ld-muted">No description.</div>}
+            {t.links.length > 0 && <LinkList links={t.links} />}
             {t.attachments.some(isImg) && (
               <div className="tk-shots">
                 <Image.PreviewGroup>
@@ -301,6 +308,28 @@ function Detail({ t, owners, problems, onSaved }) {
             </div>
           </section>
 
+          {((t.learnerReplies || []).length > 0 || (t.emailLog || []).length > 0) && (
+            <section className="tk-box" aria-label="Conversation with the learner">
+              <div className="tk-cap">Conversation with the learner</div>
+              <div className="tk-notes">
+                {[
+                  ...(t.learnerReplies || []).map((r) => ({ at: r.at, who: shortName(t.learner), via: r.via === 'email' ? 'email' : 'LMS', text: r.text })),
+                  ...(t.emailLog || []).filter((m) => m.direction === 'out').map((m) => ({ at: m.at, who: 'Support', via: 'email', text: m.text, files: m.attachments })),
+                ]
+                  .sort((a, b) => new Date(a.at) - new Date(b.at))
+                  .slice(-8)
+                  .map((m, k) => (
+                    <div key={k} className="tk-note"><b>{m.who}</b><span className="ld-muted"> · {m.via} · {fmtDayTime(m.at)}</span><div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div></div>
+                  ))}
+                {(t.emailLog || []).filter((m) => m.direction === 'in').slice(0, 1).map((m, k) => (
+                  <div key={'e' + k} className="ld-muted" style={{ fontSize: 12 }}>📧 Came in by email from {m.from}{(m.attachments || []).length ? ` · ${m.attachments.length} attachment(s)` : ''}</div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <LinkedMessages kind="ticket" id={t.id} />
+
           {t.internalNotes.length > 0 && (
             <section className="tk-box">
               <div className="tk-cap">Internal notes</div>
@@ -313,7 +342,7 @@ function Detail({ t, owners, problems, onSaved }) {
           )}
 
           <section className="tk-box">
-            <label className="ld-label">Reply to learner<textarea className="ld-inp tk-ta" placeholder="The learner sees this (with Resolve or separately)" value={reply} onChange={(e) => setReply(e.target.value)} /></label>
+            <label className="ld-label">{t.toMgmt ? `Reply to ${shortName(t.learner)}` : 'Reply to learner'}<textarea className="ld-inp tk-ta" placeholder={t.toMgmt ? 'The Support person sees this (with Resolve or separately)' : 'The learner sees this (with Resolve or separately)'} value={reply} onChange={(e) => setReply(e.target.value)} /></label>
             <div className="tk-files">
               <label className="ld-btn2 tk-attach" style={{ cursor: busy === 'upload' ? 'wait' : 'pointer' }}>
                 {busy === 'upload' ? 'Uploading…' : '📎 Attach file'}
@@ -325,7 +354,7 @@ function Detail({ t, owners, problems, onSaved }) {
               {files.length > 0 && !reply.trim() && <button type="button" className="ld-btn2 tk-attach" disabled={!!busy} onClick={() => save('files', {}, 'File sent to the learner.')}>Send file</button>}
               {(t.supportFiles || []).length > 0 && <span className="ld-muted" style={{ fontSize: 12 }}>Already shared: {t.supportFiles.map((x) => x.name).join(', ')}</span>}
             </div>
-            <label className="ld-label">Internal note<textarea className="ld-inp tk-ta sm" placeholder="Staff only, not shown to the learner" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            <label className="ld-label">Internal note<textarea className="ld-inp tk-ta sm" placeholder={t.toMgmt ? 'Note on this request (the Support person sees notes too)' : 'Staff only, not shown to the learner'} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           </section>
         </div>
 
@@ -334,28 +363,197 @@ function Detail({ t, owners, problems, onSaved }) {
             <div className="tk-cap">Ticket details</div>
             <label className="ld-label">Category<select className="ld-inp" value={f.category || ''} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([t.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="ld-label">Priority<select className="ld-inp" value={f.priority || ''} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <label className="ld-label">Owner<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select></label>
-            <label className="ld-label">Next action due<input className="ld-inp" type="datetime-local" value={f.nextActionAt || ''} onChange={(e) => setF({ ...f, nextActionAt: e.target.value })} /></label>
+            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select></label>
+            <label className="ld-label">
+              Next action due
+              <DatePicker
+                className="tq-dp"
+                popupClassName="tq-dp-pop"
+                showTime={{ format: 'hh:mm a', minuteStep: 5, use12Hours: true }}
+                format="DD MMM YYYY, hh:mm a"
+                placeholder="Pick date & time"
+                value={f.nextActionAt ? dayjs(f.nextActionAt) : null}
+                onChange={(d) => setF((x) => ({ ...x, nextActionAt: d ? d.format('YYYY-MM-DDTHH:mm') : '' }))}
+                presets={[
+                  { label: 'In 1 hour', value: () => dayjs().add(1, 'hour').startOf('minute') },
+                  { label: 'In 4 hours', value: () => dayjs().add(4, 'hour').startOf('minute') },
+                  { label: 'Tomorrow 11 am', value: () => dayjs().add(1, 'day').hour(11).minute(0).second(0) },
+                  { label: 'In 2 days', value: () => dayjs().add(2, 'day').hour(11).minute(0).second(0) },
+                ]}
+                disabledDate={(d) => d && d.isBefore(dayjs().startOf('day'))}
+                getPopupContainer={() => document.body}
+                style={{ width: '100%' }}
+              />
+              {(f.nextActionAt || '') !== (toLocal(t.nextActionAt) || '') && <small className="tq-unsaved">Not saved yet — press Save below</small>}
+            </label>
             <label className="ld-label">Waiting on<select className="ld-inp" value={f.waiting || ''} onChange={(e) => setF({ ...f, waiting: e.target.value })}><option value="">— Not waiting (SLA running)</option><option value="learner">Learner</option><option value="tech">Tech team</option></select></label>
+            {(f.waiting || '') !== (t.waiting || '') && f.waiting && (
+              <label className="ld-label">
+                {f.waiting === 'learner' ? 'What do you need from the learner?' : 'What is the tech team checking? (optional)'}
+                <textarea className="ld-inp tk-ta sm" placeholder={f.waiting === 'learner' ? 'e.g. Please send a screenshot of the error and your browser name' : 'Short note for the record'} value={f.ask || ''} onChange={(e) => setF({ ...f, ask: e.target.value })} />
+                <small className="tq-unsaved">{f.waiting === 'learner' ? 'Sent to the learner (LMS + email) on Save · the SLA pauses until they answer' : 'Saved on Save · the SLA pauses'}</small>
+              </label>
+            )}
             {t.escalatedTo && <div className="tk-esc">⚠ Escalated to <b>{t.escalatedTo}</b></div>}
           </section>
-          <section className="tk-box">
-            <div className="tk-cap">Problem record</div>
-            <ProblemLink t={t} problems={problems} onSaved={onSaved} />
-          </section>
+          {!t.toMgmt && (
+            <section className="tk-box" aria-label="Acknowledgement and delay">
+              <div className="tk-cap">Acknowledgement &amp; delay</div>
+              <div className="tk-kv">
+                <span>Acknowledged</span>
+                <b style={{ color: t.ack ? '#166534' : t.ackState === 'missed' ? '#991b1b' : undefined }}>
+                  {t.ack ? `${fmtDayTime(t.ack.at)} · ${t.ack.by}` : t.ackState === 'missed' ? `Missed (due ${fmtDayTime(t.ackDueAt)})` : t.ackDueAt ? `Due by ${fmtDayTime(t.ackDueAt)}` : 'Not yet'}
+                </b>
+              </div>
+              {t.delay && (
+                <>
+                  <div className="tk-kv"><span>Support-side time</span><b>{t.delay.supportH} h</b></div>
+                  <div className="tk-kv"><span>Waiting for learner</span><b>{t.delay.learnerH} h</b></div>
+                  {t.delay.techH > 0 && <div className="tk-kv"><span>With tech team</span><b>{t.delay.techH} h</b></div>}
+                </>
+              )}
+              {(t.waitLog || []).length > 0 && (
+                <ul className="tk-waitlog">
+                  {t.waitLog.slice(-5).map((w, k) => (
+                    <li key={k}>
+                      <b>{w.kind === 'learner' ? 'Asked learner' : 'Tech team'}</b> · {fmtDayTime(w.from)} → {w.to ? fmtDayTime(w.to) : 'now'}{w.by ? ` · ${w.by}` : ''}
+                      {w.note && <div className="ld-muted">“{w.note}”</div>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+          {!t.toMgmt && (
+            <section className="tk-box">
+              <div className="tk-cap">Problem record</div>
+              <ProblemLink t={t} problems={problems} onSaved={onSaved} />
+            </section>
+          )}
         </aside>
       </div>
 
       <footer className="tk-foot">
         <div className="tk-foot-l">
           <button type="button" className="ld-btn2" disabled={!!busy} onClick={() => save('save', {}, 'Saved.')}>Save</button>
-          <button type="button" className="ld-btn2" disabled={!!busy || t.escalatedTo === 'LMS tech'} onClick={() => save('esc', { escalateTo: 'LMS tech', waiting: 'tech' }, 'Escalated to LMS tech.')}>Escalate to LMS tech</button>
+          {!t.toMgmt && <button type="button" className="ld-btn2" disabled={!!busy || t.escalatedTo === 'LMS tech'} onClick={() => save('esc', { escalateTo: 'LMS tech', waiting: 'tech' }, 'Escalated to LMS tech.')}>Escalate to LMS tech</button>}
         </div>
         <div className="tk-foot-l">
-          <button type="button" className="ld-btn2" disabled={!!busy || !reply.trim()} onClick={() => save('reply', { reply: reply.trim() }, 'Reply sent to the learner.')}>Send reply</button>
+          <button type="button" className="ld-btn2" disabled={!!busy || !reply.trim()} onClick={() => save('reply', { reply: reply.trim() }, t.toMgmt ? 'Reply sent.' : 'Reply sent to the learner.')}>Send reply</button>
           <button type="button" className="ld-btn" disabled={!!busy} onClick={move}>{next ? `Move to ${next} →` : 'Reopen'}</button>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function LinkList({ links }) {
+  return (
+    <ul className="tq-links">
+      {links.map((u) => (
+        <li key={u}><a href={u} target="_blank" rel="noreferrer" title={u}>🔗 {u}</a></li>
+      ))}
+    </ul>
+  );
+}
+
+// what a Support user sees on a request they sent to management: status,
+// who has it, the reply, files, links, history — and a box to add a note
+export function RequestView({ t, onSaved, addNote }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const i = STAGES.indexOf(t.stage);
+  const add = async () => {
+    if (!note.trim()) return;
+    setBusy(true);
+    const r = await (addNote ? addNote(t.id, note.trim()) : lmsApi.smTicketUpdate(t.id, { note: note.trim() })).catch((e) => ({ success: false, message: errText(e, 'Could not add the note.') }));
+    setBusy(false);
+    if (r && r.success === false) return message.error(r.message || 'Could not add the note.');
+    setNote('');
+    message.success('Note added.');
+    return onSaved();
+  };
+  return (
+    <div className="tk-modal" aria-label="My request">
+      <header className="tk-head">
+        <div className="tk-head-main">
+          <div className="tk-tags">
+            <span className="tk-code">{t.code}</span>
+            <span className="ld-chip naya">{t.category}</span>
+            {t.area && <span className="ld-chip gray">{t.area}</span>}
+            <span className="ld-chip gray">{t.stage}</span>
+          </div>
+          <h2 className="tk-title">{t.subject}</h2>
+          <div className="tk-meta">
+            <span>🕒 Sent {fmtDayTime(t.created)}</span>
+            <span>🧑‍💼 {t.owner ? `With ${t.owner}` : 'With owner, Super Admin & Admin'}</span>
+            <span>Priority: {PRI_LABEL[t.priority] || t.priority}</span>
+          </div>
+        </div>
+      </header>
+      <div className="tk-steps">
+        {STAGES.map((st, k) => (
+          <div key={st} className={`tk-step${k < i ? ' done' : ''}${k === i ? ' on' : ''}`}>
+            <span className="tk-dot">{k < i ? '✓' : k + 1}</span>
+            <span className="tk-step-l">{st}</span>
+          </div>
+        ))}
+      </div>
+      <div className="tk-grid">
+        <div className="tk-col">
+          {t.resolutionNote && (
+            <section className="tk-box tq-reply">
+              <div className="tk-cap">Reply from management</div>
+              <div className="tk-desc">{t.resolutionNote}</div>
+            </section>
+          )}
+          <section className="tk-box">
+            <div className="tk-cap">Your request</div>
+            {t.description ? <div className="tk-desc">{t.description}</div> : <div className="ld-muted">No description.</div>}
+            {t.attachments.some(isImg) && (
+              <div className="tk-shots">
+                <Image.PreviewGroup>
+                  {t.attachments.filter(isImg).map((a, k) => (
+                    <figure key={k} className="tk-shot">
+                      <Image src={fileUrl(a.url)} alt={a.name || 'Screenshot'} />
+                      <figcaption title={a.name}>{a.name}</figcaption>
+                    </figure>
+                  ))}
+                </Image.PreviewGroup>
+              </div>
+            )}
+            <div className="tk-files">
+              {t.attachments.filter((a) => !isImg(a)).map((a, k) => <a key={k} className="tk-file" href={fileUrl(a.url)} target="_blank" rel="noreferrer">📎 {a.name}</a>)}
+              {(t.supportFiles || []).map((a, k) => <a key={`s${k}`} className="tk-file" href={fileUrl(a.url)} target="_blank" rel="noreferrer">📎 {a.name} (from {a.byName || 'admin'})</a>)}
+            </div>
+            {t.links.length > 0 && <LinkList links={t.links} />}
+          </section>
+          <section className="tk-box">
+            <label className="ld-label">Add a note<textarea className="ld-inp tk-ta sm" placeholder="More detail, a new screenshot link, “still happening”…" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            <div><button type="button" className="ld-btn" disabled={busy || !note.trim()} onClick={add}>{busy ? 'Adding…' : 'Add note'}</button></div>
+          </section>
+        </div>
+        <aside className="tk-col">
+          {t.internalNotes.length > 0 && (
+            <section className="tk-box">
+              <div className="tk-cap">Notes</div>
+              <div className="tk-notes">
+                {t.internalNotes.map((n, k) => (
+                  <div key={k} className="tk-note"><b>{n.byName}</b><span className="ld-muted"> · {fmtDayTime(n.at)}</span><div>{n.text}</div></div>
+                ))}
+              </div>
+            </section>
+          )}
+          <section className="tk-box">
+            <div className="tk-cap">History</div>
+            <ol className="tq-hist">
+              {[...t.history].reverse().map((h, k) => (
+                <li key={k}><b>{h.note || h.status || h.action}</b><span>{h.byName ? `${h.byName} · ` : ''}{fmtDayTime(h.at)}</span></li>
+              ))}
+            </ol>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -375,10 +573,191 @@ function SlaBadge({ sla }) {
   );
 }
 
+// ── One list of every ticket (2026-12-03) ─────────────────────────────────
+// The owner side had the same tickets twice (SLA queue + All tickets) and the
+// queue showed no subject — nothing was readable. Now: summary cards that
+// filter, search + dropdowns, and a table that says in plain words what the
+// ticket is, who raised it, how urgent, where it stands and how long is left.
+const PRI_LABEL = { Urgent: 'Critical', High: 'High', Medium: 'Normal', Low: 'Low' };
+const ST_CLS = { New: 'new', Triaged: 'tri', Assigned: 'tri', 'In progress': 'prog', Resolved: 'done', Closed: 'done' };
+const WAIT_LABEL = { learner: 'Waiting for the learner', tech: 'With the tech team' };
+const isDone = (t) => ['Resolved', 'Closed'].includes(t.stage);
+const CARDS = [
+  ['open', 'c-open', 'Open', 'not resolved yet', (t) => !isDone(t)],
+  ['late', 'c-late', 'Overdue', 'reply time (SLA) crossed', (t) => !isDone(t) && t.live.state === 'breached'],
+  ['ackm', 'c-late', 'Not acknowledged', 'owner has not acted in time', (t) => !isDone(t) && t.ackState === 'missed'],
+  ['soon', 'c-soon', 'Due soon', 'SLA ends in the next few hours', (t) => !isDone(t) && t.live.state === 'risk'],
+  ['unas', 'c-unas', 'Not assigned', 'nobody owns it yet', (t) => !isDone(t) && !t.owner],
+  ['wait', 'c-wait', 'Waiting', 'on the learner or tech — SLA paused', (t) => !isDone(t) && !!t.waiting],
+  ['done', 'c-done', 'Resolved', 'answered or closed', (t) => isDone(t)],
+];
+const ORDER = { breached: 0, risk: 1, ok: 2, paused: 3, done: 4 };
+
+function SlaCell({ sla }) {
+  const now = useNow(1000);
+  const v = liveSla(sla, now) || {};
+  if (v.state === 'done') return <span className="tq-sla done">—</span>;
+  if (v.state === 'paused') return <span className="tq-sla paused">Paused</span>;
+  // two units are enough to read ("8d 03h", "23m 10s") and keep the column narrow
+  const text = String(v.label || '').replace(/^Breached\s+/, '').replace(/\s+left$/, '').split(/\s+/).slice(0, 2).join(' ');
+  return <span className={`tq-sla ${v.state || ''}`}>{v.state === 'breached' ? `Late by ${text}` : `${text} left`}</span>;
+}
+
+// one ticket's detail in a modal, loaded by id — opened from outside the
+// Tickets board (Task Manager › Incoming tickets, 2026-12-04)
+export function TicketModal({ id, onClose, onChanged }) {
+  const me = useSelector(selectCurrentAdmin);
+  const isSupport = !!me && me.role === 'Support';
+  const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smTickets()), []);
+  const prb = useLoad(async () => res(await lmsApi.smProblems().catch(() => null)) || { rows: [], suggestions: [] }, []);
+  const row = data && (data.rows || []).find((r) => r.id === String(id));
+  const t = row ? { ...row, live: liveSla(row.sla, Date.now()) || {} } : null;
+  return (
+    <Modal open onCancel={onClose} footer={null} width={1040} centered rootClassName="tk-modal-root" styles={{ body: { padding: 0 } }} destroyOnClose>
+      {loading && !data ? <div style={{ padding: 32 }}><Loading /></div>
+        : error ? <Alert type="error" showIcon message={error} style={{ margin: 24 }} />
+          : !t ? <div className="tq-empty"><b>This ticket is no longer in the list.</b>It may have been removed.</div>
+            : <Detail t={t} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={(prb.data && prb.data.rows) || []} onSaved={() => { reload(); prb.reload(); if (onChanged) onChanged(); }} />}
+    </Modal>
+  );
+}
+
+// what management did with a ticket Support sent them
+function answerOf(t) {
+  if (['Resolved', 'Closed'].includes(t.stage)) return 'done';
+  return (t.mgmt && t.mgmt.state) || 'wait';
+}
+const ANSWER = { wait: ['Waiting for admin', 'wait'], replied: ['Admin replied', 'rep'], done: ['Resolved', 'done'] };
+
+// one row of the "Sent to admin" view
+function SentRow({ t, isSupport, onOpen }) {
+  const a = answerOf(t);
+  const m = t.mgmt || {};
+  const reply = String((a === 'wait' ? '' : m.text) || '').trim();
+  const note = String(m.note || '').trim();
+  return (
+    <tr className={a === 'done' ? 'done' : ''} tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()} aria-label={`${t.code} ${t.subject}`}>
+      <td>
+        <div className="tq-subj">
+          <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}</span>
+          <b>{t.subject || '(no subject)'}</b>
+          {t.description && <span className="tq-desc">{t.description}</span>}
+        </div>
+      </td>
+      <td>
+        <div className="tq-who">
+          {t.toMgmt
+            ? <><span className="tq-tag req">Raised</span><small>{isSupport ? 'by you' : `by ${shortName(t.learner)} (${t.raisedByRole || 'Support'})`} · {fmtDayTime(t.created)}</small></>
+            : <><span className="tq-tag staff">Transferred</span><small>{`by ${(t.transferred && t.transferred.by) || 'Support'}`}{t.transferred && t.transferred.at ? ` · ${fmtDayTime(t.transferred.at)}` : ''}</small><small>Learner: {shortName(t.learner)}</small></>}
+        </div>
+      </td>
+      <td>{t.owner || <span className="ld-muted">Owner, SA & Admin</span>}</td>
+      <td>
+        <div className="tq-ans">
+          <span className={`tq-ans-st ${ANSWER[a][1]}`}>{a === 'done' ? '✓ ' : a === 'replied' ? '💬 ' : '⏳ '}{ANSWER[a][0]}</span>
+          {reply
+            ? <span className="tq-ans-txt">“{reply.length > 140 ? `${reply.slice(0, 140)}…` : reply}”</span>
+            : note ? <span className="tq-ans-txt">Note: {note.length > 120 ? `${note.slice(0, 120)}…` : note}</span> : null}
+          <small>
+            {a === 'done'
+              ? `Solved${t.resolvedBy ? ` by ${t.resolvedBy}` : ''}${t.resolvedAt ? ` · ${fmtDayTime(t.resolvedAt)}` : ''}`
+              : a === 'replied' ? `By ${m.by || 'admin'}${m.at ? ` · ${fmtDayTime(m.at)}` : ''}` : `Sent ${fmtDayTime(t.toMgmt ? t.created : (t.transferred && t.transferred.at) || t.created)} · ${t.stage}`}
+          </small>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// PDF 2026-12-05 #2 — who gets new tickets (initial owner + per category) and
+// the acknowledge / resolve hours
+function RoutingPanel({ data, onClose, onSaved }) {
+  const r = data.routing || {};
+  const [f, setF] = useState({ defaultOwnerId: r.defaultOwnerId || '', byCategory: { ...(r.byCategory || {}) }, ackHours: r.ackHours || 24, resolveHours: r.resolveHours || 48 });
+  const [busy, setBusy] = useState(false);
+  const owners = data.owners || [];
+  const save = async () => {
+    setBusy(true);
+    try {
+      const x = await request.post({ entity: 'lms/admin/sm/tickets-routing', jsonData: f });
+      if (!x || x.success === false) throw new Error((x && x.message) || 'Could not save.');
+      message.success('Routing & SLA saved.');
+      onSaved();
+      onClose();
+    } catch (e) {
+      message.error(errText(e, 'Could not save.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open onCancel={onClose} title="Ticket routing & SLA" okText="Save" onOk={save} confirmLoading={busy} width={620} destroyOnClose>
+      <p className="ld-muted" style={{ marginTop: 0 }}>Every new ticket (learner, staff or email) gets an owner at once. The owner must acknowledge it (first reply, note or step) within the acknowledge time — after that the owner and Support get a reminder. Time spent waiting for the learner does not count.</p>
+      <label className="ld-label">Initial owner of every new ticket
+        <select className="ld-inp" value={f.defaultOwnerId} onChange={(e) => setF({ ...f, defaultOwnerId: e.target.value })}>
+          <option value="">— pick —</option>
+          {owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}
+        </select>
+      </label>
+      <div style={{ display: 'flex', gap: 12 }}>
+        <label className="ld-label" style={{ flex: 1 }}>Acknowledge within (hours, max 48)<input className="ld-inp" type="number" min={1} max={48} value={f.ackHours} onChange={(e) => setF({ ...f, ackHours: e.target.value })} /></label>
+        <label className="ld-label" style={{ flex: 1 }}>Overdue after (hours)<input className="ld-inp" type="number" min={1} max={168} value={f.resolveHours} onChange={(e) => setF({ ...f, resolveHours: e.target.value })} /></label>
+      </div>
+      <div className="tk-cap" style={{ marginTop: 10 }}>Owner by category (optional)</div>
+      {CATEGORIES.map((c) => (
+        <label key={c} className="ld-label" style={{ display: 'grid', gridTemplateColumns: '170px 1fr', alignItems: 'center', gap: 8 }}>
+          <span>{c}</span>
+          <select className="ld-inp" value={f.byCategory[c] || ''} onChange={(e) => setF({ ...f, byCategory: { ...f.byCategory, [c]: e.target.value } })}>
+            <option value="">Same as initial owner</option>
+            {owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}
+          </select>
+        </label>
+      ))}
+    </Modal>
+  );
+}
+
+// overdue / filtered list as a CSV — with the delay split (PDF #2 report)
+function exportCsv(list) {
+  const cols = [['Ticket', (t) => t.code], ['Subject', (t) => t.subject], ['Category', (t) => t.category], ['Raised by', (t) => t.learner], ['Email', (t) => t.email], ['Batch', (t) => t.batch], ['Raised', (t) => fmtDayTime(t.created)], ['Status', (t) => t.stage], ['Waiting', (t) => t.waiting || ''], ['Owner', (t) => t.owner || ''], ['Acknowledged', (t) => (t.ack ? fmtDayTime(t.ack.at) : t.ackState === 'missed' ? 'MISSED' : '')], ['SLA', (t) => t.live.label || ''], ['Total h', (t) => (t.delay ? t.delay.totalH : '')], ['Support h', (t) => (t.delay ? t.delay.supportH : '')], ['Learner wait h', (t) => (t.delay ? t.delay.learnerH : '')], ['Resolved', (t) => (t.resolvedAt ? fmtDayTime(t.resolvedAt) : '')]];
+  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const csv = [cols.map((c) => q(c[0])).join(','), ...list.map((t) => cols.map((c) => q(c[1](t))).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = `tickets-${dayjs().format('YYYY-MM-DD')}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// 1 … 4 5 6 … 12 — first, last and two around the current page
+function pageList(cur, total) {
+  const out = [];
+  for (let p = 1; p <= total; p += 1) {
+    if (p === 1 || p === total || Math.abs(p - cur) <= 1) out.push(p);
+    else if (out[out.length - 1] !== '…') out.push('…');
+  }
+  return out;
+}
+
 export default function SMTickets() {
   const [filter, setFilter] = useState('open');
+  // "Sent to admin" view: which kind and which answer state
+  const [reqKind, setReqKind] = useState('all');
+  const [reqState, setReqState] = useState('all');
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('');
+  const [pri, setPri] = useState('');
+  const [src, setSrc] = useState('');
   const [sel, setSel] = useState('');
   const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [per, setPer] = useState(10);
+  const [routing, setRouting] = useState(false);
+  // any filter / search change starts again at page 1
+  useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState]);
+  const now = useNow(30000); // card counts follow the live SLA clock
+  const me = useSelector(selectCurrentAdmin);
+  const isSupport = !!me && me.role === 'Support';
   const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smTickets()), []);
   const prb = useLoad(async () => res(await lmsApi.smProblems().catch(() => null)) || { rows: [], suggestions: [] }, []);
   const problems = (prb.data && prb.data.rows) || [];
@@ -386,60 +765,203 @@ export default function SMTickets() {
     reload();
     prb.reload();
   };
-  const rows = (data && data.rows) || [];
-  const fn = (FILTERS.find((x) => x[0] === filter) || FILTERS[0])[2];
-  const list = rows.filter(fn).sort((a, b) => ({ breached: 0, risk: 1, ok: 2, paused: 3, done: 4 }[a.sla.state] - { breached: 0, risk: 1, ok: 2, paused: 3, done: 4 }[b.sla.state]));
+  // a new Support request from the "Raise a ticket" button
+  useEffect(() => {
+    const h = () => { reload(); prb.reload(); };
+    window.addEventListener('sm-tickets:reload', h);
+    return () => window.removeEventListener('sm-tickets:reload', h);
+  });
   if (loading && !data) return <Loading />;
   if (error) return <Alert type="error" showIcon message={error} style={{ margin: 24 }} />;
-  const cur = rows.find((t) => t.id === sel);
+  const allRows = ((data && data.rows) || []).map((t) => ({ ...t, live: liveSla(t.sla, now) || {} }));
+  // sent to management: raised by Support (toMgmt) + queue tickets Support
+  // transferred to an owner / Super Admin / Admin (transferred)
+  const reqRows = allRows.filter((t) => t.toMgmt || t.transferred);
+  const rows = isSupport ? allRows.filter((t) => !t.toMgmt) : allRows;
+  const reqKindRows = reqRows.filter((t) => reqKind === 'all' || (reqKind === 'raised' ? t.toMgmt : !t.toMgmt));
+  const reqCount = (st) => reqKindRows.filter((t) => st === 'all' || answerOf(t) === st).length;
+  const base = filter === 'req' ? reqKindRows.filter((t) => reqState === 'all' || answerOf(t) === reqState) : rows;
+  const cats = [...new Set(rows.map((t) => t.category).filter(Boolean))].sort();
+  const card = CARDS.find((c) => c[0] === filter);
+  const needle = q.trim().toLowerCase();
+  const list = base
+    .filter((t) => !card || card[4](t))
+    .filter((t) => !cat || t.category === cat)
+    .filter((t) => !pri || t.priority === pri)
+    .filter((t) => !src || (src === 'student' ? t.source === 'student' : t.source !== 'student'))
+    .filter((t) => !needle || [t.code, t.subject, t.learner, t.email, t.batch, t.category, t.owner].some((x) => String(x || '').toLowerCase().includes(needle)))
+    .sort((a, b) => (filter === 'req' ? new Date(b.updated || b.created) - new Date(a.updated || a.created) : filter === 'done' ? new Date(b.updated) - new Date(a.updated) : ORDER[a.live.state] - ORDER[b.live.state] || new Date(a.created) - new Date(b.created)));
+  const pages = Math.max(1, Math.ceil(list.length / per));
+  const pg = Math.min(page, pages);
+  const shown = list.slice((pg - 1) * per, pg * per);
+  const cur = allRows.find((t) => t.id === sel); // My requests too
+  const openPrb = problems.filter((p) => p.status !== 'Resolved').length;
+  const show = (id) => {
+    setSel(id);
+    setOpen(true);
+  };
+  const filtered = !!(q || cat || pri || src);
   return (
-    <SMPage title="Ticket queue">
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {FILTERS.map(([k, label, f]) => (
-          <button key={k} type="button" className={`ld-pill${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>{label} · {rows.filter(f).length}</button>
-        ))}
-        <button type="button" className={`ld-pill${filter === 'prb' ? ' on' : ''}`} onClick={() => setFilter('prb')}>Problems (PRB) · {problems.filter((p) => p.status !== 'Resolved').length}{prb.data && prb.data.suggestions.length ? ' · ⚠' : ''}</button>
-      </div>
-      {filter === 'prb' ? <Problems data={prb.data || { rows: [], suggestions: [] }} reload={reloadAll} /> : (
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-        <section className="ld-card" aria-label="Tickets">
-          <div style={{ overflowX: 'auto' }}>
-            <table className="ld-table">
-              <thead><tr><th>ID</th><th>Learner / batch</th><th>Category</th><th>Pri</th><th>Owner</th><th>Status</th><th>SLA</th><th aria-label="Open" /></tr></thead>
-              <tbody>
-                {list.length === 0 && <tr><td colSpan={8} className="ld-muted">No ticket in this filter.</td></tr>}
-                {list.map((t) => (
-                  <tr key={t.id} className={`click${sel === t.id ? ' sm-rowsel' : ''}`} onClick={() => { setSel(t.id); setOpen(true); }} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') { setSel(t.id); setOpen(true); } }}>
-                    <td style={{ whiteSpace: 'nowrap' }}><b>{t.code}</b></td>
-                    <td>{shortName(t.learner)}{t.batch ? ` · ${t.batch}` : ''}</td>
-                    <td>{t.category}</td>
-                    <td><span className={`ld-chip ${PCHIP[t.p]}`}>{t.p}</span></td>
-                    <td>{t.owner || '—'}</td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{statusLabel(t)}</td>
-                    <td><SlaLive sla={t.sla} cell /></td>
-                    <td style={{ textAlign: 'right' }}><span className="ld-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>Open →</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <SMPage title="Tickets">
+      <div className="tq">
+        {filter === 'req' ? (
+          <div className="tq-sent">
+            <div className="tq-sent-hd">
+              <div>
+                <h3>{isSupport ? 'Sent to admin' : 'From Support & teachers'}</h3>
+                <p>{isSupport ? 'Tickets you raised to owner, Super Admin or Admin, and tickets you transferred to them — with their answer.' : 'Tickets Support raised to management or transferred to an owner, Super Admin or Admin.'}</p>
+              </div>
+              <button type="button" className="tq-back" onClick={() => setFilter('open')}>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+                All tickets
+              </button>
+            </div>
+            <div className="tq-seg" role="tablist" aria-label="Kind">
+              {[['all', 'All'], ['raised', isSupport ? 'Raised by me' : 'Raised by Support'], ['transferred', isSupport ? 'Transferred by me' : 'Transferred by Support']].map(([k, l]) => (
+                <button key={k} type="button" role="tab" aria-selected={reqKind === k} className={reqKind === k ? 'on' : ''} onClick={() => setReqKind(k)}>
+                  {l} <i>{reqRows.filter((t) => k === 'all' || (k === 'raised' ? t.toMgmt : !t.toMgmt)).length}</i>
+                </button>
+              ))}
+            </div>
+            <div className="tq-cards four" role="tablist" aria-label="Admin answer">
+              {[['all', 'c-open', 'All', 'sent to admin'], ['wait', 'c-soon', 'Waiting for admin', 'no reply yet'], ['replied', 'c-unas', 'Admin replied', 'answered, not closed yet'], ['done', 'c-done', 'Resolved', 'solved & closed']].map(([k, cls, l, h]) => (
+                <button key={k} type="button" role="tab" aria-selected={reqState === k} className={`tq-card ${cls}${reqState === k ? ' on' : ''}`} onClick={() => setReqState(k)}>
+                  <b>{reqCount(k)}</b>
+                  <span>{l}</span>
+                  <small>{h}</small>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="ld-muted" style={{ fontSize: 12, marginTop: 'auto' }}>
-            SLA targets (default until D-06): P0 {data.slaHours.Urgent}h · P1 {data.slaHours.High}h · P2 {data.slaHours.Medium}h · P3 {data.slaHours.Low}h · "Waiting" pauses the clock
+        ) : (
+        <>
+        <p className="tq-intro">Every ticket raised by learners and staff, in one list. Click a card to filter, click a ticket to reply, assign or resolve it.</p>
+        <div className="tq-cards" role="tablist" aria-label="Ticket filters">
+          {CARDS.map(([k, cls, label, help, fn]) => (
+            <button key={k} type="button" role="tab" aria-selected={filter === k} className={`tq-card ${cls}${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>
+              <b>{rows.filter(fn).length}</b>
+              <span>{label}</span>
+              <small>{help}</small>
+            </button>
+          ))}
+        </div>
+        </>
+        )}
+
+        <div className="tq-bar">
+          <input className="ld-inp tq-search" type="search" placeholder="Search tickets…" title="Ticket no., subject, name, email or batch" aria-label="Search tickets by number, subject, name, email or batch" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select className="ld-inp" aria-label="Category" value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">All categories</option>
+            {cats.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select className="ld-inp" aria-label="Priority" value={pri} onChange={(e) => setPri(e.target.value)}>
+            <option value="">All priorities</option>
+            {PRIORITIES.map(([v]) => <option key={v} value={v}>{PRI_LABEL[v]}</option>)}
+          </select>
+          <select className="ld-inp" aria-label="Raised by" value={src} onChange={(e) => setSrc(e.target.value)}>
+            <option value="">Learners & staff</option>
+            <option value="student">Learners</option>
+            <option value="crm">Staff</option>
+          </select>
+          {filtered && <button type="button" className="ld-btn2" onClick={() => { setQ(''); setCat(''); setPri(''); setSrc(''); }}>Clear</button>}
+          <button type="button" className={`ld-pill${filter === 'prb' ? ' on' : ''}`} onClick={() => setFilter(filter === 'prb' ? 'open' : 'prb')} title="One root cause behind many tickets — answer them all at once">
+            Repeated problems · {openPrb}{prb.data && prb.data.suggestions.length ? ' · ⚠ new' : ''}
+          </button>
+          {(isSupport || reqRows.length > 0) && (
+            <button type="button" className={`tq-sentbtn${filter === 'req' ? ' on' : ''}`} onClick={() => setFilter(filter === 'req' ? 'open' : 'req')} title={isSupport ? 'Tickets you raised or transferred to owner, Super Admin or Admin, and their answer' : 'Tickets the Support team raised or transferred to management'}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7Z" /></svg> {isSupport ? 'Sent to admin' : 'From Support & teachers'}
+              <i>{reqRows.filter((t) => answerOf(t) === 'wait').length} waiting</i>
+            </button>
+          )}
+          {filter !== 'prb' && filter !== 'req' && <button type="button" className="ld-btn2" onClick={() => setRouting(true)} title="Initial owner, owner by category, acknowledge and overdue hours">⚙ Routing &amp; SLA</button>}
+          {filter !== 'prb' && filter !== 'req' && list.length > 0 && <button type="button" className="ld-btn2" onClick={() => exportCsv(list)} title="Download this list (with acknowledgement and delay split) as CSV">⬇ Export</button>}
+          {filter !== 'prb' && <span className="tq-count">{list.length !== base.length ? `${list.length} of ${base.length}` : `${list.length} ${list.length === 1 ? 'ticket' : 'tickets'}`}</span>}
+        </div>
+
+        {filter === 'prb' ? (
+          <Problems data={prb.data || { rows: [], suggestions: [] }} reload={reloadAll} />
+        ) : (
+          <section className="ld-card" aria-label={`${card ? card[2] : ''} tickets`} style={{ padding: 0, overflow: 'hidden' }}>
+            <div>
+              <table className="tq-table">
+                {filter === 'req'
+                  ? <colgroup><col style={{ width: '34%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /><col style={{ width: '36%' }} /></colgroup>
+                  : <colgroup><col style={{ width: '38%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} /></colgroup>}
+                <thead>
+                  {filter === 'req'
+                    ? <tr><th>Ticket</th><th>How it went</th><th>With</th><th>Admin response</th></tr>
+                    : <tr><th>Ticket</th><th>Raised by</th><th>Status</th><th>Assigned to</th><th>Time left</th></tr>}
+                </thead>
+                <tbody>
+                  {list.length === 0 && (
+                    <tr><td colSpan={5} className="tq-empty"><b>{filtered ? 'No ticket matches your search.' : filter === 'req' ? (isSupport ? 'Nothing here — use “Raise a ticket”, or transfer a ticket to an admin from its detail.' : 'No ticket from the Support team.') : `No ${card ? card[2].toLowerCase() : ''} ticket.`}</b>{filtered ? 'Clear the search or pick another card.' : 'Nothing waiting here right now.'}</td></tr>
+                  )}
+                  {shown.map((t) => {
+                    const step = STAGES.indexOf(t.stage);
+                    const rowCls = isDone(t) ? 'done' : t.live.state === 'breached' ? 'late' : t.live.state === 'risk' ? 'soon' : '';
+                    if (filter === 'req') return <SentRow key={t.id} t={t} isSupport={isSupport} onOpen={() => show(t.id)} />;
+                    return (
+                      <tr key={t.id} className={rowCls} tabIndex={0} onClick={() => show(t.id)} onKeyDown={(e) => e.key === 'Enter' && show(t.id)} aria-label={`${t.code} ${t.subject}`}>
+                        <td>
+                          <div className="tq-subj">
+                            <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}{t.restricted ? ' · 🔒 restricted' : ''}{t.escalatedTo ? ` · ⚠ escalated to ${t.escalatedTo}` : ''}</span>
+                            <b>{t.subject || '(no subject)'}</b>
+                            {t.description && <span className="tq-desc">{t.description}</span>}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="tq-who">
+                            <b>{shortName(t.learner)}</b>
+                            <small><span className={`tq-tag${t.source === 'student' ? '' : t.toMgmt ? ' req' : ' staff'}`}>{t.source === 'student' ? 'Learner' : t.toMgmt ? `${t.raisedByRole || 'Support'} request` : 'Staff'}</span>{t.batch ? ` · ${t.batch}` : ''}</small>
+                            <small>{fmtDayTime(t.created)}</small>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="tq-st">
+                            <div className="tq-strow"><span className={ST_CLS[t.stage] || ''}>{t.stage}</span><span className={`tq-pri ${t.priority}`}><i />{PRI_LABEL[t.priority] || t.priority}</span></div>
+                            <div className="tq-steps" aria-hidden="true">{STAGES.map((s, k) => <i key={s} className={k <= step ? 'on' : ''} />)}</div>
+                            {t.waiting && !isDone(t) && <small>{WAIT_LABEL[t.waiting] || `Waiting · ${t.waiting}`}</small>}
+                          </div>
+                        </td>
+                        <td>{t.owner || <span className="ld-muted">Nobody yet</span>}</td>
+                        <td><SlaCell sla={t.sla} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {list.length > 0 && (
+              <nav className="tq-pager" aria-label="Ticket pages">
+                <span>Showing {(pg - 1) * per + 1}–{Math.min(pg * per, list.length)} of {list.length}</span>
+                <div className="tq-pages">
+                  <button type="button" disabled={pg <= 1} onClick={() => setPage(pg - 1)} aria-label="Previous page">‹ Prev</button>
+                  {pageList(pg, pages).map((p, i) => (p === '…'
+                    ? <span key={'g' + i} className="tq-gap">…</span>
+                    : <button key={p} type="button" className={p === pg ? 'on' : ''} aria-current={p === pg ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>))}
+                  <button type="button" disabled={pg >= pages} onClick={() => setPage(pg + 1)} aria-label="Next page">Next ›</button>
+                </div>
+                <select className="ld-inp" aria-label="Tickets per page" value={per} onChange={(e) => setPer(+e.target.value)}>
+                  {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n} per page</option>)}
+                </select>
+              </nav>
+            )}
+          </section>
+        )}
+        {filter !== 'prb' && (
+          <div className="tq-help">
+            <span><b>Acknowledge</b> within {(data.routing && data.routing.ackHours) || 24}h · <b>overdue</b> after {(data.routing && data.routing.resolveHours) || 48}h</span>
+            <span>“Waiting” pauses the clock</span>
+            {data.delay30 && data.delay30.resolved > 0 && <span><b>Last 30 days</b> ({data.delay30.resolved} solved): avg {data.delay30.avgTotalH}h total = {data.delay30.avgSupportH}h Support + {data.delay30.avgLearnerH}h waiting for the learner</span>}
+            {data.counts && data.counts.cameraLong > 0 && <span style={{ color: '#991b1b' }}>📷 {data.counts.cameraLong} camera issue(s) open for 2+ days</span>}
+            <span>Steps: New → Triaged → Assigned → In progress → Resolved → Closed</span>
           </div>
-        </section>
-        <Modal
-          open={open && !!cur}
-          onCancel={() => setOpen(false)}
-          footer={null}
-          width={1040}
-          centered
-          rootClassName="tk-modal-root"
-          styles={{ body: { padding: 0 } }}
-        >
-          {cur && <Detail t={cur} owners={data.owners} problems={problems} onSaved={reloadAll} />}
+        )}
+        <Modal open={open && !!cur} onCancel={() => setOpen(false)} footer={null} width={1040} centered rootClassName="tk-modal-root" styles={{ body: { padding: 0 } }}>
+          {cur && <Detail t={cur} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={problems} onSaved={reloadAll} />}
         </Modal>
+        {routing && <RoutingPanel data={data} onClose={() => setRouting(false)} onSaved={reload} />}
       </div>
-      )}
     </SMPage>
   );
 }

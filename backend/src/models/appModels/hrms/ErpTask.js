@@ -8,6 +8,8 @@ const schema = new mongoose.Schema({
   assignee: { type: mongoose.Schema.ObjectId, ref: 'Admin', index: true },
   status: { type: String, index: true },
   data: { type: mongoose.Schema.Types.Mixed, default: {} },
+  // task time, one task at a time — services/hr/taskClock.js (kept out of `data` on purpose)
+  clock: { type: mongoose.Schema.Types.Mixed },
   createdBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   updatedBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   removed: { type: Boolean, default: false },

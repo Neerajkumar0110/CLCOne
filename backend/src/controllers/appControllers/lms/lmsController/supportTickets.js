@@ -30,6 +30,11 @@ const shape = (t) => ({
   history: t.history || [],
   learnerConfirmedAt: t.learnerConfirmedAt || null,
   reopenCount: t.reopenCount || 0,
+  // PDF 2026-12-05 #2: Support is waiting for this learner's answer
+  waitingForYou: t.waiting === 'learner',
+  supportQuestion: t.waiting === 'learner' ? ((t.waitLog || []).filter((w) => !w.to).map((w) => w.note).pop() || null) : null,
+  myReplies: t.learnerReplies || [],
+  ownerName: t.ownerName || null,
   created: t.created,
   updated: t.updated,
 });
@@ -190,4 +195,18 @@ async function attachment(req, res) {
   return res.status(200).json({ success: true, result: { name: req.file.originalname, url: `public/uploads/tickets/${require('path').basename(req.file.path)}` } });
 }
 
-module.exports = { mine, payments, create, confirm, attachment };
+// POST /api/lms/my/tickets/:id/reply { text } — the learner answers Support
+// (PDF 2026-12-05 #2 "Waiting for Learner"): ends the waiting period, the SLA
+// clock runs again and the owner is told.
+async function reply(req, res) {
+  const Ticket = mongoose.model('Ticket');
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ success: false, result: null, message: 'Ticket not found.' });
+  const t = await Ticket.findOne({ _id: req.params.id, createdBy: req.admin._id, removed: false });
+  if (!t) return res.status(404).json({ success: false, result: null, message: 'Ticket not found.' });
+  const text = String((req.body && req.body.text) || '').trim();
+  if (!text) return res.status(400).json({ success: false, result: null, message: 'Write your answer first.' });
+  await require('../../../../services/support/ticketRouting').learnerReply(t, text, { via: 'lms', byName: [req.admin.name, req.admin.surname].filter(Boolean).join(' ') });
+  return res.status(200).json({ success: true, result: shape(t), message: 'Sent — Support has your answer.' });
+}
+
+module.exports = { mine, payments, create, confirm, attachment, reply };

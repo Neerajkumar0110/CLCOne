@@ -216,6 +216,9 @@ async function listRecordings(req, res) {
   // so it matches the class's own (ended) status (LMS testing report #38)
   const stuck = (r) => ['RECORDING', 'PROCESSING', 'AWAITING_UPLOAD'].includes(r.status) && now - new Date(r.endedAt || r.startedAt || r.created) > 24 * 3600 * 1000;
   const shownStatus = (r) => (stuck(r) ? 'FAILED' : r.status === 'AVAILABLE' && !ownTaught(r) && !releasedToStudents(r) ? 'PROCESSING' : r.status);
+  // learners never see a failed / deleted recording (user ask 2026-12-03); the
+  // teacher of that class and managers still do, so they can recover it
+  rows = rows.filter((r) => ownTaught(r) || !['FAILED', 'DELETED'].includes(shownStatus(r)));
   // one entry per class: a failed / deleted copy is hidden when the same class has a
   // playable one; same-named classes that remain get their date in the name (report #38)
   const keyOf = (r) => `${r.batchName}|${r.className}`;
@@ -752,8 +755,15 @@ async function attendanceDashboard(req, res) {
   const completedClasses = sessions.filter((s) => ['ended', 'recording_processing', 'recording_available'].includes(s.status)).length;
 
   for (const s of sessions) {
+    // one final status per learner per class (PDF 2026-12-05 #25) — a second
+    // row for the same learner (old join race) is never counted twice
+    const seenHere = new Set();
     for (const p of s.participants || []) {
       if (p.role !== 'student') continue;
+      const who = p.crmUser ? `u:${p.crmUser}` : String(p.email || p.name || '').toLowerCase();
+      if (seenHere.has(who) || (p.email && seenHere.has(String(p.email).toLowerCase()))) continue;
+      seenHere.add(who);
+      if (p.email) seenHere.add(String(p.email).toLowerCase());
       if (studentQ && !(`${p.name} ${p.email || ''}`.toLowerCase().includes(studentQ))) continue;
       if (req.query.status && p.attendanceStatus !== String(req.query.status).toUpperCase()) continue;
       // EXCUSED must not fall into the "else" (absent) bucket, and — like

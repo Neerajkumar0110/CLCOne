@@ -14,7 +14,7 @@ import '../components/LearnerDesign.css';
 // page. The full breakdown of each stays on its own page (My Overview,
 // Attendance, Results…); Home only summarises and links there.
 
-const TEST_TYPE_LABELS = { BASIC: 'Basic Test', MAJOR: 'Major Test', MICRO: 'Micro Test', NLP_MICRO: 'NLP Micro Test', NLP_MAJOR: 'NLP Major Test', LLM_MAJOR: 'LLM Major Test' };
+const TEST_TYPE_LABELS = { BASIC: 'Basic Test', MAJOR: 'Major Test', MICRO: 'Micro Test', NLP_MICRO: 'NLP Micro Test', NLP_MAJOR: 'NLP Major Test', LLM_MAJOR: 'LLM Major Test', ML_MAJOR: 'ML Major Test' };
 
 // Home dashboard — "Namaste" layout matching the approved mockup:
 // one eligibility-gate card (left), live stat cards (attendance /

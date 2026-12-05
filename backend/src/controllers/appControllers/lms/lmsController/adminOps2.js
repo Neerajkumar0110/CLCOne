@@ -247,15 +247,42 @@ async function automationList(req, res) {
   // what each rule of jobs/lmsAutomationTick.js last did (kept across restarts)
   const runs = ((await M('LmsAdminConfig').findOne({ key: 'automation:runs' }).lean()) || {}).value || {};
   const schedules = require('../../../../services/lms/automationRules').RUNNERS;
-  const rows = automation.RULES.map((r) => ({
-    ...r,
-    automated: !!r.job,
-    running: !!r.job && !paused[r.key],
-    lastRun: r.job ? snap[r.job] || (runs[r.key] && runs[r.key].at) || null : null,
-    lastResult: runs[r.key] || null,
-    schedule: (schedules[r.key] && schedules[r.key].schedule) || null,
-  }));
+  // PDF 2026-12-05 #30: history (status, failure reason, who ran it) per rule
+  const histDoc = await M('LmsAdminConfig').findOne({ key: 'automation:runs' }).select('history').lean();
+  const hist = ((histDoc && histDoc.history) || []).filter((h) => h.value && h.value.key);
+  const week = Date.now() - 7 * 86400000;
+  const rows = automation.RULES.map((r) => {
+    const mine = hist.filter((h) => h.value.key === r.key);
+    return {
+      ...r,
+      automated: !!r.job,
+      running: !!r.job && (paused[r.key] === undefined ? !r.defaultPaused : !paused[r.key]),
+      lastRun: r.job ? (runs[r.key] && runs[r.key].at) || snap[r.job] || null : null,
+      lastResult: runs[r.key] || null,
+      schedule: (schedules[r.key] && schedules[r.key].schedule) || null,
+      canRunNow: !!schedules[r.key],
+      failures7d: mine.filter((h) => h.value.ok === false && new Date(h.at).getTime() >= week).length,
+      history: mine.slice(-15).reverse().map((h) => ({ at: h.at, ok: h.value.ok !== false, summary: h.value.summary, by: h.value.by || h.byName || 'Automation', manual: !!h.value.manual })),
+    };
+  });
   return ok(res, { rows, running: rows.filter((r) => r.running).length, total: rows.length, canToggle: isMgmt(req.admin) });
+}
+
+// POST /api/lms/admin/ops/automation/:key/run — run one rule now (a manual
+// override, recorded with who ran it). Each rule keeps its own "once per
+// learner / day" guards, so a second run never sends the same thing twice.
+async function automationRunNow(req, res) {
+  if (!isMgmt(req.admin)) return bad(res, 403, 'Only an LMS admin can run an automation by hand.');
+  const { RUNNERS } = require('../../../../services/lms/automationRules');
+  const rule = automation.RULES.find((r) => r.key === req.params.key);
+  if (!rule || !RUNNERS[rule.key]) return bad(res, 404, 'This rule cannot be run by hand.');
+  const dry = !!(req.body && req.body.dry);
+  const by = [req.admin.name, req.admin.surname].filter(Boolean).join(' ') || req.admin.email;
+  const results = await require('../../../../jobs/lmsAutomationTick').runOnce({ only: [rule.key], dry });
+  const r = results[rule.key] || { ok: false, summary: 'did not run (another run in progress?)' };
+  if (!dry) await require('../../../../services/lms/automationLog').record(rule.key, { ok: r.ok, summary: `manual run: ${r.summary}`, byName: by, manual: true });
+  await audit.record({ module: 'automation', action: dry ? 'preview' : 'run-now', entityType: 'AutomationRule', admin: req.admin, meta: { code: rule.key }, after: r }).catch(() => {});
+  return ok(res, r, `${dry ? 'Preview' : 'Ran'}: ${r.summary}`);
 }
 
 // POST /api/lms/admin/ops/automation/:key { running }
@@ -267,8 +294,8 @@ async function automationToggle(req, res) {
   const running = !!(req.body || {}).running;
   const cfg = await getCfg('automation', { paused: {} });
   const pausedNow = { ...(cfg.paused || {}) };
-  if (running) delete pausedNow[rule.key];
-  else pausedNow[rule.key] = true;
+  // explicit false = turned on (a defaultPaused rule needs it, PDF #30)
+  pausedNow[rule.key] = !running;
   await setCfg('automation', { paused: pausedNow }, req.admin, `${rule.key} → ${running ? 'running' : 'paused'}`);
   automation.invalidate();
   await audit.record({ module: 'automation', action: running ? 'resume' : 'pause', entityType: 'AutomationRule', admin: req.admin, before: { running: !running }, after: { running }, meta: { code: rule.key } });
@@ -312,12 +339,21 @@ async function security(req, res) {
   }
   const [auditRows, modules, auditTotal] = await Promise.all([M('AuditLog').find(aq).sort({ created: -1 }).limit(300).lean(), M('AuditLog').distinct('module'), M('AuditLog').countDocuments(aq)]);
   const live = await liveSettings.get().catch(() => ({}));
+  // PDF 2026-12-05 #18: 10+ copy attempts on protected pages in a day → alert
+  const copying = await M('AuditLog').aggregate([
+    { $match: { module: 'content-protect', created: { $gte: new Date(Date.now() - 24 * 3600 * 1000) } } },
+    { $group: { _id: '$performedBy', name: { $first: '$performedByName' }, n: { $sum: { $ifNull: ['$meta.count', 1] } } } },
+    { $match: { n: { $gte: 10 } } },
+    { $sort: { n: -1 } },
+    { $limit: 10 },
+  ]).catch(() => []);
   return ok(res, {
     logins: logins.map((l) => ({ at: l.loginAt, user: l.adminName || 'user', role: roleOf.get(String(l.admin)) || '', open: !l.logoutAt, minutes: l.durationSeconds ? Math.round(l.durationSeconds / 60) : null, ip: l.ip || null, device: l.device || null, newDevice: !!l.newDevice, newIp: !!l.newIp })),
     alerts: [
       ...concurrent.map((c) => ({ kind: 'Concurrent sessions', text: `${c.name || 'user'} (${c.n} open sessions)` })),
       // D-09: a login from a device / IP this user has not used in 30 days (services/security/loginDevice.js)
       ...logins.filter((l) => l.newDevice || l.newIp).slice(0, 10).map((l) => ({ kind: l.newDevice ? 'New device' : 'New IP', text: `${l.adminName || 'user'} · ${l.device || ''}${l.ip ? ` · ${l.ip}` : ''}` })),
+      ...copying.map((c) => ({ kind: 'Suspicious copying', text: `${c.name || 'learner'} · ${c.n} copy / save attempts on protected pages in 24 h` })),
     ],
     // a readable label + the full record for the detail view
     audit: auditRows.map((r) => ({ ...auditRow(r), at: r.created, label: `${r.performedByName || 'System'} · ${String(r.action || '').replace(/[._-]+/g, ' ')} · ${r.module}${r.entityType ? ` (${r.entityType})` : ''}`, before: r.before || null, after: r.after || null, meta: r.meta || null, role: r.performedByRole || '' })),
@@ -478,4 +514,4 @@ async function rulesDiscard(req, res) {
   return rules(req, res);
 }
 
-module.exports = { healthExtras, reportsOverview, reportDownload, automationList, automationToggle, security, evidence, evidenceAdd, rules, rulesPropose, rulesApprove, rulesDiscard };
+module.exports = { healthExtras, reportsOverview, reportDownload, automationList, automationToggle, automationRunNow, security, evidence, evidenceAdd, rules, rulesPropose, rulesApprove, rulesDiscard };

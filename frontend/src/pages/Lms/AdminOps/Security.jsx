@@ -5,6 +5,7 @@ import {
   FilterOutlined, SearchOutlined, UserOutlined, FieldTimeOutlined, AlertOutlined, LockOutlined, CheckCircleOutlined,
 } from '@ant-design/icons';
 import lmsApi from '../api';
+import LearnerDevices from './LearnerDevices';
 import { useLoad, Loading } from './shared';
 import './mgmt.css';
 import './reports.css';
@@ -64,6 +65,7 @@ export default function Security() {
           </div>
         )}
       </div>
+      <LearnerDevices />
 
       <form className="rp-filters" onSubmit={apply}>
         <span className="mg-hd-ic g2"><FilterOutlined /></span>

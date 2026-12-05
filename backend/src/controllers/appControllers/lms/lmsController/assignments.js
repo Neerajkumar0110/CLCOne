@@ -142,6 +142,10 @@ async function create(req, res) {
     attachments: Array.isArray(b.attachments) ? b.attachments : [],
     submissionType: ['pdf', 'doc', 'image', 'text', 'file', 'link'].includes(b.submissionType) ? b.submissionType : 'file',
     allowResubmission: b.allowResubmission !== false,
+    // PDF 2026-12-05 #10 attempt rules
+    maxAttempts: Math.min(Math.max(Number(b.maxAttempts) || 3, 1), 5),
+    retryMinHours: Math.min(Math.max(Number(b.retryMinHours ?? 24) || 0, 0), 168),
+    retryMaxDays: Math.min(Math.max(Number(b.retryMaxDays) || 7, 1), 60),
     published: b.published !== false,
     assignedTo,
     assignedToNames,
@@ -200,7 +204,7 @@ async function update(req, res) {
   const a = await Assignment.findOne({ _id: req.params.id, removed: false });
   if (!a) return bad(res, 404, 'Assignment not found.');
   if (!(await assertOwnsAssignmentCourse(req.admin, a))) return bad(res, 403, 'Not your assignment.');
-  const F = ['title', 'description', 'instructions', 'startDate', 'dueDate', 'maxMarks', 'passingMarks', 'attachments', 'submissionType', 'allowResubmission', 'published', 'batch'];
+  const F = ['title', 'description', 'instructions', 'startDate', 'dueDate', 'maxMarks', 'passingMarks', 'attachments', 'submissionType', 'allowResubmission', 'published', 'batch', 'maxAttempts', 'retryMinHours', 'retryMaxDays'];
   for (const f of F) if (req.body[f] !== undefined) a[f] = req.body[f];
   a.updated = new Date();
   await a.save();
@@ -252,9 +256,14 @@ async function evaluate(req, res) {
   if (!a || !(await assertOwnsAssignmentCourse(req.admin, a))) return bad(res, 403, 'Not your assignment.');
 
   const b = req.body || {};
+  const maxAttempts = a.maxAttempts || 3;
   if (b.requestResubmission) {
+    if ((s.attempt || 1) >= maxAttempts) return bad(res, 409, `All ${maxAttempts} attempts are used — evaluate this one as final.`);
     s.status = 'resubmit_requested';
     s.feedback = b.feedback || s.feedback;
+    s.resubmitRequestedAt = new Date();
+    if (b.marks != null) s.marks = Math.max(0, Math.min(a.maxMarks, Number(b.marks) || 0));
+    s.result = 'not-qualified';
   } else {
     if (b.marks != null) s.marks = Math.max(0, Math.min(a.maxMarks, Number(b.marks) || 0));
     if (b.grade !== undefined) s.grade = b.grade;
@@ -263,7 +272,13 @@ async function evaluate(req, res) {
     s.evaluatedBy = req.admin._id;
     s.evaluatedByName = req.admin.name;
     s.evaluatedAt = new Date();
+    if (s.marks != null) s.result = s.marks >= (a.passingMarks || 0) ? 'qualified' : 'not-qualified';
   }
+  // PDF 2026-12-05 #10: the evaluation is written onto THIS attempt's own row too
+  const rows = (s.attempts && s.attempts.length ? s.attempts : [{ attempt: s.attempt || 1, submittedAt: s.submittedAt, text: s.text, files: s.files }]).map((x) => (x.toObject ? x.toObject() : x));
+  const cur = rows.find((x) => x.attempt === (s.attempt || 1));
+  if (cur) Object.assign(cur, { status: s.status, marks: s.marks, grade: s.grade, feedback: s.feedback, evaluatedByName: req.admin.name, evaluatedAt: new Date() });
+  s.attempts = rows;
   s.updated = new Date();
   await s.save();
 
@@ -342,8 +357,25 @@ async function myList(req, res) {
         submissionType: r.submissionType,
         allowResubmission: r.allowResubmission,
         attachments: r.attachments || [],
+        maxAttempts: r.maxAttempts || 3,
         mySubmission: s
-          ? { status: s.status, marks: s.marks, grade: s.grade, feedback: s.feedback, submittedAt: s.submittedAt, attempt: s.attempt, text: s.text, files: s.files || [] }
+          ? {
+              status: s.status,
+              marks: s.marks,
+              grade: s.grade,
+              feedback: s.feedback,
+              submittedAt: s.submittedAt,
+              attempt: s.attempt,
+              text: s.text,
+              files: s.files || [],
+              late: !!s.late,
+              result: s.result || null,
+              attempts: (s.attempts || []).map((x) => ({ attempt: x.attempt, submittedAt: x.submittedAt, late: !!x.late, status: x.status, marks: x.marks, feedback: x.feedback })),
+              // PDF #10: when the next attempt may be sent
+              nextWindow: s.status === 'resubmit_requested' && s.resubmitRequestedAt
+                ? { from: new Date(new Date(s.resubmitRequestedAt).getTime() + (r.retryMinHours ?? 24) * 3600000), until: new Date(new Date(s.resubmitRequestedAt).getTime() + (r.retryMaxDays || 7) * 86400000) }
+                : null,
+            }
           : null,
       };
     })
@@ -368,15 +400,33 @@ async function submit(req, res) {
   const files = Array.isArray(b.files) ? b.files.filter((f) => f && f.url) : [];
   if (!b.text && !files.length) return bad(res, 400, 'Attach a file or write your answer.');
 
+  const now = new Date();
+  const late = !!(a.dueDate && now > new Date(a.dueDate));
+  const maxAttempts = a.maxAttempts || 3;
   if (s) {
     if (s.status === 'evaluated') return bad(res, 409, 'This submission has already been evaluated.');
     if (s.status === 'submitted' && !a.allowResubmission) return bad(res, 409, 'Resubmission is not allowed.');
+    const nextAttempt = (s.attempt || 1) + (s.status === 'resubmit_requested' ? 1 : 0);
+    if (s.status === 'resubmit_requested') {
+      // PDF 2026-12-05 #10: attempt 2 / 3 only inside the window after the request
+      if (nextAttempt > maxAttempts) return bad(res, 409, `All ${maxAttempts} attempts are used.`);
+      const from = new Date(new Date(s.resubmitRequestedAt || s.updated).getTime() + (a.retryMinHours ?? 24) * 3600000);
+      const until = new Date(new Date(s.resubmitRequestedAt || s.updated).getTime() + (a.retryMaxDays || 7) * 86400000);
+      if (now < from) return bad(res, 409, `Your next attempt opens on ${from.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.`);
+      if (now > until) return bad(res, 409, `The window for attempt ${nextAttempt} closed on ${until.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} — ask your Project Manager.`);
+    }
+    // the attempt being replaced (same attempt number, re-uploaded before evaluation) keeps no copy;
+    // a NEW attempt number starts its own row — every attempt is kept
+    const rows = (s.attempts || []).filter((x) => x.attempt !== nextAttempt).map((x) => (x.toObject ? x.toObject() : x));
+    rows.push({ attempt: nextAttempt, submittedAt: now, late, text: b.text || '', files, status: 'submitted' });
+    s.attempts = rows;
     s.text = b.text || '';
     s.files = files;
-    s.submittedAt = new Date();
-    s.attempt = (s.attempt || 1) + (s.status === 'resubmit_requested' ? 1 : 0);
+    s.submittedAt = now;
+    s.attempt = nextAttempt;
+    s.late = late;
     s.status = 'submitted';
-    s.updated = new Date();
+    s.updated = now;
     await s.save();
   } else {
     s = await AS.create({
@@ -387,10 +437,12 @@ async function submit(req, res) {
       studentEmail: req.admin.email,
       text: b.text || '',
       files,
+      late,
+      attempts: [{ attempt: 1, submittedAt: now, late, text: b.text || '', files, status: 'submitted' }],
       status: 'submitted',
     });
   }
-  return ok(res, { id: String(s._id), status: s.status }, 'Submitted.');
+  return ok(res, { id: String(s._id), status: s.status, attempt: s.attempt, late }, late ? 'Submitted (after the due date — marked late).' : 'Submitted.');
 }
 
 module.exports = {

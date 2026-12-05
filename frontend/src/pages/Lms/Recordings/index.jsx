@@ -17,6 +17,7 @@ import DriveImportModal from './DriveImportModal';
 import TranscriptPanel, { withStartTime } from './TranscriptPanel';
 import { videoSourceFor, useCaptions, useTrackMode, ccState } from './captions';
 import TranscriptQueueCard from './TranscriptQueueCard';
+import TranscriptSearch from './TranscriptSearch';
 import { useContentProgress } from '../Growth/tracker';
 import './driveImport.css';
 import './Recordings.css';
@@ -126,6 +127,8 @@ export default function Recordings() {
   // learner Fullscreen → the full-window player the support side uses (2026-11-27)
   const [theater, setTheater] = useState(false);
   const theaterAt = useRef(0);
+  // transcript search → "play from this moment" (PDF 2026-12-05 #26)
+  const pendingSeek = useRef(0);
   const playingId = playing && playing.id;
   useEffect(() => { theaterAt.current = 0; }, [playingId]);
   // Subtitles / CC — its own switch: the Transcript panel and CC never turn
@@ -231,6 +234,17 @@ export default function Recordings() {
     return filteredRows.slice(start, start + pageSize);
   }, [filteredRows, page, pageSize]);
 
+  const playAt = async (rec, sec) => {
+    const at = Math.max(0, Number(sec) || 0);
+    pendingSeek.current = at;
+    await play(rec);
+    // no video file (BBB player page only) — open that player at the second instead
+    setPlaying((p) => {
+      if (!p || p.downloadUrl || !at || p.provider !== 'bigbluebutton') return p;
+      pendingSeek.current = 0;
+      return { ...p, baseUrl: p.baseUrl || p.url, url: withStartTime(p.baseUrl || p.url, at) };
+    });
+  };
   const play = async (rec) => {
     try {
       const res = await lmsApi.recordingPlay(rec.id);
@@ -495,8 +509,10 @@ export default function Recordings() {
       setTheater(false);
     };
     const resumeAt = (e) => {
-      if (theaterAt.current) {
-        try { e.currentTarget.currentTime = theaterAt.current; } catch (x) { /* not seekable yet */ }
+      const at = pendingSeek.current || theaterAt.current;
+      pendingSeek.current = 0;
+      if (at) {
+        try { e.currentTarget.currentTime = at; } catch (x) { /* not seekable yet */ }
       }
     };
     const player = (big) => (playing && playing.url ? (
@@ -526,6 +542,8 @@ export default function Recordings() {
           </div>
         </div>
 
+        <TranscriptSearch onPlayAt={playAt} />
+
         <div className="rcl-filters">
           <Input allowClear prefix={<SearchOutlined />} placeholder="Search topic or batch…" aria-label="Search recordings" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 240 }} />
           <select className="ld-inp" aria-label="Module" value={f.courseTitle} onChange={(e) => setF((x) => ({ ...x, courseTitle: e.target.value }))}>
@@ -543,7 +561,7 @@ export default function Recordings() {
             </select>
           )}
           <span className="rcl-pills">
-            {['All', 'Ready', 'In progress', 'Problem'].map((l) => (
+            {['All', 'Ready', 'In progress'].map((l) => (
               <button key={l} type="button" className={`rcl-pill${lFilter === l ? ' on' : ''}`} onClick={() => setLFilter(l)}>{l}</button>
             ))}
           </span>
@@ -727,6 +745,8 @@ export default function Recordings() {
         {isManager && <DriveImportModal open={driveOpen} onClose={() => setDriveOpen(false)} onImported={load} />}
 
         {err && <Alert type="error" showIcon message={err} style={{ marginTop: 16 }} />}
+
+        <div style={{ marginTop: 14 }}><TranscriptSearch onPlayAt={playAt} /></div>
 
         <div className="recording-filters">
           <div className="rec-search-box">
@@ -996,6 +1016,13 @@ export default function Recordings() {
                     autoPlay
                     preload="metadata"
                     src={videoSrc}
+                    onLoadedMetadata={(e) => {
+                      // transcript search → play from that moment
+                      if (pendingSeek.current) {
+                        try { e.currentTarget.currentTime = pendingSeek.current; } catch (x) { /* not seekable yet */ }
+                        pendingSeek.current = 0;
+                      }
+                    }}
                     style={{ maxWidth: '100%', maxHeight: '100%', background: '#000' }}
                     allowFullScreen
                   >

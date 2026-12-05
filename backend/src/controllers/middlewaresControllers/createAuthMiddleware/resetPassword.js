@@ -69,7 +69,7 @@ const resetPassword = async (req, res, { userModel }) => {
     { user: userId },
     {
       // New password → this is the only session; every other device is out.
-      $set: { loggedSessions: [token], deviceSessions: [] },
+      $set: { loggedSessions: [token], portalSessions: [], deviceSessions: [] },
       password: hashedPassword,
       salt: salt,
       emailToken: emailToken,

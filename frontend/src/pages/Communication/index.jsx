@@ -5,6 +5,7 @@ import HubTabs from "@/components/HubTabs";
 import HubModal from "@/components/HubModal";
 import { useSocket } from "@/context/socketContext";
 import TeamGroups from "./TeamGroups";
+import LinkPicker, { LinkChips } from "./LinkPicker";
 import { useMessages } from "@/context/messagesContext";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { request } from "@/request";
@@ -71,6 +72,8 @@ export function TeamChat() {
   const [activeUserId, setActiveUserId] = useState(null);
   const [thread, setThread] = useState(null);
   const [draft, setDraft] = useState("");
+  // PDF 2026-12-05 #4: learner / ticket links for the next message (staff)
+  const [links, setLinks] = useState([]);
   const [sendingFile, setSendingFile] = useState(false);
   // The message currently being replied to (WhatsApp-style quote-and-reply)
   // — { _id, text, attachment, fromName } or null.
@@ -167,12 +170,14 @@ export function TeamChat() {
     sendingRef.current = true;
     const text = draft.trim();
     const replyToId = replyingTo?._id;
+    const sendLinks = links;
     setDraft("");
     setReplyingTo(null);
+    setLinks([]);
     try {
       const res = await request.post({
         entity: "message/create",
-        jsonData: { to: activeUserId, text, ...(replyToId ? { replyTo: replyToId } : {}) },
+        jsonData: { to: activeUserId, text, ...(replyToId ? { replyTo: replyToId } : {}), ...(sendLinks.length ? { links: sendLinks } : {}) },
       });
       if (res?.success) {
         setThread((prev) => appendMessage(prev, res.result));
@@ -427,6 +432,7 @@ export function TeamChat() {
                           )}
                           {m.attachment && <Attachment attachment={m.attachment} />}
                           {m.text && <div style={{ padding: m.attachment ? "6px 4px 0" : 0 }}>{m.text}</div>}
+                          <LinkChips links={m.links} />
                         </div>
                         <div
                           style={{
@@ -516,6 +522,8 @@ export function TeamChat() {
                 >
                   <PaperClipOutlined />
                 </button>
+                {currentAdmin && currentAdmin.role !== "Student" && <LinkPicker value={links} onChange={setLinks} />}
+                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
                 <input
                   ref={draftInputRef}
                   value={draft}
@@ -538,6 +546,8 @@ export function TeamChat() {
                     color: "var(--hub-text)",
                   }}
                 />
+                <LinkChips links={links} onRemove={(i) => setLinks(links.filter((_, j) => j !== i))} />
+                </div>
                 <button className="hub-btn hub-btn-primary" type="button" onClick={sendText}>
                   <SendOutlined /> Send
                 </button>

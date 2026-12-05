@@ -123,7 +123,7 @@ function TeacherAssignments({ isManagerRole }) {
       form.setFieldsValue(
         row
           ? { ...row, dueDate: row.dueDate ? dayjs(row.dueDate) : null }
-          : { maxMarks: 100, passingMarks: 40, submissionType: 'file', allowResubmission: true, published: true }
+          : { maxMarks: 100, passingMarks: 40, submissionType: 'file', allowResubmission: true, published: true, maxAttempts: 3, retryMinHours: 24, retryMaxDays: 7 }
       ), 0);
   };
   // lmsApi calls never reject on a backend error (request.post/patch resolve
@@ -341,6 +341,16 @@ function TeacherAssignments({ isManagerRole }) {
             <Form.Item name="allowResubmission" valuePropName="checked" className="crud-form-full">
               <Checkbox><Lbl icon={<CheckSquareOutlined />}>Allow resubmission</Lbl></Checkbox>
             </Form.Item>
+            {/* PDF 2026-12-05 #10 — attempts and the window after a resubmission request */}
+            <Form.Item name="maxAttempts" label={<Lbl icon={<NumberOutlined />}>Attempts allowed</Lbl>} tooltip="1st attempt + re-attempts after a resubmission request">
+              <InputNumber min={1} max={5} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="retryMinHours" label={<Lbl icon={<NumberOutlined />}>Next attempt opens after (hours)</Lbl>}>
+              <InputNumber min={0} max={168} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="retryMaxDays" label={<Lbl icon={<NumberOutlined />}>…and must be sent within (days)</Lbl>}>
+              <InputNumber min={1} max={60} style={{ width: '100%' }} />
+            </Form.Item>
             <Form.Item name="published" valuePropName="checked" className="crud-form-full">
               <Checkbox><Lbl icon={<CheckOutlined />}>Published</Lbl></Checkbox>
             </Form.Item>
@@ -552,14 +562,32 @@ function StudentAssignments() {
               {r.instructions && <Paragraph style={{ whiteSpace: 'pre-wrap' }}>{r.instructions}</Paragraph>}
               {(r.attachments || []).map((a, i) => <div key={i}><a href={a.url} target="_blank" rel="noopener">{a.name || a.url}</a></div>)}
               <div style={{ marginTop: 10 }}>
-                {!s && <Tag>Not submitted</Tag>}
-                {s && <Tag color={s.status === 'evaluated' ? 'green' : s.status === 'resubmit_requested' ? 'orange' : 'blue'}>{s.status}</Tag>}
+                {!s && <Tag color={r.dueDate && new Date(r.dueDate) < new Date() ? 'red' : 'default'}>{r.dueDate && new Date(r.dueDate) < new Date() ? 'Overdue — not submitted' : 'Not submitted'}</Tag>}
+                {s && <Tag color={s.status === 'evaluated' ? 'green' : s.status === 'resubmit_requested' ? 'orange' : 'blue'}>{{ evaluated: 'Evaluated', submitted: 'Submitted', resubmit_requested: 'Resubmission requested' }[s.status] || s.status}</Tag>}
+                {s && <Tag>Attempt {s.attempt || 1} of {r.maxAttempts || 3}</Tag>}
+                {s && s.late && <Tag color="volcano">Late</Tag>}
+                {s && s.result && <Tag color={s.result === 'qualified' ? 'green' : 'red'}>{s.result === 'qualified' ? 'Qualified' : s.result === 'disqualified' ? 'Disqualified' : 'Not qualified'}</Tag>}
                 {s && s.marks != null && <Tag color="green">{s.marks}/{r.maxMarks}{s.grade ? ` · ${s.grade}` : ''}</Tag>}
               </div>
+              {s && s.nextWindow && (
+                <Paragraph style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }} type="warning">
+                  Attempt {(s.attempt || 1) + 1}: {new Date(s.nextWindow.from) > new Date() ? `opens ${fmt(s.nextWindow.from)}, ` : ''}send by {fmt(s.nextWindow.until)}.
+                </Paragraph>
+              )}
               {s && s.feedback && (
                 <Paragraph style={{ background: 'var(--hub-blue-soft)', padding: 10, borderRadius: 8, marginTop: 8 }}>
                   <b>Feedback:</b> {s.feedback}
                 </Paragraph>
+              )}
+              {s && (s.attempts || []).length > 1 && (
+                <details style={{ marginTop: 6, fontSize: 13 }}>
+                  <summary style={{ cursor: 'pointer' }}>All attempts ({s.attempts.length})</summary>
+                  <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                    {s.attempts.map((x) => (
+                      <li key={x.attempt}>#{x.attempt} · {fmt(x.submittedAt)}{x.late ? ' · late' : ''} · {x.status || 'submitted'}{x.marks != null ? ` · ${x.marks}/${r.maxMarks}` : ''}{x.feedback ? ` — “${x.feedback}”` : ''}</li>
+                    ))}
+                  </ul>
+                </details>
               )}
               <Button type="primary" size="small" icon={<UploadOutlined />} style={{ marginTop: 8 }} disabled={!canSubmit}
                 onClick={() => { setSubFor(r); setTimeout(() => form.setFieldsValue({ text: s?.text, fileUrl: (s?.files || []).map((f) => f.url).join(' ') }), 0); }}>

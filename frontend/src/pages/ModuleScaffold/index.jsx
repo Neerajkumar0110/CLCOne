@@ -21,6 +21,11 @@ import { request } from '@/request';
 import SalesTheme from '@/components/SalesTheme';
 import LmsUi from '@/components/LmsUi';
 import '@/pages/Lms/SMBoards/learners.css';
+
+// buttons a combo tab can show on the right of its pill bar (`comboAction`)
+const COMBO_ACTIONS = {
+  supportRequest: lazy(() => import('@/pages/Lms/SMBoards/SupportRequest')),
+};
 import '@/pages/Lms/SMBoards/scheduler.css';
 const LMS_UI_SECTIONS = ['lms', 'admin-ops', 'support-mgr', 'learner-growth'];
 
@@ -67,13 +72,14 @@ const AO_SCREENS = ['approvals', 'kpis', 'reports', 'automation', 'security', 'e
 const AO_EMBEDS = Object.fromEntries(AO_SCREENS.map((k) => [`lmsAo_${k}`, () => <LmsAdminOpsScreen screen={k} />]));
 // Support Manager section: one embed per board (lmsSm_<screen>).
 const LmsSupportManagerScreen = lazy(() => import('@/pages/Lms/SMBoards'));
-const SM_SCREENS = ['dashboard', 'attendance', 'tickets', 'escalations', 'comms', 'certificates', 'learners', 'classes', 'recordings', 'feedback'];
+const SM_SCREENS = ['dashboard', 'attendance', 'tickets', 'escalations', 'comms', 'certificates', 'learners', 'classes', 'recordings', 'feedback', 'studyhours'];
 const SM_EMBEDS = Object.fromEntries(SM_SCREENS.map((k) => [`lmsSm_${k}`, () => <LmsSupportManagerScreen screen={k} />]));
 const LmsLearner360 = lazy(() => import('@/pages/Lms/Learner360'));
 // LMS Additional Requirements (Figma yKjb2ncoVnPG9Eqql6zwhI): Learner Growth + QA + support desks.
 const GR = {
   lmsGr_scoring: lazy(() => import('@/pages/Lms/Growth/Scoring360')),
   lmsGr_lookup: lazy(() => import('@/pages/Lms/Growth/Learner360Lookup')),
+  lmsGr_projectRequests: lazy(() => import('@/pages/Lms/Growth/ProjectRequests')), // PDF 2026-12-05 #14
   lmsGr_projects: lazy(() => import('@/pages/Lms/Growth/ProjectsHub')),
   lmsGr_flow: lazy(() => import('@/pages/Lms/Growth/StatusFlow')),
   lmsGr_rules: lazy(() => import('@/pages/Lms/Growth/EngagementRules')),
@@ -125,6 +131,8 @@ const EMBED = {
   ...GR,
   lmsCurriculum: LmsCurriculum,
   lmsAttemptsAdmin: LmsAttemptsAdmin,
+  lmsAiAdmin: lazy(() => import('@/pages/Lms/AiAssistant/AiAdmin')), // PDF 2026-12-05 #17
+  lmsAssessDeadlines: lazy(() => import('@/pages/Lms/AssessmentDashboard/Deadlines')), // PDF 2026-12-05 #9/#10
   lmsQuestionBank: LmsQuestionBank,
   lmsAssessmentDashboard: LmsAssessmentDashboard,
   hrmsUsers: HrmsUsers,
@@ -192,7 +200,9 @@ export default function SectionHub({ section: sectionProp, tab: tabProp }) {
     tab.embed === 'payments' || // pages/Payments draws its own header
     tab.embed === 'whatsapp' || // pages/WhatsApp draws the design's own header
     tab.embed === 'hireAssessment' || // pages/HireAssessment draws its own admin bar
-    (typeof tab.embed === 'string' && tab.embed.startsWith('lms'));
+    (typeof tab.embed === 'string' && tab.embed.startsWith('lms')) ||
+    // a combo of LMS boards only (e.g. Support Manager › Tickets) — each board has its own title
+    (!!tab.combo && tab.combo.every((c) => typeof c.embed === 'string' && c.embed.startsWith('lms')));
 
   const page = (
     <div className="hub-page" data-section={section.key}>
@@ -235,6 +245,8 @@ function ComboTab({ section, tab }) {
   const items = tab.combo
     .filter((c) => !c.roles || c.roles.includes(myRole) || full)
     .map((c) => {
+      // `self` — this tab's own screen (entity / embed / dashboard) as the first pill
+      if (c.self) return { ...c, sec: section, t: { ...tab, combo: undefined } };
       if (c.embed) return { ...c, sec: section, t: { key: `${tab.key}-${c.key}`, label: c.label, embed: c.embed } };
       const hit = findFeatureTab(`/${c.ref}`);
       return hit ? { ...c, sec: hit.section, t: hit.tab } : null;
@@ -260,15 +272,21 @@ function ComboTab({ section, tab }) {
     }
   };
   const active = items.find((i) => i.key === cur) || items[0];
+  const Action = tab.comboAction ? COMBO_ACTIONS[tab.comboAction] : null;
   if (!active) return null;
+  // only one screen for this role → no pill bar, just the screen
+  if (items.length === 1) return <TabBody key={`${active.sec.key}/${active.t.key}`} section={active.sec} tab={active.t} />;
   return (
     <div className="hub-combo">
-      <div className="hub-combo-bar" role="tablist" aria-label={tab.label}>
-        {items.map((i) => (
-          <button key={i.key} type="button" role="tab" aria-selected={i.key === active.key} className={i.key === active.key ? 'on' : ''} onClick={() => pick(i.key)}>
-            {i.label}
-          </button>
-        ))}
+      <div className="hub-combo-top">
+        <div className="hub-combo-bar" role="tablist" aria-label={tab.label}>
+          {items.map((i) => (
+            <button key={i.key} type="button" role="tab" aria-selected={i.key === active.key} className={i.key === active.key ? 'on' : ''} onClick={() => pick(i.key)}>
+              {i.label}
+            </button>
+          ))}
+        </div>
+        {Action && <Suspense fallback={null}><Action /></Suspense>}
       </div>
       <TabBody key={`${active.sec.key}/${active.t.key}`} section={active.sec} tab={active.t} />
     </div>

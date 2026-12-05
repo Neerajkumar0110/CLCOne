@@ -250,11 +250,14 @@ async function myQuizzes(req, res) {
     if (!courseIds.length) return ok(res, []);
     q.course = { $in: courseIds };
   }
-  const [rows, attempts, courses] = await Promise.all([
+  // PDF 2026-12-05 #7/#8: topic quizzes only once released for the learner's batch
+  const released = courseIds ? await require('../../../../services/lms/topicWorkflow').releasedQuizIds(req.admin).catch(() => new Set()) : null;
+  const [rowsAll, attempts, courses] = await Promise.all([
     Quiz.find(q).sort({ created: -1 }).lean(),
     Attempt.find({ student: req.admin._id }).lean(),
     mongoose.model('Course').find({ removed: false }).select('title').lean(),
   ]);
+  const rows = released ? rowsAll.filter((r) => !r.topicSession || released.has(String(r._id))) : rowsAll;
   const cName = {}; courses.forEach((c) => { cName[String(c._id)] = c.title; });
   const byQuiz = {};
   attempts.forEach((a) => {
@@ -300,6 +303,10 @@ async function startAttempt(req, res) {
   }
   const now = new Date();
   if (quiz.startAt && now < new Date(quiz.startAt)) return bad(res, 409, 'This quiz has not opened yet.');
+  if (quiz.topicSession && !isManager(req.admin)) {
+    const released = await require('../../../../services/lms/topicWorkflow').releasedQuizIds(req.admin).catch(() => new Set());
+    if (!released.has(String(quiz._id))) return bad(res, 409, quiz.topicRole === 'prep' ? 'This preparation test opens once the previous topic is delivered.' : 'This topic test opens once the topic is delivered in class.');
+  }
   if (quiz.endAt && now > new Date(quiz.endAt)) return bad(res, 409, 'This quiz has closed.');
 
   const Attempt = mongoose.model('QuizAttempt');

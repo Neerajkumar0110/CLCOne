@@ -416,18 +416,20 @@ async function analytics(q = {}) {
 }
 
 // ── question bank ────────────────────────────────────────────────────────────
+const DIFFS = ['Easy', 'Medium', 'Hard'];
 function cleanQuestion(b = {}) {
   const options = (Array.isArray(b.options) ? b.options : []).map((o) => str(o, 400)).slice(0, 4);
-  const q = { text: str(b.text, 1000), options, answer: Number(b.answer), topic: str(b.topic, 60) || 'General', explanation: str(b.explanation, 1000), marks: Math.min(10, Math.max(1, Math.round(Number(b.marks) || 1))), active: b.active !== false };
+  const q = { text: str(b.text, 1000), options, answer: Number(b.answer), topic: str(b.topic, 60) || 'General', explanation: str(b.explanation, 1000), marks: Math.min(10, Math.max(1, Math.round(Number(b.marks) || 1))), active: b.active !== false, difficulty: DIFFS.includes(b.difficulty) ? b.difficulty : 'Medium' };
   if (q.text.length < 5) throw err(400, 'Write the question (at least 5 characters).');
   if (options.length !== 4 || options.some((o) => !o)) throw err(400, 'Fill in all four options (A–D).');
-  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) throw err(400, 'The four options must be different.');
+  if (new Set(options.map((o) => o.replace(/\s+/g, ' '))).size !== 4) throw err(400, 'The four options must be different.');
   if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3) throw err(400, 'Choose the correct option.');
   return q;
 }
 async function questions(q = {}) {
   const and = [{ removed: false }];
   if (str(q.topic)) and.push({ topic: str(q.topic, 60) });
+  if (DIFFS.includes(q.difficulty)) and.push({ difficulty: q.difficulty });
   if (q.active === 'true') and.push({ active: true });
   if (q.active === 'false') and.push({ active: false });
   if (str(q.q)) and.push({ text: new RegExp(escRe(str(q.q, 120)), 'i') });
@@ -468,7 +470,7 @@ async function loadStarter() {
   await Q().insertMany(rows);
   return { added: rows.length };
 }
-// CSV: question, option A, option B, option C, option D, correct (A–D), topic, explanation
+// CSV: question, option A, option B, option C, option D, correct (A–D), topic, explanation, difficulty (Easy/Medium/Hard, optional)
 function parseCsv(text) {
   const rows = [];
   let row = [];
@@ -511,7 +513,7 @@ async function importCsv(text) {
   body.forEach((r, i) => {
     const letter = String(r[5] || '').trim().toUpperCase();
     try {
-      ok.push(cleanQuestion({ text: r[0], options: [r[1], r[2], r[3], r[4]], answer: 'ABCD'.indexOf(letter), topic: r[6], explanation: r[7] }));
+      ok.push(cleanQuestion({ text: r[0], options: [r[1], r[2], r[3], r[4]], answer: 'ABCD'.indexOf(letter), topic: r[6], explanation: r[7], difficulty: (DIFFS.find((d) => d.toLowerCase() === String(r[8] || '').trim().toLowerCase())) }));
     } catch (e) {
       errors.push({ row: i + 2, message: e.message });
     }

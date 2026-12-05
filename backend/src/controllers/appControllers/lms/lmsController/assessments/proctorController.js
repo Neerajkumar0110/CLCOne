@@ -45,7 +45,7 @@ const REASON = {
 const MAX_WARNINGS = 3;
 const MAX_SNAPSHOT = 450000; // ~330 KB JPEG as a data URL
 
-const TEST_LABELS = { BASIC: 'Basic', MAJOR: 'Major', MICRO: 'Micro', NLP_MICRO: 'NLP Micro', NLP_MAJOR: 'NLP Major', LLM_MAJOR: 'LLM Major' };
+const TEST_LABELS = { BASIC: 'Basic', MAJOR: 'Major', MICRO: 'Micro', NLP_MICRO: 'NLP Micro', NLP_MAJOR: 'NLP Major', LLM_MAJOR: 'LLM Major', ML_MAJOR: 'ML Major' };
 
 // Email + in-app notice to the learner, notice to management. Best-effort —
 // never blocks ending the test.

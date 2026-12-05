@@ -33,6 +33,10 @@ const schema = new mongoose.Schema({
   startAt: { type: Date },
   endAt: { type: Date },
   published: { type: Boolean, default: true },
+  // PDF 2026-12-05 #7/#8: a quiz tied to a curriculum topic opens for a batch
+  // only when released (prep = before the topic, test = on confirmed delivery)
+  topicSession: { type: String, index: true },
+  topicRole: { type: String, enum: ['prep', 'test'] },
 
   created: { type: Date, default: Date.now },
   updated: { type: Date, default: Date.now },

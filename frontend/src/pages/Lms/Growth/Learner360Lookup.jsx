@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import api from './api';
 import Learner360Report from './Learner360Report';
+import LearnerComms from './LearnerComms';
+import LearnerCoding from './LearnerCoding';
 import { Chip, Btn, Av, Card, Table, Screen, Loading, ErrorBox, useData } from './ui';
 
 // Learner 360° reports for Support (read-only) and Admin (Figma 1B
@@ -32,6 +34,9 @@ export default function Learner360Lookup() {
           </div>
         </div>
         <Learner360Report learnerId={open} crumbBase="LMS / Learner 360°" />
+        {/* PDF 2026-12-05 #28 — WhatsApp / email / class-notice history */}
+        <LearnerCoding learnerId={open} />
+        <LearnerComms learnerId={open} />
       </div>
     );
   if (loading && !d) return <Loading />;

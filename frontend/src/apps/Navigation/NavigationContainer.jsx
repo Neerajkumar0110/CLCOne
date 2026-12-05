@@ -205,6 +205,12 @@ function Sidebar({ collapsible, isMobile = false }) {
     // (Messenger → Team Chat): show just those.
     if (!canView(section.module) && OPEN_TABS[section.key]) tabs = tabs.filter((t) => isOpenTab(section.key, t.key));
     if (section.key === 'messenger' && !whatsApp.hasAccess) tabs = tabs.filter((t) => t.key !== 'whatsapp');
+    // Support Manager tabs on the same data as an LMS tab (`dupOf`) are left
+    // out for whoever already sees that LMS tab — one tab per data (2026-12-03)
+    if (section.key === 'support-mgr') {
+      const lmsSeen = new Set(((FEATURE_SECTIONS.find((s) => s.key === 'lms') || {}).tabs || []).filter(roleOk).map((t) => t.key));
+      tabs = tabs.filter((t) => !t.dupOf || !lmsSeen.has(t.dupOf));
+    }
     // Students needing a batch assigned — same badge treatment as Support's
     // open-ticket count and Messenger's unread count above.
     if (section.key === 'lms' && unassignedCount > 0) {
@@ -423,7 +429,8 @@ function Sidebar({ collapsible, isMobile = false }) {
       item.children ? { ...item, children: item.children.filter((c) => canSeeKey(c.key)) } : item
     )
     // Support's tickets are Support Manager › Tickets (SLA queue | All tickets)
-    .filter((item) => !(role === 'Support' && item.key === 'support'))
+    // …and for everyone who has Support Manager › Tickets (owner / admins) — same tickets
+    .filter((item) => !(item.key === 'support' && (role === 'Support' || (canView('LMS') && roleOk(FEATURE_SECTIONS.find((s) => s.key === 'support-mgr') || {})))))
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
       if (SALES_MENU_KEYS.has(item.key)) return item.children ? item.children.length > 0 : true;
