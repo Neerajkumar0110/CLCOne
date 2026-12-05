@@ -482,3 +482,220 @@
   .hpa { border: 0; }
   .hpa-card { box-shadow: none; break-inside: avoid; }
 }
+
+/* Admin theme overrides; the public student portal keeps its designed light UI. */
+:root[data-theme='dark'] .hpa {
+  color-scheme: dark;
+  background: var(--app-page-bg) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft);
+}
+
+:root[data-theme='dark'] .hpa-bar,
+:root[data-theme='dark'] .hpa-modal .box,
+:root[data-theme='dark'] .hpa .hpa-flt:not(.pri),
+:root[data-theme='dark'] .hpa .hpa-btn:not(.pri),
+:root[data-theme='dark'] .hpa .hpa-iconbtn,
+:root[data-theme='dark'] .hpa .hpa-mail-item,
+:root[data-theme='dark'] .hpa-modal .hpa-btn:not(.pri),
+:root[data-theme='dark'] .hpa .hpa-input,
+:root[data-theme='dark'] .hpa textarea {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-tabn {
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-tabn:hover,
+:root[data-theme='dark'] .hpa .hpa-tabn.on {
+  background-color: var(--app-surface-raised) !important;
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-card,
+:root[data-theme='dark'] .hpa .hpa-st,
+:root[data-theme='dark'] .hpa .hpa-pc,
+:root[data-theme='dark'] .hpa .hpa-mail-item.on {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft) !important;
+  box-shadow: none;
+}
+
+:root[data-theme='dark'] .hpa .hpa-flt input,
+:root[data-theme='dark'] .hpa .hpa-flt select,
+:root[data-theme='dark'] .hpa .hpa-input,
+:root[data-theme='dark'] .hpa textarea,
+:root[data-theme='dark'] .hpa-modal .hpa-input,
+:root[data-theme='dark'] .hpa-modal textarea {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .hpa input::placeholder,
+:root[data-theme='dark'] .hpa textarea::placeholder {
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .hpa table th {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .hpa table td {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .hpa tbody tr:hover td {
+  background-color: var(--app-surface-raised) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-name,
+:root[data-theme='dark'] .hpa .hpa-qtext,
+:root[data-theme='dark'] .hpa .hpa-hl,
+:root[data-theme='dark'] .hpa .hpa-note,
+:root[data-theme='dark'] .hpa .hpa-head p,
+:root[data-theme='dark'] .hpa .hpa-foot,
+:root[data-theme='dark'] .hpa .hpa-empty,
+:root[data-theme='dark'] .hpa .hpa-kpi span,
+:root[data-theme='dark'] .hpa .hpa-kpi small,
+:root[data-theme='dark'] .hpa .hpa-ch p,
+:root[data-theme='dark'] .hpa .hpa-kv > span,
+:root[data-theme='dark'] .hpa .hpa-st span,
+:root[data-theme='dark'] .hpa .hpa-field > span,
+:root[data-theme='dark'] .hpa .hpa-field > small,
+:root[data-theme='dark'] .hpa .hpa-sec h2 + p,
+:root[data-theme='dark'] .hpa-modal .box p {
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-name,
+:root[data-theme='dark'] .hpa .hpa-qtext,
+:root[data-theme='dark'] .hpa .hpa-empty b,
+:root[data-theme='dark'] .hpa .hpa-kpi b,
+:root[data-theme='dark'] .hpa .hpa-ch h2,
+:root[data-theme='dark'] .hpa .hpa-sec h2,
+:root[data-theme='dark'] .hpa .hpa-modal h2 {
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .hpa a,
+:root[data-theme='dark'] .hpa .hpa-name:hover {
+  color: var(--app-accent) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-b.green,
+:root[data-theme='dark'] .hpa .hpa-kpi.good span,
+:root[data-theme='dark'] .hpa .hpa-kpi.good b,
+:root[data-theme='dark'] .hpa .hpa-alert.ok {
+  background-color: #102d22;
+  border-color: #24543b;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-b.blue,
+:root[data-theme='dark'] .hpa .hpa-alert.info {
+  background-color: #172554;
+  border-color: #1e3a8a;
+  color: #bfdbfe !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-b.red,
+:root[data-theme='dark'] .hpa .hpa-alert.bad,
+:root[data-theme='dark'] .hpa .hpa-btn.danger {
+  background-color: #3b1d2a;
+  border-color: #713044;
+  color: #fda4af !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-b.amber,
+:root[data-theme='dark'] .hpa .hpa-alert.warn {
+  background-color: #342c18;
+  border-color: #665022;
+  color: #fcd34d !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-b.grey,
+:root[data-theme='dark'] .hpa .hpa-tl {
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-b.grey {
+  background-color: var(--app-surface-raised);
+  border-color: var(--app-border);
+}
+
+:root[data-theme='dark'] .hpa .hpa-alert {
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-track {
+  background-color: var(--app-surface-raised);
+}
+
+:root[data-theme='dark'] .hpa .hpa-av,
+:root[data-theme='dark'] .hpa .hpa-dot.todo {
+  background-color: var(--app-surface-raised);
+  color: var(--app-text-muted);
+}
+
+:root[data-theme='dark'] .hpa .hpa-dot.done {
+  background-color: #102d22;
+  color: #86efac;
+}
+
+:root[data-theme='dark'] .hpa .hpa-spin {
+  border-color: var(--app-border);
+  border-top-color: var(--app-accent);
+}
+
+:root[data-theme='dark'] .hpa [style*="background: rgb(255, 255, 255)"],
+:root[data-theme='dark'] .hpa [style*="background-color: rgb(255, 255, 255)"],
+:root[data-theme='dark'] .hpa [style*="background: #fff"],
+:root[data-theme='dark'] .hpa [style*="background: #FFF"],
+:root[data-theme='dark'] .hpa [style*="background: #F8FAFC"],
+:root[data-theme='dark'] .hpa [style*="background: #F1F5F9"],
+:root[data-theme='dark'] .hpa [style*="background: #FAFBFF"],
+:root[data-theme='dark'] .hpa [style*="background: #F8FBFF"] {
+  background-color: var(--app-surface-raised) !important;
+}
+
+:root[data-theme='dark'] .hpa-modal .box {
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .hpa :is(h1, h2, h3, p, span, b, strong, small, label, td, th, li, button, a, div),
+:root[data-theme='dark'] .hpa-modal :is(h1, h2, h3, p, span, b, strong, small, label, td, th, li, button, a, div) {
+  color: var(--app-text-soft) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-mail-label {
+  color: var(--app-accent) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-mail-when,
+:root[data-theme='dark'] .hpa .hpa-mail-subject-label {
+  color: var(--app-text-muted) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-mail-subject {
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-flt.pri,
+:root[data-theme='dark'] .hpa .hpa-btn.pri,
+:root[data-theme='dark'] .hpa-modal .hpa-btn.pri {
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .hpa .hpa-kpi.good {
+  background-color: #102d22 !important;
+  border-color: #24543b !important;
+}

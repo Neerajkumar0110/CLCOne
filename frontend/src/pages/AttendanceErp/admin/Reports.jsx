@@ -145,16 +145,16 @@ export default function Reports({ setTab }) {
                         </td>
                         <td className="r">{r.workingDays}</td>
                         <td className="r">{r.present}</td>
-                        <td className="r" style={r.absent > 1 ? { color: '#B91C1C', fontWeight: 600 } : undefined}>
+                        <td className="r" style={r.absent > 1 ? { color: 'var(--e-danger-text)', fontWeight: 600 } : undefined}>
                           {r.absent}
                         </td>
                         <td className="r">{r.leaves}</td>
                         <td className="r">{r.halfDays}</td>
-                        <td className="r" style={r.lateDays > 4 ? { color: '#B45309', fontWeight: 600 } : undefined}>
+                        <td className="r" style={r.lateDays > 4 ? { color: 'var(--e-warning-text)', fontWeight: 600 } : undefined}>
                           {r.lateDays}
                         </td>
                         <td className="r strong">{hm(r.workMin)}</td>
-                        <td className="r" style={{ color: r.avgMin >= data.required ? '#15803D' : r.avgMin ? '#B91C1C' : undefined, fontWeight: 600 }}>
+                        <td className="r" style={{ color: r.avgMin >= data.required ? 'var(--e-success-text)' : r.avgMin ? 'var(--e-danger-text)' : undefined, fontWeight: 600 }}>
                           {r.avgMin ? hm(r.avgMin) : '—'}
                         </td>
                         <td className="r">{hm(r.overtimeMin)}</td>

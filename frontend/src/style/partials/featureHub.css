@@ -695,19 +695,13 @@
   border-color: #dbe4f3;
 }
 
-/* About page hero banner — same deep navy/teal drifting gradient as the
-   login page and sidebar (navBgDrift is defined in navigation.css; CSS
-   keyframes resolve globally regardless of which file declares them), so
-   the "about" screen matches the rest of the reskinned app instead of
-   carrying its own one-off dark colors. */
 .about-hero {
   position: relative;
   overflow: hidden;
-  background: #111111;
-  background-size: 200% 200%;
-  animation: hub-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards, navBgDrift 30s ease-in-out infinite;
-  border: none;
-  color: #fff;
+  background: linear-gradient(135deg, #f8fbff 0%, #eef4ff 100%);
+  animation: hub-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  border: 1px solid #dbe4f3;
+  color: #101828;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -725,6 +719,12 @@
   filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
 }
 
+:root:not([data-theme='dark']) .about-hero-logo {
+  height: 80px;
+  max-width: 160px;
+  filter: none;
+}
+
 /* Settings/About UI update: keep these module surfaces tied to the default
    Purple Gradient palette while allowing dark mode to remain readable. */
 .settings-module-shell,
@@ -736,13 +736,13 @@
 }
 
 .settings-module-shell .hub-card,
-.about-module-shell .hub-card {
+.about-module-shell .hub-card:not(.about-hero) {
   background: #ffffff;
   color: var(--hub-text);
 }
 
 .settings-module-shell .hub-card:hover,
-.about-module-shell .hub-card:hover {
+.about-module-shell .hub-card:not(.about-hero):hover {
   background: #f9fafb;
   border-color: var(--hub-border-strong);
 }
@@ -781,11 +781,6 @@
 .about-module-shell [style*="#f2f4f7"] {
   color: #374151 !important;
   border-color: #e5e7eb !important;
-}
-
-.about-module-shell .about-hero {
-  background: #111111;
-  color: #ffffff;
 }
 
 .settings-module-shell .hub-card p,
@@ -874,14 +869,9 @@
 }
 
 :root[data-theme='dark'] .about-module-shell .about-hero:hover {
-  background: #ffffff !important;
-  border: 1px solid #e5e7eb !important;
-  color: #000000 !important;
-}
-
-:root[data-theme='dark'] .about-module-shell .about-hero:hover > div,
-:root[data-theme='dark'] .about-module-shell .about-hero:hover > div > div {
-  color: #000000 !important;
+  background: #0b0b0b !important;
+  border-color: rgba(255, 255, 255, 0.4) !important;
+  color: #ffffff !important;
 }
 
 /* Settings controls need explicit dark surfaces because many subsection
@@ -3977,10 +3967,10 @@
 :root[data-theme='dark'] .hub-net-banner.reconnecting { background: #1c2a3a; color: #93c5fd; border-bottom-color: #2563eb; }
 :root[data-theme='dark'] .hub-face-panel { background: var(--hub-surface, #171717); border-color: var(--hub-border, rgba(255,255,255,0.4)); }
 :root[data-theme='dark'] .hub-face-tip { background: var(--hub-surface-2, #222222); border-color: rgba(255,255,255,0.2); color: var(--hub-text-soft); }
-/* Admin panel dark mode: white background for cards and KPIs only */
+/* Keep shared admin cards on the dark surface in dark mode. */
 :root[data-theme='dark'] .hub-card,
 :root[data-theme='dark'] .hub-kpi {
-  background: #fff !important;
+  background: var(--app-surface, #141414) !important;
 }
 
 /* Reduce motion for accessibility */

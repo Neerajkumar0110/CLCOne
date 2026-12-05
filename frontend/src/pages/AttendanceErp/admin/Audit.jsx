@@ -85,10 +85,10 @@ export default function AuditPanel({ open, onClose }) {
                       {dateLabel(r.at)}
                       <div style={{ fontSize: 11, color: 'var(--e-mut)' }}>{clock(r.at)}</div>
                     </td>
-                    <td style={{ color: '#B91C1C', textDecoration: 'line-through' }}>
+                    <td style={{ color: 'var(--e-danger-text)', textDecoration: 'line-through' }}>
                       <Trunc text={r.oldValue || '—'} />
                     </td>
-                    <td style={{ color: '#15803D', fontWeight: 600 }}>
+                    <td style={{ color: 'var(--e-success-text)', fontWeight: 600 }}>
                       <Trunc text={r.newValue || '—'} />
                     </td>
                     <td style={{ color: 'var(--e-mut)' }}>

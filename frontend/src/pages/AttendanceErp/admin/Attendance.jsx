@@ -303,8 +303,8 @@ export default function Attendance({ openDetail, globalQ }) {
                           <Name name={r.employee.name} sub={[r.employee.employeeCode, r.employee.department].filter(Boolean).join(' · ') || r.employee.role} photo={r.employee.photo} />
                           <SalesLine s={r.sales} />
                         </td>
-                        <td style={r.tags.includes('Late') ? { color: '#B91C1C', fontWeight: 600 } : undefined}>{s ? clock(s.loginAt) : '—'}</td>
-                        <td style={r.tags.includes('Early Logout') ? { color: '#B91C1C', fontWeight: 600 } : undefined}>{s ? (s.logoutAt ? clock(s.logoutAt) : lost ? `— lost ${clock(s.lastHeartbeatAt)}` : r.live === 'offline' ? `— lost ${clock(s.since)}` : r.live ? 'Online' : '—') : '—'}</td>
+                        <td style={r.tags.includes('Late') ? { color: 'var(--e-danger-text)', fontWeight: 600 } : undefined}>{s ? clock(s.loginAt) : '—'}</td>
+                        <td style={r.tags.includes('Early Logout') ? { color: 'var(--e-danger-text)', fontWeight: 600 } : undefined}>{s ? (s.logoutAt ? clock(s.logoutAt) : lost ? `— lost ${clock(s.lastHeartbeatAt)}` : r.live === 'offline' ? `— lost ${clock(s.since)}` : r.live ? 'Online' : '—') : '—'}</td>
                         <td>{s ? hm(r.totals.active) : '—'}</td>
                         <td>{s ? hm(r.totals.inactive) : '—'}</td>
                         <td>{s ? hm(r.totals.lunch) : '—'}</td>

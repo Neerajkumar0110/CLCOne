@@ -6,12 +6,12 @@ import { Av, B, Bar, Card, Empty, ErrorState, Search, Select, Skeleton, Trunc, a
 // on their own (socket + 15 s poll); "last activity 20 s ago" ticks locally.
 const SINCE = (r, now) => {
   const s = r.session;
-  if (r.live === 'active') return { text: `Last activity ${ago(s.lastActivityAt, now)}`, color: '#15803D' };
-  if (r.live === 'inactive') return { text: `Inactive since ${clock(s.since)} · ${Math.round((now - new Date(s.since)) / 60000)} min`, color: '#B45309' };
-  if (r.live === 'lunch' || r.live === 'break') return { text: `${(s.currentBreak && s.currentBreak.label) || 'Break'} since ${clock(s.since)}`, color: '#6D28D9' };
-  if (r.live === 'class') return { text: `${(s.currentClass && s.currentClass.label) || 'LMS class'} since ${clock(s.since)} · off time`, color: '#0369A1' };
-  if (r.live === 'offline') return { text: `Connection lost ${clock(s.since)} · no logout yet`, color: '#475569' };
-  return { text: `Logged out ${clock(s.logoutAt)}`, color: '#475569' };
+  if (r.live === 'active') return { text: `Last activity ${ago(s.lastActivityAt, now)}`, color: 'var(--e-success-text)' };
+  if (r.live === 'inactive') return { text: `Inactive since ${clock(s.since)} · ${Math.round((now - new Date(s.since)) / 60000)} min`, color: 'var(--e-warning-text)' };
+  if (r.live === 'lunch' || r.live === 'break') return { text: `${(s.currentBreak && s.currentBreak.label) || 'Break'} since ${clock(s.since)}`, color: 'var(--e-violet-text)' };
+  if (r.live === 'class') return { text: `${(s.currentClass && s.currentClass.label) || 'LMS class'} since ${clock(s.since)} · off time`, color: 'var(--e-blue-text)' };
+  if (r.live === 'offline') return { text: `Connection lost ${clock(s.since)} · no logout yet`, color: 'var(--e-neutral-text)' };
+  return { text: `Logged out ${clock(s.logoutAt)}`, color: 'var(--e-neutral-text)' };
 };
 const FEED_C = { inactive: '#F59E0B', active: '#16A34A', done: '#16A34A', offline: '#94A3B8', out: '#94A3B8', short: '#DC2626', lunch: '#8B5CF6' };
 
@@ -139,7 +139,7 @@ export default function Live({ openDetail, globalQ }) {
                     Target<b style={{ display: 'block', fontSize: 14, color: 'var(--e-ink)', marginTop: 2 }}>{hm(req)}</b>
                   </div>
                   <div>
-                    Remaining<b style={{ display: 'block', fontSize: 14, color: done ? '#15803D' : 'var(--e-ink)', marginTop: 2 }}>{done ? 'Done ✓' : hm(r.remaining)}</b>
+                    Remaining<b style={{ display: 'block', fontSize: 14, color: done ? 'var(--e-success-text)' : 'var(--e-ink)', marginTop: 2 }}>{done ? 'Done ✓' : hm(r.remaining)}</b>
                   </div>
                 </div>
                 <Bar pct={pct} color={r.live ? workColor(pct, r.live === 'inactive') : '#94A3B8'} style={{ marginTop: 14 }} />

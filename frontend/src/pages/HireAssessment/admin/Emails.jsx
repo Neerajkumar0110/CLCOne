@@ -49,9 +49,9 @@ export default function Emails() {
           {!list ? <Spinner /> : null}
           {(list || []).map((m, i) => (
             <button key={m.key} type="button" className={`hpa-mail-item${sel === m.key ? ' on' : ''}`} onClick={() => setSel(m.key)} aria-pressed={sel === m.key}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: '#1E40AF', fontSize: 12 }}>EMAIL {i + 1}</span>
+              <span className="hpa-mail-label" style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: '#1E40AF', fontSize: 12 }}>EMAIL {i + 1}</span>
               <b>{m.name}</b>
-              <span>{m.when}</span>
+              <span className="hpa-mail-when">{m.when}</span>
               <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
                 <Badge tone="green">{n(m.sent)} sent</Badge>
                 {m.failed ? <Badge tone="red">{n(m.failed)} failed</Badge> : null}
@@ -68,8 +68,8 @@ export default function Emails() {
             <ErrorBox message={preview.error} />
           ) : (
             <>
-              <span style={{ fontSize: 13, color: '#64748B' }}>
-                Subject: <b style={{ color: '#0F172A' }}>{preview.subject}</b>
+              <span className="hpa-mail-subject-label" style={{ fontSize: 13, color: '#64748B' }}>
+                Subject: <b className="hpa-mail-subject" style={{ color: '#0F172A' }}>{preview.subject}</b>
               </span>
               <iframe className="mail" title={`Preview: ${preview.subject}`} srcDoc={preview.html} sandbox="" />
             </>

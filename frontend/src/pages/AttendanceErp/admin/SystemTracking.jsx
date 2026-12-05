@@ -66,42 +66,42 @@ export default function SystemTracking({ globalQ, setTab }) {
         </div>
         <div className="e-kpi">
           <div className="e-kl">Agent online</div>
-          <div className="e-kv" style={{ color: '#15803D' }}>
+          <div className="e-kv" style={{ color: 'var(--e-success-text)' }}>
             {k.agentOnline}
           </div>
           <div className="e-ks">heartbeat &lt; 1 min</div>
         </div>
         <div className="e-kpi">
           <div className="e-kl">Keyboard / mouse in use</div>
-          <div className="e-kv" style={{ color: '#15803D' }}>
+          <div className="e-kv" style={{ color: 'var(--e-success-text)' }}>
             {k.inUse}
           </div>
           <div className="e-ks">input in last 5 min</div>
         </div>
         <div className="e-kpi">
           <div className="e-kl">No input 5+ min</div>
-          <div className="e-kv" style={{ color: '#B45309' }}>
+          <div className="e-kv" style={{ color: 'var(--e-warning-text)' }}>
             {k.idle5}
           </div>
           <div className="e-ks">signed in, nobody using it</div>
         </div>
         <div className="e-kpi">
           <div className="e-kl">Locked / sleep</div>
-          <div className="e-kv" style={{ color: '#6D28D9' }}>
+          <div className="e-kv" style={{ color: 'var(--e-violet-text)' }}>
             {k.locked}
           </div>
           <div className="e-ks">Win+L or lid closed</div>
         </div>
         <div className="e-kpi">
           <div className="e-kl">Shut down / off</div>
-          <div className="e-kv" style={{ color: '#475569' }}>
+          <div className="e-kv" style={{ color: 'var(--e-neutral-text)' }}>
             {k.off}
           </div>
           <div className="e-ks">laptops with the agent</div>
         </div>
         <div className="e-kpi" style={k.alerts ? { borderColor: '#FECACA' } : undefined}>
           <div className="e-kl">Agent alerts</div>
-          <div className="e-kv" style={{ color: k.alerts ? '#B91C1C' : undefined }}>
+          <div className="e-kv" style={{ color: k.alerts ? 'var(--e-danger-text)' : undefined }}>
             {k.alerts}
           </div>
           <div className="e-ks">stopped · clock changed</div>
@@ -199,7 +199,7 @@ export default function SystemTracking({ globalQ, setTab }) {
                           {x.mouseAt ? ago(x.mouseAt, now) : '—'}
                         </span>
                       </td>
-                      <td style={x.noInputMin >= 5 ? { color: '#B91C1C', fontWeight: 600 } : undefined}>{x.noInputMin == null ? '—' : x.noInputMin < 1 ? '—' : `${x.noInputMin} min`}</td>
+                      <td style={x.noInputMin >= 5 ? { color: 'var(--e-danger-text)', fontWeight: 600 } : undefined}>{x.noInputMin == null ? '—' : x.noInputMin < 1 ? '—' : `${x.noInputMin} min`}</td>
                       <td>
                         <b style={{ color: 'var(--e-ink)' }}>{x.idleCount}</b> <span style={{ color: 'var(--e-mut)' }}>· {hmShort(x.idleMin)}</span>
                       </td>
@@ -283,7 +283,7 @@ export default function SystemTracking({ globalQ, setTab }) {
               {D.timeline.map((e, i) => (
                 <div key={i} className="e-ev2">
                   <b>{clock(e.at)}</b>
-                  <span style={{ flex: 1, color: e.kind === 'idle' ? '#B45309' : ['lock', 'sleep'].includes(e.kind) ? '#6D28D9' : undefined }}>{e.text}</span>
+                  <span style={{ flex: 1, color: e.kind === 'idle' ? 'var(--e-warning-text)' : ['lock', 'sleep'].includes(e.kind) ? 'var(--e-violet-text)' : undefined }}>{e.text}</span>
                 </div>
               ))}
               <button type="button" className="e-btn ghost" style={{ padding: 0, marginTop: 8 }} onClick={() => setTab('idle')}>

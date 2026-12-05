@@ -338,7 +338,7 @@ export default function TaskManager() {
                       <td>
                         <div className="tm-pt">
                           {t.demoRole
-                            ? <i className="ts-chip" style={{ '--c': '#B45309' }} title={t.demoUrl ? 'Demo login link sent with the task' : 'Demo link not made yet — edit and save the task'}><KeyOutlined /> {roleName(t.demoRole)}</i>
+                            ? <i className="ts-chip" style={{ '--c': 'var(--e-warning-text)' }} title={t.demoUrl ? 'Demo login link sent with the task' : 'Demo link not made yet — edit and save the task'}><KeyOutlined /> {roleName(t.demoRole)}</i>
                             : <i className="ts-chip" style={{ '--c': PANEL_C[t.panel] || '#64748B' }} title={t.panel}>{t.panel}</i>}
                           <b className="tm-time-v"><FieldTimeOutlined /> {fmtTime(t.timeMin)}</b>
                         </div>

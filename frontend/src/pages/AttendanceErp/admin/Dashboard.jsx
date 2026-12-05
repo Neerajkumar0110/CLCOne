@@ -37,14 +37,14 @@ export default function Dashboard({ setTab, openDetail }) {
     .join(',');
   const maxTrend = Math.max(1, ...d.trend.map((t) => t.onTime + t.late + t.absent));
   const KP = [
-    ['Total employees', k.total, `${k.joinedThisMonth} joined this month`, 'users', '#4F46E5', '#EEF2FF', 'employees'],
-    ['Present today', k.present, `${k.total ? Math.round((k.present / k.total) * 100) : 0}% · ${k.late} came late`, 'check', '#15803D', 'rgba(22,163,74,.13)', 'attendance'],
-    ['Currently online', k.online, `${k.active} active · ${k.inactive} inactive`, 'act', '#15803D', 'rgba(22,163,74,.13)', 'live'],
-    ['Currently inactive', k.inactive, 'no input for 5+ min', 'pause', '#B45309', 'rgba(217,119,6,.14)', 'idle'],
-    ['On leave', k.onLeave, Object.entries(k.leaveTypes).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(' · ') || 'nobody today', 'cal', '#1D4ED8', 'rgba(37,99,235,.12)', 'calendar'],
-    ['Absent', k.absent, 'no login, no leave', 'x', '#B91C1C', 'rgba(220,38,38,.11)', 'attendance'],
-    [`Completed ${Math.round(req / 60)} hours`, k.completed, `of ${k.present} present`, 'target', '#15803D', 'rgba(22,163,74,.13)', 'attendance'],
-    ['Pending leave requests', k.pending, k.oldestPendingAt ? `oldest ${Math.max(0, Math.round((Date.now() - new Date(k.oldestPendingAt)) / 864e5))} days` : 'none waiting', 'file', '#B45309', 'rgba(217,119,6,.14)', 'leaves'],
+    ['Total employees', k.total, `${k.joinedThisMonth} joined this month`, 'users', 'var(--e-pri-text)', 'var(--e-priS)', 'employees'],
+    ['Present today', k.present, `${k.total ? Math.round((k.present / k.total) * 100) : 0}% · ${k.late} came late`, 'check', 'var(--e-success-text)', 'rgba(22,163,74,.13)', 'attendance'],
+    ['Currently online', k.online, `${k.active} active · ${k.inactive} inactive`, 'act', 'var(--e-success-text)', 'rgba(22,163,74,.13)', 'live'],
+    ['Currently inactive', k.inactive, 'no input for 5+ min', 'pause', 'var(--e-warning-text)', 'rgba(217,119,6,.14)', 'idle'],
+    ['On leave', k.onLeave, Object.entries(k.leaveTypes).map(([t, n]) => `${n} ${t.toLowerCase()}`).join(' · ') || 'nobody today', 'cal', 'var(--e-blue-text)', 'rgba(37,99,235,.12)', 'calendar'],
+    ['Absent', k.absent, 'no login, no leave', 'x', 'var(--e-danger-text)', 'rgba(220,38,38,.11)', 'attendance'],
+    [`Completed ${Math.round(req / 60)} hours`, k.completed, `of ${k.present} present`, 'target', 'var(--e-success-text)', 'rgba(22,163,74,.13)', 'attendance'],
+    ['Pending leave requests', k.pending, k.oldestPendingAt ? `oldest ${Math.max(0, Math.round((Date.now() - new Date(k.oldestPendingAt)) / 864e5))} days` : 'none waiting', 'file', 'var(--e-warning-text)', 'rgba(217,119,6,.14)', 'leaves'],
   ];
   return (
     <div className="e-page">

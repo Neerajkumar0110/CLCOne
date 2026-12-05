@@ -1,6 +1,5 @@
-import React, { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { ConfigProvider, theme as antdTheme } from "antd";
-import { useLocation } from "react-router-dom";
 import storePersist from "@/redux/storePersist";
 import { THEMES, THEME_LIST, DEFAULT_THEME_KEY } from "@/config/themes";
 
@@ -15,21 +14,6 @@ import { THEMES, THEME_LIST, DEFAULT_THEME_KEY } from "@/config/themes";
 const MODE_KEY = "theme";
 const PAL_KEY = "palette";
 const ThemeContext = createContext(null);
-const NON_ADMIN_PREFIXES = [
-  "/learn",
-  "/teacher",
-  "/employee",
-  "/assessment",
-  "/verify",
-  "/verify-360",
-  "/p",
-  "/kyc",
-  "/finance-kyc",
-];
-
-function isAdminPanelPath(pathname) {
-  return !NON_ADMIN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
 
 function readMode() {
   const saved = storePersist.get(MODE_KEY);
@@ -45,11 +29,8 @@ function readPalette() {
 }
 
 export function ThemeProvider({ children }) {
-  const { pathname } = useLocation();
   const [storedPaletteKey, setStoredPaletteKey] = useState(readPalette);
-  const adminPanel = isAdminPanelPath(pathname);
-  const paletteKey =
-    adminPanel && THEMES[storedPaletteKey]?.mode === "dark" ? DEFAULT_THEME_KEY : storedPaletteKey;
+  const paletteKey = storedPaletteKey;
   const theme = THEMES[paletteKey] || THEMES[DEFAULT_THEME_KEY];
   const mode = theme.mode; // 'light' | 'dark'
   const isDark = mode === "dark";

@@ -13,7 +13,7 @@ const TITLE = { ACTIVE: 'Active', INACTIVE: 'Inactive', LUNCH: 'Lunch', BREAK: '
 function SalesCard({ s }) {
   const login = s.loginAt || s.autoStartedAt;
   const tiles = [
-    ['Shift login', login ? `${s.loginAt ? '' : 'auto '}${clock(login)}` : '—', s.lateMin > 0 ? `late ${hm(s.lateMin)}` : 'header Login', s.lateMin > 0 ? '#B91C1C' : null],
+    ['Shift login', login ? `${s.loginAt ? '' : 'auto '}${clock(login)}` : '—', s.lateMin > 0 ? `late ${hm(s.lateMin)}` : 'header Login', s.lateMin > 0 ? 'var(--e-danger-text)' : null],
     ['Shift logout', s.logoutAt ? clock(s.logoutAt) : login ? 'Working' : '—', 'header Logout'],
     ['Calls', s.calls, `${s.connected} connected · ${s.inbound || 0} incoming`],
     ['Talk time', talkLabel(s.talkSec), s.calls ? `avg ${Math.round(s.talkSec / Math.max(1, s.connected))}s / connected` : '—'],
@@ -39,7 +39,7 @@ function SalesCard({ s }) {
       ) : (
         <div className="e-row" style={{ gap: 6 }}>
           {s.breaks.map((b, i) => (
-            <span key={i} style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 999, background: b.open ? 'rgba(217,119,6,.14)' : 'var(--e-line2)', color: b.open ? '#B45309' : 'var(--e-ink2)' }}>
+            <span key={i} style={{ fontSize: 11.5, padding: '3px 9px', borderRadius: 999, background: b.open ? 'rgba(217,119,6,.14)' : 'var(--e-line2)', color: b.open ? 'var(--e-warning-text)' : 'var(--e-ink2)' }}>
               ☕ {b.label} · {clock(b.startAt)}–{b.endAt ? clock(b.endAt) : 'now'} · {b.min}m{b.auto ? ' · auto' : ''}
             </span>
           ))}
@@ -186,11 +186,11 @@ export default function Detail({ adminId, date, onBack, onDate }) {
             </div>
             <div className="e-tot">
               <span>Lunch {t.break ? '+ breaks' : ''}</span>
-              <b style={{ color: '#6D28D9' }}>− {hm(t.lunch + t.break)}</b>
+              <b style={{ color: 'var(--e-violet-text)' }}>− {hm(t.lunch + t.break)}</b>
             </div>
             <div className="e-tot">
               <span>Inactive</span>
-              <b style={{ color: '#B45309' }}>− {hm(t.inactive)}</b>
+              <b style={{ color: 'var(--e-warning-text)' }}>− {hm(t.inactive)}</b>
             </div>
             <div className="e-tot">
               <span>Offline gaps</span>
@@ -203,7 +203,7 @@ export default function Detail({ adminId, date, onBack, onDate }) {
             <Bar pct={(t.work / d.required) * 100} h={8} color={t.work >= d.required ? '#16A34A' : '#4F46E5'} style={{ margin: '6px 0 10px' }} />
             <div className="e-row" style={{ justifyContent: 'space-between', fontSize: 12, color: 'var(--e-mut)' }}>
               <span>Required {hm(d.required)}</span>
-              <span style={{ color: shortBy ? '#B91C1C' : '#15803D', fontWeight: 600 }}>{shortBy ? `Remaining ${hm(shortBy)}` : 'Target met ✓'}</span>
+              <span style={{ color: shortBy ? 'var(--e-danger-text)' : 'var(--e-success-text)', fontWeight: 600 }}>{shortBy ? `Remaining ${hm(shortBy)}` : 'Target met ✓'}</span>
             </div>
           </section>
           {d.sales && <SalesCard s={d.sales} />}

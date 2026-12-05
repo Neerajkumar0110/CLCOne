@@ -1,5 +1,6 @@
 import horizontalLogo from '@/style/images/Horizontal-1-transparent.png';
 import horizontalLogoDark from '@/style/images/Horizontal-1.png';
+import horizontalLogoLight from '@/style/images/career-lab-logo.png';
 import verticalLogo from '@/style/images/Vertical-1-transparent.png';
 import { BASE_URL } from '@/config/serverApiConfig';
 
@@ -34,6 +35,7 @@ export const LOGO_SLOTS = [
     label: 'Login page',
     description: 'Shown above the sign-in form.',
     fallback: horizontalLogo,
+    fallbackOnLight: horizontalLogoLight,
     shape: 'wide',
   },
   {
@@ -41,6 +43,7 @@ export const LOGO_SLOTS = [
     label: 'Public pages',
     description: 'Pages a candidate sees without signing in, such as the KYC form.',
     fallback: horizontalLogo,
+    fallbackOnLight: horizontalLogoLight,
     shape: 'wide',
   },
   {

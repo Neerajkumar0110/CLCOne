@@ -4,7 +4,7 @@ import { B, Card, DateInp, Empty, ErrorState, Modal, ModalHead, Name, Search, Se
 import { ExportMenu, deptOptions, useLite } from './shared';
 
 // A14 · Inactivity log — a record of every 5 min without keyboard and mouse
-const SRC = { agent: { background: 'var(--e-priS)', color: 'var(--e-priD)' }, browser: { background: 'var(--e-line2)', color: '#475569' } };
+const SRC = { agent: { background: 'var(--e-priS)', color: 'var(--e-priD)' }, browser: { background: 'var(--e-line2)', color: 'var(--e-neutral-text)' } };
 
 export default function IdleLog({ onChanged, globalQ }) {
   const lite = useLite();
@@ -58,7 +58,7 @@ export default function IdleLog({ onChanged, globalQ }) {
         </div>
         <div className="e-kpi">
           <div className="e-kl">Total inactive time</div>
-          <div className="e-kv" style={{ color: '#B45309' }}>
+          <div className="e-kv" style={{ color: 'var(--e-warning-text)' }}>
             {hmShort(k.total)}
           </div>
           <div className="e-ks">left out of work hours</div>
@@ -75,14 +75,14 @@ export default function IdleLog({ onChanged, globalQ }) {
         </div>
         <div className="e-kpi">
           <div className="e-kl">Still inactive now</div>
-          <div className="e-kv" style={{ color: k.open ? '#B91C1C' : undefined }}>
+          <div className="e-kv" style={{ color: k.open ? 'var(--e-danger-text)' : undefined }}>
             {k.open}
           </div>
           <div className="e-ks">open records</div>
         </div>
         <div className="e-kpi">
           <div className="e-kl">Counted as work</div>
-          <div className="e-kv" style={{ color: '#15803D' }}>
+          <div className="e-kv" style={{ color: 'var(--e-success-text)' }}>
             {k.counted}
           </div>
           <div className="e-ks">meetings, calls — approved</div>
@@ -174,9 +174,9 @@ export default function IdleLog({ onChanged, globalQ }) {
                         </td>
                         <td>{clock(p.lastInputAt)}</td>
                         <td>{clock(p.startAt)}</td>
-                        <td style={open ? { color: '#B91C1C', fontWeight: 600 } : undefined}>{open ? 'now' : clock(p.endAt)}</td>
+                        <td style={open ? { color: 'var(--e-danger-text)', fontWeight: 600 } : undefined}>{open ? 'now' : clock(p.endAt)}</td>
                         <td>
-                          <b style={{ color: p.minutes >= 20 ? '#B91C1C' : 'var(--e-ink)' }}>{p.minutes}m</b>
+                          <b style={{ color: p.minutes >= 20 ? 'var(--e-danger-text)' : 'var(--e-ink)' }}>{p.minutes}m</b>
                         </td>
                         <td>
                           <Trunc text={p.laptop || '—'} />

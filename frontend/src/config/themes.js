@@ -30,7 +30,7 @@ export const THEMES = {
     emoji: '🌑',
     mode: 'dark',
     tokens: {
-      cardBg: '#141414',
+      cardBg: '#111111',
       textPrimary: '#FFFFFF',
       textSecondary: '#B3B3B3',
       accent: '#8B5CF6',

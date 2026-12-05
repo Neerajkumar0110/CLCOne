@@ -23,7 +23,7 @@ export default function HeaderContent() {
   const { Header } = Layout;
 
   const translate = useLanguage();
-  const lightPalettes = (palettes || []).filter((item) => item.mode !== 'dark');
+  const availablePalettes = palettes || [];
 
   const ProfileDropdown = () => {
     const navigate = useNavigate();
@@ -160,7 +160,7 @@ export default function HeaderContent() {
         aria-label="Colour theme"
         title="Colour theme"
       >
-        {lightPalettes.map((p) => (
+        {availablePalettes.map((p) => (
           <option key={p.key} value={p.key}>
             {p.emoji} {p.label}
           </option>

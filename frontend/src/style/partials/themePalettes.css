@@ -87,13 +87,13 @@
   color: var(--hub-text);
 }
 
-/* ---- Dark 🌑 (also carries data-theme="dark"; this refines the accent
-        + surfaces to the palette spec: card #1E293B, accent #8B5CF6) ---- */
+/* ---- Dark 🌑 (also carries data-theme="dark"; black canvas, raised surfaces,
+        and a violet accent) ---- */
 :root[data-palette='dark'] {
-  --hub-surface: #171717;
-  --hub-surface-2: #222222;
-  --hub-bg-soft: #1c1c1c;
-  --hub-page-bg: #111111;
+  --hub-surface: #111111;
+  --hub-surface-2: #1a1a1a;
+  --hub-bg-soft: #1a1a1a;
+  --hub-page-bg: #000000;
   --hub-text: #f8fafc;
   --hub-text-soft: #cbd5e1;
   --hub-muted: #94a3b8;

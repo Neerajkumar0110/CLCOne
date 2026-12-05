@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DashboardOutlined,
   PhoneOutlined,
@@ -14,8 +14,11 @@ import {
   CheckCircleOutlined,
 } from "@ant-design/icons";
 import useBrandLogo from '@/hooks/useBrandLogo';
+import { useTheme } from '@/context/themeContext';
 import { request } from "@/request";
 import { BorderTrail } from "@/components/ui/border-trail";
+import lightBrandLogo from '@/style/images/career-lab-logo.png';
+import darkBrandLogo from '@/style/images/Horizontal-1-transparent.png';
 
 const FEATURES = [
   { icon: <DashboardOutlined />, title: "Live Dashboard", desc: "Real-time KPIs, call trends, and team performance at a glance." },
@@ -30,7 +33,10 @@ const TECH_STACK = ["React", "Vite", "Node.js", "Express", "MongoDB", "Ant Desig
 
 export default function About() {
   const logo = useBrandLogo('logo_public');
+  const { isDark } = useTheme();
+  const [failedLogo, setFailedLogo] = useState(null);
   const [info, setInfo] = useState(null);
+  const fallbackLogo = isDark ? darkBrandLogo : lightBrandLogo;
 
   useEffect(() => {
     request.get({ entity: "about/info" }).then((res) => {
@@ -46,20 +52,23 @@ export default function About() {
     ["License", info?.license ?? "…"],
   ];
 
-  // About UI update: the module hook applies the default Purple Gradient
-  // background and readable palette-aware text to this screen.
   return (
     <div className="hub-page about-module-shell border-trail-shell">
       <BorderTrail className="bg-zinc-400 dark:bg-zinc-600" size={100} />
       <div className="hub-header">
         <div>
           <h2>About</h2>
-          <p>What's inside this CRM, and where to get help</p>
+          <p>What&apos;s inside this CRM, and where to get help</p>
         </div>
       </div>
 
       <div className="hub-card about-hero">
-        <img src={logo} alt="Career Lab Consulting" className="about-hero-logo" />
+        <img
+          src={failedLogo === logo ? fallbackLogo : logo}
+          alt="Career Lab Consulting"
+          className="about-hero-logo"
+          onError={() => setFailedLogo(logo)}
+        />
 
         <div style={{ flex: 1, minWidth: 240, position: "relative", zIndex: 1 }}>
           <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.3px" }}>
@@ -82,7 +91,7 @@ export default function About() {
       </div>
 
       <div className="hub-card-header" style={{ marginBottom: 14 }}>
-        <h3 style={{ fontSize: 16 }}>What's inside</h3>
+        <h3 style={{ fontSize: 16 }}>What&apos;s inside</h3>
       </div>
 
       <div className="hub-grid-3" style={{ marginBottom: 20 }}>

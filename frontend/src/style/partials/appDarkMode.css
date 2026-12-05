@@ -2,8 +2,8 @@
   color-scheme: dark;
 
   --app-page-bg: #000000;
-  --app-surface: #141414;
-  --app-surface-raised: #1d1d1d;
+  --app-surface: #111111;
+  --app-surface-raised: #1a1a1a;
   --app-border: #383838;
   --app-text: #ffffff;
   --app-text-soft: #e5e7eb;
@@ -77,6 +77,35 @@
   color: var(--app-text);
 }
 
+:root[data-theme='dark'] .app-header,
+:root[data-theme='dark'] .navigation,
+:root[data-theme='dark'] .navigation .ant-layout-sider-children {
+  background: #000000 !important;
+  background-image: none !important;
+  animation: none !important;
+  border-color: var(--app-border) !important;
+}
+
+:root[data-theme='dark'] .theme-picker {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+}
+
+:root[data-theme='dark'] .theme-picker option {
+  background-color: var(--app-surface);
+  color: var(--app-text);
+}
+
+:root[data-theme='dark'] .role-color-button,
+:root[data-theme='dark'] .role-color-button:hover,
+:root[data-theme='dark'] .role-color-button:focus-visible,
+:root[data-theme='dark'] .role-color-button.selected {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+}
+
 :root[data-theme='dark'] .ant-card,
 :root[data-theme='dark'] .ant-modal-content,
 :root[data-theme='dark'] .ant-drawer-content,
@@ -99,6 +128,41 @@
   background-color: var(--app-surface) !important;
   border-color: var(--app-border);
   color: var(--app-text);
+}
+
+:root[data-theme='dark'] .whiteBox,
+:root[data-theme='dark'] .ant-message-notice-content,
+:root[data-theme='dark'] .ant-notification-notice,
+:root[data-theme='dark'] .ant-tooltip-inner,
+:root[data-theme='dark'] .ant-segmented,
+:root[data-theme='dark'] .ant-collapse,
+:root[data-theme='dark'] .ant-collapse-item,
+:root[data-theme='dark'] .ant-collapse-content,
+:root[data-theme='dark'] .ant-list,
+:root[data-theme='dark'] .ant-list-item,
+:root[data-theme='dark'] .ant-empty-description {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft);
+}
+
+:root[data-theme='dark'] #root :where(
+  [class*='-card'],
+  [class*='-panel'],
+  [class*='-surface'],
+  [class*='-modal'],
+  [class*='-table'],
+  [class*='-sheet'],
+  [class*='-box'],
+  [class*='Card'],
+  [class*='Panel'],
+  [class*='Surface'],
+  [class*='Modal'],
+  [class*='Table']
+) {
+  background-color: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text-soft);
 }
 
 :root[data-theme='dark'] .ant-modal-header,
