@@ -4,6 +4,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const H = require('../../services/hr/hireAssessment');
 const A = require('../../services/hr/hireAdmin');
+const IL = require('../../services/hr/indiaLookup');
 
 // College Student Assessment & Hiring Portal (2026-12-01).
 //   /api/hire-public/*  student pages — no login; the email-link token is the access
@@ -35,9 +36,23 @@ publicRouter.get(
   wrap(async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 60);
     if (q.length < 2) return ok(res, []);
-    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const list = await mongoose.model('HireCandidate').distinct('college', { removed: false, college: re });
-    return ok(res, list.filter(Boolean).sort((a, b) => a.localeCompare(b)).slice(0, 8));
+    // every university in India + colleges students already typed (services/hr/indiaLookup.js)
+    const words = q.split(/\s+/).filter(Boolean).slice(0, 4).map((w) => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+    const typed = await mongoose.model('HireCandidate').distinct('college', { removed: false, $and: words.map((re) => ({ college: re })) });
+    return ok(res, IL.searchColleges(q, typed.filter(Boolean).slice(0, 200), 10));
+  })
+);
+// PIN code → city + state (India Post directory, cached) — fills the form's City / State
+publicRouter.get(
+  '/pincode/:pin',
+  wrap(async (req, res) => {
+    try {
+      const r = await IL.lookupPincode(req.params.pin, H.formOptions().states);
+      if (r.notFound) return res.status(404).json({ success: false, message: 'PIN code not found. Enter your city and state.' });
+      return ok(res, r);
+    } catch (e) {
+      return res.status(503).json({ success: false, message: 'PIN code lookup is not available right now. Enter your city and state.' });
+    }
   })
 );
 publicRouter.post(

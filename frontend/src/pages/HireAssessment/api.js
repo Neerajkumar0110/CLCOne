@@ -26,6 +26,7 @@ export const pub = {
   ping: () => call(pubHttp.get('ping', { params: { _: Date.now() } })),
   formOptions: () => call(pubHttp.get('form-options')),
   colleges: (q) => call(pubHttp.get('colleges', { params: { q } })),
+  pincode: (pin) => call(pubHttp.get(`pincode/${encodeURIComponent(pin)}`)),
   register: (form, onUploadProgress) => call(pubHttp.post('register', form, { onUploadProgress })),
   resend: (email) => call(pubHttp.post('resend', { email })),
   session: (token, open) => call(pubHttp.get(t(token), { params: open ? { open: 1 } : {} })),
