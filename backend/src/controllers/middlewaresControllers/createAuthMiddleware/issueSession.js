@@ -51,15 +51,25 @@ async function issueSession({ user, UserPasswordModel, remember, req, portal }) 
   // logged out (redirected to /logout) on its very next request.
   if (user.role === 'Student') {
     const category = deviceCategory(req && req.headers['user-agent']);
-    const current = await UserPasswordModel.findOne({ user: user._id }, 'deviceSessions').lean();
-    const stale = ((current && current.deviceSessions) || [])
-      .filter((s) => s.deviceCategory === category)
-      .map((s) => s.token);
+    // PDF 2026-12-05 #19: Admin & Ops › Security "Learner devices" — 'single' =
+    // one active device per learner (a new login logs the earlier one out);
+    // default 'per-category' = one mobile + one desktop (the rule since 2026-11)
+    let single = false;
+    try {
+      const cfg = await require('mongoose').model('LmsAdminConfig').findOne({ key: 'learner-session' }).select('value').lean();
+      single = !!(cfg && cfg.value && cfg.value.mode === 'single');
+    } catch (e) {
+      /* keep the default */
+    }
+    const current = await UserPasswordModel.findOne({ user: user._id }, 'deviceSessions loggedSessions').lean();
+    const stale = single
+      ? [...new Set([...((current && current.deviceSessions) || []).map((s) => s.token), ...((current && current.loggedSessions) || [])])]
+      : ((current && current.deviceSessions) || []).filter((s) => s.deviceCategory === category).map((s) => s.token);
     if (stale.length) {
       // $pull and $push can't touch the same array field in one update.
       await UserPasswordModel.updateOne(
         { user: user._id },
-        { $pull: { loggedSessions: { $in: stale }, deviceSessions: { deviceCategory: category } } }
+        { $pull: { loggedSessions: { $in: stale }, deviceSessions: single ? { token: { $in: stale } } : { deviceCategory: category } } }
       ).exec();
     }
     await UserPasswordModel.findOneAndUpdate(

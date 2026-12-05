@@ -19,6 +19,11 @@ const schema = new mongoose.Schema({
 
   status: { type: String, enum: ['pending', 'acknowledged'], default: 'pending', index: true },
   acknowledgedAt: Date,
+  // PDF 2026-12-05 #27: consent carried over from the previous version on a
+  // minor revision (no re-acceptance) / the newer version that replaced this row
+  carriedFromVersion: Number,
+  consentNote: String,
+  supersededBy: { type: mongoose.Schema.ObjectId, ref: 'PolicyDocument' },
   // first time the learner opened the policy text (consent page shows
   // Read / Not opened per policy) — kept even after acknowledging
   openedAt: Date,

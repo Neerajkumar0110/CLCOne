@@ -124,6 +124,13 @@ export default function ProjectReview({ id, onBack }) {
               </Note>
             ) : (
               <>
+                {/* PDF 2026-12-05 #16 — the exact commit the learner submitted (connected GitHub) */}
+                {sub.github && sub.github.commit && (
+                  <div style={{ fontSize: 12.5, marginBottom: 8 }}>
+                    Submitted commit: <a href={sub.github.commitUrl} target="_blank" rel="noreferrer"><b>{sub.github.repo}</b>@{sub.github.branch} · {sub.github.commit.slice(0, 7)}</a>
+                    {sub.github.commitMessage ? ` — ${sub.github.commitMessage}` : ''}{sub.github.private ? ' · private repo' : ''}
+                  </div>
+                )}
                 <Row g={10} className="g-rm">
                   {[
                     ['git', 'GitHub', sub.githubUrl],

@@ -25,6 +25,10 @@ methods.thread = thread;
 methods.conversations = conversations;
 methods.markAllRead = markAllRead;
 Object.assign(methods, require('./groups'));
+// PDF 2026-12-05 #4 — linked staff discussion + search in my own chats
+methods.linked = require('./links').linked;
+methods.find = require('./links').find;
+methods.linkTargets = require('./links').linkTargets;
 methods.read = blocked;
 methods.update = blocked;
 methods.delete = blocked;

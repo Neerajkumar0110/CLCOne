@@ -1157,6 +1157,7 @@ export const FEATURE_SECTIONS = [
         combo: [
           { key: 'tests', label: 'Assessments', embed: 'lmsAssessmentDashboard' },
           { key: 'attempts', label: 'Test attempts', embed: 'lmsAttemptsAdmin' },
+          { key: 'deadlines', label: 'Deadlines', embed: 'lmsAssessDeadlines', roles: LMS_ADMINS_SUPPORT },
           { key: 'bank', label: 'Question bank', embed: 'lmsQuestionBank' },
           { key: 'rules', label: 'Rules', embed: 'lmsAo_rules', roles: LMS_ADMINS_SUPPORT },
         ],
@@ -1248,6 +1249,8 @@ export const FEATURE_SECTIONS = [
       { key: 'roles', label: 'Roles & permissions', Icon: TeamOutlined, embed: 'lmsAo_roles', roles: LMS_ADMINS },
       { key: 'policies', label: 'Policy centre', Icon: FileProtectOutlined, embed: 'lmsAo_policies', hideInNav: true }, // inside LMS › Policies
       { key: 'health', label: 'System health', Icon: HeartOutlined, embed: 'lmsAo_health', roles: LMS_ADMINS },
+      // PDF 2026-12-05 #17 — AI assistant on/off, limits, token usage
+      { key: 'ai-assistant', label: 'AI assistant', Icon: DeploymentUnitOutlined, embed: 'lmsAiAdmin', roles: LMS_ADMINS },
     ],
   },
 
@@ -1337,6 +1340,8 @@ export const FEATURE_SECTIONS = [
       // LMS Additional Requirements (Figma 2F / 3D / 1B visibility: support sees every 360° read-only)
       { key: 'extension-desk', label: 'Extension desk', Icon: ClockCircleOutlined, embed: 'lmsGr_extensionDesk' },
       { key: 'inactive', label: 'Inactive learners', Icon: AlertOutlined, embed: 'lmsGr_inactive' },
+      // PDF 2026-12-05 #21 — weekly active study hours, low-hours list, target
+      { key: 'study-hours', label: 'Study hours', Icon: FieldTimeOutlined, embed: 'lmsSm_studyhours' },
       // Learner 360° lookup: same screen as Learner Growth › Learner 360° (it is read-only for Support itself)
     ],
   },
@@ -1356,6 +1361,8 @@ export const FEATURE_SECTIONS = [
       { key: 'scoring', label: '360° & Scoring', Icon: AimOutlined, embed: 'lmsGr_scoring', hideInNav: true }, // inside LMS › Learner 360
       { key: 'learner-360', label: 'Learner 360° · one learner', Icon: ProfileOutlined, embed: 'lmsGr_lookup', hideInNav: true }, // inside LMS › Learner 360
       { key: 'projects', label: 'Project allocation', Icon: ProjectOutlined, embed: 'lmsGr_projects', roles: LMS_ADMINS_SUPPORT },
+      // PDF 2026-12-05 #14 — learner project requests + eligibility rules
+      { key: 'project-requests', label: 'Project requests', Icon: ProjectOutlined, embed: 'lmsGr_projectRequests', roles: LMS_ADMINS_SUPPORT },
       { key: 'automations', label: 'Project automations', Icon: ApartmentOutlined, embed: 'lmsGr_flow', roles: LMS_ADMINS_SUPPORT },
       { key: 'engagement', label: 'Engagement rules', Icon: ControlOutlined, embed: 'lmsGr_rules' },
     ],

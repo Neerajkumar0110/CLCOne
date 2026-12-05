@@ -87,6 +87,10 @@ async function startTest(req, res) {
       return res.status(200).json({ success: true, result: { ...(await resumePayload(existing)), ...(await attemptMeta(admin._id, testType)) } });
     }
 
+    // PDF 2026-12-05 #9: a learner disqualified by the deadline rule cannot start it
+    const dqMsg = await require('../../../../../services/lms/assessmentDeadlines').blockFor(admin._id, testType).catch(() => null);
+    if (dqMsg) return res.status(403).json({ success: false, message: dqMsg, disqualified: true });
+
     const totalAttempts = await AssessmentAttempt.countDocuments({
       candidate: admin._id,
       testType,
@@ -604,9 +608,15 @@ async function getBatchProgress(req, res) {
       }
     }
 
+    // PDF 2026-12-05 #9: the learner's own deadlines (Due / Missed / Disqualified, re-attempt window)
+    let deadlines = null;
+    if (selfId) {
+      const rows = await mongoose.model('AssessmentDeadline').find({ candidate: selfId }).select('testType status dueAt firstAttemptAt retakeFrom retakeDueAt retakeStatus disqualifiedReason').lean();
+      deadlines = Object.fromEntries(rows.map((d) => [d.testType, { status: d.status, dueAt: d.dueAt, firstAttemptAt: d.firstAttemptAt || null, retakeFrom: d.retakeFrom || null, retakeDueAt: d.retakeDueAt || null, retakeStatus: d.retakeStatus || null, reason: d.disqualifiedReason || null }]));
+    }
     return res.status(200).json({
       success: true,
-      result: { batch, resolvedTrack, curriculumPercent, unlockedByType, thresholds: UNLOCK_THRESHOLD_PCT, units },
+      result: { batch, resolvedTrack, curriculumPercent, unlockedByType, thresholds: UNLOCK_THRESHOLD_PCT, units, deadlines },
     });
   } catch (err) {
     console.error('Get batch assessment progress error:', err);

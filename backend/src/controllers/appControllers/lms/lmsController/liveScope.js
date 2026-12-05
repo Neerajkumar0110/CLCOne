@@ -755,8 +755,15 @@ async function attendanceDashboard(req, res) {
   const completedClasses = sessions.filter((s) => ['ended', 'recording_processing', 'recording_available'].includes(s.status)).length;
 
   for (const s of sessions) {
+    // one final status per learner per class (PDF 2026-12-05 #25) — a second
+    // row for the same learner (old join race) is never counted twice
+    const seenHere = new Set();
     for (const p of s.participants || []) {
       if (p.role !== 'student') continue;
+      const who = p.crmUser ? `u:${p.crmUser}` : String(p.email || p.name || '').toLowerCase();
+      if (seenHere.has(who) || (p.email && seenHere.has(String(p.email).toLowerCase()))) continue;
+      seenHere.add(who);
+      if (p.email) seenHere.add(String(p.email).toLowerCase());
       if (studentQ && !(`${p.name} ${p.email || ''}`.toLowerCase().includes(studentQ))) continue;
       if (req.query.status && p.attendanceStatus !== String(req.query.status).toUpperCase()) continue;
       // EXCUSED must not fall into the "else" (absent) bucket, and — like

@@ -41,6 +41,9 @@ const schema = new mongoose.Schema(
     installmentNo: { type: Number, default: 1 },
     installmentCount: { type: Number, default: 1 },
     planTotal: { type: Number },
+    // 'student' = a balance the learner paid from LMS › Fees with no plan
+    // behind it (lmsController/feePay.js) — markPaid moves it onto the roster
+    balanceFor: { type: String },
     // Set once this installment is paid, when more installments remain —
     // "second installment due one month from the day this one was paid".
     nextInstallmentDueAt: Date,

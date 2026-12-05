@@ -48,6 +48,7 @@ import {
   FireOutlined,
   AlertOutlined,
   ApartmentOutlined,
+  RobotOutlined,
 } from '@ant-design/icons';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -67,6 +68,8 @@ import useSidebarLogo from '@/hooks/useSidebarLogo';
 // one LMS design system (radius / type / tables / modals / tooltip) — look only
 import LmsUi from '@/components/LmsUi';
 import PolicyConsentModal from '@/pages/Lms/Policies/PolicyConsentModal';
+import FeedbackPrompt from '@/pages/Lms/components/FeedbackPrompt';
+import ContentGuard from '@/pages/Lms/components/ContentGuard';
 import { logoSlot } from '@/config/logoSlots';
 import { settingsAction } from '@/redux/settings/actions';
 
@@ -186,6 +189,8 @@ const GrScoring = lazy(() => import('@/pages/Lms/Growth/Scoring360'));
 const GrLookup = lazy(() => import('@/pages/Lms/Growth/Learner360Lookup'));
 const GrRules = lazy(() => import('@/pages/Lms/Growth/EngagementRules'));
 const PMCurriculum = lazy(() => import('@/pages/Lms/PMBoards/Curriculum'));
+const GrProjectRequests = lazy(() => import('@/pages/Lms/Growth/ProjectRequests'));
+const AiAssistant = lazy(() => import('@/pages/Lms/AiAssistant'));
 const PMCandidates = lazy(() => import('@/pages/Lms/PMBoards/Candidates'));
 const PMProjectSetup = lazy(() => import('@/pages/Lms/PMBoards/ProjectSetup'));
 const PMDoubts = lazy(() => import('@/pages/Lms/PMBoards/Doubts'));
@@ -294,7 +299,19 @@ function FinanceHoldScreen({ info }) {
             </Button>
           </a>
         ) : (
-          <p style={{ fontSize: 13, color: '#94a3b8' }}>Contact your program coordinator for the payment link.</p>
+          // no link made yet — the learner makes one for what is outstanding (PDF 2026-12-05 #23)
+          <Button
+            type="primary"
+            size="large"
+            block
+            onClick={async () => {
+              const r = await request.post({ entity: 'lms/my/fees/pay', jsonData: {} }).catch(() => null);
+              if (r && r.success && r.result && r.result.shortUrl) window.open(r.result.shortUrl, '_blank', 'noopener');
+              else message.error((r && r.message) || 'Could not open the payment — please contact Support.');
+            }}
+          >
+            Pay now
+          </Button>
         )}
         <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 18 }}>This page updates automatically once your payment is confirmed.</p>
       </div>
@@ -512,6 +529,7 @@ const TEACHER_NAV = [
       ['/teacher/growth/scoring', '360° & Scoring', <AimOutlined />, <GrScoring />],
       ['/teacher/growth/learner-360', 'Learner 360° · one learner', <ProfileOutlined />, <GrLookup />],
       ['/teacher/project-dashboard', 'Project allocation & timers', <FieldTimeOutlined />, <GrProjectsHub />],
+      ['/teacher/project-requests', 'Project requests', <ProjectOutlined />, <GrProjectRequests />],
       ['/teacher/project-automation', 'Project status flow', <ApartmentOutlined />, <GrStatusFlow />],
       ['/teacher/growth/engagement-rules', 'Engagement rules', <ControlOutlined />, <GrRules />],
     ],
@@ -539,8 +557,9 @@ const STUDENT_NAV = [
   ['#LEARN'],
   ['/learn/classes', 'My Classes (live)', <VideoCameraOutlined />, <LiveClasses />],
   ['/learn/calendar', 'Calendar', <CalendarOutlined />, <LmsCalendar />],
-  ['/learn/recordings', 'Recordings', <PlayCircleOutlined />, <Recordings />],
-  ['/learn/material', 'Study material', <FolderOpenOutlined />, <StudyMaterial />],
+  // PDF 2026-12-05 #18 — learner copy protection + watermark on course content
+  ['/learn/recordings', 'Recordings', <PlayCircleOutlined />, <ContentGuard page="recordings"><Recordings /></ContentGuard>],
+  ['/learn/material', 'Study material', <FolderOpenOutlined />, <ContentGuard page="material"><StudyMaterial /></ContentGuard>],
   ['/learn/curriculum', 'Curriculum progress', <ScheduleOutlined />, <Curriculum />],
   ['/learn/assessment-dashboard', 'Assessments & tests', <RocketOutlined />, <AssessmentDashboard />],
   ['/learn/results', 'My Results', <LineChartOutlined />, <Results />],
@@ -548,6 +567,8 @@ const STUDENT_NAV = [
   ['/learn/projects', 'My Project', <ProjectOutlined />, <Projects />],
   ['/learn/project-tasks', 'Allocated projects', <FieldTimeOutlined />, <GrMyProjects />],
   ['/learn/practice', 'Practice Tracker', <FireOutlined />, <GrPractice />],
+  // PDF 2026-12-05 #17 — AI coding help (shows "not on yet" until Management turns it on)
+  ['/learn/ai-assistant', 'AI coding help', <RobotOutlined />, <AiAssistant />],
   ['/learn/content-progress', 'Content Progress', <ReadOutlined />, <GrContent />],
   ['#ME'],
   ['/learn/report', '360° Report', <AimOutlined />, <GrReport />],
@@ -836,6 +857,8 @@ export default function LmsPanelApp() {
           onDone={pollUpdates}
         />
       )}
+      {/* weekly feedback pop-up (PDF 2026-12-05 #1) — learners only, not over the policy gate / holds */}
+      {!isTeacher && !policyGate && !accessHold && !financeHold && <FeedbackPrompt />}
       {accessHold ? (
         <AccessHoldScreen info={updates.access} onRequested={pollUpdates} />
       ) : financeHold ? (

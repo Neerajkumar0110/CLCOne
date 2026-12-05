@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import lmsApi from '../api';
 import { SMPage, useLoad, Loading, res, fmtDay, errText, downloadCsv } from './shared';
 import TranscriptQueueCard from '../Recordings/TranscriptQueueCard';
+import TopicNames from './TopicNames';
 
 // S7 — recording recovery for one batch + date range: every scheduled
 // session with the sources checked (BBB / link / Drive backup), an evidence
@@ -31,6 +32,7 @@ export default function SMRecordingOps() {
   const [title, setTitle] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [topicOpen, setTopicOpen] = useState(false);
   const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smRecordings({ batch: batch || undefined, from: range.from, to: `${range.to}T23:59:59` })), [batch, range.from, range.to]);
   if (loading && !data) return <Loading />;
   if (error) return <Alert type="error" showIcon message={error} style={{ margin: 24 }} />;
@@ -88,6 +90,7 @@ export default function SMRecordingOps() {
             <select className="ld-inp" aria-label="Batch" value={data.batch} onChange={(e) => { setSel(null); setBatch(e.target.value); }}>{data.batches.map((b) => <option key={b}>{b}</option>)}</select>
             <input className="ld-inp" type="date" aria-label="From" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
             <input className="ld-inp" type="date" aria-label="To" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+            <button type="button" className="ld-btn2" style={{ marginLeft: 'auto' }} onClick={() => setTopicOpen(true)} title="Rename classes + recordings to curriculum topic + date">✎ Name from curriculum</button>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="ld-table" style={{ fontSize: 12 }}>
@@ -142,6 +145,7 @@ export default function SMRecordingOps() {
           <button type="button" className="ld-btn" style={{ marginTop: 'auto' }} onClick={exportInv}>Export inventory (evidence)</button>
         </section>
       </div>
+      {topicOpen && <TopicNames batch={data.batch} onClose={() => setTopicOpen(false)} onDone={reload} />}
     </SMPage>
   );
 }

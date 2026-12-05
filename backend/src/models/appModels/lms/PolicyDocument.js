@@ -44,6 +44,8 @@ const schema = new mongoose.Schema({
   // policies.js#publish.
   changeSummary: { type: String, default: '' },
   materialChange: { type: Boolean, default: true },
+  // the newer version that archived this one on publish (PDF #27 version history)
+  supersededBy: { type: mongoose.Schema.ObjectId, ref: 'PolicyDocument' },
   approverName: { type: String, default: '' },
   approvalRequestedAt: Date,
   approvalRequestedByName: String,

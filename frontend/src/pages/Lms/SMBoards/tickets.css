@@ -4,7 +4,7 @@
 .tq { display: flex; flex-direction: column; gap: 14px; }
 .tq-intro { font-size: 14px; color: #475569; margin: -4px 0 2px; }
 
-.tq-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.tq-cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
 .tq-card { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; font: inherit; color: #0f172a; box-shadow: 0 2px 6px rgba(15, 23, 42, .04); transition: box-shadow .15s, transform .15s, border-color .15s; position: relative; overflow: hidden; }
 .tq-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tq-c, #94a3b8); }
 .tq-card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(15, 23, 42, .08); }
@@ -166,3 +166,12 @@
 .tq-back:focus-visible { outline: 2px solid #0e7490; outline-offset: 2px; }
 :root[data-theme=dark] .tq-back { background: #0f172a; color: #e2e8f0; border-color: #334155; }
 :root[data-theme=dark] .tq-back svg { background: #1e293b; color: #22d3ee; }
+
+/* PDF 2026-12-05 #2 — acknowledgement, delay split, waiting history */
+.tk-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }
+.tk-kv span { color: #64748b; }
+.tk-waitlog { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.tk-waitlog li { background: #f8fafc; border-radius: 8px; padding: 6px 8px; }
+[data-theme='dark'] .tk-kv { border-color: #334155; }
+[data-theme='dark'] .tk-kv span { color: #94a3b8; }
+[data-theme='dark'] .tk-waitlog li { background: #1e293b; }

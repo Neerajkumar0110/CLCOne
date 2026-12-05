@@ -83,7 +83,7 @@ export default function WeeklyFeedback({ initialTab = 'weekly', only }) {
   const submit = async () => {
     setSaving(true);
     const r = await lmsApi
-      .submitFeedback({ kind: tab, answers: qs.map((_, i) => mine[i]), comment: comment[tab], concern: tab === 'pm' && concern, concernText: tab === 'pm' && concern ? concernText : undefined })
+      .submitFeedback({ weekKey: d.window && d.window.catchUp ? d.window.weekKey : undefined, kind: tab, answers: qs.map((_, i) => mine[i]), comment: comment[tab], concern: tab === 'pm' && concern, concernText: tab === 'pm' && concern ? concernText : undefined })
       .catch(() => null);
     setSaving(false);
     if (!r || r.success === false) {

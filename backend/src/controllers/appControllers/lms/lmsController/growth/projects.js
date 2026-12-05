@@ -431,10 +431,19 @@ async function submit(req, res) {
     note: str(b.note, 2000),
     files: Array.isArray(b.files) ? b.files.filter((f) => f && f.url).map((f) => ({ name: str(f.name, 160), url: f.url, size: Number(f.size) || 0 })) : [],
   };
+  // PDF 2026-12-05 #16: a repository picked from the learner's connected GitHub is
+  // snapshotted to its exact commit now (what the mentor reviews)
+  if (b.githubRepo) {
+    const snap = await require('../learnerGithub').snapshot(req.admin._id, String(b.githubRepo), b.githubBranch ? String(b.githubBranch) : '').catch(() => null);
+    if (snap) {
+      sub.github = snap;
+      if (!sub.githubUrl) sub.githubUrl = snap.branch ? `${snap.url}/tree/${encodeURIComponent(snap.branch)}` : snap.url;
+    }
+  }
   if (!sub.githubUrl && !sub.demoUrl && !sub.files.length) return bad(res, 400, 'Add your GitHub link, demo URL or a file.');
   const version = (a.submissions || []).length + 1;
   a.submissions.push({ version, ...sub, at: now, by: req.admin._id, byName: req.admin.name });
-  a.submission = { version, githubUrl: sub.githubUrl, demoUrl: sub.demoUrl, files: sub.files, at: now };
+  a.submission = { version, githubUrl: sub.githubUrl, demoUrl: sub.demoUrl, files: sub.files, at: now, github: sub.github };
   a.submittedAt = now;
   a.timeTakenMs = now - new Date(a.startAt || a.allocatedAt);
   a.status = 'submitted';

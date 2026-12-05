@@ -149,7 +149,19 @@ async function updateDelivery(req, res) {
       return res.status(404).json({ success: false, message: 'Session not found.' });
     }
 
+    // PDF 2026-12-05 #7: only the batch's instructor or LMS management may change a topic's status
+    const { LMS_FULL_ACCESS_ROLES } = require('../../../../../config/roles');
+    if (!LMS_FULL_ACCESS_ROLES.includes(req.admin.role)) {
+      const b = await mongoose.model('Batch').findOne({ name: batch, removed: false }).select('trainer').lean();
+      const mine = b && [].concat(b.trainer || []).join(',').toLowerCase().includes(String(req.admin.name || '#').toLowerCase());
+      if (!mine) return res.status(403).json({ success: false, message: "Only the batch's instructor or LMS management can confirm delivery." });
+    }
     const data = { updatedAt: new Date() };
+    if (status === 'DELIVERED') {
+      data.confirmedBy = String(req.admin._id);
+      data.confirmedByName = [req.admin.name, req.admin.surname].filter(Boolean).join(' ');
+      data.confirmedAt = new Date();
+    }
     if (status !== undefined) {
       data.status = status;
       // a person decided — keep it (the auto-advance used to flip it straight back)
@@ -177,7 +189,12 @@ async function updateDelivery(req, res) {
       { upsert: true, new: true }
     );
 
-    return res.status(200).json({ success: true, result: { record } });
+    let flow = null;
+    if (status === 'DELIVERED') {
+      await require('../../../../../services/lms/auditLog').record({ module: 'curriculum', action: 'topic.delivered', entityType: 'AssessmentCurriculumSession', entityId: sessionId, admin: req.admin, after: { batch, session: session.code } }).catch(() => {});
+      flow = await require('../../../../../services/lms/topicWorkflow').confirmDelivered({ batch, sessionId, coverage: 'full', admin: req.admin }).catch((e) => ({ error: e.message }));
+    }
+    return res.status(200).json({ success: true, result: { record, flow } });
   } catch (err) {
     console.error('Update delivery error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' });

@@ -341,6 +341,17 @@ export default function AssessmentDashboard() {
                   <span><ClockCircleOutlined /> {c.duration}</span>
                   <span>{need > 100 ? <><AimOutlined /> Opens on a set date</> : need ? <><AimOutlined /> Unlocks at {need}%</> : <><UnlockOutlined /> Always open</>}</span>
                 </div>
+                {!c.locked && progress && progress.deadlines && progress.deadlines[c.testType] && (() => {
+                  // PDF 2026-12-05 #9/#10 — first-attempt deadline and re-attempt window
+                  const d = progress.deadlines[c.testType];
+                  const fmtD = (x) => dayjs(x).format('ddd D MMM, h:mm A');
+                  if (d.status === 'disqualified') return <Tag color="red" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Disqualified · {d.reason || 'deadline missed'}</Tag>;
+                  if (d.retakeStatus === 'open' && d.retakeDueAt) return <Tag color="orange" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Re-attempt {dayjs().isBefore(d.retakeFrom) ? `from ${fmtD(d.retakeFrom)} ` : ''}by {fmtD(d.retakeDueAt)}</Tag>;
+                  if (d.retakeStatus === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Re-attempt window missed</Tag>;
+                  if (d.status === 'due') return <Tag color={dayjs(d.dueAt).diff(dayjs(), 'hour') < 24 ? 'red' : 'blue'} style={{ margin: 0, alignSelf: 'flex-start' }}>Due · first attempt by {fmtD(d.dueAt)}</Tag>;
+                  if (d.status === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Deadline passed — attempt now</Tag>;
+                  return null;
+                })()}
                 {c.locked && need <= 100 && (
                   <div className="asx-reach">
                     <div className="asx-reach-bar"><div style={{ width: `${reach}%` }} /></div>
