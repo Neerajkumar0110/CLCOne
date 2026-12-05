@@ -3980,10 +3980,10 @@
 :root[data-theme='dark'] .hub-net-banner.reconnecting { background: #1c2a3a; color: #93c5fd; border-bottom-color: #2563eb; }
 :root[data-theme='dark'] .hub-face-panel { background: var(--hub-surface, #171717); border-color: var(--hub-border, rgba(255,255,255,0.4)); }
 :root[data-theme='dark'] .hub-face-tip { background: var(--hub-surface-2, #222222); border-color: rgba(255,255,255,0.2); color: var(--hub-text-soft); }
-/* Admin panel dark mode: #000 background for cards and KPIs */
+/* Admin panel dark mode: white background for cards and KPIs only */
 :root[data-theme='dark'] .hub-card,
 :root[data-theme='dark'] .hub-kpi {
-  background: #000 !important;
+  background: #fff !important;
 }
 
 /* Reduce motion for accessibility */
