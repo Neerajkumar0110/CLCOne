@@ -11,7 +11,7 @@ const create = async (req, res) => {
   const Message = mongoose.model('Message');
   const Admin = mongoose.model('Admin');
 
-  const { to, text, replyTo } = req.body;
+  const { to, text, replyTo, links } = req.body;
 
   if (!to) {
     return res.status(400).json({ success: false, result: null, message: 'to is required' });
@@ -39,6 +39,7 @@ const create = async (req, res) => {
     to,
     text: text.trim(),
     replyTo: await buildReplySnapshot(replyTo, conversationId),
+    links: await require('./links').cleanLinks(req.admin, links),
   }).save();
 
   emitMessage(message);

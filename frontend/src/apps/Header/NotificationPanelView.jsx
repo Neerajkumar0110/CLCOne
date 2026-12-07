@@ -3,6 +3,7 @@ import { Popover } from "antd";
 import { BellOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { initials, colorForName } from "@/utils/adminDisplay";
 
+import UserAvatar from "@/components/UserAvatar";
 // The one notification dropdown design shared by every panel — the CRM
 // header (NotificationBell.jsx) and the Project Manager / Candidate panels
 // (LmsNotificationBell.jsx). Each bell only maps its own data source into
@@ -29,12 +30,7 @@ export function timeAgo(iso) {
 function NotificationRow({ item }) {
   return (
     <div onClick={item.onClick} className={`hub-notification-row${item.unseen ? " unseen" : ""}`}>
-      <div
-        className="hub-avatar"
-        style={{ background: colorForName(item.avatarName), width: 38, height: 38, fontSize: 14, flexShrink: 0 }}
-      >
-        {initials(item.avatarName)}
-      </div>
+      <UserAvatar name={item.avatarName} color={colorForName(item.avatarName)} size={38} style={{ fontSize: 14, flexShrink: 0 }}>{initials(item.avatarName)}</UserAvatar>
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ fontSize: 13, fontWeight: item.unseen ? 700 : 600, color: item.unseen ? "var(--hub-text)" : "var(--hub-muted)" }}>
           {item.title}

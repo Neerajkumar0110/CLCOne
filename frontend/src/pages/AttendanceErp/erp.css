@@ -2423,3 +2423,25 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
   .tk-side { flex: 1 1 100%; padding-left: 0; border-left: 0; border-top: 1px solid #EEF2F7; padding-top: 12px; }
   .tk-acts { justify-content: flex-start; }
 }
+
+/* Assign task form tidy-up (2026-12-07): cells line up from the top, the time
+   row stays one compact block next to the due date */
+.tm-form { align-items: start; }
+.tm-time .e-fld { width: 64px; text-align: center; }
+.tm-time .tm-quick { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.tm-time .tm-quick button { height: 30px; min-width: 44px; padding: 0 10px; border-radius: 999px; font-size: 12px; }
+@media (max-width: 640px) { .tm-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* Task sheet › Teacher "Send to Admin" (2026-12-07) */
+.xl-submit.fwd { background: #4f46e5; }
+.xl-sent.fwd { color: #4338ca; background: #eef2ff; border-color: #c7d2fe; }
+.xl-fwd { background: #eef2ff; border-color: #c7d2fe; }
+/* Send to Admin — readable on the green sheet header (white, like Submit, indigo text) */
+.xl-submit.fwd { background: #fff; color: #4338ca; }
+.xl-submit.fwd:hover { background: #eef2ff; }
+.xl-sent.fwd { color: #fff; background: rgba(79, 70, 229, .55); border: 0; }
+.xl-fwd-to { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.xl-fwd-to label { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid #c7d2fe; background: #fff; font-size: 12.5px; font-weight: 600; color: #312e81; cursor: pointer; }
+.xl-fwd-to label.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.xl-fwd-to input { position: absolute; opacity: 0; pointer-events: none; }
+.xl-fwd-to label small { font-weight: 500; opacity: .8; }

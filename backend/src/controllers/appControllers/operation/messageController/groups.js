@@ -82,7 +82,7 @@ async function send(req, res) {
   if (!mine(g, req.admin._id)) return bad(res, 403, 'Join the group to write in it.');
   const text = String((req.body || {}).text || '').trim();
   if (!text) return bad(res, 400, 'Type a message.');
-  const msg = await M('Message').create({ conversationId: `g_${g._id}`, group: g._id, from: req.admin._id, text: text.slice(0, 4000) });
+  const msg = await M('Message').create({ conversationId: `g_${g._id}`, group: g._id, from: req.admin._id, text: text.slice(0, 4000), links: await require('./links').cleanLinks(req.admin, (req.body || {}).links) });
   await M('ChatGroup').updateOne({ _id: g._id }, { $set: { lastMessageAt: msg.created, updated: new Date() } });
   // live to every member (their open thread / unread badge refresh)
   try {

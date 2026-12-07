@@ -20,7 +20,13 @@ import {
   CloseOutlined,
   ApartmentOutlined,
   PlusOutlined,
+  AppstoreOutlined,
+  UnorderedListOutlined,
+  CalendarOutlined,
+  LeftOutlined,
+  RightOutlined,
 } from "@ant-design/icons";
+import UserAvatar from "@/components/UserAvatar";
 import { PERMISSION_MODULES } from "@/config/permissionModules";
 import { buildDefaultMatrix, fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
 import { permissionKeyFor,
@@ -292,7 +298,7 @@ function TeamsModal({ open, onClose, teams, allUsers, onAssignTeam, onTeamsChang
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
               {unassigned.map((u) => (
                 <div key={u.email} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div className="hub-avatar" style={{ background: u.color }}>{u.init}</div>
+                  <UserAvatar id={u._id} email={u.email} name={u.name} photo={u.photo} color={u.color}>{u.init}</UserAvatar>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--hub-text)" }}>{u.name}</div>
                     <div style={{ fontSize: 12, color: "var(--hub-muted)" }}>{roleDisplay(u.role)}</div>
@@ -334,7 +340,7 @@ function TeamsModal({ open, onClose, teams, allUsers, onAssignTeam, onTeamsChang
                 const current = teamForUser(u);
                 return (
                   <div key={u.email} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <div className="hub-avatar" style={{ background: u.color }}>{u.init}</div>
+                    <UserAvatar id={u._id} email={u.email} name={u.name} photo={u.photo} color={u.color}>{u.init}</UserAvatar>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--hub-text)" }}>{u.name}</div>
                       <div style={{ fontSize: 12, color: "var(--hub-muted)" }}>
@@ -1176,6 +1182,24 @@ export default function Users({
   const EMPTY_F = { q: "", role: "", status: "", team: "", joined: "", from: "", to: "", erp: "", sort: "new" };
   const [f, setF] = useState(EMPTY_F);
   const setFv = (k) => (e) => setF((x) => ({ ...x, [k]: e && e.target ? e.target.value : e }));
+  // Grid / List view + paging (user ask 2026-12-06) — the view is remembered per browser
+  const [view, setViewState] = useState(() => {
+    try {
+      return window.localStorage.getItem("um:view") === "grid" ? "grid" : "list";
+    } catch (e) {
+      return "list";
+    }
+  });
+  const setView = (v) => {
+    setViewState(v);
+    try {
+      window.localStorage.setItem("um:view", v);
+    } catch (e) {
+      /* storage blocked */
+    }
+  };
+  const [perPage, setPerPage] = useState(10);
+  const [page, setPage] = useState(1);
   const depts = departmentsFor(effectiveRoleOptions);
 
   // Load real users from the backend (GET /api/admin/list), then load each
@@ -1219,6 +1243,7 @@ export default function Users({
         businessSegment: u.businessSegment,
         enabled: u.enabled,
         created: u.created,
+        photo: u.photo || "",
         init: initialsOf([u.name, u.surname].filter(Boolean).join(" ") || u.email),
         color: colorFor(u.email),
       };
@@ -1434,9 +1459,116 @@ export default function Users({
   const filtersOn = !!departmentFilter || Object.keys(EMPTY_F).some((k) => f[k] !== EMPTY_F[k]);
   const resetFilters = () => { setF(EMPTY_F); setDepartmentFilter(""); };
 
+  // paging — back to page 1 whenever the filters / page size change
+  const pageCount = Math.max(1, Math.ceil(visibleUsers.length / perPage));
+  const curPage = Math.min(page, pageCount);
+  const pageUsers = visibleUsers.slice((curPage - 1) * perPage, curPage * perPage);
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  useEffect(() => setPage(1), [JSON.stringify(f), departmentFilter, perPage, roleFilter]);
+  const pageList = (() => {
+    const out = [];
+    for (let p = 1; p <= pageCount; p += 1) {
+      if (p === 1 || p === pageCount || Math.abs(p - curPage) <= 1) out.push(p);
+      else if (out[out.length - 1] !== "…") out.push("…");
+    }
+    return out;
+  })();
+
   const departmentFilterLabel = departmentFilter.startsWith("role:")
     ? `${roleDisplay(departmentFilter.slice(5))}s`
     : departmentFilter;
+
+  // Team Leader (2026-12-06): manages the people of their own team who rank
+  // below them — edit + activate/deactivate. No delete / permissions / new
+  // users / ERP email (managers do those); the server enforces the same.
+  const isTL = viewerRole === "Team Leader";
+  const TL_BELOW = ["Assistant Team Leader", "Senior Executive", "Executive", "Sales Intern"];
+  const tlCan = (u) => !isTL || TL_BELOW.includes(u.role);
+
+  // the row / card action buttons (icon + tooltip) — shared by List and Grid view
+  const actionsFor = (u) => (
+                    <div className="hub-row um-actions" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "center" }}>
+                      {!NO_EDIT_ROLES.includes(u.role) && tlCan(u) && (
+                        <Tooltip overlayClassName="um-tip" title="Edit">
+                          <button type="button" className="hub-btn um-ico" aria-label={`Edit ${u.name || u.email}`} onClick={() => setEditUserEmail(u._id)}>
+                            <EditOutlined />
+                          </button>
+                        </Tooltip>
+                      )}
+                      {!isTL && MANAGER_TEAM_ROLES.includes(u.role) &&
+                        !teams.some((t) => t.lead === u.name || t.members.includes(u.name)) && (
+                          <Tooltip overlayClassName="um-tip" title="Create Team">
+                            <button type="button" className="hub-btn um-ico" aria-label={`Create a team for ${u.name || u.email}`} onClick={() => setTeamsOpen(true)}>
+                              <TeamOutlined />
+                            </button>
+                          </Tooltip>
+                        )}
+                      {!isTL && (
+                      <Tooltip overlayClassName="um-tip" title="Permissions">
+                        <button type="button" className="hub-btn um-ico" aria-label={`Permissions of ${u.name || u.email}`} onClick={() => setPermUserEmail(u._id)}>
+                          <SafetyCertificateOutlined />
+                        </button>
+                      </Tooltip>
+                      )}
+                      {!isTL && erpInviteable(u.role) && (
+                        <Tooltip overlayClassName="um-tip"
+                          title={
+                            <>
+                              Send ERP login email
+                              <div style={{ fontSize: 11, opacity: 0.8 }}>
+                                {erpInvites[u._id]
+                                  ? `Last sent ${new Date(erpInvites[u._id].at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${erpInvites[u._id].by ? ` · ${erpInvites[u._id].by}` : ""}`
+                                  : "Not sent yet"}
+                              </div>
+                            </>
+                          }
+                        >
+                          <span style={{ display: "inline-flex" }}>
+                            <button
+                              type="button"
+                              className="hub-btn um-ico"
+                              aria-label={`Send ERP login email to ${u.email}`}
+                              disabled={invitingId === u._id || !u.enabled}
+                              style={{ color: "#4f46e5", borderColor: erpInvites[u._id] ? "#c7d2fe" : "#a5b4fc" }}
+                              onClick={() => sendErpInvite(u)}
+                            >
+                              <MailOutlined />
+                            </button>
+                          </span>
+                        </Tooltip>
+                      )}
+                      {tlCan(u) && (
+                      <Tooltip overlayClassName="um-tip" title={u.enabled ? "Deactivate — block login, logged out everywhere" : "Activate — allow login again"}>
+                        {/* span: a disabled button fires no hover, the tooltip still needs one */}
+                        <span style={{ display: "inline-flex" }}>
+                          <button
+                            type="button"
+                            className="hub-btn um-ico"
+                            aria-label={`${u.enabled ? "Deactivate" : "Activate"} ${u.name || u.email}`}
+                            disabled={enablingId === u._id}
+                            style={u.enabled ? { color: "#b45309", borderColor: "#fde68a" } : { color: "#16a34a", borderColor: "#bbf7d0" }}
+                            onClick={() => toggleEnabled(u)}
+                          >
+                            {u.enabled ? <StopOutlined /> : <CheckCircleOutlined />}
+                          </button>
+                        </span>
+                      </Tooltip>
+                      )}
+                      {!isTL && (
+                      <Tooltip overlayClassName="um-tip" title="Delete">
+                        <button
+                          type="button"
+                          className="hub-btn um-ico"
+                          aria-label={`Delete ${u.name || u.email}`}
+                          style={{ color: "#e11d48", borderColor: "#fecdd3" }}
+                          onClick={() => deleteUser(u)}
+                        >
+                          <DeleteOutlined />
+                        </button>
+                      </Tooltip>
+                      )}
+                    </div>
+  );
 
   if (loading) {
     return (
@@ -1451,7 +1583,15 @@ export default function Users({
       <div className="hub-card">
         <div className="hub-card-header">
           <h3>{roleFilter ? `${roleDisplay(roleFilter)}s` : "All Users"}</h3>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div className="um-view" role="group" aria-label="View">
+              <button type="button" className={view === "grid" ? "on" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>
+                <AppstoreOutlined /> Grid View
+              </button>
+              <button type="button" className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>
+                <UnorderedListOutlined /> List View
+              </button>
+            </div>
             {canCreate && (
               <>
                 <button
@@ -1539,6 +1679,47 @@ export default function Users({
           </div>
         </div>
 
+        {view === "grid" ? (
+          <div className="um-grid">
+            {visibleUsers.length === 0 && <div className="hub-empty" style={{ gridColumn: "1 / -1" }}>{filtersOn && users.length ? "No users match these filters." : "No users yet — add one to get started."}</div>}
+            {pageUsers.map((u) => (
+              <div
+                key={u._id}
+                className={`um-card${hasDetail(u) ? " click" : ""}`}
+                onClick={hasDetail(u) ? () => setDetailUser(u) : undefined}
+                title={hasDetail(u) ? "Click for full details" : undefined}
+              >
+                <div className="um-card-top">
+                  <div className="um-card-avw">
+                    <UserAvatar id={u._id} email={u.email} name={u.name} photo={u.photo} color={u.color} className="um-card-av">{u.init}</UserAvatar>
+                    <span className={`um-card-dot${u.enabled ? " on" : ""}`} aria-hidden="true" />
+                  </div>
+                  <div className="um-card-id">
+                    <b className="um-card-name" title={u.name}>{u.name || u.email}</b>
+                    <span className="hub-badge hub-badge-blue um-card-role">
+                      {roleDisplay(u.role)}{u.role === "Finance" && u.subRole ? ` · ${u.subRole}` : ""}
+                    </span>
+                  </div>
+                </div>
+                <div className="um-card-info">
+                  <span title={u.email}><MailOutlined /> {u.email}</span>
+                  <span><CalendarOutlined /> Joined: {u.created ? new Date(u.created).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"}</span>
+                </div>
+                <div className="um-card-foot" onClick={(e) => e.stopPropagation()}>
+                  <span className={`um-card-st${u.enabled ? " on" : ""}`}>{u.enabled ? "Active — can log in" : "Deactivated"}</span>
+                  {actionsFor(u)}
+                </div>
+              </div>
+            ))}
+            {canCreate && curPage === pageCount && (
+              <button type="button" className="um-card um-card-add" onClick={() => setAddOpen(true)}>
+                <PlusOutlined className="um-card-add-ic" />
+                <b>Add New {roleDisplay(roleFilter) || "User"}</b>
+                <span>Click here to add a new {(roleDisplay(roleFilter) || "user").toLowerCase()}</span>
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="hub-table-wrapper">
           <table className="hub-table">
             <thead>
@@ -1569,7 +1750,7 @@ export default function Users({
                   </td>
                 </tr>
               )}
-              {visibleUsers.map((u) => (
+              {pageUsers.map((u) => (
                 <tr
                   key={u._id}
                   className="um-row"
@@ -1579,9 +1760,7 @@ export default function Users({
                 >
                   <td>
                     <div className="hub-person">
-                      <div className="hub-avatar" style={{ background: u.color }}>
-                        {u.init}
-                      </div>
+                      <UserAvatar id={u._id} email={u.email} name={u.name} photo={u.photo} color={u.color}>{u.init}</UserAvatar>
                       {u.name}
                     </div>
                   </td>
@@ -1603,87 +1782,32 @@ export default function Users({
                   </td>
                   <td onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>
                     {/* Icon-only actions; the name shows in a tooltip on hover/focus (user ask 2026-11-28). */}
-                    <div className="hub-row um-actions" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "center" }}>
-                      {!NO_EDIT_ROLES.includes(u.role) && (
-                        <Tooltip overlayClassName="um-tip" title="Edit">
-                          <button type="button" className="hub-btn um-ico" aria-label={`Edit ${u.name || u.email}`} onClick={() => setEditUserEmail(u._id)}>
-                            <EditOutlined />
-                          </button>
-                        </Tooltip>
-                      )}
-                      {MANAGER_TEAM_ROLES.includes(u.role) &&
-                        !teams.some((t) => t.lead === u.name || t.members.includes(u.name)) && (
-                          <Tooltip overlayClassName="um-tip" title="Create Team">
-                            <button type="button" className="hub-btn um-ico" aria-label={`Create a team for ${u.name || u.email}`} onClick={() => setTeamsOpen(true)}>
-                              <TeamOutlined />
-                            </button>
-                          </Tooltip>
-                        )}
-                      <Tooltip overlayClassName="um-tip" title="Permissions">
-                        <button type="button" className="hub-btn um-ico" aria-label={`Permissions of ${u.name || u.email}`} onClick={() => setPermUserEmail(u._id)}>
-                          <SafetyCertificateOutlined />
-                        </button>
-                      </Tooltip>
-                      {erpInviteable(u.role) && (
-                        <Tooltip overlayClassName="um-tip"
-                          title={
-                            <>
-                              Send ERP login email
-                              <div style={{ fontSize: 11, opacity: 0.8 }}>
-                                {erpInvites[u._id]
-                                  ? `Last sent ${new Date(erpInvites[u._id].at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${erpInvites[u._id].by ? ` · ${erpInvites[u._id].by}` : ""}`
-                                  : "Not sent yet"}
-                              </div>
-                            </>
-                          }
-                        >
-                          <span style={{ display: "inline-flex" }}>
-                            <button
-                              type="button"
-                              className="hub-btn um-ico"
-                              aria-label={`Send ERP login email to ${u.email}`}
-                              disabled={invitingId === u._id || !u.enabled}
-                              style={{ color: "#4f46e5", borderColor: erpInvites[u._id] ? "#c7d2fe" : "#a5b4fc" }}
-                              onClick={() => sendErpInvite(u)}
-                            >
-                              <MailOutlined />
-                            </button>
-                          </span>
-                        </Tooltip>
-                      )}
-                      <Tooltip overlayClassName="um-tip" title={u.enabled ? "Deactivate — block login, logged out everywhere" : "Activate — allow login again"}>
-                        {/* span: a disabled button fires no hover, the tooltip still needs one */}
-                        <span style={{ display: "inline-flex" }}>
-                          <button
-                            type="button"
-                            className="hub-btn um-ico"
-                            aria-label={`${u.enabled ? "Deactivate" : "Activate"} ${u.name || u.email}`}
-                            disabled={enablingId === u._id}
-                            style={u.enabled ? { color: "#b45309", borderColor: "#fde68a" } : { color: "#16a34a", borderColor: "#bbf7d0" }}
-                            onClick={() => toggleEnabled(u)}
-                          >
-                            {u.enabled ? <StopOutlined /> : <CheckCircleOutlined />}
-                          </button>
-                        </span>
-                      </Tooltip>
-                      <Tooltip overlayClassName="um-tip" title="Delete">
-                        <button
-                          type="button"
-                          className="hub-btn um-ico"
-                          aria-label={`Delete ${u.name || u.email}`}
-                          style={{ color: "#e11d48", borderColor: "#fecdd3" }}
-                          onClick={() => deleteUser(u)}
-                        >
-                          <DeleteOutlined />
-                        </button>
-                      </Tooltip>
-                    </div>
+                    {actionsFor(u)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        )}
+
+        {visibleUsers.length > 0 && (
+          <div className="um-pager">
+            <label className="um-pp">
+              <select className="hub-select" value={perPage} onChange={(e) => setPerPage(Number(e.target.value))} aria-label="Users per page">
+                {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n} per page</option>)}
+              </select>
+            </label>
+            <span className="um-pg-info">{(curPage - 1) * perPage + 1}–{Math.min(curPage * perPage, visibleUsers.length)} of {visibleUsers.length}</span>
+            <div className="um-pages" role="navigation" aria-label="Pages">
+              <button type="button" className="um-pg" disabled={curPage === 1} onClick={() => setPage(curPage - 1)} aria-label="Previous page"><LeftOutlined /></button>
+              {pageList.map((p, i) => (p === "…" ? <span key={`e${i}`} className="um-pg-gap">…</span> : (
+                <button key={p} type="button" className={`um-pg${p === curPage ? " on" : ""}`} aria-current={p === curPage ? "page" : undefined} onClick={() => setPage(p)}>{p}</button>
+              )))}
+              <button type="button" className="um-pg" disabled={curPage === pageCount} onClick={() => setPage(curPage + 1)} aria-label="Next page"><RightOutlined /></button>
+            </div>
+          </div>
+        )}
       </div>
 
       {canCreate && (
@@ -1729,6 +1853,10 @@ export default function Users({
         color={detailUser?.color}
         init={detailUser?.init}
         onClose={() => setDetailUser(null)}
+        onEdit={!detailUser || NO_EDIT_ROLES.includes(detailUser.role) || !tlCan(detailUser) ? undefined : () => { const id = detailUser._id; setDetailUser(null); setEditUserEmail(id); }}
+        onPermissions={isTL ? undefined : () => { const id = detailUser._id; setDetailUser(null); setPermUserEmail(id); }}
+        onToggle={!detailUser || !tlCan(detailUser) ? undefined : () => { const du = detailUser; setDetailUser(null); toggleEnabled(du); }}
+        onDelete={isTL ? undefined : () => { const du = detailUser; setDetailUser(null); deleteUser(du); }}
       />
 
       <CandidateDetailModal

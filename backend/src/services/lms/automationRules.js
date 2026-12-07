@@ -245,7 +245,22 @@ async function softwareSetup(ctx) {
 async function ticketCreation(ctx) {
   const T = M('Ticket');
   const { ticketNo, slaDueFor, RESTRICTED_TICKET_CATEGORY } = require('../../config/supportTickets');
-  const open = await T.find({ removed: false, status: { $ne: 'Resolved' } }).select('subject description category priority status created slaDueAt slaMailAt ackAt createdBy source escalatedTo waiting raisedByName raisedByEmail raisedByPhone ownerName reference toManagement').lean();
+  const open = await T.find({ removed: false, status: { $ne: 'Resolved' } }).select('subject description category priority status created slaDueAt slaMailAt ackAt createdBy source escalatedTo waiting waitLog raisedByName raisedByEmail raisedByPhone owner ownerName reference toManagement firstResponseAt ackRemindAt').lean();
+  // PDF 2026-12-05 #2: hours + initial owner from Support Manager › Tickets › Routing & SLA
+  const routing = require('../support/ticketRouting');
+  const R = await routing.getRouting();
+  // env TICKET_ROUTING_JOBS=0 (laptop on the prod DB) keeps the new routing / ack
+  // reminders off; on the server they act only on tickets raised after they
+  // first ran (activeSince) — old tickets are not suddenly reminded about
+  const routingOn = process.env.TICKET_ROUTING_JOBS !== '0';
+  let activeSince = R.activeSince ? new Date(R.activeSince).getTime() : null;
+  if (routingOn && !activeSince && !ctx.dry) {
+    activeSince = Date.now();
+    await M('LmsAdminConfig').updateOne({ key: routing.KEY }, { $set: { 'value.activeSince': new Date(activeSince) } }, { upsert: true });
+  }
+  const isNewTicket = (t) => routingOn && activeSince && new Date(t.created).getTime() >= activeSince;
+  let assigned = 0;
+  let ackReminded = 0;
   let mailed = 0;
   let sla = 0;
   let acked = 0;
@@ -256,8 +271,28 @@ async function ticketCreation(ctx) {
     if (t.toManagement) continue;
     // 48 h from when it was raised, whatever the priority (older tickets
     // carried a 1/4/24/72 h target — moved onto the same 48 h)
-    const due = slaDueFor(t);
+    const due = slaDueFor(t, R.resolveHours);
     const set = {};
+    // a ticket that slipped in without an owner (old ones, email, CRM) gets the routed owner
+    if (!t.owner && !ctx.dry && isNewTicket(t)) {
+      // eslint-disable-next-line no-await-in-loop
+      const o = await routing.autoAssign(t);
+      if (o) {
+        assigned += 1;
+        t.owner = o._id;
+      }
+    }
+    // owner acknowledgement SLA: no staff action yet past ackHours → one reminder
+    // (bell pop-up) to the owner and Support, with the time it is late
+    if (isNewTicket(t) && !t.firstResponseAt && !t.ackRemindAt && Date.now() - new Date(t.created).getTime() > R.ackHours * 3600000) {
+      set.ackRemindAt = new Date();
+      ackReminded += 1;
+      if (!ctx.dry) {
+        const late = { actorName: 'Automation', module: 'Support', type: 'ticket.ack-missed', title: `Not acknowledged in ${R.ackHours} h: ${ticketNo(t)}`, body: t.subject, link: '/support-mgr/tickets' };
+        if (t.owner) require('../../notify').notifyUser({ recipient: t.owner, ...late });
+        tellSupport(ctx, late);
+      }
+    }
     if (!t.slaDueAt || new Date(t.slaDueAt).getTime() !== due.getTime()) {
       set.slaDueAt = due;
       sla += 1;
@@ -294,7 +329,7 @@ async function ticketCreation(ctx) {
       await T.updateOne({ _id: t._id }, { $set: set, ...(push.history ? { $push: push } : {}) });
     }
   }
-  return `${sla} SLA set · ${acked} acknowledged · ${escalated} escalated · ${mailed} overdue mail(s)`;
+  return `${sla} SLA set · ${assigned} auto-assigned · ${acked} acknowledged · ${ackReminded} ack reminder(s) · ${escalated} escalated · ${mailed} overdue mail(s)`;
 }
 
 // ── 6. query-assistance ────────────────────────────────────────────────────
@@ -574,7 +609,15 @@ const RUNNERS = {
   'qualified-report': { run: qualifiedReport, when: (now, st) => istDow(now) === 1 && daily(10)(now, st), daily: true, schedule: 'Monday 10:00' },
   'mgmt-report': { run: mgmtReport, when: daily(9), daily: true, schedule: 'Monday 09:00 weekly · 1st 09:00 monthly' },
   // 10+ days continuously absent → Level-3 email, automatically (LMS testing report #32)
+  // PDF 2026-12-05 #21 — Monday: last week's learners below the study-hours target (starts paused)
+  // PDF 2026-12-05 #9/#10 — first-attempt deadline, due reminder, re-attempt window (starts paused)
+  'assessment-due': { run: (ctx) => require('./assessmentDeadlines').run(ctx), when: always, schedule: 'Every 10 min' },
+  // PDF 2026-12-05 #10 — assignment due / overdue / last-day resubmit reminders (starts paused)
+  'assignment-due': { run: (ctx) => require('./assignmentDue').run(ctx), when: (now, st) => st.lastHour !== Math.floor(now.getTime() / 3600000) && ((st.lastHour = Math.floor(now.getTime() / 3600000)), true), schedule: 'Hourly' },
+  // PDF 2026-12-05 #5 — class reminders / changes / cancellations on WhatsApp (starts paused)
+  'class-whatsapp': { run: (ctx) => require('./classWhatsapp').run(ctx), when: always, schedule: 'Every 10 min' },
+  'study-hours': { run: (ctx) => require('./studyHours').warnLow(ctx), when: (now, st) => istDow(now) === 1 && daily(10, 15)(now, st), daily: true, schedule: 'Monday 10:15' },
   'absence-10d': { run: (ctx) => require('../../controllers/appControllers/lms/lmsController/smBoards').autoAbsenceEmails({ dry: ctx.dry }), when: daily(10, 30), daily: true, schedule: 'Daily 10:30' },
 };
 
-module.exports = { RUNNERS, _h: { activeLearners, kpis, words, overlap, dayKey, istHour, istDow } };
+module.exports = { RUNNERS, _h: { activeLearners, kpis, words, overlap, dayKey, istHour, istDow, TEST_NAMES } };

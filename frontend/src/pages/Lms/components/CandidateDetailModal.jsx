@@ -4,6 +4,7 @@ import HubModal from '@/components/HubModal';
 import { request } from '@/request';
 import { BASE_URL } from '@/config/serverApiConfig';
 import '@/pages/Leads/TeamActivity.css';
+import UserAvatar from '@/components/UserAvatar';
 
 // LMS → Candidates → click a row. Everything about one candidate from
 // GET /api/lms/students/:id/detail: joining timeline, KYC (with the
@@ -113,9 +114,9 @@ export default function CandidateDetailModal({ open, studentId, email, onClose }
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* header */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <div className="ta-avatar" style={{ width: 56, height: 56, fontSize: 19, background: '#2563eb' }}>
+            <UserAvatar email={s.email} name={s.name} className="ta-avatar" size={56} color="#2563eb" style={{ fontSize: 19 }}>
               {String(s.name || '?').split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase()}
-            </div>
+            </UserAvatar>
             <div style={{ flex: 1, minWidth: 220 }}>
               <div className="ta-name" style={{ fontSize: 18 }}>{s.name}</div>
               <div className="ta-sub" style={{ fontSize: 12.5 }}>

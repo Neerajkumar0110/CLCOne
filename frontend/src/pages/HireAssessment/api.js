@@ -26,6 +26,7 @@ export const pub = {
   ping: () => call(pubHttp.get('ping', { params: { _: Date.now() } })),
   formOptions: () => call(pubHttp.get('form-options')),
   colleges: (q) => call(pubHttp.get('colleges', { params: { q } })),
+  pincode: (pin) => call(pubHttp.get(`pincode/${encodeURIComponent(pin)}`)),
   register: (form, onUploadProgress) => call(pubHttp.post('register', form, { onUploadProgress })),
   resend: (email) => call(pubHttp.post('resend', { email })),
   session: (token, open) => call(pubHttp.get(t(token), { params: open ? { open: 1 } : {} })),
@@ -38,6 +39,8 @@ export const pub = {
   event: (token, body) => call(pubHttp.post(`${t(token)}/event`, body)),
   submit: (token) => call(pubHttp.post(`${t(token)}/submit`)),
   result: (token) => call(pubHttp.get(`${t(token)}/result`)),
+  // designed result PDF (logo + watermark) — opened as a plain download link
+  resultPdfUrl: (token) => `${API_BASE_URL}hire-public/${t(token)}/result.pdf`,
   review: (token, params) => call(pubHttp.get(`${t(token)}/review`, { params })),
   resendSession: (token) => call(pubHttp.post(`${t(token)}/resend`)),
 };

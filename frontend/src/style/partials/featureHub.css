@@ -3573,3 +3573,9 @@
 /* pill bar + an optional action button on the right (comboAction) */
 .hub-combo-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
 .hub-combo-top > .hub-combo-bar { margin: 0; }
+
+/* "Showing the dashboard's selection" bar — a list opened from a dashboard card (2026-12-06) */
+.crud-urlf { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 13px; }
+.crud-urlf b { font-weight: 700; }
+.crud-urlf .hub-btn { height: 32px; }
+:root[data-theme='dark'] .crud-urlf { background: rgba(37, 99, 235, .14); border-color: rgba(96, 165, 250, .35); color: #bfdbfe; }

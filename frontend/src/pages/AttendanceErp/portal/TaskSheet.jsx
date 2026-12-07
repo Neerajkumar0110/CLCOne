@@ -11,6 +11,7 @@ import SubmitTaskModal from './SubmitTaskModal';
 import { RESULTS, RESULT_C, TASK_ST_C, PRIORITY_C, uid, useTasks, progressOf, parseCsv, downloadCsv, todayIst, TASK_ST, canReview, isClosed, reviewTask, roleName, closeDemo } from './tasksStore';
 import { KeyOutlined } from '@ant-design/icons';
 import '../erp.css';
+import api from '../api';
 
 // what a column holds — set from the small picker in its header
 const COL_TYPES = [['text', 'Text'], ['long', 'Long text'], ['image', 'Image'], ['link', 'Link'], ['number', 'Number'], ['date', 'Date']];
@@ -107,6 +108,20 @@ function Sheet() {
   const myName = me ? `${me.name || ''} ${me.surname || ''}`.trim() || me.role : 'Admin';
   const [rvNote, setRvNote] = useState('');
   const [rvSt, setRvSt] = useState('');
+  // Teacher → send a submitted task on to the owner / Super Admin / Admin (2026-12-07)
+  const [fwdOpen, setFwdOpen] = useState(false);
+  const [fwdNote, setFwdNote] = useState('');
+  const [fwdBusy, setFwdBusy] = useState(false);
+  // who to send it to — owner / Super Admin / Admin (picked; none = all of them)
+  const [fwdPeople, setFwdPeople] = useState(null);
+  const [fwdTo, setFwdTo] = useState([]);
+  useEffect(() => {
+    if (!fwdOpen || fwdPeople) return;
+    api.get('tasks-recipients').then((r) => {
+      const list = (r && r.success && Array.isArray(r.result) ? r.result : []).filter((p) => p.role !== 'Project Manager');
+      setFwdPeople(list);
+    });
+  }, [fwdOpen, fwdPeople]);
   const fileRef = useRef(null);
   const task = tasks.find((t) => t.id === id);
 
@@ -126,6 +141,8 @@ function Sheet() {
   }
 
   const locked = isClosed(task);
+  // the Teacher who created this task (not the employee doing it)
+  const creatorTeacher = !!me && me.role === 'Teacher' && String(task.assigneeId || '') !== String(me._id) && (!task.createdById || task.createdById === String(me._id));
   const review = (status, note) => {
     if (status === 'Changes needed' && !String(note || '').trim()) return toast.res({ success: false, message: 'Write what needs to change, then send it back.' });
     update((t) => reviewTask(t, status, String(note || '').trim(), myName));
@@ -240,8 +257,21 @@ function Sheet() {
         </div>
         {task.status === 'Done' ? (
           <span className="xl-sent done"><CheckCircleFilled /> Done{task.reviewedBy ? ` · by ${task.reviewedBy}` : ''}</span>
+        ) : creatorTeacher ? (
+          // the Teacher who gave this task: send the sheet on to the admins (any time before Done) — not "Submit"
+          <>
+            {locked && <span className="xl-sent"><CheckCircleFilled /> Submitted to {(task.submittedTo || []).join(', ')}</span>}
+            {task.forwardedAt ? (
+              <span className="xl-sent fwd" title={task.forwardedNote || undefined}><SendOutlined /> Sent to {task.forwardedToIds && task.forwardedToIds.length ? task.forwardedTo : 'Admin'}{task.forwardedBy ? ` · by ${task.forwardedBy}` : ''}</span>
+            ) : (
+              <button type="button" className="xl-submit fwd" onClick={() => setFwdOpen((v) => !v)}><SendOutlined /> Send to Admin</button>
+            )}
+          </>
         ) : locked ? (
-          <span className="xl-sent"><CheckCircleFilled /> Submitted to {(task.submittedTo || []).join(', ')}</span>
+          <>
+            <span className="xl-sent"><CheckCircleFilled /> Submitted to {(task.submittedTo || []).join(', ')}</span>
+            {task.forwardedAt && <span className="xl-sent fwd" title={task.forwardedNote || undefined}><SendOutlined /> Sent to {task.forwardedToIds && task.forwardedToIds.length ? task.forwardedTo : 'Admin'}{task.forwardedBy ? ` · by ${task.forwardedBy}` : ''}</span>}
+          </>
         ) : (
           <>
             {task.demoRole && task.demoUrl && <a className="xl-demo" href={task.demoUrl} target="_blank" rel="noopener noreferrer" title="Logs this browser in to the demo account — real data"><KeyOutlined /> Login as {roleName(task.demoRole)}</a>}
@@ -249,6 +279,55 @@ function Sheet() {
           </>
         )}
       </header>
+
+      {fwdOpen && !task.forwardedAt && (
+        <div className="xl-review xl-fwd">
+          <span className="xl-rv-l"><SendOutlined /> Send to</span>
+          <div className="xl-fwd-to" role="group" aria-label="Send to">
+            {fwdPeople === null && <span style={{ fontSize: 12.5, color: '#4338ca' }}>Loading…</span>}
+            {(fwdPeople || []).map((p) => {
+              const on = fwdTo.includes(p.id);
+              return (
+                <label key={p.id} className={on ? 'on' : ''}>
+                  <input type="checkbox" checked={on} onChange={() => setFwdTo((x) => (on ? x.filter((i) => i !== p.id) : [...x, p.id]))} />
+                  {p.name} <small>· {p.role}</small>
+                </label>
+              );
+            })}
+          </div>
+          <input className="xl-rv-note" value={fwdNote} onChange={(e) => setFwdNote(e.target.value)} placeholder="Note for the admin (optional) — e.g. checked, looks good" maxLength={300} />
+          <button
+            type="button"
+            className="xl-rv-btn ok"
+            disabled={fwdBusy || !fwdTo.length}
+            title={fwdTo.length ? undefined : 'Choose who gets it'}
+            onClick={async () => {
+              setFwdBusy(true);
+              const r = await api.post(`tasks/${encodeURIComponent(task.id)}/forward`, { note: fwdNote.trim(), toIds: fwdTo });
+              setFwdBusy(false);
+              if (!r || r.success === false) return toast.res({ success: false, message: (r && r.message) || 'Could not send it.' });
+              setFwdOpen(false);
+              toast.res({ success: true }, `Sent to ${(fwdPeople || []).filter((p) => fwdTo.includes(p.id)).map((p) => p.name).join(', ')}`);
+              if (tq && tq.reload) tq.reload();
+              return null;
+            }}
+          >
+            <SendOutlined /> {fwdBusy ? 'Sending…' : 'Send'}
+          </button>
+          <button type="button" className="xl-rv-btn" onClick={() => setFwdOpen(false)}>Cancel</button>
+        </div>
+      )}
+
+      {/* who sent this task on to the admins (2026-12-07) */}
+      {task.forwardedAt && (
+        <div className="xl-rv-msg" style={{ background: '#eef2ff', color: '#312e81', borderColor: '#c7d2fe' }}>
+          <SendOutlined />
+          <span>
+            <b>Sent by {task.forwardedBy || 'the Project Manager'} (Project Manager)</b> to {task.forwardedTo || 'the admins'} · {new Date(task.forwardedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            {task.forwardedNote ? <> — {task.forwardedNote}</> : null}
+          </span>
+        </div>
+      )}
 
       {/* admin review — owner / Super Admin / Admin */}
       {reviewer && task.status !== 'Assigned' && (

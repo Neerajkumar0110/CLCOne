@@ -14,6 +14,8 @@ import useDashboardData from "./useDashboardData";
 import useBusinessLock from "@/hooks/useBusinessLock";
 import { applyChartTheme } from "./chartTheme";
 import { DEFAULT_PRESET, rangeForPreset, quickRange, presetForRange } from "./dateRanges";
+import { useNavigate } from "react-router-dom";
+import { buildDrillUrl } from "@/utils/urlFilters";
 
 /**
  * One shell for every analytics dashboard. Everything that differs between the
@@ -21,6 +23,7 @@ import { DEFAULT_PRESET, rangeForPreset, quickRange, presetForRange } from "./da
  */
 export default function DashboardShell({ module, config, extraActions, live = false, onRecordEdit }) {
   const { isDark } = useTheme();
+  const navigate = useNavigate();
 
   const [presetKey, setPresetKey] = useState(DEFAULT_PRESET);
   const [range, setRange] = useState(() => rangeForPreset(DEFAULT_PRESET));
@@ -54,6 +57,10 @@ export default function DashboardShell({ module, config, extraActions, live = fa
     if (!live || presetKey === "custom") return undefined;
     return startPoll(reload, 15000);
   }, [live, presetKey, reload]);
+
+  // A card with a `link` opens the page that holds ALL that data, with this
+  // dashboard's date range / team / person / source carried over (2026-12-06).
+  const openLink = (link) => navigate(buildDrillUrl(link, { range, drawer, businessType }));
 
   // Any filter change clears an active drill.
   const clearDrill = () => setTableFilter(null);
@@ -133,6 +140,7 @@ export default function DashboardShell({ module, config, extraActions, live = fa
         loading={loading}
         activeDrill={tableFilter}
         onDrill={setTableFilter}
+        onLink={openLink}
       />
 
       {config.callKpis && (
@@ -148,7 +156,7 @@ export default function DashboardShell({ module, config, extraActions, live = fa
         </div>
       )}
 
-      <RatioStrip defs={config.ratios || []} ratios={(data && data.ratios) || []} loading={loading} />
+      <RatioStrip defs={config.ratios || []} ratios={(data && data.ratios) || []} loading={loading} onLink={openLink} />
 
       <div className="dash-charts-grid" key={chartKey}>
         {(() => {

@@ -14,8 +14,8 @@ const FALLBACK = {
   states: [],
   graduationYears: [],
 };
-const EMPTY = { name: '', email: '', mobile: '', dob: '', gender: '', college: '', course: '', specialization: '', currentYear: '', semester: '', graduationYear: '', cgpa: '', city: '', state: '', linkedin: '', github: '' };
-const ORDER = ['name', 'email', 'mobile', 'dob', 'gender', 'college', 'course', 'specialization', 'currentYear', 'semester', 'graduationYear', 'cgpa', 'city', 'state', 'resume', 'linkedin', 'github'];
+const EMPTY = { name: '', email: '', mobile: '', dob: '', gender: '', college: '', course: '', specialization: '', currentYear: '', semester: '', graduationYear: '', cgpa: '', pincode: '', city: '', state: '', linkedin: '', github: '' };
+const ORDER = ['name', 'email', 'mobile', 'dob', 'gender', 'college', 'course', 'specialization', 'currentYear', 'semester', 'graduationYear', 'cgpa', 'pincode', 'city', 'state', 'resume', 'linkedin', 'github'];
 
 const digits = (v) => String(v || '').replace(/\D/g, '');
 const fmtMobile = (d) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5, 10)}` : d);
@@ -44,11 +44,13 @@ function validate(v, file, opts) {
   if (!v.currentYear) e.currentYear = 'Select your current year';
   if (!v.semester) e.semester = 'Select your current semester';
   if (!v.graduationYear) e.graduationYear = 'Select your graduation year';
-  {
+  if (String(v.cgpa).trim()) {
+    // optional (2026-12-06) — checked only when filled
     const n = parseFloat(String(v.cgpa).replace('%', ''));
     const isPct = /%/.test(v.cgpa) || n > 10;
     if (!Number.isFinite(n) || n <= 0 || (isPct ? n > 100 : n > 10)) e.cgpa = 'Enter your CGPA (e.g. 8.4) or percentage (e.g. 78%)';
   }
+  if (!/^[1-9]\d{5}$/.test(digits(v.pincode))) e.pincode = 'Enter your 6-digit PIN code';
   if (v.city.trim().length < 2) e.city = 'Enter your city';
   if (!v.state || (opts.states.length && !opts.states.includes(v.state))) e.state = 'Select your state';
   if (!file) e.resume = 'Upload your resume (PDF or DOCX)';
@@ -122,7 +124,8 @@ function CollegeInput({ value, onChange, onBlur, error }) {
     timer.current = setTimeout(() => {
       pub
         .colleges(q)
-        .then((r) => setList((r || []).filter((c) => c.toLowerCase() !== q.toLowerCase())))
+        // { name, state } (older servers sent plain names)
+        .then((r) => setList((r || []).map((c) => (typeof c === 'string' ? { name: c, state: '' } : c)).filter((c) => c.name.toLowerCase() !== q.toLowerCase())))
         .catch(() => setList([]));
     }, 250);
     return () => clearTimeout(timer.current);
@@ -168,15 +171,16 @@ function CollegeInput({ value, onChange, onBlur, error }) {
             setHi((h) => Math.max(0, h - 1));
           } else if (e.key === 'Enter' && hi >= 0) {
             e.preventDefault();
-            pick(list[hi]);
+            pick(list[hi].name);
           } else if (e.key === 'Escape') setOpen(false);
         }}
       />
       {show ? (
         <ul className="hp-suggest" id="hp-college-list" role="listbox" aria-label="Colleges">
           {list.map((c, i) => (
-            <li key={c} id={`hp-col-${i}`} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}>
-              {c}
+            <li key={c.name} id={`hp-col-${i}`} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c.name)}>
+              {c.name}
+              {c.state ? <small className="hp-suggest-sub">{c.state}</small> : null}
             </li>
           ))}
         </ul>
@@ -268,6 +272,40 @@ export default function Register() {
   const [done, setDone] = useState(null);
   const [over, setOver] = useState(false);
   const fileRef = useRef(null);
+  // PIN code → City + State (India Post directory via /hire-public/pincode)
+  const [pinInfo, setPinInfo] = useState({ status: 'idle', msg: '' });
+  const pinAsked = useRef('');
+  useEffect(() => {
+    const pin = digits(v.pincode);
+    if (!/^[1-9]\d{5}$/.test(pin)) {
+      pinAsked.current = '';
+      setPinInfo({ status: 'idle', msg: '' });
+      return undefined;
+    }
+    if (pinAsked.current === pin) return undefined;
+    pinAsked.current = pin;
+    let live = true;
+    let done = false;
+    setPinInfo({ status: 'loading', msg: 'Finding your city…' });
+    pub
+      .pincode(pin)
+      .finally(() => {
+        done = true;
+      })
+      .then((r) => {
+        if (!live || !r) return;
+        setV((s) => ({ ...s, city: r.city || s.city, state: r.state || s.state }));
+        setTouched((t) => ({ ...t, city: true, state: true }));
+        setServerErr((s) => ({ ...s, city: '', state: '' }));
+        setPinInfo({ status: 'ok', msg: [r.city, r.state].filter(Boolean).join(', ') });
+      })
+      .catch((e) => live && setPinInfo({ status: 'err', msg: (e && e.message) || 'PIN code not found. Enter your city and state.' }));
+    return () => {
+      live = false;
+      // an unfinished lookup is asked again (StrictMode re-runs effects)
+      if (!done && pinAsked.current === pin) pinAsked.current = '';
+    };
+  }, [v.pincode]);
 
   useEffect(() => {
     pub
@@ -426,7 +464,7 @@ export default function Register() {
             <Field name="graduationYear" label="Graduation Year" error={shown('graduationYear')}>
               <Select name="graduationYear" value={v.graduationYear} onChange={set('graduationYear')} onBlur={blur('graduationYear')} options={opts.graduationYears} error={shown('graduationYear')} />
             </Field>
-            <Field name="cgpa" label="Percentage / CGPA" error={shown('cgpa')}>
+            <Field name="cgpa" label="Percentage / CGPA" required={false} error={shown('cgpa')}>
               <input id="hp-cgpa" name="cgpa" value={v.cgpa} onChange={set('cgpa')} onBlur={blur('cgpa')} placeholder="e.g. 8.4 CGPA or 78%" aria-invalid={!!shown('cgpa')} aria-describedby={shown('cgpa') ? 'hp-cgpa-err' : undefined} maxLength={20} />
             </Field>
           </div>
@@ -444,7 +482,16 @@ export default function Register() {
               <p>Location, resume and profiles</p>
             </div>
           </div>
-          <div className="hp-row2">
+          <div className="hp-row3">
+            <Field
+              name="pincode"
+              label="PIN Code"
+              icon="mapPin"
+              error={shown('pincode')}
+              help={pinInfo.status === 'ok' ? <span className="hp-help ok">✓ {pinInfo.msg}</span> : pinInfo.status === 'idle' ? 'City and state fill in by themselves' : pinInfo.msg}
+            >
+              <input id="hp-pincode" name="pincode" value={v.pincode} onChange={(e) => set('pincode')(digits(e.target.value).slice(0, 6))} onBlur={blur('pincode')} inputMode="numeric" autoComplete="postal-code" placeholder="e.g. 411001" aria-invalid={!!shown('pincode')} aria-describedby={shown('pincode') ? 'hp-pincode-err' : undefined} maxLength={6} />
+            </Field>
             <Field name="city" label="City" error={shown('city')}>
               <input id="hp-city" name="city" value={v.city} onChange={set('city')} onBlur={blur('city')} autoComplete="address-level2" placeholder="e.g. Pune" aria-invalid={!!shown('city')} aria-describedby={shown('city') ? 'hp-city-err' : undefined} maxLength={80} />
             </Field>

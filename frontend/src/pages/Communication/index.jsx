@@ -5,6 +5,7 @@ import HubTabs from "@/components/HubTabs";
 import HubModal from "@/components/HubModal";
 import { useSocket } from "@/context/socketContext";
 import TeamGroups from "./TeamGroups";
+import LinkPicker, { LinkChips } from "./LinkPicker";
 import { useMessages } from "@/context/messagesContext";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { request } from "@/request";
@@ -14,7 +15,8 @@ import { BASE_URL } from "@/config/serverApiConfig";
 import { initials, colorForName, displayName } from "@/utils/adminDisplay";
 import { DEPARTMENT_ROLES, ROLE_COLORS } from "@/config/roles";
 import { PaperClipOutlined, SendOutlined, CloseOutlined, RollbackOutlined } from "@ant-design/icons";
-
+
+import UserAvatar from "@/components/UserAvatar";
 function fmtTime(iso) {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
@@ -71,6 +73,8 @@ export function TeamChat() {
   const [activeUserId, setActiveUserId] = useState(null);
   const [thread, setThread] = useState(null);
   const [draft, setDraft] = useState("");
+  // PDF 2026-12-05 #4: learner / ticket links for the next message (staff)
+  const [links, setLinks] = useState([]);
   const [sendingFile, setSendingFile] = useState(false);
   // The message currently being replied to (WhatsApp-style quote-and-reply)
   // — { _id, text, attachment, fromName } or null.
@@ -167,12 +171,14 @@ export function TeamChat() {
     sendingRef.current = true;
     const text = draft.trim();
     const replyToId = replyingTo?._id;
+    const sendLinks = links;
     setDraft("");
     setReplyingTo(null);
+    setLinks([]);
     try {
       const res = await request.post({
         entity: "message/create",
-        jsonData: { to: activeUserId, text, ...(replyToId ? { replyTo: replyToId } : {}) },
+        jsonData: { to: activeUserId, text, ...(replyToId ? { replyTo: replyToId } : {}), ...(sendLinks.length ? { links: sendLinks } : {}) },
       });
       if (res?.success) {
         setThread((prev) => appendMessage(prev, res.result));
@@ -275,9 +281,7 @@ export function TeamChat() {
                 }}
               >
                 <div style={{ position: "relative" }}>
-                  <div className="hub-avatar" style={{ background: colorForName(name) }}>
-                    {initials(name)}
-                  </div>
+                  <UserAvatar id={c.user._id} email={c.user.email} name={name} color={colorForName(name)}>{initials(name)}</UserAvatar>
                   <span
                     style={{
                       position: "absolute",
@@ -344,9 +348,7 @@ export function TeamChat() {
                   gap: 10,
                 }}
               >
-                <div className="hub-avatar" style={{ background: colorForName(displayName(activeConversation.user)) }}>
-                  {initials(displayName(activeConversation.user))}
-                </div>
+                <UserAvatar id={activeConversation.user._id} email={activeConversation.user.email} name={displayName(activeConversation.user)} color={colorForName(displayName(activeConversation.user))}>{initials(displayName(activeConversation.user))}</UserAvatar>
                 <div>
                   <div style={{ fontSize: 13.5, fontWeight: 700 }}>{displayName(activeConversation.user)}</div>
                   <div style={{ fontSize: 11, color: onlineIds.has(activeConversation.user._id) ? "var(--hub-green)" : "var(--hub-muted)" }}>
@@ -427,6 +429,7 @@ export function TeamChat() {
                           )}
                           {m.attachment && <Attachment attachment={m.attachment} />}
                           {m.text && <div style={{ padding: m.attachment ? "6px 4px 0" : 0 }}>{m.text}</div>}
+                          <LinkChips links={m.links} />
                         </div>
                         <div
                           style={{
@@ -516,6 +519,8 @@ export function TeamChat() {
                 >
                   <PaperClipOutlined />
                 </button>
+                {currentAdmin && currentAdmin.role !== "Student" && <LinkPicker value={links} onChange={setLinks} />}
+                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
                 <input
                   ref={draftInputRef}
                   value={draft}
@@ -538,6 +543,8 @@ export function TeamChat() {
                     color: "var(--hub-text)",
                   }}
                 />
+                <LinkChips links={links} onRemove={(i) => setLinks(links.filter((_, j) => j !== i))} />
+                </div>
                 <button className="hub-btn hub-btn-primary" type="button" onClick={sendText}>
                   <SendOutlined /> Send
                 </button>

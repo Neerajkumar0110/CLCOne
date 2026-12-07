@@ -38,7 +38,7 @@ const schema = new mongoose.Schema({
   // 'crm' = raised from the CRM Support page; 'student' = raised from the
   // LMS student panel (lmsController/supportTickets.js), where `category`
   // is one of config/supportTickets.js's STUDENT_TICKET_CATEGORIES.
-  source: { type: String, enum: ['crm', 'student'], default: 'crm' },
+  source: { type: String, enum: ['crm', 'student', 'email'], default: 'crm' },
 
   // Payment / Invoice tickets: the student's own PaymentRequest it's about,
   // plus a snapshot taken when the ticket was raised (what the student saw).
@@ -102,8 +102,40 @@ const schema = new mongoose.Schema({
   // a ticket without them still reads exactly as before.
   owner: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   ownerName: String,
+  // role of the owner + when the SLA clock moved to them (a transfer away from
+  // Support restarts the 48 h timer for the new owner, 2026-12-07)
+  ownerRole: String,
+  slaMovedAt: Date,
   stage: { type: String, enum: ['New', 'Triaged', 'Assigned', 'In progress', 'Resolved', 'Closed'] },
   waiting: { type: String, enum: ['learner', 'tech'] },
+  // PDF 2026-12-05 #2: every waiting period (who asked, when, what was asked) —
+  // the SLA clock pauses for it and delay is reported learner-side vs Support-side
+  waitLog: {
+    type: [{ _id: false, kind: String, from: Date, to: Date, byName: String, note: String }],
+    default: undefined,
+  },
+  // first staff action on the ticket (owner acknowledgement, PDF ack SLA) and
+  // when the 'not acknowledged yet' reminder went to the owner (once)
+  // the learner's answers on the ticket (PDF #2 "waiting for learner" → learner replies)
+  learnerReplies: {
+    type: [{ _id: false, at: Date, text: String, via: String }],
+    default: undefined,
+  },
+  firstResponseAt: Date,
+  firstResponseBy: String,
+  ackRemindAt: Date,
+  // email-to-ticket (PDF #3): the mail thread this ticket came from / replies go to
+  emailThread: {
+    _id: false,
+    messageId: String,
+    references: [String],
+    from: String,
+    mailbox: String,
+  },
+  emailLog: {
+    type: [{ _id: false, at: Date, direction: String, from: String, subject: String, text: String, messageId: String, attachments: [{ _id: false, name: String, url: String }] }],
+    default: undefined,
+  },
   slaDueAt: Date,
   // when the "48 h passed, still not solved" email went to Support (once)
   slaMailAt: Date,
@@ -161,6 +193,25 @@ const schema = new mongoose.Schema({
 schema.pre('save', function setSla(next) {
   if (this.isNew && !this.slaDueAt) this.slaDueAt = require('../../../config/supportTickets').slaDueFor(this);
   next();
+});
+
+// PDF 2026-12-05 #2: every new ticket gets its initial owner by the routing
+// rules (Support Manager › Tickets › Routing & SLA) — every create path, the
+// same way the SLA timer is set above. A routing failure never blocks the ticket.
+schema.pre('save', async function routeNew() {
+  if (!this.isNew || this.owner || this.toManagement) return;
+  const o = await require('../../../services/support/ticketRouting').autoAssign(this, { notify: false });
+  this.$locals.autoOwner = o ? o._id : null;
+});
+schema.post('save', function tellOwner(doc) {
+  const id = doc.$locals && doc.$locals.autoOwner;
+  if (!id) return;
+  doc.$locals.autoOwner = null;
+  try {
+    require('../../../notify').notifyUser({ recipient: id, actorName: 'Support routing', module: 'Support', type: 'ticket.assigned', title: `New ticket assigned to you: ${doc.subject || ''}`.slice(0, 140), body: `${doc.category || ''} · please acknowledge it`, link: '/support-mgr/tickets' });
+  } catch (e) {
+    /* best-effort */
+  }
 });
 
 module.exports = mongoose.model('Ticket', schema);

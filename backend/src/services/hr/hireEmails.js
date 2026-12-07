@@ -68,7 +68,7 @@ function documentHtml({ subject, preheader, body, footer }) {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #E2E8F0;border-radius:16px">
     <tr><td style="padding:28px 40px;border-bottom:1px solid #E2E8F0">
       <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-        <td style="width:34px;height:34px;border-radius:9px;background:#1E40AF;color:#ffffff;font-family:${FONT};font-size:13px;font-weight:800;text-align:center;vertical-align:middle">CL</td>
+        <td style="width:34px;vertical-align:middle">${require('../mail/layout').markImg(34, esc(BRAND()))}</td>
         <td style="padding-left:10px;font-family:${FONT};font-size:15px;font-weight:700;color:#0F172A;vertical-align:middle">${esc(BRAND())}</td>
       </tr></table>
     </td></tr>

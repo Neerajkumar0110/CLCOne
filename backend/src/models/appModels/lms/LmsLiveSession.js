@@ -194,6 +194,8 @@ const schema = new mongoose.Schema({
   progressApplied: { type: Boolean, default: false },
   notifiedBeforeMins: { type: [Number], default: [] },
   notifiedStart: { type: Boolean, default: false },
+  // PDF 2026-12-05 #5: the class time the batch was last told on WhatsApp
+  waAnnouncedStart: { type: Date },
   notifiedRecording: { type: Boolean, default: false },
   // Separate from notifiedBeforeMins (that list is admin-configurable and
   // in-app only) — this is a fixed, always-on 10-minute email reminder to

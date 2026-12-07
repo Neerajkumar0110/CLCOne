@@ -5,7 +5,8 @@ import { HubBarChart, HubBarChartLabels, HubDonut } from "@/components/HubCharts
 import { request } from "@/request";
 import { roleDisplay } from "@/pages/UserManagement/Users";
 import { flattenOrgTree } from "@/utils/orgTree";
-
+
+import UserAvatar from "@/components/UserAvatar";
 const RANGE_OPTIONS = ["1M", "3M", "6M", "1Y"];
 const ALL_TEAMS = "__all_teams__";
 const ALL_AGENTS = "__all_agents__";
@@ -144,9 +145,7 @@ function TeamPerformance({ data, metric }) {
                     <tr key={a.name}>
                       <td>
                         <div className="hub-person" style={{ paddingLeft: (a.depth || 0) * 18 }}>
-                          <div className="hub-avatar" style={{ background: a.color }}>
-                            {initials(a.name)}
-                          </div>
+                          <UserAvatar id={a._id || a.id} email={a.email} name={a.name} color={a.color}>{initials(a.name)}</UserAvatar>
                           {a.name}
                         </div>
                       </td>
@@ -224,12 +223,7 @@ function IndividualPerformance({ data, metric }) {
                 }
                 onClick={() => setSelected(a.name)}
               >
-                <span
-                  className="hub-avatar"
-                  style={{ width: 20, height: 20, fontSize: 10, background: a.color, color: "#fff" }}
-                >
-                  {initials(a.name)}
-                </span>
+                <UserAvatar id={a._id || a.id} email={a.email} name={a.name} color={a.color} size={20} style={{ fontSize: 10, color: "#fff" }}>{initials(a.name)}</UserAvatar>
                 {a.name}
               </button>
             ))}
@@ -379,7 +373,7 @@ function TargetsTab() {
                 <tr key={r.admin || r.name}>
                   <td>
                     <div className="hub-person" style={{ paddingLeft: (r.depth || 0) * 18 }}>
-                      <div className="hub-avatar" style={{ background: "#2563EB" }}>{initials(r.name)}</div>
+                      <UserAvatar id={r._id || r.id} email={r.email} name={r.name} color="#2563EB">{initials(r.name)}</UserAvatar>
                       {r.name}
                     </div>
                   </td>

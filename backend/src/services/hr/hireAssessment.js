@@ -188,6 +188,7 @@ function validateRegistration(b = {}, file) {
     semester: str(b.semester, 20),
     graduationYear: str(b.graduationYear, 4),
     cgpa: str(b.cgpa, 20),
+    pincode: str(b.pincode, 6).replace(/\D/g, ''),
     city: str(b.city, 80),
     state: str(b.state, 60),
     linkedin: str(b.linkedin, 300),
@@ -208,11 +209,13 @@ function validateRegistration(b = {}, file) {
   if (!YEARS.includes(v.currentYear)) e.currentYear = 'Select your current year';
   if (!SEMESTERS.includes(v.semester)) e.semester = 'Select your current semester';
   if (!gradYears().includes(v.graduationYear)) e.graduationYear = 'Select your graduation year';
-  {
+  if (v.cgpa) {
+    // optional (2026-12-06) — checked only when filled
     const n = parseFloat(String(v.cgpa).replace('%', ''));
     const isPct = /%/.test(v.cgpa) || n > 10;
     if (!Number.isFinite(n) || n <= 0 || (isPct ? n > 100 : n > 10)) e.cgpa = 'Enter your CGPA (e.g. 8.4) or percentage (e.g. 78%)';
   }
+  if (!/^[1-9]\d{5}$/.test(v.pincode)) e.pincode = 'Enter your 6-digit PIN code';
   if (v.city.length < 2) e.city = 'Enter your city';
   if (!STATES.includes(v.state)) e.state = 'Select your state';
   if (!/^https?:\/\/([a-z0-9-]+\.)*linkedin\.com\/.+/i.test(v.linkedin)) e.linkedin = 'Enter your LinkedIn profile link (https://linkedin.com/in/…)';
@@ -780,6 +783,13 @@ async function result(token) {
   };
 }
 
+// the result + the candidate's details, for the downloadable PDF (hireResultPdf.js)
+async function resultPdfData(token) {
+  const base = await result(token); // same checks (valid link, result ready, not expired)
+  const doc = await byToken(token);
+  return { ...base, email: doc.email, college: doc.college, course: doc.course, studentId: doc.studentId, assessmentId: doc.assessmentId };
+}
+
 async function review(token, { filter = 'all', page = 1 } = {}) {
   const doc = await byToken(token);
   if (!doc) throw err(404, 'This assessment link is not valid.');
@@ -855,6 +865,7 @@ module.exports = {
   submit,
   result,
   review,
+  resultPdfData,
   unsubscribe,
   finalize,
   tick,

@@ -22,7 +22,7 @@ function fmtRatio(val, fmt) {
 // denominator, prev, positiveWhenDown }. Most ratios are 0-1 fractions shown
 // as %; a few (cycle days, handle-time seconds, calls-per-lead) carry a `fmt`
 // on the config def.
-export default function RatioStrip({ defs = [], ratios = [], loading }) {
+export default function RatioStrip({ defs = [], ratios = [], loading, onLink }) {
   const byKey = {};
   (ratios || []).forEach((r) => {
     byKey[r.key] = r;
@@ -43,7 +43,13 @@ export default function RatioStrip({ defs = [], ratios = [], loading }) {
           const positiveWhenDown = def.positiveWhenDown || (r && r.positiveWhenDown);
           const good = delta == null ? null : positiveWhenDown ? delta <= 0 : delta >= 0;
           return (
-            <div key={def.key} className="dash-ratio">
+            <div
+              key={def.key}
+              className={`dash-ratio${def.link && onLink ? " dash-ratio-click" : ""}`}
+              {...(def.link && onLink
+                ? { role: "button", tabIndex: 0, title: `Open the list behind ${def.label}`, onClick: () => onLink(def.link), onKeyDown: (e) => (e.key === "Enter" || e.key === " ") && onLink(def.link) }
+                : {})}
+            >
               <div className="dash-ratio-label">{def.label}</div>
               <div className="dash-ratio-value">{loading && !r ? "…" : fmtRatio(val, def.fmt)}</div>
               {r && r.denominator ? (

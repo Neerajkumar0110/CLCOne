@@ -1049,11 +1049,15 @@ const idleCount = guard(async (req, res) => {
 });
 
 // GET /admin/employees-lite — for filters / pickers
-const employeesLite = guard(async (req, res) => {
+// (a Teacher reads it too — their Task Manager's "assign to" list, 2026-12-07)
+const employeesLiteBody = async (req, res) => {
   const S = await E.getSettings();
-  const list = await E.trackedEmployees();
+  const all = await E.trackedEmployees();
+  // a Teacher assigns tasks to the IT team only (Web Developer / AI Intern, 2026-12-07)
+  const list = req.admin && req.admin.role === 'Teacher' ? all.filter((e) => require('../../../../config/roles').IT_ROLES.includes(e.role)) : all;
   return ok(res, { list: list.map((e) => ({ _id: e._id, name: e.name, department: e.department, employeeCode: e.employeeCode })), departments: S.departments, leaveTypes: E.LEAVE_TYPES });
-});
+};
+const employeesLite = async (req, res) => (req.admin && req.admin.role === 'Teacher' ? employeesLiteBody(req, res) : guard(employeesLiteBody)(req, res));
 
 module.exports = {
   invite,

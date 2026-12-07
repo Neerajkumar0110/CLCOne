@@ -4,6 +4,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const H = require('../../services/hr/hireAssessment');
 const A = require('../../services/hr/hireAdmin');
+const IL = require('../../services/hr/indiaLookup');
 
 // College Student Assessment & Hiring Portal (2026-12-01).
 //   /api/hire-public/*  student pages — no login; the email-link token is the access
@@ -35,9 +36,23 @@ publicRouter.get(
   wrap(async (req, res) => {
     const q = String(req.query.q || '').trim().slice(0, 60);
     if (q.length < 2) return ok(res, []);
-    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const list = await mongoose.model('HireCandidate').distinct('college', { removed: false, college: re });
-    return ok(res, list.filter(Boolean).sort((a, b) => a.localeCompare(b)).slice(0, 8));
+    // every university in India + colleges students already typed (services/hr/indiaLookup.js)
+    const words = q.split(/\s+/).filter(Boolean).slice(0, 4).map((w) => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+    const typed = await mongoose.model('HireCandidate').distinct('college', { removed: false, $and: words.map((re) => ({ college: re })) });
+    return ok(res, IL.searchColleges(q, typed.filter(Boolean).slice(0, 200), 10));
+  })
+);
+// PIN code → city + state (India Post directory, cached) — fills the form's City / State
+publicRouter.get(
+  '/pincode/:pin',
+  wrap(async (req, res) => {
+    try {
+      const r = await IL.lookupPincode(req.params.pin, H.formOptions().states);
+      if (r.notFound) return res.status(404).json({ success: false, message: 'PIN code not found. Enter your city and state.' });
+      return ok(res, r);
+    } catch (e) {
+      return res.status(503).json({ success: false, message: 'PIN code lookup is not available right now. Enter your city and state.' });
+    }
   })
 );
 publicRouter.post(
@@ -63,6 +78,18 @@ publicRouter.put('/session/:token/answer', wrap(async (req, res) => ok(res, awai
 publicRouter.post('/session/:token/event', wrap(async (req, res) => ok(res, await H.event(req.params.token, req.body || {}))));
 publicRouter.post('/session/:token/submit', wrap(async (req, res) => ok(res, await H.submit(req.params.token))));
 publicRouter.get('/session/:token/result', wrap(async (req, res) => ok(res, await H.result(req.params.token))));
+// the result as a designed PDF (logo, watermark) — services/hr/hireResultPdf.js
+publicRouter.get(
+  '/session/:token/result.pdf',
+  wrap(async (req, res) => {
+    const d = await H.resultPdfData(req.params.token);
+    const file = `assessment-result-${String(d.studentId || 'student').replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    require('../../services/hr/hireResultPdf').buildResultPdf(d).pipe(res);
+  })
+);
 publicRouter.get('/session/:token/review', wrap(async (req, res) => ok(res, await H.review(req.params.token, req.query))));
 publicRouter.post(
   '/session/:token/resend',
@@ -153,7 +180,16 @@ adminRouter.post('/questions/:id/active', wrap(async (req, res) => ok(res, await
 adminRouter.delete('/questions/:id', wrap(async (req, res) => ok(res, await A.removeQuestion(req.params.id))));
 
 adminRouter.get('/emails', wrap(async (req, res) => ok(res, await A.emails())));
-adminRouter.get('/emails/:key/preview', wrap(async (req, res) => ok(res, await A.emailPreview(req.params.key))));
+// the logo is a cid: attachment in the real email — the preview shows it from the file
+const markData = () => { try { return 'data:image/png;base64,' + require('fs').readFileSync(require('../../services/mail/layout').MARK_PATH).toString('base64'); } catch (e) { return ''; } };
+adminRouter.get(
+  '/emails/:key/preview',
+  wrap(async (req, res) => {
+    const p = await A.emailPreview(req.params.key);
+    if (p && p.html) p.html = String(p.html).replace(/cid:clc-mark/g, markData());
+    return ok(res, p);
+  })
+);
 
 adminRouter.get('/settings', wrap(async (req, res) => ok(res, { settings: await H.getSettings(), activeQuestions: await H.effectiveCount({ questionCount: 100000 }) })));
 adminRouter.put('/settings', wrap(async (req, res) => ok(res, await H.saveSettings(req.body || {}, req.hireBy))));

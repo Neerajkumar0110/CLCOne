@@ -374,10 +374,12 @@ const lmsApi = {
   requestReactivation: (note) => request.post({ entity: 'lms/my/reactivation-request', jsonData: { note } }),
   setCandidateAccess: (id, active, reason) => request.post({ entity: `lms/students/${id}/access`, jsonData: { active, reason } }),
   myFees: (f = {}) => request.get({ entity: `lms/my/fees${qs(f)}` }),
+  payFees: () => request.post({ entity: 'lms/my/fees/pay', jsonData: {} }),
   // Help & Support tickets (backend lmsController/supportTickets.js)
   myTickets: () => request.get({ entity: 'lms/my/tickets' }),
   myTicketPayments: () => request.get({ entity: 'lms/my/tickets/payments' }),
   createTicket: (b) => request.post({ entity: 'lms/my/tickets', jsonData: b }),
+  replyTicket: (id, text) => request.post({ entity: `lms/my/tickets/${id}/reply`, jsonData: { text } }),
   confirmTicket: (id, resolved, note) => request.post({ entity: `lms/my/tickets/${id}/confirm`, jsonData: { resolved, note } }),
   ticketAttachment: (file) => {
     const fd = new FormData();
@@ -462,6 +464,7 @@ const lmsApi = {
   opsHealth: () => request.get({ entity: 'lms/admin/ops/health' }),
   opsReports: () => request.get({ entity: 'lms/admin/ops/reports' }),
   opsAutomation: () => request.get({ entity: 'lms/admin/ops/automation' }),
+  opsAutomationRun: (key, dry) => request.post({ entity: `lms/admin/ops/automation/${key}/run`, jsonData: { dry: !!dry } }),
   opsAutomationToggle: (key, running) => request.post({ entity: `lms/admin/ops/automation/${key}`, jsonData: { running } }),
   opsSecurity: (f = {}) => request.get({ entity: `lms/admin/ops/security${qs(f)}` }),
   opsApprovalEdit: (id, b) => request.post({ entity: `lms/admin/ops/approvals/${id}/edit`, jsonData: b }),

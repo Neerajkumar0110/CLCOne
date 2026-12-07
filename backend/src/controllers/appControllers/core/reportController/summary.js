@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { FULL_ACCESS_ROLES } = require('../../../../services/access/salesScope');
+const { FULL_ACCESS_ROLES, leaderTeam, LEADER_ROLES, memberNarrowing } = require('../../../../services/access/salesScope');
 const { stageForStatus } = require('../../../../config/leadStages');
 const { hydrateClientAndAdmin } = require('../../../../services/finance/hydrateClientAndAdmin');
 
@@ -35,9 +35,21 @@ const summary = async (req, res) => {
 
   const allTeams = await Team.find({ removed: false }).select('name members color').lean();
 
-  const isManagement = FULL_ACCESS_ROLES.includes(req.admin.role);
+  let isManagement = FULL_ACCESS_ROLES.includes(req.admin.role);
   let myTeam = null;
-  if (!isManagement) {
+  // Team Leader (2026-12-06): their own team — lead + members — the team they
+  // LEAD (they're its lead, not in members). Everyone until it has members.
+  let leaderNames = null;
+  if (!isManagement && LEADER_ROLES.includes(req.admin.role)) {
+    const t = await leaderTeam(req.admin);
+    if (t.open) {
+      // no team members yet → only their own data (2026-12-06), never the company
+    } else {
+      myTeam = allTeams.find((x) => x.name === t.teamName) || { name: t.teamName, members: t.names };
+      leaderNames = t.names;
+    }
+  }
+  if (!isManagement && !myTeam) {
     myTeam = allTeams.find((t) => t.members.includes(req.admin.name)) || null;
   }
 
@@ -50,6 +62,12 @@ const summary = async (req, res) => {
     scopeAgent = req.query.agent || null;
   } else if (myTeam) {
     scopeTeam = myTeam.name; // team-wide — naturally includes their own rows
+    // ...or ONE member of their own team (?agent=, 2026-12-06)
+    const one = memberNarrowing(req, leaderNames || myTeam.members);
+    if (one) {
+      scopeAgent = one;
+      scopeTeam = null;
+    }
   } else {
     scopeAgent = req.admin.name; // no team — just their own data
   }
@@ -106,7 +124,7 @@ const summary = async (req, res) => {
   if (scopeAgent) {
     agentNames = [scopeAgent];
   } else if (scopeTeam) {
-    agentNames = allTeams.find((t) => t.name === scopeTeam)?.members || [];
+    agentNames = leaderNames || allTeams.find((t) => t.name === scopeTeam)?.members || [];
   } else {
     const allSalesAdmins = await Admin.find({
       role: { $in: require('../../../../config/roles').SALES_ROLES },

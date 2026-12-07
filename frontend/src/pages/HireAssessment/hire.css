@@ -32,6 +32,7 @@
 
 .hp-brand { display: flex; align-items: center; gap: 10px; }
 .hp-logo { width: 36px; height: 36px; border-radius: 10px; background: #1E40AF; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex: none; }
+.hp-logo-img { display: block; flex: none; object-fit: contain; }
 .hp-logo.sm { width: 32px; height: 32px; border-radius: 9px; font-size: 13px; }
 .hp-brand-txt { display: flex; flex-direction: column; }
 .hp-brand-name { font-weight: 700; font-size: 15px; }
@@ -68,6 +69,8 @@
 .hp-optl { color: #64748B; font-weight: 500; }
 .hp-inp { height: 48px; border: 1px solid #E2E8F0; border-radius: 12px; background: #fff; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #64748B; transition: border-color .15s, box-shadow .15s; position: relative; }
 .hp-inp input, .hp-inp select { border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: #0F172A; flex: 1; min-width: 0; padding: 0; height: 100%; -webkit-appearance: none; appearance: none; box-shadow: none; }
+/* the box itself shows the focus ring (.hp-inp:focus-within) — no second outline on the field inside */
+.hp .hp-inp input:focus-visible, .hp .hp-inp select:focus-visible { outline: 0; }
 .hp-inp select { cursor: pointer; padding-right: 26px; }
 .hp-inp select:invalid, .hp-inp select.ph { color: #64748B; }
 .hp-inp input::placeholder { color: #64748B; opacity: 1; }
@@ -81,7 +84,10 @@
 .hp-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .hp-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .hp-suggest { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; list-style: none; margin: 0; padding: 6px; background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .18); }
+.hp-suggest { max-height: 320px; overflow-y: auto; }
 .hp-suggest li { padding: 9px 10px; border-radius: 8px; font-size: 14px; color: #0F172A; cursor: pointer; }
+.hp-suggest-sub { display: block; font-size: 12px; color: #64748B; margin-top: 1px; }
+.hp-help.ok { color: #15803D; }
 .hp-suggest li.on, .hp-suggest li:hover { background: #EFF6FF; color: #1E40AF; }
 .hp-drop { display: flex; align-items: center; gap: 16px; padding: 20px; border: 1.5px dashed #CBD5E1; border-radius: 14px; background: #F8FAFC; cursor: pointer; position: relative; transition: border-color .15s, background .15s; }
 .hp-drop:hover, .hp-drop.over { border-color: #2563EB; background: #F8FBFF; }

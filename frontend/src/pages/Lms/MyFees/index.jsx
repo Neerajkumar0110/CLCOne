@@ -25,6 +25,7 @@ export default function MyFees() {
   const [err, setErr] = useState(null);
   const [d, setD] = useState(null);
   const [downloading, setDownloading] = useState(false);
+  const [paying, setPaying] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -56,6 +57,19 @@ export default function MyFees() {
   // design L12: the whole schedule — paid, created and still-upcoming installments
   const allInstallments = plan ? plan.installments : [];
   const next = allInstallments.find((i) => i.status !== 'paid');
+  // PDF 2026-12-05 #23: any outstanding amount (₹1 included) can be paid — the
+  // server reuses an open link or makes one for exactly what is due
+  const payable = feeDue >= 1;
+  const payNow = async () => {
+    setPaying(true);
+    const r = await lmsApi.payFees().catch((e) => ({ success: false, message: e && e.message }));
+    setPaying(false);
+    if (!r || !r.success || !r.result || !r.result.shortUrl) {
+      message.error((r && r.message) || 'Could not open the payment — please raise a Payment ticket.');
+      return;
+    }
+    window.open(r.result.shortUrl, '_blank', 'noopener');
+  };
   const downloadReceipt = async () => {
     setDownloading(true);
     try {
@@ -130,15 +144,17 @@ export default function MyFees() {
         </section>
 
         <section className="ld-card" aria-label="Pay next installment">
-          {next ? (
+          {next || payable ? (
             <>
-              <b style={{ fontSize: 16 }}>Pay installment {next.installmentNo}</b>
-              <div style={{ fontSize: 30, fontWeight: 700 }}>{money(next.amount)}</div>
+              <b style={{ fontSize: 16 }}>{next ? `Pay installment ${next.installmentNo}` : 'Pay outstanding balance'}</b>
+              <div style={{ fontSize: 30, fontWeight: 700 }}>{money(next ? Math.min(next.amount, feeDue || next.amount) : feeDue)}</div>
               <div className="ld-muted" style={{ fontSize: 13 }}>UPI · cards · netbanking via Razorpay</div>
-              {payUrl ? (
+              {payUrl && next && next.status === 'created' ? (
                 <a className="ld-btn" href={payUrl} target="_blank" rel="noreferrer">Pay now</a>
+              ) : payable ? (
+                <button type="button" className="ld-btn" disabled={paying} onClick={payNow}>{paying ? 'Opening payment…' : 'Pay now'}</button>
               ) : (
-                <button type="button" className="ld-btn" disabled>Payment link not ready yet</button>
+                <button type="button" className="ld-btn" disabled>Below the ₹1 online minimum — raise a Payment ticket</button>
               )}
               <div className="ld-warn">If payment is not made after the due date, LMS access may be put on hold (per the finance policy). Support and Fees stay open even on hold.</div>
             </>

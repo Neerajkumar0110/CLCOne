@@ -446,3 +446,34 @@ h6 {
 :root[data-theme='dark'] .ant-tabs-tab-active .ant-tabs-tab-btn {
   color: #f8fafc !important;
 }
+
+/* ---------- Tooltips, app-wide (2026-12-06) ----------
+   Rounded corners, comfortable padding and a soft shadow on every antd
+   Tooltip — including the collapsed sidebar's item names. The colour is left
+   to antd / each tooltip's own `color` prop, so coloured tooltips keep theirs. */
+.ant-tooltip .ant-tooltip-inner {
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.1px;
+  max-width: min(320px, calc(100vw - 16px));
+  overflow-wrap: break-word;
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+.ant-tooltip .ant-tooltip-arrow::before {
+  border-radius: 0 0 3px 0;
+}
+/* collapsed sidebar: item name next to the icon */
+.ant-menu-inline-collapsed-tooltip .ant-tooltip-inner {
+  padding: 6px 14px !important;
+  font-size: 13px;
+}
+.ant-menu-inline-collapsed-tooltip .ant-tooltip-inner a,
+.ant-menu-inline-collapsed-tooltip .ant-tooltip-inner .anticon {
+  color: inherit !important;
+}

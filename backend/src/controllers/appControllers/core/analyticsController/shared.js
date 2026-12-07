@@ -187,6 +187,11 @@ async function resolveDashboardScope(req) {
       teamMemberNames: null,
     };
   }
+  // A team-scoped caller (e.g. a Team Leader) may pick ONE person of their own
+  // team — or themselves — in the Person filter (2026-12-06). Anyone outside
+  // the team is ignored (= whole team).
+  const one = require('../../../../services/access/salesScope').memberNarrowing(req, base.teamMemberNames);
+  if (one) return { isFullAccess: false, team: null, agent: one, agentNames: null, teamMemberNames: null };
   return {
     isFullAccess: false,
     team: base.teamName,

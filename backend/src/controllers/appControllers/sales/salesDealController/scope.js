@@ -1,4 +1,4 @@
-const { resolveScope, requestedNarrowing, namesForTeam } = require('../../../../services/access/salesScope');
+const { resolveScope, requestedNarrowing, namesForTeam, memberNarrowing } = require('../../../../services/access/salesScope');
 
 // SalesDeal.owner is a plain free-text String (no ObjectId ref exists on
 // this model — see the create.js comment for the write-side caveat this
@@ -15,6 +15,9 @@ async function salesDealScopeFilter(admin, req) {
     if (team) return { owner: { $in: await namesForTeam(team) } };
     return {};
   }
+  // a team-scoped caller may look at one member of their own team (2026-12-06)
+  const one = memberNarrowing(req, teamMemberNames);
+  if (one) return { owner: one };
   return { owner: { $in: teamMemberNames } };
 }
 

@@ -8,6 +8,7 @@ import lmsApi from '../api';
 import { request } from '@/request';
 import { SMPage, useLoad, Loading, res, fmtDayTime, shortName, errText } from './shared';
 import './tickets.css';
+import LinkedMessages from '@/pages/Communication/LinkedMessages';
 
 // S3 — ticket queue with SLA: filter pills (open / SLA at risk / unassigned
 // / waiting / restricted), table with P-level, owner, workflow status and SLA,
@@ -17,7 +18,7 @@ import './tickets.css';
 const STAGES = ['New', 'Triaged', 'Assigned', 'In progress', 'Resolved', 'Closed'];
 const PCHIP = { P0: 'red', P1: 'red', P2: 'gray', P3: 'gray' };
 const PRIORITIES = [['Urgent', 'P0 — Critical'], ['High', 'P1 — High'], ['Medium', 'P2 — Normal'], ['Low', 'P3 — Low']];
-const CATEGORIES = ['Live class / join', 'Login / Technical', 'Attendance', 'Assessment', 'Recording / material', 'Project', 'Payment / Fees', 'Certificate', 'How-to', 'Other'];
+const CATEGORIES = ['Live class / join', 'Camera issue', 'Login / Technical', 'Attendance', 'Assessment', 'Recording / material', 'Project', 'Payment / Fees', 'Certificate', 'How-to', 'Other'];
 const statusLabel = (t) => (t.waiting ? `Waiting · ${t.waiting}` : t.stage);
 // live SLA clock: the server sends dueAt; the browser counts it down every
 // second (state flips to risk / breached on its own, no reload needed)
@@ -223,7 +224,13 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
       if (f.priority !== t.priority) body.priority = f.priority;
       if ((f.ownerId || '') !== (t.ownerId || '')) body.ownerId = f.ownerId || null;
       if (f.nextActionAt !== toLocal(t.nextActionAt)) body.nextActionAt = f.nextActionAt ? new Date(f.nextActionAt).toISOString() : null;
-      if ((f.waiting || '') !== (t.waiting || '')) body.waiting = f.waiting || null;
+      if ((f.waiting || '') !== (t.waiting || '')) {
+        body.waiting = f.waiting || null;
+        if (f.waiting === 'learner') {
+          if (!String(f.ask || '').trim()) throw new Error('Write what you need from the learner — they get it in the LMS and by email.');
+          body.waitNote = String(f.ask).trim();
+        } else if (f.waiting === 'tech' && String(f.ask || '').trim()) body.waitNote = String(f.ask).trim();
+      }
       if (note.trim()) body.note = note.trim();
       if (files.length && (body.reply || key === 'files')) body.files = files;
       const r = await lmsApi.smTicketUpdate(t.id, body);
@@ -263,7 +270,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
             {t.owner && <span>🧑‍💼 {t.owner}</span>}
           </div>
         </div>
-        <SlaBadge sla={t.sla} />
+        <SlaBadge sla={t.sla} withName={t.slaWith} />
       </header>
 
       <div className="tk-steps">
@@ -300,6 +307,28 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
               {t.reference && <span className="tk-ref">{t.reference}</span>}
             </div>
           </section>
+
+          {((t.learnerReplies || []).length > 0 || (t.emailLog || []).length > 0) && (
+            <section className="tk-box" aria-label="Conversation with the learner">
+              <div className="tk-cap">Conversation with the learner</div>
+              <div className="tk-notes">
+                {[
+                  ...(t.learnerReplies || []).map((r) => ({ at: r.at, who: shortName(t.learner), via: r.via === 'email' ? 'email' : 'LMS', text: r.text })),
+                  ...(t.emailLog || []).filter((m) => m.direction === 'out').map((m) => ({ at: m.at, who: 'Support', via: 'email', text: m.text, files: m.attachments })),
+                ]
+                  .sort((a, b) => new Date(a.at) - new Date(b.at))
+                  .slice(-8)
+                  .map((m, k) => (
+                    <div key={k} className="tk-note"><b>{m.who}</b><span className="ld-muted"> · {m.via} · {fmtDayTime(m.at)}</span><div style={{ whiteSpace: 'pre-wrap' }}>{m.text}</div></div>
+                  ))}
+                {(t.emailLog || []).filter((m) => m.direction === 'in').slice(0, 1).map((m, k) => (
+                  <div key={'e' + k} className="ld-muted" style={{ fontSize: 12 }}>📧 Came in by email from {m.from}{(m.attachments || []).length ? ` · ${m.attachments.length} attachment(s)` : ''}</div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <LinkedMessages kind="ticket" id={t.id} />
 
           {t.internalNotes.length > 0 && (
             <section className="tk-box">
@@ -358,8 +387,43 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
               {(f.nextActionAt || '') !== (toLocal(t.nextActionAt) || '') && <small className="tq-unsaved">Not saved yet — press Save below</small>}
             </label>
             <label className="ld-label">Waiting on<select className="ld-inp" value={f.waiting || ''} onChange={(e) => setF({ ...f, waiting: e.target.value })}><option value="">— Not waiting (SLA running)</option><option value="learner">Learner</option><option value="tech">Tech team</option></select></label>
+            {(f.waiting || '') !== (t.waiting || '') && f.waiting && (
+              <label className="ld-label">
+                {f.waiting === 'learner' ? 'What do you need from the learner?' : 'What is the tech team checking? (optional)'}
+                <textarea className="ld-inp tk-ta sm" placeholder={f.waiting === 'learner' ? 'e.g. Please send a screenshot of the error and your browser name' : 'Short note for the record'} value={f.ask || ''} onChange={(e) => setF({ ...f, ask: e.target.value })} />
+                <small className="tq-unsaved">{f.waiting === 'learner' ? 'Sent to the learner (LMS + email) on Save · the SLA pauses until they answer' : 'Saved on Save · the SLA pauses'}</small>
+              </label>
+            )}
             {t.escalatedTo && <div className="tk-esc">⚠ Escalated to <b>{t.escalatedTo}</b></div>}
           </section>
+          {!t.toMgmt && (
+            <section className="tk-box" aria-label="Acknowledgement and delay">
+              <div className="tk-cap">Acknowledgement &amp; delay</div>
+              <div className="tk-kv">
+                <span>Acknowledged</span>
+                <b style={{ color: t.ack ? '#166534' : t.ackState === 'missed' ? '#991b1b' : undefined }}>
+                  {t.ack ? `${fmtDayTime(t.ack.at)} · ${t.ack.by}` : t.ackState === 'missed' ? `Missed (due ${fmtDayTime(t.ackDueAt)})` : t.ackDueAt ? `Due by ${fmtDayTime(t.ackDueAt)}` : 'Not yet'}
+                </b>
+              </div>
+              {t.delay && (
+                <>
+                  <div className="tk-kv"><span>Support-side time</span><b>{t.delay.supportH} h</b></div>
+                  <div className="tk-kv"><span>Waiting for learner</span><b>{t.delay.learnerH} h</b></div>
+                  {t.delay.techH > 0 && <div className="tk-kv"><span>With tech team</span><b>{t.delay.techH} h</b></div>}
+                </>
+              )}
+              {(t.waitLog || []).length > 0 && (
+                <ul className="tk-waitlog">
+                  {t.waitLog.slice(-5).map((w, k) => (
+                    <li key={k}>
+                      <b>{w.kind === 'learner' ? 'Asked learner' : 'Tech team'}</b> · {fmtDayTime(w.from)} → {w.to ? fmtDayTime(w.to) : 'now'}{w.by ? ` · ${w.by}` : ''}
+                      {w.note && <div className="ld-muted">“{w.note}”</div>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
           {!t.toMgmt && (
             <section className="tk-box">
               <div className="tk-cap">Problem record</div>
@@ -495,9 +559,27 @@ export function RequestView({ t, onSaved, addNote }) {
 }
 
 // big live SLA pill for the modal header
-function SlaBadge({ sla }) {
+// withName: the ticket was transferred out of Support — for the Support team the
+// timer is no longer theirs, it runs for that person (2026-12-07)
+const supportViewer = () => {
+  try {
+    const a = JSON.parse(window.localStorage.getItem('auth') || 'null');
+    return !!(a && a.current && a.current.role === 'Support');
+  } catch (e) {
+    return false;
+  }
+};
+function SlaBadge({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
+  if (withName && supportViewer() && v.state !== 'done') {
+    return (
+      <div className="tk-sla paused" role="status">
+        <span className="tk-sla-cap">⏱ Timer moved</span>
+        <span className="tk-sla-v" style={{ fontSize: 16 }}>With {withName}</span>
+      </div>
+    );
+  }
   const text = String(v.label || '');
   const main = text.replace(/^Breached\s+/, '').replace(/\s+left$/, '');
   const cap = v.state === 'breached' ? 'SLA breached' : v.state === 'paused' ? 'SLA paused' : v.state === 'done' ? 'SLA' : v.state === 'risk' ? 'SLA at risk · left' : 'SLA · time left';
@@ -521,6 +603,7 @@ const isDone = (t) => ['Resolved', 'Closed'].includes(t.stage);
 const CARDS = [
   ['open', 'c-open', 'Open', 'not resolved yet', (t) => !isDone(t)],
   ['late', 'c-late', 'Overdue', 'reply time (SLA) crossed', (t) => !isDone(t) && t.live.state === 'breached'],
+  ['ackm', 'c-late', 'Not acknowledged', 'owner has not acted in time', (t) => !isDone(t) && t.ackState === 'missed'],
   ['soon', 'c-soon', 'Due soon', 'SLA ends in the next few hours', (t) => !isDone(t) && t.live.state === 'risk'],
   ['unas', 'c-unas', 'Not assigned', 'nobody owns it yet', (t) => !isDone(t) && !t.owner],
   ['wait', 'c-wait', 'Waiting', 'on the learner or tech — SLA paused', (t) => !isDone(t) && !!t.waiting],
@@ -528,9 +611,10 @@ const CARDS = [
 ];
 const ORDER = { breached: 0, risk: 1, ok: 2, paused: 3, done: 4 };
 
-function SlaCell({ sla }) {
+function SlaCell({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
+  if (withName && supportViewer() && v.state !== 'done') return <span className="tq-sla paused" title="Transferred — the SLA timer runs for them">With {withName}</span>;
   if (v.state === 'done') return <span className="tq-sla done">—</span>;
   if (v.state === 'paused') return <span className="tq-sla paused">Paused</span>;
   // two units are enough to read ("8d 03h", "23m 10s") and keep the column narrow
@@ -604,6 +688,66 @@ function SentRow({ t, isSupport, onOpen }) {
   );
 }
 
+// PDF 2026-12-05 #2 — who gets new tickets (initial owner + per category) and
+// the acknowledge / resolve hours
+function RoutingPanel({ data, onClose, onSaved }) {
+  const r = data.routing || {};
+  const [f, setF] = useState({ defaultOwnerId: r.defaultOwnerId || '', byCategory: { ...(r.byCategory || {}) }, ackHours: r.ackHours || 24, resolveHours: r.resolveHours || 48 });
+  const [busy, setBusy] = useState(false);
+  const owners = data.owners || [];
+  const save = async () => {
+    setBusy(true);
+    try {
+      const x = await request.post({ entity: 'lms/admin/sm/tickets-routing', jsonData: f });
+      if (!x || x.success === false) throw new Error((x && x.message) || 'Could not save.');
+      message.success('Routing & SLA saved.');
+      onSaved();
+      onClose();
+    } catch (e) {
+      message.error(errText(e, 'Could not save.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open onCancel={onClose} title="Ticket routing & SLA" okText="Save" onOk={save} confirmLoading={busy} width={620} destroyOnClose>
+      <p className="ld-muted" style={{ marginTop: 0 }}>Every new ticket (learner, staff or email) gets an owner at once. The owner must acknowledge it (first reply, note or step) within the acknowledge time — after that the owner and Support get a reminder. Time spent waiting for the learner does not count.</p>
+      <label className="ld-label">Initial owner of every new ticket
+        <select className="ld-inp" value={f.defaultOwnerId} onChange={(e) => setF({ ...f, defaultOwnerId: e.target.value })}>
+          <option value="">— pick —</option>
+          {owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}
+        </select>
+      </label>
+      <div style={{ display: 'flex', gap: 12 }}>
+        <label className="ld-label" style={{ flex: 1 }}>Acknowledge within (hours, max 48)<input className="ld-inp" type="number" min={1} max={48} value={f.ackHours} onChange={(e) => setF({ ...f, ackHours: e.target.value })} /></label>
+        <label className="ld-label" style={{ flex: 1 }}>Overdue after (hours)<input className="ld-inp" type="number" min={1} max={168} value={f.resolveHours} onChange={(e) => setF({ ...f, resolveHours: e.target.value })} /></label>
+      </div>
+      <div className="tk-cap" style={{ marginTop: 10 }}>Owner by category (optional)</div>
+      {CATEGORIES.map((c) => (
+        <label key={c} className="ld-label" style={{ display: 'grid', gridTemplateColumns: '170px 1fr', alignItems: 'center', gap: 8 }}>
+          <span>{c}</span>
+          <select className="ld-inp" value={f.byCategory[c] || ''} onChange={(e) => setF({ ...f, byCategory: { ...f.byCategory, [c]: e.target.value } })}>
+            <option value="">Same as initial owner</option>
+            {owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}
+          </select>
+        </label>
+      ))}
+    </Modal>
+  );
+}
+
+// overdue / filtered list as a CSV — with the delay split (PDF #2 report)
+function exportCsv(list) {
+  const cols = [['Ticket', (t) => t.code], ['Subject', (t) => t.subject], ['Category', (t) => t.category], ['Raised by', (t) => t.learner], ['Email', (t) => t.email], ['Batch', (t) => t.batch], ['Raised', (t) => fmtDayTime(t.created)], ['Status', (t) => t.stage], ['Waiting', (t) => t.waiting || ''], ['Owner', (t) => t.owner || ''], ['Acknowledged', (t) => (t.ack ? fmtDayTime(t.ack.at) : t.ackState === 'missed' ? 'MISSED' : '')], ['SLA', (t) => t.live.label || ''], ['Total h', (t) => (t.delay ? t.delay.totalH : '')], ['Support h', (t) => (t.delay ? t.delay.supportH : '')], ['Learner wait h', (t) => (t.delay ? t.delay.learnerH : '')], ['Resolved', (t) => (t.resolvedAt ? fmtDayTime(t.resolvedAt) : '')]];
+  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const csv = [cols.map((c) => q(c[0])).join(','), ...list.map((t) => cols.map((c) => q(c[1](t))).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = `tickets-${dayjs().format('YYYY-MM-DD')}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 // 1 … 4 5 6 … 12 — first, last and two around the current page
 function pageList(cur, total) {
   const out = [];
@@ -627,6 +771,7 @@ export default function SMTickets() {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(10);
+  const [routing, setRouting] = useState(false);
   // any filter / search change starts again at page 1
   useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState]);
   const now = useNow(30000); // card counts follow the live SLA clock
@@ -747,6 +892,8 @@ export default function SMTickets() {
               <i>{reqRows.filter((t) => answerOf(t) === 'wait').length} waiting</i>
             </button>
           )}
+          {filter !== 'prb' && filter !== 'req' && <button type="button" className="ld-btn2" onClick={() => setRouting(true)} title="Initial owner, owner by category, acknowledge and overdue hours">⚙ Routing &amp; SLA</button>}
+          {filter !== 'prb' && filter !== 'req' && list.length > 0 && <button type="button" className="ld-btn2" onClick={() => exportCsv(list)} title="Download this list (with acknowledgement and delay split) as CSV">⬇ Export</button>}
           {filter !== 'prb' && <span className="tq-count">{list.length !== base.length ? `${list.length} of ${base.length}` : `${list.length} ${list.length === 1 ? 'ticket' : 'tickets'}`}</span>}
         </div>
 
@@ -796,7 +943,7 @@ export default function SMTickets() {
                           </div>
                         </td>
                         <td>{t.owner || <span className="ld-muted">Nobody yet</span>}</td>
-                        <td><SlaCell sla={t.sla} /></td>
+                        <td><SlaCell sla={t.sla} withName={t.slaWith} /></td>
                       </tr>
                     );
                   })}
@@ -822,14 +969,17 @@ export default function SMTickets() {
         )}
         {filter !== 'prb' && (
           <div className="tq-help">
-            <span><b>Reply time (SLA)</b>: Critical {data.slaHours.Urgent}h · High {data.slaHours.High}h · Normal {data.slaHours.Medium}h · Low {data.slaHours.Low}h</span>
+            <span><b>Acknowledge</b> within {(data.routing && data.routing.ackHours) || 24}h · <b>overdue</b> after {(data.routing && data.routing.resolveHours) || 48}h</span>
             <span>“Waiting” pauses the clock</span>
+            {data.delay30 && data.delay30.resolved > 0 && <span><b>Last 30 days</b> ({data.delay30.resolved} solved): avg {data.delay30.avgTotalH}h total = {data.delay30.avgSupportH}h Support + {data.delay30.avgLearnerH}h waiting for the learner</span>}
+            {data.counts && data.counts.cameraLong > 0 && <span style={{ color: '#991b1b' }}>📷 {data.counts.cameraLong} camera issue(s) open for 2+ days</span>}
             <span>Steps: New → Triaged → Assigned → In progress → Resolved → Closed</span>
           </div>
         )}
         <Modal open={open && !!cur} onCancel={() => setOpen(false)} footer={null} width={1040} centered rootClassName="tk-modal-root" styles={{ body: { padding: 0 } }}>
           {cur && <Detail t={cur} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={problems} onSaved={reloadAll} />}
         </Modal>
+        {routing && <RoutingPanel data={data} onClose={() => setRouting(false)} onSaved={reload} />}
       </div>
     </SMPage>
   );

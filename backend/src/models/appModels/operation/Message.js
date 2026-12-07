@@ -19,6 +19,11 @@ const schema = new mongoose.Schema({
   // a direct message has `to`; a group message has `group` instead (ChatGroup)
   to: { type: mongoose.Schema.ObjectId, ref: 'Admin', required: function () { return !this.group; } },
   group: { type: mongoose.Schema.ObjectId, ref: 'ChatGroup', index: true },
+  // PDF 2026-12-05 #4: staff discussion linked to a learner profile / ticket
+  links: {
+    type: [{ _id: false, kind: { type: String, enum: ['learner', 'ticket'] }, id: mongoose.Schema.ObjectId, label: String }],
+    default: undefined,
+  },
   text: {
     type: String,
     trim: true,

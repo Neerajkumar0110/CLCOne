@@ -20,6 +20,7 @@ import { ROLE_COLORS } from "@/config/roles";
 import { usePermission } from "@/context/permissionContext";
 import { useSelector } from "react-redux";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
+import UserAvatar from "@/components/UserAvatar";
 import Users, {
   initialsOf,
   colorFor,
@@ -121,9 +122,7 @@ function DeletedUsers() {
               <tr key={u.email}>
                 <td>
                   <div className="hub-person">
-                    <div className="hub-avatar" style={{ background: u.color, opacity: 0.6 }}>
-                      {u.init}
-                    </div>
+                    <UserAvatar email={u.email} name={u.name} photo={u.photo} color={u.color} style={{ opacity: 0.6 }}>{u.init}</UserAvatar>
                     {u.name}
                   </div>
                 </td>
@@ -615,16 +614,7 @@ function TeamManagement({ teams, onReload }) {
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 16 }}>
-                  <div
-                    className="hub-avatar"
-                    style={{
-                      background: "rgba(255,255,255,0.22)",
-                      color: "#fff",
-                      border: "2px solid rgba(255,255,255,0.5)",
-                    }}
-                  >
-                    {t.lead ? initialsOf(t.lead) : "?"}
-                  </div>
+                  <UserAvatar name={t.lead} color="rgba(255,255,255,0.22)" style={{ color: "#fff", border: "2px solid rgba(255,255,255,0.5)" }}>{t.lead ? initialsOf(t.lead) : "?"}</UserAvatar>
                   <div>
                     <div style={{ fontSize: 10.5, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 600 }}>
                       Team Lead
@@ -651,9 +641,7 @@ function TeamManagement({ teams, onReload }) {
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         {otherMembers.map((m) => (
                           <div className="hub-person" key={m}>
-                            <div className="hub-avatar" style={{ background: color }}>
-                              {initialsOf(m)}
-                            </div>
+                            <UserAvatar name={m} color={color}>{initialsOf(m)}</UserAvatar>
                             <span style={{ fontSize: 13 }}>{m}</span>
                           </div>
                         ))}
@@ -848,9 +836,7 @@ function ShiftManagement() {
               <tr key={s._id}>
                 <td>
                   <div className="hub-person">
-                    <div className="hub-avatar" style={{ background: colorFor(s.adminName) }}>
-                      {initialsOf(s.adminName)}
-                    </div>
+                    <UserAvatar id={s.admin} name={s.adminName} color={colorFor(s.adminName)}>{initialsOf(s.adminName)}</UserAvatar>
                     {s.adminName}
                   </div>
                 </td>
@@ -979,9 +965,7 @@ function LoginActivityPanel() {
                   <tr key={r._id}>
                     <td>
                       <div className="hub-person">
-                        <div className="hub-avatar" style={{ background: colorFor(r.name) }}>
-                          {initialsOf(r.name)}
-                        </div>
+                        <UserAvatar id={r.admin || r._id} email={r.email} name={r.name} color={colorFor(r.name)}>{initialsOf(r.name)}</UserAvatar>
                         {r.name}
                       </div>
                     </td>
@@ -1070,7 +1054,9 @@ function LoginActivityPanel() {
 // company-wide or admin-tier concerns neither of them needs, and the
 // Users tab already covers their actual job (adding Sales people to a
 // Team Leader's team — see Users.jsx's TeamsModal/assign-member picker).
-const SALES_SCOPED_ROLES = ["Sales Manager", "Team Manager"];
+// Team Leader (2026-12-06): only the Users tab, listing just their own team (server-scoped)
+const SALES_SCOPED_ROLES = ["Sales Manager", "Team Manager", "Team Leader"];
+const TEAM_LEADER_EDITABLE = ["Assistant Team Leader", "Senior Executive", "Executive", "Sales Intern"];
 
 export default function UserManagement() {
   const [tab, setTab] = useState("users");
@@ -1103,7 +1089,15 @@ export default function UserManagement() {
 
       <HubTabs tabs={visibleTabs} active={tab} onChange={setTab} />
 
-      {tab === "users" && <Users teams={teams} onAssignTeam={assignUserToTeam} onTeamsChanged={loadTeams} />}
+      {tab === "users" && (
+        <Users
+          teams={teams}
+          onAssignTeam={assignUserToTeam}
+          onTeamsChanged={loadTeams}
+          canCreate={role !== "Team Leader"}
+          roleOptions={role === "Team Leader" ? TEAM_LEADER_EDITABLE : undefined}
+        />
+      )}
       {tab === "deleted" && <DeletedUsers />}
       {tab === "roles" && <RolesPermissions />}
       {tab === "teams" &&

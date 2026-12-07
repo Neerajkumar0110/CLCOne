@@ -31,6 +31,20 @@ export default function Automation() {
     const res = await act(lmsApi.opsAutomationToggle(r.key, !r.running), r.running ? 'Paused' : 'Resumed');
     if (res) setData(res);
   };
+  // PDF 2026-12-05 #30: run one rule now (preview first) — logged as a manual run
+  const [runBusy, setRunBusy] = useState('');
+  const [preview, setPreview] = useState(null);
+  const runNow = async (r, dry) => {
+    setRunBusy(dry ? 'dry' : 'run');
+    const out = await act(lmsApi.opsAutomationRun(r.key, dry), dry ? 'Preview ready' : 'Done');
+    setRunBusy('');
+    if (dry && out) setPreview({ key: r.key, text: out.summary });
+    if (!dry) {
+      setPreview(null);
+      const fresh = await lmsApi.opsAutomation().catch(() => null);
+      if (fresh && fresh.success !== false) setData(fresh.result || fresh);
+    }
+  };
 
   const rows = (data && data.rows) || [];
   const n = rows.reduce((m, r) => ({ ...m, [stateOf(r)]: (m[stateOf(r)] || 0) + 1 }), {});
@@ -113,6 +127,7 @@ export default function Automation() {
                         <div><small>Then</small><span>{r.a}</span></div>
                       </div>
                       <div className="au-human"><UserOutlined /> <span>{r.h}</span></div>
+                      <div className="au-human" style={{ fontSize: 12 }}><span>Owner: <b>{r.owner || '—'}</b>{r.failures7d ? <span style={{ color: '#b91c1c' }}> · {r.failures7d} failure(s) in 7 days</span> : null}{r.defaultPaused && !r.running ? ' · waiting for Management to turn on' : ''}</span></div>
                       <div className="au-foot">
                         {r.job ? (
                           <>
@@ -152,9 +167,42 @@ export default function Automation() {
                   <div className={`mg-m-box au-m-res${v.lastResult.ok ? '' : ' bad'}`}>{v.lastResult.summary}</div>
                 </>
               )}
+              <div className="mg-m-cap">Owner</div>
+              <div className="mg-m-box">{v.owner || '—'}</div>
+              {preview && preview.key === v.key && (
+                <>
+                  <div className="mg-m-cap">Preview (nothing sent)</div>
+                  <div className="mg-m-box">{preview.text}</div>
+                </>
+              )}
+              {(v.history || []).length > 0 && (
+                <>
+                  <div className="mg-m-cap">Run history · status, reason, who ran it</div>
+                  <div className="mg-m-box" style={{ maxHeight: 220, overflowY: 'auto', padding: 0 }}>
+                    <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                      <tbody>
+                        {v.history.map((h, i) => (
+                          <tr key={i} style={{ borderBottom: '1px solid rgba(148,163,184,.25)' }}>
+                            <td style={{ padding: '5px 8px', whiteSpace: 'nowrap' }}>{new Date(h.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+                            <td style={{ padding: '5px 8px' }}>{h.ok ? <CheckCircleOutlined style={{ color: '#16a34a' }} /> : <WarningOutlined style={{ color: '#dc2626' }} />}</td>
+                            <td style={{ padding: '5px 8px' }}>{h.summary}</td>
+                            <td style={{ padding: '5px 8px', whiteSpace: 'nowrap' }}>{h.manual ? `manual · ${h.by}` : h.by}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
             <div className="mg-m-foot au-m-foot">
               <SwitchFor r={v} />
+              {v.canRunNow && data.canToggle && (
+                <>
+                  <Button onClick={() => runNow(v, true)} loading={runBusy === 'dry'} disabled={!!runBusy}>Preview</Button>
+                  <Button onClick={() => Modal.confirm({ title: `Run “${v.n}” now?`, content: 'It acts on real data now (each rule keeps its once-per-learner limits, so nothing is sent twice). The run is logged under your name.', okText: 'Run now', onOk: () => runNow(v, false) })} loading={runBusy === 'run'} disabled={!!runBusy}>Run now</Button>
+                </>
+              )}
               <Button type="primary" onClick={() => setView(null)}>Close</Button>
             </div>
           </div>

@@ -217,6 +217,9 @@ if (!RUN_BACKGROUND_JOBS) {
   // + management reports) — see services/lms/automationRules.js.
   require('./jobs/lmsAutomationTick')();
 
+  // Support mailbox → tickets (PDF 2026-12-05 #3) — off until SUPPORT_IMAP_* is set.
+  require('./jobs/emailTicketTick')();
+
   // Recorded-class transcripts (Whisper, night window, paused while a class
   // is live) — services/lms/transcriber.js.
   require('./jobs/lmsTranscribeTick')();

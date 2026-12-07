@@ -204,4 +204,4 @@ async function onEnquiry(lead, { program, callTime, consent } = {}) {
   }
 }
 
-module.exports = { loadConfig, saveConfig, curriculumFor, onIncoming, onEnquiry, DEFAULTS, fill, formLink, firstName };
+module.exports = { loadConfig, saveConfig, curriculumFor, onIncoming, onEnquiry, DEFAULTS, fill, formLink, firstName, sendFrom };

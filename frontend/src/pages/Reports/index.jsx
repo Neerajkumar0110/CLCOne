@@ -27,7 +27,8 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import { LeadLink } from "@/components/LeadFullDetail";
-
+
+import UserAvatar from "@/components/UserAvatar";
 /* =========================================================
    REAL DATA — GET /api/report/summary, GET /api/report/number-lookup,
    GET /api/call/list (all backend/src/controllers/appControllers/
@@ -816,9 +817,7 @@ function Overview360() {
                 <tr key={a.name}>
                   <td>
                     <div className="hub-person">
-                      <div className="hub-avatar" style={{ background: a.color }}>
-                        {a.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-                      </div>
+                      <UserAvatar id={a._id || a.id} email={a.email} name={a.name} color={a.color}>{a.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</UserAvatar>
                       {a.name}
                     </div>
                   </td>
@@ -1020,9 +1019,7 @@ function TalkTimeReport() {
                 <tr key={a.name}>
                   <td>
                     <div className="hub-person">
-                      <div className="hub-avatar" style={{ background: a.color }}>
-                        {a.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-                      </div>
+                      <UserAvatar id={a._id || a.id} email={a.email} name={a.name} color={a.color}>{a.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</UserAvatar>
                       {a.name}
                     </div>
                   </td>
@@ -1137,9 +1134,7 @@ function UserCallReport() {
                 <tr key={a.name}>
                   <td>
                     <div className="hub-person">
-                      <div className="hub-avatar" style={{ background: a.color }}>
-                        {a.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
-                      </div>
+                      <UserAvatar id={a._id || a.id} email={a.email} name={a.name} color={a.color}>{a.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</UserAvatar>
                       {a.name}
                     </div>
                   </td>

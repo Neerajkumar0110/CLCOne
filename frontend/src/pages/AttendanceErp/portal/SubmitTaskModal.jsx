@@ -5,7 +5,7 @@ import { SendOutlined, UserOutlined, CrownOutlined, SafetyCertificateOutlined, T
 import { Modal, ModalHead } from '../ui';
 import { RECIPIENTS, progressOf } from './tasksStore';
 
-const ICON = { owner: <CrownOutlined />, sa: <SafetyCertificateOutlined />, tl: <TeamOutlined /> };
+const ICON = { owner: <CrownOutlined />, sa: <SafetyCertificateOutlined />, tl: <TeamOutlined />, pm: <TeamOutlined /> };
 
 // Submit a finished task and choose who gets it (2026-11-30, design stage).
 export default function SubmitTaskModal({ task, open, onClose, onSubmit }) {
@@ -15,11 +15,13 @@ export default function SubmitTaskModal({ task, open, onClose, onSubmit }) {
   const [to, setTo] = useState([]);
   useEffect(() => {
     if (!open) return;
-    api.get('tasks-recipients').then((r) => {
+    // owner / Super Admin / Admin / Project Managers — or, for a task a Teacher gave, only that Teacher (2026-12-07)
+    api.get('tasks-recipients', task && task.id ? { task: task.id } : undefined).then((r) => {
       const list = r && r.success && Array.isArray(r.result) && r.result.length ? r.result.map((p) => ({ id: p.id, name: p.name, sub: p.role, real: true })) : RECIPIENTS;
       setPeople(list);
       setTo((cur) => (cur.length ? cur : [list.find((p) => /owner/i.test(p.sub) || p.id === 'owner')?.id || (list[0] && list[0].id)].filter(Boolean)));
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const pool = people || RECIPIENTS;
   const [extra, setExtra] = useState('');

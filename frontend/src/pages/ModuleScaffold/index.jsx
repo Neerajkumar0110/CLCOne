@@ -72,13 +72,14 @@ const AO_SCREENS = ['approvals', 'kpis', 'reports', 'automation', 'security', 'e
 const AO_EMBEDS = Object.fromEntries(AO_SCREENS.map((k) => [`lmsAo_${k}`, () => <LmsAdminOpsScreen screen={k} />]));
 // Support Manager section: one embed per board (lmsSm_<screen>).
 const LmsSupportManagerScreen = lazy(() => import('@/pages/Lms/SMBoards'));
-const SM_SCREENS = ['dashboard', 'attendance', 'tickets', 'escalations', 'comms', 'certificates', 'learners', 'classes', 'recordings', 'feedback'];
+const SM_SCREENS = ['dashboard', 'attendance', 'tickets', 'escalations', 'comms', 'certificates', 'learners', 'classes', 'recordings', 'feedback', 'studyhours'];
 const SM_EMBEDS = Object.fromEntries(SM_SCREENS.map((k) => [`lmsSm_${k}`, () => <LmsSupportManagerScreen screen={k} />]));
 const LmsLearner360 = lazy(() => import('@/pages/Lms/Learner360'));
 // LMS Additional Requirements (Figma yKjb2ncoVnPG9Eqql6zwhI): Learner Growth + QA + support desks.
 const GR = {
   lmsGr_scoring: lazy(() => import('@/pages/Lms/Growth/Scoring360')),
   lmsGr_lookup: lazy(() => import('@/pages/Lms/Growth/Learner360Lookup')),
+  lmsGr_projectRequests: lazy(() => import('@/pages/Lms/Growth/ProjectRequests')), // PDF 2026-12-05 #14
   lmsGr_projects: lazy(() => import('@/pages/Lms/Growth/ProjectsHub')),
   lmsGr_flow: lazy(() => import('@/pages/Lms/Growth/StatusFlow')),
   lmsGr_rules: lazy(() => import('@/pages/Lms/Growth/EngagementRules')),
@@ -130,6 +131,8 @@ const EMBED = {
   ...GR,
   lmsCurriculum: LmsCurriculum,
   lmsAttemptsAdmin: LmsAttemptsAdmin,
+  lmsAiAdmin: lazy(() => import('@/pages/Lms/AiAssistant/AiAdmin')), // PDF 2026-12-05 #17
+  lmsAssessDeadlines: lazy(() => import('@/pages/Lms/AssessmentDashboard/Deadlines')), // PDF 2026-12-05 #9/#10
   lmsQuestionBank: LmsQuestionBank,
   lmsAssessmentDashboard: LmsAssessmentDashboard,
   hrmsUsers: HrmsUsers,

@@ -40,6 +40,7 @@ const schema = new mongoose.Schema({
   semester: { type: String },
   graduationYear: { type: String },
   cgpa: { type: String },
+  pincode: { type: String, trim: true },
   city: { type: String, trim: true },
   state: { type: String, trim: true },
   linkedin: { type: String, trim: true },

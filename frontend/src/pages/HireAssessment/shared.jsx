@@ -1,6 +1,12 @@
 import { useEffect } from 'react';
 import Ic from './icons';
 import './hire.css';
+import markUrl from './clc-mark.png';
+
+// the company mark (colour "C" of the Career Lab Consulting logo)
+export function Logo({ size = 36, className = '' }) {
+  return <img className={`hp-logo-img ${className}`} src={markUrl} alt="Career Lab Consulting" width={size} height={size} />;
+}
 
 // Plus Jakarta Sans — loaded once, only on the portal's pages
 export function usePortalFont() {
@@ -33,9 +39,7 @@ export function useTitle(title) {
 export function Brand({ className = '' }) {
   return (
     <div className={`hp-brand ${className}`}>
-      <div className="hp-logo" aria-hidden="true">
-        CL
-      </div>
+      <Logo size={40} />
       <div className="hp-brand-txt">
         <span className="hp-brand-name">Career Lab Consulting</span>
         <span className="hp-brand-sub">Talent Assessment</span>

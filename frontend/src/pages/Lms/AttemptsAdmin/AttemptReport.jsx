@@ -1,3 +1,4 @@
+import CodeEvaluation from './CodeEvaluation';
 import React, { useMemo, useState } from 'react';
 import { Button, Image, Skeleton, message } from 'antd';
 import {
@@ -113,6 +114,8 @@ export default function AttemptReport({ attempt: a, report, testLabel, onNeedQue
 
   return (
     <div className="ar">
+      {/* PDF 2026-12-05 #12 — code evaluation report */}
+      {a && a.attemptId && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}><CodeEvaluation attemptId={a.attemptId} /></div>}
       <div className="ar-top">
         <div className="ar-score">
           <div className={`ar-ring ${tone(scorePct)}`} style={{ '--p': submitted ? scorePct : 0 }}>

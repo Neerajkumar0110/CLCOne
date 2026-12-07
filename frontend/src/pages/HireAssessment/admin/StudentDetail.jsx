@@ -335,7 +335,7 @@ export default function StudentDetail({ id, onBack }) {
             </div>
             <div className="hpa-kv">
               <span>City, State</span>
-              <b>{[d.city, d.state].filter(Boolean).join(', ')}</b>
+              <b>{[d.city, d.state].filter(Boolean).join(', ')}{d.pincode ? ` – ${d.pincode}` : ''}</b>
             </div>
             <div className="hpa-kv">
               <span>Resume</span>

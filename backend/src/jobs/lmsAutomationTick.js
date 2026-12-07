@@ -27,8 +27,12 @@ async function tick({ only, dry = false, now = new Date() } = {}) {
   try {
     const state = await loadCfg('automation:state');
     const lastRuns = await loadCfg('automation:runs');
+    // laptop on the prod DB: env LMS_NEW_RULES=0 keeps the PDF 2026-12-05 rules off
+    // completely (they mail / message learners) — the server runs them
+    const localOff = process.env.LMS_NEW_RULES === '0' ? new Set(['assessment-due', 'assignment-due', 'study-hours', 'class-whatsapp']) : null;
     for (const [key, r] of Object.entries(RUNNERS)) {
       if (only && !only.includes(key)) continue;
+      if (localOff && localOff.has(key) && !dry) continue;
       // eslint-disable-next-line no-await-in-loop
       if (!only && (await automation.isPaused(key))) continue;
       const st = state[key] || {};
@@ -45,6 +49,7 @@ async function tick({ only, dry = false, now = new Date() } = {}) {
         ok = false;
         summary = `failed: ${e.message}`;
         console.error(`[lms] automation ${key} failed:`, e.message);
+        require('../services/lms/automationLog').alertFailure(key, summary);
       }
       state[key] = st;
       health.ping(`auto:${key}`);
@@ -60,7 +65,7 @@ async function tick({ only, dry = false, now = new Date() } = {}) {
           { key: 'automation:runs' },
           {
             $set: { [`value.${key}`]: value, updatedByName: 'Automation', updated: new Date() },
-            ...(changed ? { $push: { history: { $each: [{ at: new Date(), byName: 'Automation', note: `${key}: ${value.summary}`.slice(0, 500), value: { key, ...value } }], $slice: -60 } } } : {}),
+            ...(changed ? { $push: { history: { $each: [{ at: new Date(), byName: 'Automation', note: `${key}: ${value.summary}`.slice(0, 500), value: { key, ...value } }], $slice: -300 } } } : {}),
           },
           { upsert: true }
         );
@@ -76,7 +81,7 @@ async function tick({ only, dry = false, now = new Date() } = {}) {
 }
 
 function start() {
-  console.log(`[lms] automation tick every ${Math.round(TICK_MS / 60000)} min (11 spec §17.1 workflows)`);
+  console.log(`[lms] automation tick every ${Math.round(TICK_MS / 60000)} min (${Object.keys(require('../services/lms/automationRules').RUNNERS).length} workflows)`);
   setTimeout(tick, 3 * 60 * 1000); // let the server settle first
   setInterval(tick, TICK_MS);
 }

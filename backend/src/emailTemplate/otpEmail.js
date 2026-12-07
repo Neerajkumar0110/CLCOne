@@ -18,7 +18,7 @@ exports.otpEmail = ({ name = '', otp, brand = 'Career Lab Consulting', minutes =
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 18px rgba(16,24,40,0.07);">
             <tr>
               <td style="background:linear-gradient(135deg,#2563eb,#4f8cff);padding:28px 32px;">
-                <span style="font-size:18px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">${brand}</span>
+                <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle">${require('../services/mail/layout').markTile(28)}</td><td style="padding-left:12px;vertical-align:middle"><span style="font-size:18px;font-weight:700;color:#ffffff;letter-spacing:0.2px;">${brand}</span></td></tr></table>
               </td>
             </tr>
             <tr>

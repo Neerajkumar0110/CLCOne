@@ -87,7 +87,10 @@ function weeksBetween(fromDate, toWs, max = 26) {
 async function mine(req, res) {
   if (!isStudent(req.admin)) return bad(res, 403, 'Candidates only.');
   const ctx = await learnerContext(req.admin);
-  const win = targetWindow();
+  const lockSt = await feedbackLockState();
+  const lw = ctx ? await lockedWeek(req.admin, lockSt) : null;
+  // no open window but a missed week locks the learner → that week's form is open for catch-up
+  const win = targetWindow() || (lw ? { weekKey: lw, late: true, catchUp: true } : null);
   const questions = { weekly: cfg.WEEKLY_QUESTIONS, pm: cfg.PM_QUESTIONS };
   if (!ctx) return ok(res, { enrolled: false, formVersion: cfg.FORM_VERSION, questions, window: null, nextOpensAt: nextOpens(), history: [] });
 
@@ -113,6 +116,8 @@ async function mine(req, res) {
     nextOpensAt: win ? null : nextOpens(),
     submitted: win ? { weekly: !!got[`weekly:${win.weekKey}`], pm: !!got[`pm:${win.weekKey}`] } : null,
     history,
+    // PDF #1: the pop-up / banner tells the learner about the lock rule and state
+    lock: { on: lockSt.on, afterDays: lockSt.afterDays, lockedWeek: lw },
   });
 }
 
@@ -121,7 +126,13 @@ async function submit(req, res) {
   const b = req.body || {};
   const kind = b.kind === 'pm' ? 'pm' : b.kind === 'weekly' ? 'weekly' : null;
   if (!kind) return bad(res, 400, 'Unknown feedback form.');
-  const win = targetWindow();
+  let win = targetWindow();
+  // a learner locked for a missed week may always answer it (catch-up), even
+  // when no window is open — sending it lifts the lock at once (PDF #1)
+  if (!win || b.weekKey) {
+    const lw = await lockedWeek(req.admin);
+    if (lw && (!win || b.weekKey === lw)) win = { weekKey: lw, late: true };
+  }
   if (!win) return bad(res, 409, 'Feedback is closed right now — the next form opens on Friday evening.');
   const ctx = await learnerContext(req.admin);
   if (!ctx) return bad(res, 409, 'You are not in an active batch.');
@@ -326,6 +337,7 @@ function feedbackReminderHtml({ name, due, feedbackLink }) {
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   return `<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif">
 <div style="max-width:560px;margin:24px auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e5e7eb">
+${require('../../../../services/mail/layout').markHeader(brand)}
 <h2 style="margin:0 0 14px;font-size:19px;color:#111827">Weekly feedback is due</h2>
 <p style="font-size:14px;color:#374151;margin:0 0 10px">Hi ${esc(name || '')}, please share this week's feedback — it takes 2–3 minutes.</p>
 <p style="font-size:14px;color:#374151;margin:0">Due by <b>${esc(due)}</b>.</p>
@@ -416,26 +428,48 @@ async function adminRemind(req, res) {
 // it on. When on: the weekly feedback is past its due time and this learner has
 // not sent it → classes, recordings, tests and projects wait (same set as the
 // policy lock); sending the feedback unlocks at once.
+// PDF 2026-12-05 #1: "after seven days without submission, temporarily
+// restrict LMS access (only if approved in the learner policy); restore it
+// immediately after a valid submission". `afterDays` = days after a week's
+// form OPENED with no answer before the lock starts (default 7, 1–14). The
+// lock stays OFF until Management turns it on (Admin & Ops › Rules).
 async function feedbackLockState() {
   const row = await mongoose.model('LmsAdminConfig').findOne({ key: 'feedback-lock' }).lean();
-  return { on: !!(row && row.value && row.value.on) };
+  const v = (row && row.value) || {};
+  return { on: !!v.on, afterDays: Math.min(Math.max(Number(v.afterDays) || 7, 1), 14) };
+}
+
+// The week this learner left unanswered for `afterDays`, or null. Answering
+// that week (catch-up) or any later week lifts it.
+async function lockedWeek(admin, state) {
+  if (!admin || admin.role !== 'Student') return null;
+  const st = state || (await feedbackLockState());
+  if (!st.on) return null;
+  const now = clock();
+  let ws = weekStart(now);
+  // the newest week whose form has been open for afterDays
+  for (let i = 0; i < 4 && now < new Date(opensAt(ws).getTime() + st.afterDays * DAY); i += 1) ws = new Date(ws.getTime() - 7 * DAY);
+  if (now < new Date(opensAt(ws).getTime() + st.afterDays * DAY) || !started(keyOf(ws))) return null;
+  const ctx = await learnerContext(admin);
+  if (!ctx) return null;
+  if (ctx.startDate && new Date(ctx.startDate) > opensAt(ws)) return null; // joined after that form opened
+  const key = keyOf(ws);
+  const answered = await mongoose.model('WeeklyFeedback').exists({ student: admin._id, kind: 'weekly', weekKey: { $gte: key } });
+  return answered ? null : key;
 }
 async function feedbackOverdue(admin) {
-  if (!admin || admin.role !== 'Student') return false;
-  if (!(await feedbackLockState()).on) return false;
-  const win = targetWindow();
-  if (!win || !win.late) return false;
-  const done = await mongoose.model('WeeklyFeedback').exists({ student: admin._id, kind: 'weekly', weekKey: win.weekKey });
-  return !done;
+  return !!(await lockedWeek(admin));
 }
 async function getFeedbackLock(req, res) {
   return ok(res, await feedbackLockState());
 }
 async function setFeedbackLock(req, res) {
-  const on = !!(req.body && req.body.on);
-  await mongoose.model('LmsAdminConfig').findOneAndUpdate({ key: 'feedback-lock' }, { $set: { value: { on }, updatedBy: req.admin._id, updated: new Date() } }, { upsert: true });
-  await require('../../../../services/lms/auditLog').record({ module: 'feedback', action: on ? 'lock-on' : 'lock-off', entityType: 'Setting', admin: req.admin }).catch(() => {});
-  return ok(res, { on }, on ? 'Feedback lock is ON.' : 'Feedback lock is OFF.');
+  const cur = await feedbackLockState();
+  const on = req.body && req.body.on !== undefined ? !!req.body.on : cur.on;
+  const afterDays = req.body && req.body.afterDays !== undefined ? Math.min(Math.max(Number(req.body.afterDays) || 7, 1), 14) : cur.afterDays;
+  await mongoose.model('LmsAdminConfig').findOneAndUpdate({ key: 'feedback-lock' }, { $set: { value: { on, afterDays }, updatedBy: req.admin._id, updated: new Date() } }, { upsert: true });
+  await require('../../../../services/lms/auditLog').record({ module: 'feedback', action: on ? 'lock-on' : 'lock-off', entityType: 'Setting', admin: req.admin, after: { on, afterDays } }).catch(() => {});
+  return ok(res, { on, afterDays }, on ? `Feedback lock is ON — after ${afterDays} day(s) without feedback.` : 'Feedback lock is OFF.');
 }
 
 module.exports = {

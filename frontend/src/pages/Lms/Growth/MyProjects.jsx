@@ -1,3 +1,4 @@
+import GithubPicker from './GithubPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import { message } from 'antd';
 import { getSocket } from '@/socket';
@@ -14,6 +15,8 @@ function ProjectView({ id, others, onPick, reloadList }) {
   const { data: a, error, loading, reload } = useData(() => api.alloc(id), [id]);
   const now = useNow(a && a.serverNow, 15000);
   const [f, setF] = useState({ githubUrl: '', demoUrl: '', note: '', files: [] });
+  // PDF 2026-12-05 #16: repository + branch picked from the learner's GitHub
+  const [gh, setGh] = useState(null);
   const [ext, setExt] = useState({ days: 2, reason: '' });
   const [busy, setBusy] = useState(false);
   const [up, setUp] = useState(false);
@@ -55,7 +58,7 @@ function ProjectView({ id, others, onPick, reloadList }) {
   };
   const submit = async () => {
     setBusy(true);
-    const r = await api.submitProject(a.id, f);
+    const r = await api.submitProject(a.id, { ...f, ...(gh && gh.repo ? { githubRepo: gh.repo, githubBranch: gh.branch } : {}) });
     setBusy(false);
     if (r.success) {
       message.success(r.message);
@@ -200,6 +203,14 @@ function ProjectView({ id, others, onPick, reloadList }) {
                 <I n="git" s={15} c={C.fa} />
                 <input id="s-gh" value={f.githubUrl} disabled={!canSubmit} onChange={(e) => setF({ ...f, githubUrl: e.target.value })} placeholder="github.com/you/project" />
               </div>
+              <div style={{ marginTop: 6 }}>
+                <GithubPicker value={gh} disabled={!canSubmit} onChange={(v) => { setGh(v); if (v && v.url) setF((x) => ({ ...x, githubUrl: v.branch ? `${v.url}/tree/${v.branch}` : v.url })); }} />
+              </div>
+              {a.submission && a.submission.github && a.submission.github.commit && (
+                <div style={{ fontSize: 11.5, marginTop: 4 }}>
+                  Submitted commit: <a href={a.submission.github.commitUrl} target="_blank" rel="noreferrer">{a.submission.github.repo}@{a.submission.github.branch} · {a.submission.github.commit.slice(0, 7)}</a>{a.submission.github.commitMessage ? ` — ${a.submission.github.commitMessage}` : ''}
+                </div>
+              )}
             </Field>
             <Field label="Live demo URL" htmlFor="s-demo">
               <div className="g-input">

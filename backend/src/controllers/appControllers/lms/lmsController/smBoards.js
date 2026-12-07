@@ -67,6 +67,10 @@ function ticketRow(t, roster) {
     waiting: t.waiting || null,
     owner: t.ownerName || null,
     ownerId: t.owner ? String(t.owner) : null,
+    ownerRole: t.ownerRole || null,
+    // the timer belongs to someone outside Support (transferred) — Support shows "With <owner>"
+    slaWith: t.owner && ((t.ownerRole && t.ownerRole !== 'Support') || (!t.ownerRole && t.transferredToMgmt)) ? t.ownerName || 'owner' : null,
+    slaMovedAt: t.slaMovedAt || null,
     escalatedTo: t.escalatedTo || null,
     nextActionAt: t.nextActionAt || null,
     learner: t.raisedByName || t.raisedByEmail || '—',
@@ -91,6 +95,13 @@ function ticketRow(t, roster) {
     createdById: t.createdBy ? String(t.createdBy) : null,
     restricted: t.category === require('../../../../config/supportTickets').RESTRICTED_TICKET_CATEGORY,
     sla: slaOf(t),
+    // PDF 2026-12-05 #2: acknowledgement, waiting history and delay attribution
+    ack: t.firstResponseAt ? { at: t.firstResponseAt, by: t.firstResponseBy || '' } : null,
+    ackRemindAt: t.ackRemindAt || null,
+    waitLog: (t.waitLog || []).map((w) => ({ kind: w.kind, from: w.from, to: w.to || null, by: w.byName || '', note: w.note || '' })),
+    delay: require('../../../../services/support/ticketRouting').delayOf(t),
+    learnerReplies: (t.learnerReplies || []).slice(-10),
+    emailLog: (t.emailLog || []).slice(-20),
     created: t.created,
     updated: t.updated,
   };
@@ -136,15 +147,33 @@ async function ticketList(req, res) {
   const supportNames = new Set((await M('Admin').find({ role: 'Support' }).select('name surname email').lean()).map(nameOf));
   const list = rows.map((t) => ({ ...ticketRow(t, roster), mgmt: mgmtAnswer(t, supportNames) }));
   const open = list.filter((t) => !['Resolved', 'Closed'].includes(t.stage));
+  const routing = await require('../../../../services/support/ticketRouting').getRouting();
+  const ackDue = (t) => new Date(t.created).getTime() + routing.ackHours * HOUR;
+  open.forEach((t) => {
+    t.ackState = t.ack ? 'done' : ackDue(t) < Date.now() ? 'missed' : 'pending';
+    t.ackDueAt = new Date(ackDue(t));
+  });
+  // delay attribution over tickets resolved in the last 30 days (PDF #2: learner-side
+  // waiting is reported apart from Support-owner delay)
+  const since = Date.now() - 30 * DAY;
+  const recent = list.filter((t) => t.resolvedAt && new Date(t.resolvedAt).getTime() >= since);
+  const avg = (k) => (recent.length ? +(recent.reduce((s, t) => s + (t.delay[k] || 0), 0) / recent.length).toFixed(1) : 0);
   return ok(res, {
     rows: list,
     counts: {
       open: open.length,
       risk: open.filter((t) => ['risk', 'breached'].includes(t.sla.state)).length,
+      overdue: open.filter((t) => t.sla.state === 'breached').length,
+      ackMissed: open.filter((t) => t.ackState === 'missed').length,
       unassigned: open.filter((t) => !t.owner).length,
       waiting: open.filter((t) => t.waiting).length,
+      waitingLearner: open.filter((t) => t.waiting === 'learner').length,
       restricted: open.filter((t) => t.restricted).length,
+      cameraOpen: open.filter((t) => t.category === 'Camera issue').length,
+      cameraLong: open.filter((t) => t.category === 'Camera issue' && Date.now() - new Date(t.created).getTime() > 2 * DAY).length,
     },
+    delay30: { resolved: recent.length, avgTotalH: avg('totalH'), avgSupportH: avg('supportH'), avgLearnerH: avg('learnerH') },
+    routing: { defaultOwnerId: routing.defaultOwnerId, byCategory: routing.byCategory || {}, ackHours: routing.ackHours, resolveHours: routing.resolveHours },
     owners: owners.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
     // who a Support → management request can go to
     admins: admins.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
@@ -188,8 +217,21 @@ async function ticketUpdate(req, res) {
       const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, role: { $in: ownerRoles } }).lean() : null;
       if (!o) return bad(res, 400, t.toManagement ? 'Pick an owner, Super Admin or Admin.' : 'Pick a support owner.');
       const moved = t.toManagement && String(t.owner || '') !== String(o._id);
+      const changed = String(t.owner || '') !== String(o._id);
       t.owner = o._id;
       t.ownerName = nameOf(o);
+      t.ownerRole = o.role;
+      // handed to someone outside Support → the SLA timer leaves Support and
+      // starts fresh for the new owner (user ask 2026-12-07)
+      if (changed && o.role !== 'Support' && !['Resolved', 'Closed'].includes(stageOf(t))) {
+        const { getRouting } = require('../../../../services/support/ticketRouting');
+        const hours = (await getRouting()).resolveHours || 48;
+        t.slaMovedAt = new Date();
+        t.slaDueAt = new Date(Date.now() + hours * HOUR);
+        hist('note', t.status, `SLA timer moved to ${t.ownerName} — ${hours} h from now`);
+      } else if (changed && o.role === 'Support') {
+        t.slaMovedAt = undefined;
+      }
       if (!t.toManagement) {
         if (CRM_ADMIN_ROLES.includes(o.role)) {
           // handed to management — by Support (or kept there by an admin)
@@ -212,7 +254,25 @@ async function ticketUpdate(req, res) {
     }
   }
   if (b.nextActionAt !== undefined) t.nextActionAt = b.nextActionAt ? new Date(b.nextActionAt) : undefined;
-  if (b.waiting !== undefined) t.waiting = ['learner', 'tech'].includes(b.waiting) ? b.waiting : undefined;
+  // PDF 2026-12-05 #2: waiting periods are logged (who asked, when, what), the
+  // SLA clock pauses for them, and the learner is told what is needed
+  let askLearner = '';
+  if (b.waiting !== undefined) {
+    const nextW = ['learner', 'tech'].includes(b.waiting) ? b.waiting : undefined;
+    if (nextW !== t.waiting) {
+      const log = (t.waitLog || []).map((w) => (w.toObject ? w.toObject() : { ...w }));
+      const openW = log.find((w) => !w.to);
+      if (openW) openW.to = new Date();
+      const ask = String(b.waitNote || b.reply || '').trim().slice(0, 1000);
+      if (nextW) log.push({ kind: nextW, from: new Date(), byName: by, note: ask || undefined });
+      t.waitLog = log;
+      t.waiting = nextW;
+      hist('note', t.status, nextW ? `Waiting for ${nextW === 'learner' ? 'learner' : 'tech team'}${ask ? ` — asked: ${ask.slice(0, 200)}` : ''} (SLA paused)` : 'Waiting ended — SLA clock running again');
+      if (nextW === 'learner') askLearner = ask || 'Support needs a little more information from you to solve this ticket.';
+      const { getRouting } = require('../../../../services/support/ticketRouting');
+      t.slaDueAt = require('../../../../config/supportTickets').slaDueFor(t, (await getRouting()).resolveHours);
+    }
+  }
   if (b.escalateTo) {
     t.escalatedTo = String(b.escalateTo).slice(0, 60);
     hist('escalated', t.status, `Escalated to ${t.escalatedTo}`);
@@ -249,8 +309,31 @@ async function ticketUpdate(req, res) {
     t.supportFiles = [...(t.supportFiles || []), ...files];
     hist('note', t.status, `File shared with the learner: ${files.map((x) => x.name).join(', ')}`);
   }
+  // a resolved ticket is no longer waiting on anyone — close the open period
+  if (!t.waiting && (t.waitLog || []).some((w) => !w.to)) {
+    t.waitLog = t.waitLog.map((w) => ({ ...(w.toObject ? w.toObject() : w), to: w.to || new Date() }));
+  }
+  // owner acknowledgement (PDF ack SLA): the first action by staff other than the raiser
+  if (!t.firstResponseAt && String(t.createdBy || '') !== String(req.admin._id)) {
+    t.firstResponseAt = new Date();
+    t.firstResponseBy = by;
+  }
   t.updated = new Date();
   await t.save();
+  if (askLearner && t.createdBy && t.source === 'student') {
+    await realtime.notify([t.createdBy], { type: 'lms.ticket.update', title: `ℹ️ Support needs information: ${t.subject}`, body: askLearner.slice(0, 200), link: '/learn/support', actorName: by }).catch(() => {});
+  }
+  if (askLearner && t.raisedByEmail) {
+    const esc2 = (v) => String(v || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const no = require('../../../../config/supportTickets').ticketNo(t);
+    require('../../../../services/lms/mailer')
+      .sendMail([t.raisedByEmail], {
+        subject: `[${no}] Support needs information from you`,
+        html: `<div style="font:15px/1.6 Arial,sans-serif;color:#17202c;max-width:520px"><p>Hi ${esc2(t.raisedByName)},</p><p>To solve your ticket <b>${esc2(t.subject)}</b> we need:</p><blockquote style="border-left:3px solid #2f5fd0;margin:0;padding:6px 12px;background:#f5f7fb">${esc2(askLearner)}</blockquote><p>Please answer in the LMS → Help &amp; Support (or just reply to this email). The ticket stays open and waits for you.</p></div>`,
+        templateKey: 'support-ticket-waiting',
+      })
+      .catch(() => {});
+  }
   if (files.length && t.raisedByEmail) {
     const base = (require('../../../../config/lms').lmsConfig.meeting.crmBaseUrl || '').replace(/\/$/, '');
     const esc = (v) => String(v || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -283,6 +366,20 @@ async function ticketUpdate(req, res) {
     } else {
       require('../../../../notify').notifyUser({ recipient: t.createdBy, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.update', ...msg, link: '/support-mgr/tickets' });
     }
+  }
+  // PDF 2026-12-05 #3: an email ticket's reply goes back by email, on the same thread
+  if (t.source === 'email' && t.raisedByEmail && b.reply && String(b.reply).trim() && !resolvedNow) {
+    const no = require('../../../../config/supportTickets').ticketNo(t);
+    const escE = (v) => String(v || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const text = String(b.reply).trim().slice(0, 4000);
+    await require('../../../../services/lms/mailer')
+      .sendMail([t.raisedByEmail], {
+        subject: `Re: [${no}] ${t.subject}`.slice(0, 200),
+        html: `<div style="font:15px/1.6 Arial,sans-serif;color:#17202c;max-width:560px"><p>Hi ${escE(t.raisedByName)},</p><div style="white-space:pre-wrap">${escE(text)}</div><p style="color:#64748b;font-size:13px">— ${escE(by)}, Support · reply to this email to answer (keep [${no}] in the subject)</p></div>`,
+        templateKey: 'support-email-ticket-reply',
+      })
+      .catch(() => {});
+    await M('Ticket').updateOne({ _id: t._id }, { $push: { emailLog: { at: new Date(), direction: 'out', from: by, subject: `Re: [${no}] ${t.subject}`, text: text.slice(0, 3000) } } });
   }
   if (resolvedNow) await require('../../../../services/support/ticketMail').sendResolvedAndRecord(t._id).catch((e) => console.error('[tickets] resolved mail:', e.message));
   await audit.record({ module: 'ticket', action: 'sm.update', entityType: 'Ticket', entityId: t._id, admin: req.admin, before, after: { stage: stageOf(t), owner: t.ownerName, priority: t.priority, escalatedTo: t.escalatedTo } });
@@ -1061,7 +1158,20 @@ async function teacherRequestNote(req, res) {
   return ok(res, { ...ticketRow(t.toObject(), null), mgmt: mgmtAnswer(t.toObject(), new Set([by])) }, 'Note added.');
 }
 
+// POST /api/lms/admin/sm/tickets-routing { defaultOwnerId?, byCategory?, ackHours?, resolveHours? }
+// PDF 2026-12-05 #2 — who gets new tickets and the acknowledge / resolve hours.
+async function ticketRoutingSave(req, res) {
+  try {
+    const r = await require('../../../../services/support/ticketRouting').saveRouting(req.body || {}, req.admin);
+    await audit.record({ module: 'ticket', action: 'routing.save', entityType: 'Setting', admin: req.admin, after: r }).catch(() => {});
+    return ok(res, r, 'Routing & SLA saved.');
+  } catch (e) {
+    return bad(res, 400, e.message);
+  }
+}
+
 module.exports = {
+  ticketRoutingSave,
   teacherRequests,
   teacherRequestNote,
   supportRequestCreate,

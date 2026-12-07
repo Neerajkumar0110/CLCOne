@@ -299,4 +299,54 @@ async function backfillTranscripts(req, res) {
   return res.status(200).json({ success: true, result: { queued: r.modifiedCount, mode }, message: `${r.modifiedCount} transcript(s) will be re-written at night.` });
 }
 
-module.exports = { transcriptStatus, captionsVtt, listTranscripts, retryTranscripts, backfillTranscripts, LANG, getTranscript, downloadTranscript, editTranscriptLine, requestTranscript, transcriptQueue, toVtt };
+// GET /api/lms/transcripts/search?q=&batch= — keyword search across every class
+// transcript the caller may watch (PDF 2026-12-05 #26 "make transcripts
+// searchable by topic / keyword"). Returns the matching lines with their time,
+// so the player can open the recording at that second.
+async function searchTranscripts(req, res) {
+  const q = String(req.query.q || '').trim();
+  if (q.length < 2) return res.status(400).json({ success: false, message: 'Type at least 2 letters to search.' });
+  const words = q.split(/\s+/).filter(Boolean).slice(0, 5);
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const lineRx = new RegExp(words.map(esc).join('.*'), 'i');
+  const anyRx = new RegExp(esc(words[0]), 'i');
+  const recQ = { removed: { $ne: true }, status: 'AVAILABLE' };
+  if (req.query.batch) recQ.batchName = String(req.query.batch);
+  // titles match too ("search by topic")
+  const titleHits = await mongoose.model('LiveRecording').find({ ...recQ, className: lineRx }).select('_id').limit(100).lean();
+  const trs = await T()
+    .find({ removed: false, status: 'done', $or: [{ 'segments.t': anyRx }, { recording: { $in: titleHits.map((r) => r._id) } }] })
+    .select('recording segments.s segments.t textMode recordedAt')
+    .sort({ recordedAt: -1 })
+    .limit(80)
+    .lean();
+  const recs = await mongoose.model('LiveRecording').find({ ...recQ, _id: { $in: trs.map((t) => t.recording) } }).select('className batchName courseTitle teacherName startedAt durationMin liveSession publishedAt teacherCrmUser status').lean();
+  const recById = new Map(recs.map((r) => [String(r._id), r]));
+  const out = [];
+  for (const t of trs) {
+    const rec = recById.get(String(t.recording));
+    if (!rec) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const access = await recordingAccess(req.admin, rec);
+    if (!access.ok) continue;
+    const hits = (t.segments || []).filter((sg) => lineRx.test(sg.t || ''));
+    const titleHit = lineRx.test(rec.className || '');
+    if (!hits.length && !titleHit) continue;
+    out.push({
+      recordingId: String(rec._id),
+      title: rec.className || 'Class recording',
+      batch: rec.batchName || '',
+      course: rec.courseTitle || '',
+      teacher: rec.teacherName || '',
+      date: rec.startedAt || t.recordedAt || null,
+      titleHit,
+      total: hits.length,
+      hits: hits.slice(0, 6).map((sg) => ({ s: Math.floor(sg.s / 1000), at: ms2(sg.s).slice(0, 8), t: sg.t })),
+    });
+    if (out.length >= 40) break;
+  }
+  out.sort((a, b) => b.total + (b.titleHit ? 50 : 0) - (a.total + (a.titleHit ? 50 : 0)));
+  return res.status(200).json({ success: true, result: { q, results: out } });
+}
+
+module.exports = { searchTranscripts, transcriptStatus, captionsVtt, listTranscripts, retryTranscripts, backfillTranscripts, LANG, getTranscript, downloadTranscript, editTranscriptLine, requestTranscript, transcriptQueue, toVtt };
