@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import SlaTimer from '@/components/SlaTimer';
+import '@/pages/Lms/SMBoards/tickets.css';
 import { useSelector } from "react-redux";
 import HubTabs from "@/components/HubTabs";
 import HubModal from "@/components/HubModal";
@@ -129,6 +130,7 @@ function ModuleTicketsPanel({ category, onStatusChange, canManage }) {
   const isCandidates = category === CANDIDATE_TAB;
   const isAll = category === ALL_TAB || isCandidates;
   const [statusFilter, setStatusFilter] = useState("All");
+  const [q, setQ] = useState("");
   const [viewTicket, setViewTicket] = useState(null);
   // Resolving asks for an optional note — it goes to the raiser in the
   // "resolved" email and shows on their ticket.
@@ -141,8 +143,6 @@ function ModuleTicketsPanel({ category, onStatusChange, canManage }) {
   const [count, setCount] = useState(0);
   const [stats, setStats] = useState({ Open: 0, "In Progress": 0, Resolved: 0 });
 
-  const statuses = ["All", "Open", "In Progress", "Resolved"];
-  const columnCount = isAll ? 8 : 7;
 
   const loadPage = async (targetPage) => {
     setLoading(true);
@@ -187,122 +187,136 @@ function ModuleTicketsPanel({ category, onStatusChange, canManage }) {
     onStatusChange?.();
   };
 
+  // search box — narrows the tickets already on this page (code, subject, message, raiser)
+  const qq = q.trim().toLowerCase();
+  const shown = qq
+    ? tickets.filter((t) => [t.code, t.subject, t.description, t.raisedBy, t.raisedByEmail, t.category].some((v) => String(v || "").toLowerCase().includes(qq)))
+    : tickets;
+  const total = (stats.Open || 0) + (stats["In Progress"] || 0) + (stats.Resolved || 0);
+  const CARDS = [
+    ["All", "All tickets", total, "every status", "c-unas"],
+    ["Open", "Open", stats.Open || 0, "waiting for an answer", "c-open"],
+    ["In Progress", "In progress", stats["In Progress"] || 0, "being worked on", "c-soon"],
+    ["Resolved", "Resolved", stats.Resolved || 0, "closed with an answer", "c-done"],
+  ];
+  const ST = { Open: "new", "In Progress": "prog", Resolved: "done" };
+  const pageNums = [];
+  for (let p = 1; p <= pages; p += 1) {
+    if (p === 1 || p === pages || Math.abs(p - page) <= 1) pageNums.push(p);
+    else if (pageNums[pageNums.length - 1] !== "…") pageNums.push("…");
+  }
+
   return (
-    <div className="hub-stack">
-      <div className="hub-kpi-row">
-        <div className="hub-kpi">
-          <div className="hub-kpi-label">Open</div>
-          <div className="hub-kpi-value">{stats.Open}</div>
-        </div>
-        <div className="hub-kpi">
-          <div className="hub-kpi-label">In Progress</div>
-          <div className="hub-kpi-value">{stats["In Progress"]}</div>
-        </div>
-        <div className="hub-kpi">
-          <div className="hub-kpi-label">Resolved</div>
-          <div className="hub-kpi-value">{stats.Resolved}</div>
-        </div>
+    <div className="tq">
+      {/* summary cards — click one to filter (same look as Support Manager › Tickets) */}
+      <div className="tq-cards four" role="tablist" aria-label="Ticket status">
+        {CARDS.map(([k, label, n, sub, cls]) => (
+          <button key={k} type="button" role="tab" aria-selected={statusFilter === k} className={`tq-card ${cls}${statusFilter === k ? " on" : ""}`} onClick={() => setStatusFilter(k)}>
+            <b>{n}</b>
+            <span>{label}</span>
+            <small>{sub}</small>
+          </button>
+        ))}
       </div>
 
-      <div className="hub-card">
-        <div className="hub-card-header">
-          <h3>{isCandidates ? CANDIDATE_TAB : `${isAll ? "All" : category} Tickets`}</h3>
-          <div className="hub-row" style={{ gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-            <div className="hub-pill-filter">
-              {statuses.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={`hub-pill-btn ${statusFilter === s ? "active" : ""}`}
-                  onClick={() => setStatusFilter(s)}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
+      <div className="hub-card" style={{ padding: 0, overflow: "hidden" }}>
+        <div className="tq-bar" style={{ padding: "14px 16px", borderBottom: "1px solid #e2e8f0" }}>
+          <b style={{ fontSize: 15, flex: "none" }}>{isCandidates ? CANDIDATE_TAB : `${isAll ? "All" : category} tickets`}</b>
+          <input
+            className="hub-input tq-search"
+            style={{ height: 38 }}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search ticket no., subject, message or name…"
+            aria-label="Search tickets"
+          />
+          <span className="tq-count">{count} ticket{count === 1 ? "" : "s"}{statusFilter !== "All" ? ` · ${statusFilter}` : ""}</span>
         </div>
 
         {loading ? (
-          <div className="hub-empty">Loading tickets…</div>
+          <div className="tq-empty">Loading tickets…</div>
+        ) : shown.length === 0 ? (
+          <div className="tq-empty">
+            <b>No tickets here</b>
+            {qq ? "Nothing on this page matches your search." : `No ${isAll ? "" : `${category} `}tickets in this status.`}
+          </div>
         ) : (
-          <>
-            <div className="hub-table-wrapper">
-              <table className="hub-table">
-                <thead>
-                  <tr>
-                    <th>Ticket</th>
-                    {isAll && <th>Category</th>}
-                    <th>Subject</th>
-                    <th>Priority</th>
-                    <th>Raised By</th>
-                    <th>Date</th>
-                    <th title="Every ticket must be solved within 48 hours">Time left (48h)</th>
-                    <th>Status</th>
+          <div style={{ overflowX: "auto" }}>
+            <table className="tq-table" style={{ minWidth: 860 }}>
+              <colgroup>
+                <col style={{ width: "34%" }} />
+                <col style={{ width: "18%" }} />
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "14%" }} />
+                <col style={{ width: "11%" }} />
+                <col style={{ width: "12%" }} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Raised by</th>
+                  <th>Priority</th>
+                  <th title="Every ticket must be solved within 48 hours">Time left (48h)</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((t) => (
+                  <tr
+                    key={t.id}
+                    tabIndex={0}
+                    className={t.status === "Resolved" ? "done" : ""}
+                    onClick={() => setViewTicket(t)}
+                    onKeyDown={(e) => e.key === "Enter" && setViewTicket(t)}
+                  >
+                    <td>
+                      <div className="tq-subj">
+                        <span className="tq-code">{t.code}</span>
+                        <b>{isAll && <span className="tq-cat">{t.category}</span>}{truncateWords(t.subject, SUBJECT_WORD_LIMIT)}</b>
+                        {t.description ? <span className="tq-desc">{t.description}</span> : null}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="tq-who">
+                        <b>{t.raisedBy}</b>
+                        {t.raisedByEmail ? <small>{t.raisedByEmail}</small> : null}
+                        {t.fromStudent && <span className="tq-tag">Candidate</span>}
+                        {t.payment && <span className="tq-tag staff">{inr(t.payment.amount)}</span>}
+                      </div>
+                    </td>
+                    <td><span className={`tq-pri ${t.priority}`}><i />{t.priority}</span></td>
+                    <td><SlaTimer created={t.createdAt} slaDueAt={t.slaDueAt} status={t.status} /></td>
+                    <td style={{ fontSize: 12, color: "#64748b" }}>{t.date}</td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      {canManage ? (
+                        <select className="hub-select" value={t.status} onChange={(e) => updateStatus(t.id, e.target.value)} aria-label={`Status of ${t.code}`}>
+                          {Object.keys(TICKET_STATUS_META).map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className="tq-st"><span className={ST[t.status] || ""}>{t.status}</span></div>
+                      )}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {tickets.length === 0 && (
-                    <tr>
-                      <td colSpan={columnCount}>
-                        <div className="hub-empty">No {isAll ? "" : `${category} `}tickets in this status.</div>
-                      </td>
-                    </tr>
-                  )}
-                  {tickets.map((t) => (
-                    <tr key={t.id}>
-                      <td>{t.code}</td>
-                      {isAll && <td>{t.category}</td>}
-                      <td>
-                        <button type="button" className="hub-link-btn" onClick={() => setViewTicket(t)}>
-                          {truncateWords(t.subject, SUBJECT_WORD_LIMIT)}
-                        </button>
-                      </td>
-                      <td>
-                        <span className={`hub-badge ${TICKET_PRIORITY_META[t.priority]}`}>{t.priority}</span>
-                      </td>
-                      <td>
-                        {t.raisedBy}
-                        {t.fromStudent && <span className="hub-badge hub-badge-blue" style={{ marginLeft: 6 }}>Candidate</span>}
-                        {t.payment && <span className="hub-badge hub-badge-gray" style={{ marginLeft: 6 }}>{inr(t.payment.amount)}</span>}
-                      </td>
-                      <td>{t.date}</td>
-                      <td><SlaTimer created={t.createdAt} slaDueAt={t.slaDueAt} status={t.status} /></td>
-                      <td>
-                        {canManage ? (
-                          <select
-                            className="hub-select"
-                            value={t.status}
-                            onChange={(e) => updateStatus(t.id, e.target.value)}
-                          >
-                            {Object.keys(TICKET_STATUS_META).map((s) => (
-                              <option key={s} value={s}>{s}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className={`hub-badge ${TICKET_STATUS_META[t.status]}`}>{t.status}</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-            {pages > 1 && (
-              <div className="hub-row" style={{ justifyContent: "center", gap: 12, marginTop: 14, alignItems: "center" }}>
-                <button type="button" className="hub-btn" disabled={page <= 1} onClick={() => loadPage(page - 1)}>
-                  Prev
-                </button>
-                <span style={{ fontSize: 12.5, color: "#667085" }}>
-                  Page {page} of {pages} · {count} tickets
-                </span>
-                <button type="button" className="hub-btn" disabled={page >= pages} onClick={() => loadPage(page + 1)}>
-                  Next
-                </button>
-              </div>
-            )}
-          </>
+        {pages > 1 && (
+          <div className="tq-pager">
+            <span>Page {page} of {pages} · {count} tickets</span>
+            <div className="tq-pages" role="navigation" aria-label="Pages">
+              <button type="button" disabled={page <= 1} onClick={() => loadPage(page - 1)} aria-label="Previous page">‹</button>
+              {pageNums.map((p, i) => (p === "…" ? <span key={`g${i}`} className="tq-gap">…</span> : (
+                <button key={p} type="button" className={p === page ? "on" : ""} aria-current={p === page ? "page" : undefined} onClick={() => loadPage(p)}>{p}</button>
+              )))}
+              <button type="button" disabled={page >= pages} onClick={() => loadPage(page + 1)} aria-label="Next page">›</button>
+            </div>
+          </div>
         )}
       </div>
 

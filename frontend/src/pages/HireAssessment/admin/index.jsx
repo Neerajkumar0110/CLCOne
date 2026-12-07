@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { admin } from '../api';
-import { usePortalFont } from '../shared';
+import { Logo, usePortalFont } from '../shared';
 import { ToastProvider, Spinner, ErrorBox } from './ui';
 import Students from './Students';
 import StudentDetail from './StudentDetail';
@@ -70,9 +70,7 @@ export default function HireAdmin() {
       <div className="hpa">
         <div className="hpa-bar hpa-noprint">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div className="hp-logo sm" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 9, background: '#1E40AF', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 13 }}>
-              CL
-            </div>
+            <Logo size={32} />
             <b style={{ fontSize: 15 }}>Assessment Admin</b>
           </div>
           <nav aria-label="Assessment admin">

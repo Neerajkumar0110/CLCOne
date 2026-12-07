@@ -337,6 +337,7 @@ function feedbackReminderHtml({ name, due, feedbackLink }) {
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   return `<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif">
 <div style="max-width:560px;margin:24px auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e5e7eb">
+${require('../../../../services/mail/layout').markHeader(brand)}
 <h2 style="margin:0 0 14px;font-size:19px;color:#111827">Weekly feedback is due</h2>
 <p style="font-size:14px;color:#374151;margin:0 0 10px">Hi ${esc(name || '')}, please share this week's feedback — it takes 2–3 minutes.</p>
 <p style="font-size:14px;color:#374151;margin:0">Due by <b>${esc(due)}</b>.</p>

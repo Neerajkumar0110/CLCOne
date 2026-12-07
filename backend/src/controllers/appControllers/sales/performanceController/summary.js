@@ -85,6 +85,12 @@ const summary = async (req, res) => {
     }
   } else {
     scopeNames = hierarchy.names; // hierarchy-aware — self + full reporting chain beneath them
+    // a Team Leader / manager may look at ONE person of their own scope (?agent=, 2026-12-06)
+    const one = require('../../../../services/access/salesScope').memberNarrowing(req, hierarchy.names);
+    if (one) {
+      scopeAgent = one;
+      scopeNames = [one];
+    }
   }
 
   // ---- Calls — real per-agent data, filtered straight in the query. ----
@@ -240,7 +246,8 @@ const summary = async (req, res) => {
       },
       filters: {
         teams: isManagement ? allTeams.map((t) => t.name) : myTeam ? [myTeam.name] : [],
-        agents: agentNames,
+        // a non-management caller keeps their whole scope in the Person picker even while one is picked
+        agents: !isManagement && hierarchy.names ? hierarchy.names : agentNames,
         roles: isManagement ? require('../../../../config/roles').SALES_ROLE_ORDER : [],
       },
       totals: {

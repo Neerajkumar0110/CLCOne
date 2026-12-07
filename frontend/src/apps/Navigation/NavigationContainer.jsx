@@ -18,7 +18,8 @@ import { D as SV3_ICON, MY as SV3_MY, visibleGroups as sv3Groups } from '@/pages
 import { BASE_URL, FILE_BASE_URL } from '@/config/serverApiConfig';
 
 import useResponsive from '@/hooks/useResponsive';
-
+
+import { DEPARTMENT_ROLES } from '@/config/roles';
 import {
   SettingOutlined,
   ContainerOutlined,
@@ -466,7 +467,10 @@ function Sidebar({ collapsible, isMobile = false }) {
       if (g.type !== 'group') return [g];
       return [...(i ? [{ type: 'divider', key: `div-${g.key}` }] : []), ...g.children];
     });
-  const supportFlat = role === 'Support' ? flatForSupport(visibleItems) : null;
+  // …and every Sales-side role (user ask 2026-12-06): each tab its own single
+  // sidebar item under a small section heading, no dropdowns
+  const flatNav = role === 'Support' || (DEPARTMENT_ROLES.Sales || []).includes(role);
+  const supportFlat = flatNav ? flatForSupport(visibleItems) : null;
   const menuItems = supportFlat ? (collapsible && isNavMenuClose ? flatIconsOnly(supportFlat) : supportFlat) : visibleItems;
 
   const onMenuClick = ({ key }) => {

@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { resolveScope, requestedNarrowing } = require('../../../../services/access/salesScope');
+const { resolveScope, requestedNarrowing, memberNarrowing } = require('../../../../services/access/salesScope');
 
 // Bucket for a lead a user called but never recorded a response on — its
 // current stage was set by someone/something else, so it isn't theirs to
@@ -80,6 +80,23 @@ async function responseScopeFilter(admin) {
 // narrow to the caller's own team, or `?teamView=mine` for just their own
 // leads.
 async function leadScopeFilter(admin, req) {
+  // Team Leader (user ask 2026-12-06): only their own + their team's leads on
+  // every tab — assigned to them / a team member, the team's pool, or leads
+  // they or a team member called or answered. Never the whole company; a
+  // ?team=/?agent= outside the team is ignored.
+  if (admin && admin.role === 'Team Leader') {
+    const { teamMemberNames, teamName } = await resolveScope(admin);
+    const names = teamMemberNames && teamMemberNames.length ? teamMemberNames : [admin.name];
+    const one = memberNarrowing(req, names);
+    if (one) return { assignedUserName: one };
+    const tv = req && req.query ? req.query.teamView : undefined;
+    if (tv === 'mine') return { assignedUserName: admin.name };
+    if (tv === 'responses') return responseScopeFilter(admin);
+    const touched = await responseScopeFilter(admin); // their / the team's called or answered leads
+    const own = teamName ? { $or: [{ assignedUserName: { $in: names } }, { team: teamName }] } : { assignedUserName: { $in: names } };
+    return touched && Object.keys(touched).length ? { $or: [own, touched] } : own;
+  }
+
   const { team, agent } = requestedNarrowing(req);
   if (agent) return { assignedUserName: agent };
   if (team) return { team };

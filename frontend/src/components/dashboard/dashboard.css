@@ -766,3 +766,14 @@ h1, h2, h3, h4, h5, h6,
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
+
+/* Filters modal (2026-12-06): two columns on wide screens, one on phones */
+.dash-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.dash-filter-grid .hub-form-row label { font-size: 12.5px; font-weight: 700; margin-bottom: 6px; display: block; }
+.dash-filter-grid .hub-empty { grid-column: 1 / -1; }
+@media (max-width: 560px) { .dash-filter-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ratio chips that open their list (2026-12-06) */
+.dash-ratio-click { cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; }
+.dash-ratio-click:hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px rgba(15, 23, 42, .25); }
+.dash-ratio-click:focus-visible { outline: 2px solid var(--hub-primary, #2563eb); outline-offset: 2px; }

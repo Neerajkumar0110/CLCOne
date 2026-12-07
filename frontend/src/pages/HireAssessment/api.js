@@ -39,6 +39,8 @@ export const pub = {
   event: (token, body) => call(pubHttp.post(`${t(token)}/event`, body)),
   submit: (token) => call(pubHttp.post(`${t(token)}/submit`)),
   result: (token) => call(pubHttp.get(`${t(token)}/result`)),
+  // designed result PDF (logo + watermark) — opened as a plain download link
+  resultPdfUrl: (token) => `${API_BASE_URL}hire-public/${t(token)}/result.pdf`,
   review: (token, params) => call(pubHttp.get(`${t(token)}/review`, { params })),
   resendSession: (token) => call(pubHttp.post(`${t(token)}/resend`)),
 };

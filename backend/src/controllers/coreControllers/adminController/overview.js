@@ -16,8 +16,13 @@ const DAY_MS = 86400000;
 const overview = async (req, res) => {
   const Admin = mongoose.model('Admin');
   const user = await Admin.findOne({ _id: req.params.id }).lean();
-  const scopedOut =
+  let scopedOut =
     user && ['Sales Manager', 'Team Manager'].includes(req.admin.role) && !SALES_ROLES.includes(user.role);
+  // Team Leader: only people in their own team (2026-12-06)
+  if (!scopedOut && user && req.admin.role === 'Team Leader') {
+    const { leaderTeamMemberIds } = require('../../../services/access/salesScope');
+    scopedOut = !(await leaderTeamMemberIds(req.admin)).ids.includes(String(user._id));
+  }
   if (!user || scopedOut) {
     return res.status(404).json({ success: false, result: null, message: 'No document found' });
   }
@@ -83,6 +88,24 @@ const overview = async (req, res) => {
   const poolOn = !!(state && pool && state.status !== 'Offline' && String(state.campaign) === String(pool._id));
   const leadsByStage = Object.fromEntries(leadAgg.map((r) => [r._id || 'Unknown', r.n]));
 
+  // Breaks & Leaves + the assigned-leads list for the redesigned detail modal (2026-12-06)
+  const [workSessions, leaveRows, leadRows, loginHistory] = await Promise.all([
+    mongoose.model('WorkSession').find({ admin: user._id, dayKey: { $gte: dayKeys[0] } }).select('dayKey breaks').lean().catch(() => []),
+    mongoose.model('LeaveRequest').find({ removed: { $ne: true }, adminId: String(user._id) }).sort({ fromDate: -1 }).limit(15).select('leaveType fromDate toDate days halfDay status reason durationType hours').lean().catch(() => []),
+    Lead.find({ removed: false, assignedUser: user._id }).sort({ updated: -1 }).limit(50).select('name phone stage updated').lean().catch(() => []),
+    // the Recent Logins tab pages through the latest 200 sessions (any date)
+    LoginActivity.find({ removed: false, admin: user._id }).sort({ loginAt: -1 }).limit(200).select('loginAt logoutAt durationSeconds').lean().catch(() => []),
+  ]);
+  const breakRows = [];
+  for (const w of workSessions) {
+    for (const b of w.breaks || []) {
+      if (!b.startAt) continue;
+      const end = b.endAt || null;
+      breakRows.push({ day: w.dayKey, label: b.label || b.key || 'Break', startAt: b.startAt, endAt: end, minutes: Math.max(0, Math.round(((end ? new Date(end) : now) - new Date(b.startAt)) / 60000)), auto: !!b.auto });
+    }
+  }
+  breakRows.sort((a, b) => new Date(b.startAt) - new Date(a.startAt));
+
   return res.status(200).json({
     success: true,
     result: {
@@ -105,7 +128,7 @@ const overview = async (req, res) => {
       login: {
         lastLoginAt: lastSession ? lastSession.loginAt : null,
         totalSessions: loginCount,
-        recentSessions: sessions.slice(0, 10).map((s) => ({
+        recentSessions: (loginHistory.length ? loginHistory : sessions).map((s) => ({
           loginAt: s.loginAt,
           logoutAt: s.logoutAt || null,
           seconds: sessionSeconds(s),
@@ -119,7 +142,9 @@ const overview = async (req, res) => {
         breakMinutesToday:
           state && state.shiftJoinedAt && istDateKey(state.shiftJoinedAt) === istDateKey(now) ? state.breakMinutesToday || 0 : 0,
       },
-      leads: { total: leadAgg.reduce((t, r) => t + r.n, 0), byStage: leadsByStage },
+      leads: { total: leadAgg.reduce((t, r) => t + r.n, 0), byStage: leadsByStage, list: leadRows.map((l) => ({ _id: l._id, name: l.name || '', phone: l.phone || '', stage: l.stage || '', updated: l.updated || null })) },
+      breaks: breakRows.slice(0, 40),
+      leaves: leaveRows.map((l) => ({ _id: l._id, type: l.leaveType, from: l.fromDate, to: l.toDate, days: l.days, halfDay: !!l.halfDay, durationType: l.durationType || '', hours: l.hours || null, status: l.status, reason: l.reason || '' })),
     },
     message: 'ok',
   });

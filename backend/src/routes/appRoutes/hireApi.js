@@ -78,6 +78,18 @@ publicRouter.put('/session/:token/answer', wrap(async (req, res) => ok(res, awai
 publicRouter.post('/session/:token/event', wrap(async (req, res) => ok(res, await H.event(req.params.token, req.body || {}))));
 publicRouter.post('/session/:token/submit', wrap(async (req, res) => ok(res, await H.submit(req.params.token))));
 publicRouter.get('/session/:token/result', wrap(async (req, res) => ok(res, await H.result(req.params.token))));
+// the result as a designed PDF (logo, watermark) — services/hr/hireResultPdf.js
+publicRouter.get(
+  '/session/:token/result.pdf',
+  wrap(async (req, res) => {
+    const d = await H.resultPdfData(req.params.token);
+    const file = `assessment-result-${String(d.studentId || 'student').replace(/[^A-Za-z0-9-]/g, '')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${file}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    require('../../services/hr/hireResultPdf').buildResultPdf(d).pipe(res);
+  })
+);
 publicRouter.get('/session/:token/review', wrap(async (req, res) => ok(res, await H.review(req.params.token, req.query))));
 publicRouter.post(
   '/session/:token/resend',
@@ -168,7 +180,16 @@ adminRouter.post('/questions/:id/active', wrap(async (req, res) => ok(res, await
 adminRouter.delete('/questions/:id', wrap(async (req, res) => ok(res, await A.removeQuestion(req.params.id))));
 
 adminRouter.get('/emails', wrap(async (req, res) => ok(res, await A.emails())));
-adminRouter.get('/emails/:key/preview', wrap(async (req, res) => ok(res, await A.emailPreview(req.params.key))));
+// the logo is a cid: attachment in the real email — the preview shows it from the file
+const markData = () => { try { return 'data:image/png;base64,' + require('fs').readFileSync(require('../../services/mail/layout').MARK_PATH).toString('base64'); } catch (e) { return ''; } };
+adminRouter.get(
+  '/emails/:key/preview',
+  wrap(async (req, res) => {
+    const p = await A.emailPreview(req.params.key);
+    if (p && p.html) p.html = String(p.html).replace(/cid:clc-mark/g, markData());
+    return ok(res, p);
+  })
+);
 
 adminRouter.get('/settings', wrap(async (req, res) => ok(res, { settings: await H.getSettings(), activeQuestions: await H.effectiveCount({ questionCount: 100000 }) })));
 adminRouter.put('/settings', wrap(async (req, res) => ok(res, await H.saveSettings(req.body || {}, req.hireBy))));

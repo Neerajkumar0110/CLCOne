@@ -270,7 +270,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
             {t.owner && <span>🧑‍💼 {t.owner}</span>}
           </div>
         </div>
-        <SlaBadge sla={t.sla} />
+        <SlaBadge sla={t.sla} withName={t.slaWith} />
       </header>
 
       <div className="tk-steps">
@@ -559,9 +559,27 @@ export function RequestView({ t, onSaved, addNote }) {
 }
 
 // big live SLA pill for the modal header
-function SlaBadge({ sla }) {
+// withName: the ticket was transferred out of Support — for the Support team the
+// timer is no longer theirs, it runs for that person (2026-12-07)
+const supportViewer = () => {
+  try {
+    const a = JSON.parse(window.localStorage.getItem('auth') || 'null');
+    return !!(a && a.current && a.current.role === 'Support');
+  } catch (e) {
+    return false;
+  }
+};
+function SlaBadge({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
+  if (withName && supportViewer() && v.state !== 'done') {
+    return (
+      <div className="tk-sla paused" role="status">
+        <span className="tk-sla-cap">⏱ Timer moved</span>
+        <span className="tk-sla-v" style={{ fontSize: 16 }}>With {withName}</span>
+      </div>
+    );
+  }
   const text = String(v.label || '');
   const main = text.replace(/^Breached\s+/, '').replace(/\s+left$/, '');
   const cap = v.state === 'breached' ? 'SLA breached' : v.state === 'paused' ? 'SLA paused' : v.state === 'done' ? 'SLA' : v.state === 'risk' ? 'SLA at risk · left' : 'SLA · time left';
@@ -593,9 +611,10 @@ const CARDS = [
 ];
 const ORDER = { breached: 0, risk: 1, ok: 2, paused: 3, done: 4 };
 
-function SlaCell({ sla }) {
+function SlaCell({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
+  if (withName && supportViewer() && v.state !== 'done') return <span className="tq-sla paused" title="Transferred — the SLA timer runs for them">With {withName}</span>;
   if (v.state === 'done') return <span className="tq-sla done">—</span>;
   if (v.state === 'paused') return <span className="tq-sla paused">Paused</span>;
   // two units are enough to read ("8d 03h", "23m 10s") and keep the column narrow
@@ -924,7 +943,7 @@ export default function SMTickets() {
                           </div>
                         </td>
                         <td>{t.owner || <span className="ld-muted">Nobody yet</span>}</td>
-                        <td><SlaCell sla={t.sla} /></td>
+                        <td><SlaCell sla={t.sla} withName={t.slaWith} /></td>
                       </tr>
                     );
                   })}

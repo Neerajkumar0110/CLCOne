@@ -67,6 +67,10 @@ function ticketRow(t, roster) {
     waiting: t.waiting || null,
     owner: t.ownerName || null,
     ownerId: t.owner ? String(t.owner) : null,
+    ownerRole: t.ownerRole || null,
+    // the timer belongs to someone outside Support (transferred) — Support shows "With <owner>"
+    slaWith: t.owner && ((t.ownerRole && t.ownerRole !== 'Support') || (!t.ownerRole && t.transferredToMgmt)) ? t.ownerName || 'owner' : null,
+    slaMovedAt: t.slaMovedAt || null,
     escalatedTo: t.escalatedTo || null,
     nextActionAt: t.nextActionAt || null,
     learner: t.raisedByName || t.raisedByEmail || '—',
@@ -213,8 +217,21 @@ async function ticketUpdate(req, res) {
       const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, role: { $in: ownerRoles } }).lean() : null;
       if (!o) return bad(res, 400, t.toManagement ? 'Pick an owner, Super Admin or Admin.' : 'Pick a support owner.');
       const moved = t.toManagement && String(t.owner || '') !== String(o._id);
+      const changed = String(t.owner || '') !== String(o._id);
       t.owner = o._id;
       t.ownerName = nameOf(o);
+      t.ownerRole = o.role;
+      // handed to someone outside Support → the SLA timer leaves Support and
+      // starts fresh for the new owner (user ask 2026-12-07)
+      if (changed && o.role !== 'Support' && !['Resolved', 'Closed'].includes(stageOf(t))) {
+        const { getRouting } = require('../../../../services/support/ticketRouting');
+        const hours = (await getRouting()).resolveHours || 48;
+        t.slaMovedAt = new Date();
+        t.slaDueAt = new Date(Date.now() + hours * HOUR);
+        hist('note', t.status, `SLA timer moved to ${t.ownerName} — ${hours} h from now`);
+      } else if (changed && o.role === 'Support') {
+        t.slaMovedAt = undefined;
+      }
       if (!t.toManagement) {
         if (CRM_ADMIN_ROLES.includes(o.role)) {
           // handed to management — by Support (or kept there by an admin)

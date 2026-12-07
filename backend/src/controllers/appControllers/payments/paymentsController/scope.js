@@ -1,4 +1,4 @@
-const { resolveScope, requestedNarrowing } = require('../../../../services/access/salesScope');
+const { resolveScope, requestedNarrowing, memberNarrowing } = require('../../../../services/access/salesScope');
 const { resolveHierarchyScope, namesForAgent } = require('../../../../services/access/salesHierarchy');
 
 // PaymentRequest attributes each entry to whoever raised it via
@@ -48,6 +48,10 @@ async function paymentScopeFilter(admin, req) {
     if (agent) return { createdByName: agent };
     return {};
   }
+
+  // a team-scoped caller may look at one member of their own team (2026-12-06)
+  const one = memberNarrowing(req, teamMemberNames);
+  if (one) return { createdByName: one };
 
   const wantsTeamView = !!(req && req.query && (req.query.teamView === '1' || req.query.teamView === 'true'));
   if (wantsTeamView) {

@@ -6,7 +6,25 @@ const appControllers = require('../../controllers/appControllers');
 const { routesList } = require('../../models/utils');
 const { singleStorageUpload } = require('../../middlewares/uploadMiddleware');
 
-const routerApp = (entity, controller) => {
+// Team Leader (2026-12-06): Quotes / Orders list only their own + their team's
+// records (owner name); one team member via ?agent=. Everyone else unchanged.
+const TL_OWNER_SCOPED = ['salesquote', 'salesorder'];
+function teamLeaderOwnerScoped(entity, controller) {
+  const wrap = (method, scopedFn) => async (req, res) => {
+    if (!req.admin || req.admin.role !== 'Team Leader') return controller[method](req, res);
+    const mongoose = require('mongoose');
+    const { resolveScope, memberNarrowing } = require('../../services/access/salesScope');
+    const { teamMemberNames } = await resolveScope(req.admin);
+    const names = teamMemberNames && teamMemberNames.length ? teamMemberNames : [req.admin.name];
+    const one = memberNarrowing(req, names);
+    const modelName = mongoose.modelNames().find((n) => n.toLowerCase() === entity);
+    return require('../../services/access/scopedCrud')[scopedFn](mongoose.model(modelName), req, res, { owner: one ? one : { $in: names } });
+  };
+  return { ...controller, list: wrap('list', 'scopedPaginatedList'), listAll: wrap('listAll', 'scopedListAll'), search: wrap('search', 'scopedSearch'), filter: wrap('filter', 'scopedFilter') };
+}
+
+const routerApp = (entity, controllerIn) => {
+  const controller = TL_OWNER_SCOPED.includes(entity) ? teamLeaderOwnerScoped(entity, controllerIn) : controllerIn;
   router.route(`/${entity}/create`).post(catchErrors(controller['create']));
   router.route(`/${entity}/read/:id`).get(catchErrors(controller['read']));
   router.route(`/${entity}/update/:id`).patch(catchErrors(controller['update']));

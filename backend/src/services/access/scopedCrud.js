@@ -8,6 +8,17 @@
 // unconditionally would affect modules that were never asked for this
 // (Marketing, HRMS, Support/Ticket, etc.).
 
+// optional ?createdFrom= / ?createdTo= (ISO) — e.g. a dashboard card opening this
+// list for the same date range it counted (2026-12-06). Bad dates are ignored.
+function createdRange(q) {
+  const r = {};
+  const a = q.createdFrom ? new Date(q.createdFrom) : null;
+  const b = q.createdTo ? new Date(q.createdTo) : null;
+  if (a && !Number.isNaN(a.getTime())) r.$gte = a;
+  if (b && !Number.isNaN(b.getTime())) r.$lte = b;
+  return Object.keys(r).length ? { created: r } : {};
+}
+
 async function scopedPaginatedList(Model, req, res, scopeFilter) {
   const page = req.query.page || 1;
   const limit = parseInt(req.query.items) || 10;
@@ -30,7 +41,7 @@ async function scopedPaginatedList(Model, req, res, scopeFilter) {
     filterCondition = { [filter]: equal };
   }
 
-  const query = { removed: false, ...filterCondition, ...fields, ...scopeFilter };
+  const query = { removed: false, ...filterCondition, ...fields, ...createdRange(req.query), ...scopeFilter };
 
   const [result, count] = await Promise.all([
     Model.find(query).skip(skip).limit(limit).sort({ [sortBy]: sortDirection }).populate().exec(),

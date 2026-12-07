@@ -37,7 +37,8 @@ async function wrap(p, { quiet = true } = {}) {
   } catch (e) {
     const d = e?.response?.data;
     // expired / replaced session → the app's normal logout flow
-    if (e?.response?.status === 401 && d?.jwtExpired) return errorHandler(e);
+    // (the auth middleware answers a malformed token with 500 + jwtExpired) — log in again, never a "jwt malformed" banner
+    if (d?.jwtExpired) return errorHandler(e);
     if (!quiet) errorHandler(e);
     return { success: false, result: null, status: e?.response?.status || 0, message: d?.message || e.message || 'Something went wrong' };
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ic from './icons';
 import { pub } from './api';
+import { Logo } from './shared';
 import { media, camError, screenError, watchCamera, watchLoud, snapCamera, snapScreen, cid as newCid } from './proctor';
 
 // Student flow › Assessment (+ the Submit modal). The timer is the server's:

@@ -69,9 +69,15 @@ import useSidebarLogo from '@/hooks/useSidebarLogo';
 import LmsUi from '@/components/LmsUi';
 import PolicyConsentModal from '@/pages/Lms/Policies/PolicyConsentModal';
 import FeedbackPrompt from '@/pages/Lms/components/FeedbackPrompt';
+import PhotoReminder from '@/components/PhotoReminder';
 import ContentGuard from '@/pages/Lms/components/ContentGuard';
 import { logoSlot } from '@/config/logoSlots';
 import { settingsAction } from '@/redux/settings/actions';
+import { FILE_BASE_URL } from '@/config/serverApiConfig';
+// my profile + photo (2026-12-06) — the same page as the CRM's /profile
+const MyProfile = lazy(() => import('@/pages/Profile'));
+// Teacher › Task Manager — the admin's Task Manager in its own tab (2026-12-07)
+const TeacherTaskManager = lazy(() => import('@/pages/AttendanceErp/admin/TeacherTaskManager'));
 
 // The uploaded logo lives on the server that ran the upload — a dev machine
 // pointing at the shared settings DB can 404 on the file. Keep the fallback in
@@ -510,6 +516,8 @@ const TEACHER_NAV = [
   ['/teacher/attendance', 'Attendance', <CheckSquareOutlined />, <Attendance />],
   ['/teacher/calendar', 'Calendar', <CalendarOutlined />, <LmsCalendar />],
   ['/teacher/messages', 'Messages', <CommentOutlined />, <TeamChat />],
+  ['#TASKS'],
+  ['/teacher/task-manager', 'Task Manager', <CheckSquareOutlined />, <TeacherTaskManager />],
   ['#LEARNERS'],
   ['/teacher/students', 'Candidates', <TeamOutlined />, <PMCandidates />],
   ['/teacher/learner-360', 'Learner 360', <ProfileOutlined />, <PMLearner360 />],
@@ -859,6 +867,8 @@ export default function LmsPanelApp() {
       )}
       {/* weekly feedback pop-up (PDF 2026-12-05 #1) — learners only, not over the policy gate / holds */}
       {!isTeacher && !policyGate && !accessHold && !financeHold && <FeedbackPrompt />}
+      {/* no profile photo yet → "add your photo" card (2026-12-06), not over the policy gate / holds */}
+      {!policyGate && !accessHold && !financeHold && <PhotoReminder />}
       {accessHold ? (
         <AccessHoldScreen info={updates.access} onRequested={pollUpdates} />
       ) : financeHold ? (
@@ -874,6 +884,7 @@ export default function LmsPanelApp() {
           {/* old teacher links → the one Assessments entry, on that sub-tab */}
           {isTeacher && <Route path="/teacher/attempts" element={gate('/teacher/attempts', <TeacherAssessTabs initial="attempts" />)} />}
           {isTeacher && <Route path="/teacher/question-bank" element={gate('/teacher/question-bank', <TeacherAssessTabs initial="bank" />)} />}
+          <Route path="/profile" element={<MyProfile />} />
           <Route path="*" element={<Navigate to={base} replace />} />
         </Routes>
       )}
@@ -1005,8 +1016,8 @@ export default function LmsPanelApp() {
                 </select>
               </div>
               <span className="pm-hdr-sep" aria-hidden="true" />
-              <button type="button" className="pm-hdr-me" onClick={() => go(base)} title={`${admin.name} ${admin.surname || ''} · ${admin.email}`} aria-label={`My dashboard — ${admin.email}`}>
-                <span className="pm-hdr-av" aria-hidden="true">{String(admin.name || admin.email || '?').trim().charAt(0).toUpperCase()}</span>
+              <button type="button" className="pm-hdr-me" onClick={() => go('/profile')} title={`${admin.name} ${admin.surname || ''} · ${admin.email}`} aria-label={`My profile — ${admin.email}`}>
+                <span className="pm-hdr-av" aria-hidden="true" style={admin.photo ? { backgroundImage: `url(${FILE_BASE_URL}${admin.photo})`, backgroundSize: 'cover', backgroundPosition: 'center', color: 'transparent' } : undefined}>{String(admin.name || admin.email || '?').trim().charAt(0).toUpperCase()}</span>
                 {!isMobile && <span className="pm-hdr-nm">{admin.name}</span>}
               </button>
               <div className="pm-hdr-grp">
@@ -1030,7 +1041,7 @@ export default function LmsPanelApp() {
                 onOpenItem={openNotification}
                 onMarkAllRead={markAllNotificationsRead}
               />
-              <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)' }} title={admin.email}>
+              <Button type="text" icon={admin.photo ? <img src={`${FILE_BASE_URL}${admin.photo}`} alt="" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', verticalAlign: 'middle' }} /> : <UserOutlined />} onClick={() => go('/profile')} style={{ color: 'var(--nav-text)' }} title={`My profile — ${admin.email}`}>
                 {isMobile ? null : admin.email}
               </Button>
               {isTeacher && (<>

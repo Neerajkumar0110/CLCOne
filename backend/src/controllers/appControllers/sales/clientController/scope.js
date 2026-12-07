@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { resolveScope, requestedNarrowing, namesForTeam } = require('../../../../services/access/salesScope');
+const { resolveScope, requestedNarrowing, namesForTeam, memberNarrowing } = require('../../../../services/access/salesScope');
 
 async function idsForNames(names) {
   if (!names || names.length === 0) return [];
@@ -28,6 +28,13 @@ async function clientScopeFilter(admin, req) {
       return { $or: [{ createdBy: { $in: ids } }, { assigned: { $in: ids } }] };
     }
     return {};
+  }
+
+  // a team-scoped caller may look at one member of their own team (2026-12-06)
+  const one = memberNarrowing(req, teamMemberNames);
+  if (one) {
+    const oneIds = await idsForNames([one]);
+    return { $or: [{ createdBy: { $in: oneIds } }, { assigned: { $in: oneIds } }] };
   }
 
   const ids = await idsForNames(teamMemberNames);

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { readUrlFilters, describeUrlFilters, clearUrlFilters } from '@/utils/urlFilters';
 import {
   Modal,
   Form,
@@ -123,6 +124,11 @@ export default function CrudTab({ entity, fields, fixedFilter, title, icon, rend
   const [count, setCount] = useState(0);
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
+  // opened from a dashboard card → start filtered the same way (utils/urlFilters)
+  const [urlF, setUrlF] = useState(() => {
+    const u = readUrlFilters();
+    return u.fromDashboard ? u : null;
+  });
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -222,6 +228,15 @@ export default function CrudTab({ entity, fields, fixedFilter, title, icon, rend
       if (fixedFilter) {
         options.filter = fixedFilter.field;
         options.equal = fixedFilter.value;
+      } else if (urlF && urlF.filter && urlF.equal) {
+        options.filter = encodeURIComponent(urlF.filter);
+        options.equal = encodeURIComponent(urlF.equal);
+      }
+      if (urlF) {
+        // same dates / team / person as the dashboard (scoped lists honour team + agent)
+        ['createdFrom', 'createdTo', 'team', 'agent'].forEach((k) => {
+          if (urlF[k]) options[k] = encodeURIComponent(urlF[k]);
+        });
       }
       if (term && searchFields.length) {
         options.fields = searchFields.join(',');
@@ -234,7 +249,7 @@ export default function CrudTab({ entity, fields, fixedFilter, title, icon, rend
       setCount(res?.pagination?.count || 0);
       setLoading(false);
     },
-    [entity, fixedFilter, searchFields]
+    [entity, fixedFilter, searchFields, urlF]
   );
 
   useEffect(() => {
@@ -367,6 +382,12 @@ export default function CrudTab({ entity, fields, fixedFilter, title, icon, rend
   return (
     <ConfigProvider theme={{ token: HUB_TOKENS }}>
       <div className="hub-stack">
+        {urlF && (
+          <div className="crud-urlf" role="status">
+            <span>Showing the dashboard's selection: <b>{describeUrlFilters(urlF) || 'filtered'}</b></span>
+            <button type="button" className="hub-btn" onClick={() => { clearUrlFilters(); setUrlF(null); }}>Show all</button>
+          </div>
+        )}
         <div className={`hub-card crud-entity-${entity}`}>
           <div className="hub-card-header">
             <h3 className="crud-title">

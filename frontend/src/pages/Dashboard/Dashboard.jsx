@@ -50,7 +50,10 @@ export default function Dashboard() {
   const greetedConfig = {
     ...baseConfig,
     title: fullName ? `${greetingFor(new Date())}, ${fullName}` : baseConfig.title,
-    subtitle: currentAdmin?.role ? `${currentAdmin.role} · ${baseConfig.subtitle}` : baseConfig.subtitle,
+    // a scoped role (Team Leader, Executive…) sees its own / its team's figures, not the company's (2026-12-06)
+    subtitle: currentAdmin?.role
+      ? `${currentAdmin.role} · ${["owner", "Super Admin", "Admin", "Sales Manager", "Team Manager"].includes(currentAdmin.role) || isSupport ? baseConfig.subtitle : currentAdmin.role === "Team Leader" ? "Your team's pipeline, revenue and delivery — pick one person in Filters › Person" : "Your pipeline, revenue and delivery at a glance"}`
+      : baseConfig.subtitle,
   };
 
   const myOpen = tickets.filter(

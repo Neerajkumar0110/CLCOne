@@ -783,6 +783,13 @@ async function result(token) {
   };
 }
 
+// the result + the candidate's details, for the downloadable PDF (hireResultPdf.js)
+async function resultPdfData(token) {
+  const base = await result(token); // same checks (valid link, result ready, not expired)
+  const doc = await byToken(token);
+  return { ...base, email: doc.email, college: doc.college, course: doc.course, studentId: doc.studentId, assessmentId: doc.assessmentId };
+}
+
 async function review(token, { filter = 'all', page = 1 } = {}) {
   const doc = await byToken(token);
   if (!doc) throw err(404, 'This assessment link is not valid.');
@@ -858,6 +865,7 @@ module.exports = {
   submit,
   result,
   review,
+  resultPdfData,
   unsubscribe,
   finalize,
   tick,

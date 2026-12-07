@@ -49,7 +49,10 @@ const workSheetCols = () => [
 ];
 const EMPTY = { title: '', desc: '', assigneeId: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '', tplId: '' };
 
-function AssignModal({ open, onClose, people, initial, onSave }) {
+// teacher: the Teacher panel's form — no templates, no "log in as" demo
+// accounts, the panel field is "Project / area" and a new one can be added
+// (earlier custom names are offered again: customPanels).
+function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [] }) {
   const [f, setF] = useState(EMPTY);
   useEffect(() => {
     if (open) setF({ ...EMPTY, ...(initial || {}) });
@@ -62,7 +65,7 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
     <Modal open={open} onClose={onClose} label="Assign task" wide>
       <ModalHead title={initial && initial.id ? 'Edit task' : 'Assign a task'} sub={f.ticketLabel ? `From ticket · ${f.ticketLabel}` : 'Who does it, in which panel, and how long it should take'} onClose={onClose} />
       <div className="tm-form">
-        {!(initial && initial.id) && (
+        {!teacher && !(initial && initial.id) && (
           <label className="tm-f full tm-tpl"><span><TableOutlined /> Start from a template</span>
             <select
               className="e-fld"
@@ -87,6 +90,15 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
             {(people || []).map((p) => <option key={p._id} value={p._id}>{p.name}{p.department ? ` · ${p.department}` : ''}</option>)}
           </select>
         </label>
+        {teacher ? (
+          <label className="tm-f"><span><AppstoreOutlined /> Project / area</span>
+            <select className="e-fld" value={f.panel} onChange={set('panel')}>
+              {PANELS.filter((p) => p !== 'Other').map((p) => <option key={p} value={p}>{p}</option>)}
+              {customPanels.filter((p) => !PANELS.includes(p)).map((p) => <option key={`c:${p}`} value={`c:${p}`}>{p}</option>)}
+              <option value="Other">+ Add new…</option>
+            </select>
+          </label>
+        ) : (
         <label className="tm-f"><span><AppstoreOutlined /> Panel to work in</span>
           <select className="e-fld" value={f.panel} onChange={set('panel')}>
             <optgroup label="Panel">
@@ -97,6 +109,7 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
             </optgroup>
           </select>
         </label>
+        )}
         {f.panel.startsWith('as:') && (
           <div className="tm-f full tm-demo-note">
             <KeyOutlined />
@@ -106,7 +119,7 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
             </span>
           </div>
         )}
-        {f.panel === 'Other' && <label className="tm-f"><span>Panel name</span><input className="e-fld" value={f.panelOther} onChange={set('panelOther')} placeholder="Which panel?" maxLength={40} /></label>}
+        {f.panel === 'Other' && <label className="tm-f full"><span>{teacher ? 'New project / area' : 'Panel name'}</span><input className="e-fld" value={f.panelOther} onChange={set('panelOther')} placeholder={teacher ? 'e.g. Python course, Batch Sep 26, Website…' : 'Which panel?'} maxLength={40} /></label>}
         <div className="tm-f"><span><FieldTimeOutlined /> Time to finish</span>
           <div className="tm-time">
             <input className="e-fld" type="number" min={0} max={99} value={f.hours} onChange={set('hours')} /><em>h</em>
@@ -120,14 +133,14 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
         </div>
         {!(initial && initial.id) && (
           <div className="tm-f"><span><TableOutlined /> Sheet</span>
-            <div className="tm-seg">{[['testing', 'Testing cases'], ['work', 'Work items']].map(([k, l]) => <button key={k} type="button" className={f.sheet === k ? 'on' : ''} style={{ '--c': '#4F46E5' }} onClick={() => setF((x) => ({ ...x, sheet: k }))}>{l}</button>)}</div>
+            <div className="tm-seg">{(teacher ? [['testing', 'Testing — only test'], ['work', 'Work — do the work']] : [['testing', 'Testing cases'], ['work', 'Work items']]).map(([k, l]) => <button key={k} type="button" className={f.sheet === k ? 'on' : ''} style={{ '--c': '#4F46E5' }} onClick={() => setF((x) => ({ ...x, sheet: k }))}>{l}</button>)}</div>
           </div>
         )}
       </div>
       <div className="tm-acts">
-        <span>{ok ? <>Goes to <b>{who ? who.name : ''}</b> · <b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> · <b>{fmtTime(timeMin)}</b></> : 'Fill the task, employee, panel and time'}</span>
+        <span>{ok ? <>Goes to <b>{who ? who.name : ''}</b> · <b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('c:') ? f.panel.slice(2) : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> · <b>{fmtTime(timeMin)}</b></> : 'Fill the task, employee, panel and time'}</span>
         <button type="button" className="e-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="e-btn p" disabled={!ok} onClick={() => onSave({ ...f, timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.department : '' })}>
+        <button type="button" className="e-btn p" disabled={!ok} onClick={() => onSave({ ...f, ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.department : '' })}>
           <CheckSquareOutlined /> {initial && initial.id ? 'Save' : 'Assign task'}
         </button>
       </div>
@@ -135,7 +148,8 @@ function AssignModal({ open, onClose, people, initial, onSave }) {
   );
 }
 
-export default function TaskManager() {
+// noTickets: the Teacher panel's Task Manager has no "Incoming tickets" panel (2026-12-07)
+export default function TaskManager({ noTickets = false, teacher = false } = {}) {
   const me = useSelector(selectCurrentAdmin);
   const toast = useToast();
   const lite = useLite();
@@ -153,7 +167,8 @@ export default function TaskManager() {
     setTickets(r && r.success ? (r.result || []).filter((t) => t.status !== 'Resolved') : []);
   };
   useEffect(() => {
-    loadTickets();
+    if (!noTickets) loadTickets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const tk = todayIst();
@@ -201,7 +216,7 @@ export default function TaskManager() {
   const linked = new Set(tasks.map((t) => t.ticketId).filter(Boolean));
 
   const shown = assigned
-    .filter((t) => (f.status === 'All' ? true : f.status === 'Open' ? !isClosed(t) : f.status === 'Overdue' ? isOver(t) : t.status === f.status))
+    .filter((t) => (f.status === 'All' ? true : f.status === 'Open' ? !isClosed(t) || (!!t.forwardedAt && t.status === 'Submitted') : f.status === 'Overdue' ? isOver(t) : t.status === f.status))
     .filter((t) => !f.who || String(t.assigneeId) === f.who)
     .filter((t) => !f.panel || t.panel === f.panel)
     .filter((t) => !f.q.trim() || `${t.title} ${t.assigneeName} ${t.panel}`.toLowerCase().includes(f.q.trim().toLowerCase()))
@@ -266,7 +281,7 @@ export default function TaskManager() {
       <div className="tm-head">
         <div>
           <h2 className="tm-h"><span className="tm-h-ic"><CheckSquareOutlined /></span>Task manager</h2>
-          <p>Assign work to employees — who does it, in which panel, and how much time it gets. Tickets that come in can be turned into tasks.</p>
+          <p>Assign work to employees — who does it, in which panel, and how much time it gets.{noTickets ? "" : " Tickets that come in can be turned into tasks."}</p>
         </div>
         <div className="tm-head-acts">
           {tasks.length > 0 && <button type="button" className="e-btn tm-delall" onClick={deleteAll}><DeleteOutlined /> Delete all tasks</button>}
@@ -292,7 +307,7 @@ export default function TaskManager() {
         </div>
       </div>
 
-      <div className="tm-grid">
+      <div className="tm-grid" style={noTickets ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}>
         <section className="e-card tm-card">
           <div className="tm-bar">
             <label className="mt-search"><SearchOutlined /><input value={f.q} onChange={(e) => setF((x) => ({ ...x, q: e.target.value }))} placeholder="Search tasks…" /></label>
@@ -323,7 +338,7 @@ export default function TaskManager() {
                 <tr><th>Task</th><th>Assigned to</th><th>Panel · Time</th><th>Due</th><th>Progress</th><th>Status</th><th className="tm-th-act">Actions</th></tr>
               </thead>
               <tbody>
-                {shown.length === 0 && <tr><td colSpan={7} className="mt-empty">{tq.loading ? 'Loading tasks…' : <>No tasks here yet — use <b>Assign task</b>, or turn a ticket into a task.</>}</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={7} className="mt-empty">{tq.loading ? 'Loading tasks…' : <>No tasks here yet — use <b>Assign task</b>{noTickets ? "." : ", or turn a ticket into a task."}</>}</td></tr>}
                 {shown.map((t) => {
                   const p = progressOf(t);
                   return (
@@ -367,6 +382,7 @@ export default function TaskManager() {
                           ) : <i className="ts-chip" style={{ '--c': TASK_ST_C[t.status] }}>{t.status}</i>}
                           {t.status === 'Submitted' && t.submittedTo && <small title={t.submitNote || ''}><SendOutlined /> to {t.submittedTo.join(', ')}</small>}
                           {t.status === 'Changes needed' && t.reviewNote && <small className="back" title={t.reviewNote}>↩ {t.reviewNote}</small>}
+                          {t.forwardedAt && t.status === 'Submitted' && <small className="back" style={{ color: '#4338ca' }} title={t.forwardedNote || undefined}>↗ Sent by {t.forwardedBy || 'Teacher'}</small>}
                           {t.status === 'Done' && t.reviewedBy && <small className="ok"><CheckCircleOutlined /> by {t.reviewedBy}</small>}
                         </div>
                       </td>
@@ -384,6 +400,7 @@ export default function TaskManager() {
           </div>
         </section>
 
+        {!noTickets && (
         <aside className="e-card tm-tickets">
           <div className="tm-tk-hd">
             <span className="tm-h-ic sm"><CustomerServiceOutlined /></span>
@@ -409,6 +426,7 @@ export default function TaskManager() {
             })}
           </div>
         </aside>
+        )}
         {openTicket && (
           <Suspense fallback={null}>
             <TicketModal id={openTicket} onClose={() => setOpenTicket(null)} onChanged={loadTickets} />
@@ -416,7 +434,7 @@ export default function TaskManager() {
         )}
       </div>
 
-      <AssignModal open={!!modal} onClose={() => setModal(null)} people={people} initial={modal && modal.initial} onSave={save} />
+      <AssignModal open={!!modal} onClose={() => setModal(null)} people={people} initial={modal && modal.initial} onSave={save} teacher={teacher} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
     </div>
   );
 }

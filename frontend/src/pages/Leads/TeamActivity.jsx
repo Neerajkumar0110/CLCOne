@@ -6,6 +6,7 @@ import { stageConfig } from "@/config/leadStages";
 import "./TeamActivity.css";
 import { SearchOutlined } from "@ant-design/icons";
 
+import { usePhotoLookup, photoUrl } from '@/components/UserAvatar';
 // Lead Management → "Team Activity" (management only — backend
 // callingController/teamActivity.js enforces it). Every Sales user with
 // their live Instant Lead Pool state (switch them on/off from here), today's
@@ -68,12 +69,14 @@ function Kpi({ label, value, sub, accent }) {
 }
 
 function Avatar({ u }) {
+  const lookup = usePhotoLookup();
+  const pic = u.photo || lookup({ id: u._id, email: u.email, name: u.name });
   return (
     <div
       className="ta-avatar"
-      style={u.photo ? { backgroundImage: `url(${u.photo})` } : { background: colorFor(u._id) }}
+      style={pic ? { backgroundImage: `url(${photoUrl(pic)})` } : { background: colorFor(u._id) }}
     >
-      {!u.photo && initials(u.name)}
+      {!pic && initials(u.name)}
       <span className={`ta-dot ${u.online ? "on" : ""}`} title={u.online ? "Online now" : "Offline"} />
     </div>
   );

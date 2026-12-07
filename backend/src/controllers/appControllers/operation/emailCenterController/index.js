@@ -4,6 +4,14 @@ const { CATALOG, byKey } = require('../../../../services/mail/emailCatalog');
 const tpl = require('../../../../services/mail/emailTemplates');
 const sched = require('../../../../services/mail/emailSchedule');
 const previews = require('../../../../services/mail/emailPreviews');
+// the colour mark (cid:clc-mark, services/mail/layout.js) for the on-screen preview
+const markPreview = () => {
+  try {
+    return { 'cid:clc-mark': `data:image/png;base64,${require('fs').readFileSync(require('../../../../services/mail/layout').MARK_PATH).toString('base64')}` };
+  } catch (e) {
+    return {};
+  }
+};
 
 // Messenger › Email — Email centre (admin only).
 //   GET    /api/email-center               every email: what, to whom, when, counts, status
@@ -147,7 +155,7 @@ async function item(req, res) {
     // exactly how it looks in an inbox (sample values) — the real design from the code
     example: pv ? { subject: pv.subject, html: pv.html } : null,
     // inline (cid:) images, so the screen can show them — the email itself keeps cid:
-    images: (pv && pv.images) || {},
+    images: { ...((pv && pv.images) || {}), ...markPreview() },
     sample: (row && row.sample) || null,
     schedule: (row && row.schedule) || null,
     audience: (row && row.audience) || null,

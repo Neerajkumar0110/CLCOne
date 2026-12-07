@@ -18,7 +18,9 @@ export default function Profile({ config }) {
         <AdminInfo config={config} />
       </Visibility>
       <Visibility isOpen={update.isOpen}>
-        <UpdateAdmin config={config} />
+        <div style={{ padding: '24px 32px 32px' }}>
+          <UpdateAdmin config={config} />
+        </div>
       </Visibility>
       <PasswordModal />
     </div>

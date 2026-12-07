@@ -12,12 +12,17 @@ const read = async (userModel, req, res) => {
   // Same Sales-only scoping as list.js — a Sales Manager/Team Manager
   // reading a non-Sales user's record (e.g. by guessing an id) gets the
   // same "not found" a true 404 would, rather than leaking it exists.
-  const scopedOut =
+  let scopedOut =
     userModel === 'Admin' &&
     req.admin &&
     ['Sales Manager', 'Team Manager'].includes(req.admin.role) &&
     tmpResult &&
     !SALES_ROLES.includes(tmpResult.role);
+  // Team Leader: only people in their own team (2026-12-06)
+  if (!scopedOut && userModel === 'Admin' && tmpResult && req.admin && req.admin.role === 'Team Leader') {
+    const { leaderTeamMemberIds } = require('../../../services/access/salesScope');
+    scopedOut = !(await leaderTeamMemberIds(req.admin)).ids.includes(String(tmpResult._id));
+  }
   // If no results found, return document not found
   if (!tmpResult || scopedOut) {
     return res.status(404).json({

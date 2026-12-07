@@ -175,3 +175,24 @@
 [data-theme='dark'] .tk-kv { border-color: #334155; }
 [data-theme='dark'] .tk-kv span { color: #94a3b8; }
 [data-theme='dark'] .tk-waitlog li { background: #1e293b; }
+
+/* filter bar — compact so everything fits one row (2026-12-07): smaller
+   height, font and padding; selects never wider than their text needs */
+.tq-bar { gap: 6px; }
+.tq-bar .ld-inp, .tq-bar select.ld-inp { height: 36px; font-size: 13px; padding: 0 28px 0 10px; border-radius: 10px; }
+.tq-bar .tq-search { flex: 1 1 150px; min-width: 120px; padding: 0 10px; }
+.tq-bar select.ld-inp { max-width: 150px; background-position: right 8px center; }
+.tq-bar .ld-pill, .tq-bar .ld-btn2 { height: 36px; padding: 0 11px; font-size: 12.5px; border-radius: 10px; }
+.tq-bar .tq-sentbtn { height: 36px; padding: 0 11px; font-size: 12.5px; gap: 6px; }
+.tq-bar .tq-sentbtn i { padding: 0 7px; font-size: 11px; }
+.tq-bar .tq-count { font-size: 12.5px; }
+
+/* filter bar never cuts off (2026-12-07): it wraps to a second row when the
+   screen is narrow; sizes win over the LMS look's input/button sizes */
+.tq-bar { flex-wrap: wrap !important; row-gap: 8px; }
+.tq-bar > * { flex-shrink: 0; }
+.tq-bar .tq-search { flex: 1 1 160px !important; min-width: 140px !important; }
+.tq-bar .ld-inp, .tq-bar select.ld-inp, .tq-bar .ld-pill, .tq-bar .ld-btn2, .tq-bar .tq-sentbtn { height: 36px !important; min-height: 36px !important; font-size: 12.5px !important; }
+.tq-bar select.ld-inp { width: auto !important; max-width: 160px; }
+.tq-bar .ld-pill, .tq-bar .ld-btn2, .tq-bar .tq-sentbtn { padding: 0 11px !important; white-space: nowrap; }
+.tq-bar .tq-count { margin-left: auto; }
