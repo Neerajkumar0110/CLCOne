@@ -24,19 +24,28 @@ async function orderedChaptersForCourse(courseId) {
   const CourseModule = mongoose.model('CourseModule');
   const Chapter = mongoose.model('Chapter');
   const [modules, chapters] = await Promise.all([
-    CourseModule.find({ course: courseId, removed: false }).sort({ order: 1 }).select('_id title order').lean(),
+    CourseModule.find({ course: courseId, removed: false }).sort({ order: 1 }).select('_id title order kind').lean(),
     Chapter.find({ course: courseId, removed: false }).select('_id module title sessionLabel hours order').lean(),
   ]);
   const moduleOrder = new Map(modules.map((m, i) => [String(m._id), i]));
   const moduleTitle = new Map(modules.map((m) => [String(m._id), m.title]));
+  const moduleKind = new Map(modules.map((m) => [String(m._id), m.kind || 'unit']));
   return chapters
     .slice()
     .sort((a, b) => {
       const mo = (moduleOrder.get(String(a.module)) ?? 999) - (moduleOrder.get(String(b.module)) ?? 999);
       return mo !== 0 ? mo : (a.order || 0) - (b.order || 0);
     })
-    .map((c) => ({ ...c, moduleTitle: moduleTitle.get(String(c.module)) || '' }));
+    .map((c) => ({ ...c, moduleTitle: moduleTitle.get(String(c.module)) || '', moduleKind: moduleKind.get(String(c.module)) || 'unit' }));
 }
+
+// Curriculum v2: Unit 00 (Week 0 orientation) is the batch's induction week —
+// those classes already teach no syllabus (countsTowardSyllabus:false), so its
+// chapters are listed in the curriculum but never handed to a class.
+const walkable = (chapters) => chapters.filter((c) => c.moduleKind !== 'orientation');
+// Unit-completion % (assessment unlock) counts teaching units only — never a
+// revision week or the orientation week.
+const countsForUnlock = (c) => c.moduleKind !== 'orientation' && c.moduleKind !== 'revision';
 
 // Self-healing: safe to call on every read (Full Curriculum open, Calendar
 // load) as well as right when a class ends. Returns the ordered chapter list
@@ -66,8 +75,10 @@ async function autoAdvance(batchId) {
   const course = await resolveCourseForBatch(batchDoc);
   if (!course) return null;
 
-  const chapters = await orderedChaptersForCourse(course._id);
-  if (!chapters.length) return { chapters: [], sessionTopics: {} };
+  const allChapters = await orderedChaptersForCourse(course._id);
+  if (!allChapters.length) return { chapters: [], sessionTopics: {} };
+  const chapters = walkable(allChapters);
+  if (!chapters.length) return { chapters: allChapters, sessionTopics: {} };
 
   // [start, end) cumulative hour range per chapter.
   const ranges = [];
@@ -84,16 +95,23 @@ async function autoAdvance(batchId) {
     batch: batchId,
     status: { $ne: 'cancelled' },
   })
-    .select('scheduledStart actualStart scheduledDurationMin status countsTowardSyllabus')
+    .select('scheduledStart actualStart scheduledDurationMin status countsTowardSyllabus syllabusAnchorChapter')
     .sort({ scheduledStart: 1 })
     .lean();
-  if (!allSessions.length) return { chapters, sessionTopics: {} };
+  if (!allSessions.length) return { chapters: allChapters, sessionTopics: {} };
 
   const BatchChapterProgress = mongoose.model('BatchChapterProgress');
   const defaultDurationMin = batchDoc.classDurationMin || 90;
 
   let deliveredHours = 0;
   const sessionTopics = {};
+  const chapterIndex = new Map(chapters.map((c, i) => [String(c._id), i]));
+  let anchor = null;
+  // Chapters this walk actually completes. Anything else marked DELIVERED is
+  // left over from an earlier walk (a class since turned into revision, or a
+  // projection an anchor has corrected) and is retracted below — the
+  // calendar is the source of truth.
+  const deliveredNow = new Set();
 
   for (const cls of allSessions) {
     // A class that doesn't deliver syllabus (orientation, doubt-clearing,
@@ -105,13 +123,23 @@ async function autoAdvance(batchId) {
     // written before this field existed keep counting, as they did.
     if (cls.countsTowardSyllabus === false) continue;
 
+    // An anchored class restarts the walk at its chapter (LmsLiveSession.
+    // syllabusAnchorChapter); everything after follows on from there.
+    const anchorIdx = cls.syllabusAnchorChapter != null ? chapterIndex.get(String(cls.syllabusAnchorChapter)) : undefined;
+    if (anchorIdx !== undefined) {
+      deliveredHours = ranges[anchorIdx].start;
+      anchor = { idx: anchorIdx };
+    }
+
     const isCompleted = COMPLETED_STATUSES.includes(cls.status);
     const classStart = deliveredHours;
     deliveredHours += (cls.scheduledDurationMin || defaultDurationMin) / 60;
     const classEnd = deliveredHours;
 
     const covered = [];
-    for (let i = 0; i < chapters.length; i += 1) {
+    // After an anchor, nothing before its chapter is in play — not even a
+    // zero-hour chapter (an assessment) sitting at the same hour mark.
+    for (let i = anchor ? anchor.idx : 0; i < chapters.length; i += 1) {
       const { start, end } = ranges[i];
       // A zero-hour chapter (no duration set) has a zero-width range — bundle
       // it into whichever class's window reaches that position at all.
@@ -143,6 +171,7 @@ async function autoAdvance(batchId) {
       // spanning two classes shows on both days but only completes on the
       // second, and an upcoming class never writes anything, only labels.
       if (isCompleted && classEnd >= end - 1e-6) {
+        deliveredNow.add(String(ch._id));
         // eslint-disable-next-line no-await-in-loop
         const prev = await BatchChapterProgress.findOneAndUpdate(
           { batch: batchId, chapter: ch._id },
@@ -172,7 +201,12 @@ async function autoAdvance(batchId) {
     if (covered.length) sessionTopics[String(cls._id)] = covered;
   }
 
-  return { chapters, sessionTopics };
+  await BatchChapterProgress.deleteMany({
+    batch: batchId,
+    chapter: { $in: chapters.filter((c) => !deliveredNow.has(String(c._id))).map((c) => c._id) },
+  }).catch(() => {});
+
+  return { chapters: allChapters, sessionTopics };
 }
 
 // Same curriculum-topic label the Calendar shows for one session (e.g. "S1
@@ -306,7 +340,7 @@ async function unitProgressForBatch(batchId) {
   const completion = await completionForBatch(batchId);
 
   const byModule = new Map();
-  for (const ch of chapters) {
+  for (const ch of chapters.filter(countsForUnlock)) {
     const key = String(ch.module);
     if (!byModule.has(key)) byModule.set(key, []);
     byModule.get(key).push(ch);
@@ -333,7 +367,10 @@ async function unitsForBatch(batchId) {
   if (!course) return null;
 
   const CourseModule = mongoose.model('CourseModule');
-  const modules = await CourseModule.find({ course: course._id, removed: false }).sort({ order: 1 }).select('_id title order').lean();
+  // teaching units only — a revision week / Week 0 is not an assessment unit
+  const modules = (await CourseModule.find({ course: course._id, removed: false }).sort({ order: 1 }).select('_id title order kind').lean()).filter(
+    (m) => !m.kind || m.kind === 'unit'
+  );
   if (!modules.length) return null;
 
   const chapters = await orderedChaptersForCourse(course._id);
