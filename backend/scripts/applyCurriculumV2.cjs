@@ -44,7 +44,11 @@ const istDay = (d) => new Date(new Date(d).getTime() + IST_MS).toISOString().sli
 (async () => {
   await mongoose.connect(process.env.DATABASE);
   require('../src/config/multiDb').installMultiDbRouting();
-  for (const f of globSync(path.join(__dirname, '..', 'src', 'models', '**', '*.js'))) require(path.resolve(f));
+  const modelFiles = globSync('src/models/**/*.js', { cwd: path.join(__dirname, '..'), absolute: true });
+  // relative require: glob returns 'C:\' while __dirname may be 'c:\' — an absolute
+  // require would load a second mongoose instance on Windows
+  for (const f of modelFiles) require(`./${path.relative(__dirname, f).split(path.sep).join('/')}`);
+  if (!modelFiles.length) throw new Error('no model files found');
   const cp = require('../src/services/lms/chapterProgress');
   const tracker = require('../src/services/lms/curriculumTracker');
   const liveClassService = require('../src/services/lms/liveClassService');
