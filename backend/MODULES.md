@@ -14,6 +14,7 @@ where to work and which database a change touches.
 | HRMS        | `hrms`       | `hrmsDb`          | Employees, candidates, attendance, leave, payroll, appraisals, HR assets/documents |
 | Operations  | `operation`  | `operationDb`     | Calling/call-center, Git & Vercel connections, messenger, telephony, ops projects |
 | Core        | `core`       | `coreDb`          | Admin auth, settings, teams, permissions, dashboard/report/analytics shells |
+| FranchiseX  | `franchisex` | `FranchiseX`      | FranchiseX website (CLCONE-FranchiseX): website accounts (email OTP login, no passwords), Become-a-Franchisee investors, List-Your-Brand applications, consultations, referrals. Models `FranchiseX*`, service `services/franchisex/franchisexService.js`, routes `routes/appRoutes/franchisex/franchisexApi.js` (`/api/franchisex-public` site, `/api/franchisex` CRM team) |
 
 The full model → database assignment is the single source of truth in
 `src/config/multiDb.js`'s `DB_MAP` — every model is listed there exactly

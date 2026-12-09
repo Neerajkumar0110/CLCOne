@@ -84,6 +84,7 @@ const CATALOG = [
 
   // ── Login ────────────────────────────────────────────────────────────────
   { key: 'auth-otp', group: G.auth, name: 'Login code (OTP)', to: 'Person signing in', when: 'On every login request — valid 10 minutes', vars: ['name', 'otp'], sensitive: ['otp'], locked: true },
+  { key: 'franchisex-otp', group: G.auth, name: 'FranchiseX website code (OTP)', to: 'FranchiseX website user', when: 'On FranchiseX sign-up and sign-in — valid 10 minutes', vars: ['name', 'otp', 'purpose'], sensitive: ['otp'], locked: true },
 ];
 
 const byKey = (k) => CATALOG.find((c) => c.key === k) || null;

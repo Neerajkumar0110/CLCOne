@@ -224,6 +224,17 @@ const DB_MAP = {
   WhatsAppMessage: 'operationDb',
   WhatsAppWebhookLog: 'operationDb',
 
+  // ---- FranchiseX (FranchiseX website: CLCONE-FranchiseX) ----
+  // Everything of the FranchiseX project lives in its own "FranchiseX"
+  // database. Code: models/appModels/franchisex, services/franchisex,
+  // routes/appRoutes/franchisex.
+  FranchiseXUser: 'FranchiseX', // franchisor / franchisee website accounts
+  FranchiseXOtp: 'FranchiseX', // email OTP codes for register / login (auto-expire)
+  FranchiseXInvestor: 'FranchiseX', // "Become a Franchisee" investor profiles
+  FranchiseXBrandListing: 'FranchiseX', // "List Your Brand" applications
+  FranchiseXConsultation: 'FranchiseX', // consultation / contact enquiries
+  FranchiseXReferral: 'FranchiseX', // referral links + click / status tracking
+
   // ---- coreDb (shared / auth) ----
   Admin: 'coreDb',
   AdminPassword: 'coreDb',
@@ -244,7 +255,7 @@ function getDbNameForModel(modelName) {
     throw new Error(
       `[multiDb] Model "${modelName}" is not present in DB_MAP ` +
         `(backend/src/config/multiDb.js). Every model must be explicitly ` +
-        `assigned to one of the 7 databases before it can be registered or ` +
+        `assigned to one of the databases before it can be registered or ` +
         `looked up — add it to DB_MAP and restart the server.`
     );
   }

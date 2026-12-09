@@ -237,6 +237,14 @@ try {
       require('../src/models/appModels/lms/assessments/AssessmentUnlockOverride')
     ),
 
+    // ---- franchisex (FranchiseX database) — FranchiseX website
+    FranchiseXUser: unwrap(require('../src/models/appModels/franchisex/FranchiseXUser')),
+    FranchiseXOtp: unwrap(require('../src/models/appModels/franchisex/FranchiseXOtp')),
+    FranchiseXInvestor: unwrap(require('../src/models/appModels/franchisex/FranchiseXInvestor')),
+    FranchiseXBrandListing: unwrap(require('../src/models/appModels/franchisex/FranchiseXBrandListing')),
+    FranchiseXConsultation: unwrap(require('../src/models/appModels/franchisex/FranchiseXConsultation')),
+    FranchiseXReferral: unwrap(require('../src/models/appModels/franchisex/FranchiseXReferral')),
+
     // ---- core (coreDb) — shared/auth, plus appModels/core (Team, Permission).
     Permission: unwrap(require('../src/models/appModels/core/Permission')),
     Team: unwrap(require('../src/models/appModels/core/Team')),
