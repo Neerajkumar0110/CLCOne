@@ -42,7 +42,9 @@ const secret = () => {
   if (!process.env.JWT_SECRET) throw fail(500, 'Server is not configured.');
   return `${process.env.JWT_SECRET}|franchisex`;
 };
-const signToken = (user) => jwt.sign({ fxUid: String(user._id) }, secret(), { expiresIn: '30d' });
+// Sessions (access + refresh token) are issued by ./crm/auth.js in the routes.
+void jwt;
+void secret;
 
 const publicUser = (u) => ({
   id: String(u._id),
@@ -51,22 +53,26 @@ const publicUser = (u) => ({
   email: u.email,
   phone: u.phone || '',
   accountType: u.accountType,
-  role: 'User',
+  role: u.role && u.role !== 'user' ? u.role : 'user',
+  isAdmin: u.role === 'admin' || u.role === 'superadmin',
   location: u.location || '',
+  state: u.state || '',
+  district: u.district || '',
+  businessName: u.businessName || '',
+  collabType: u.collabType || '',
+  existingWork: u.existingWork || '',
+  gstin: u.gstin || '',
+  partnerStatus: u.partnerStatus || 'Onboarding',
+  payoutBank: u.payoutBank?.accountLast4 ? { bankName: u.payoutBank.bankName || '', account: '•••• ' + u.payoutBank.accountLast4, ifsc: u.payoutBank.ifsc || '' } : null,
+  pincode: u.pincode || '',
   bio: u.bio || '',
   joinedAt: u.createdAt,
 });
 
+// Bearer access token → user (its session must still be live). See ./crm/auth.js.
 async function userFromToken(token) {
-  if (!token) return null;
-  let payload;
-  try {
-    payload = jwt.verify(token, secret());
-  } catch {
-    return null;
-  }
-  if (!payload || !payload.fxUid || !mongoose.isValidObjectId(payload.fxUid)) return null;
-  return User().findOne({ _id: payload.fxUid, removed: false, enabled: true });
+  const r = await require('./crm/auth').fromAccessToken(token);
+  return r ? r.user : null;
 }
 
 // ── OTP sign-up / sign-in (no passwords) ─────────────────────────────────────
@@ -77,7 +83,10 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_MS = 60 * 1000;
 const OTP_MAX_SENDS = 5;
 const OTP_MAX_TRIES = 5;
-const ACCOUNT_TYPES = ['franchisor', 'franchisee'];
+const ACCOUNT_TYPES = ['franchisor', 'franchisee', 'collaborator', 'student'];
+const ACCOUNT_LABEL = { franchisor: 'Franchisor', franchisee: 'Franchisee', collaborator: 'Collaborator', student: 'Student' };
+const cleanPin = (v) => String(v || '').replace(/\D/g, '').slice(0, 6);
+const PIN_RE = /^[1-9]\d{5}$/;
 
 const otpEmailHtml = ({ name, otp, purpose }) => `
 <p style="margin:0 0 6px;font-size:14px;color:#667085;">Hi${name ? ' ' + name : ''},</p>
@@ -161,11 +170,13 @@ async function registerSendOtp(body, { ip } = {}) {
   const email = clean(body.email, 160).toLowerCase();
   const username = clean(body.username, 40).toLowerCase() || undefined;
   const phone = clean(body.phone, 30);
-  const accountType = body.accountType === 'franchisor' ? 'franchisor' : 'franchisee';
+  const accountType = ACCOUNT_TYPES.includes(body.accountType) ? body.accountType : 'franchisee';
+  const pincode = cleanPin(body.pincode);
 
   const errors = {};
   if (!fullName) errors.fullName = 'Enter your name';
   if (!EMAIL_RE.test(email)) errors.email = 'Enter a valid email';
+  if (pincode && !PIN_RE.test(pincode)) errors.pincode = 'Enter a valid 6-digit PIN code';
   if (username && !/^[a-z0-9._-]{3,40}$/.test(username)) errors.username = 'Use 3–40 letters, numbers, dot, dash or underscore';
   if (Object.keys(errors).length) throw fail(400, 'Please fix the highlighted fields.', errors);
 
@@ -173,7 +184,18 @@ async function registerSendOtp(body, { ip } = {}) {
   if (dupe) {
     throw fail(409, 'An account with these details already exists. Please sign in.', dupe.email === email ? { email: 'Already registered' } : { username: 'Already taken' });
   }
-  const pending = { fullName, username, phone, accountType, location: clean(body.location, 120) };
+  // PIN → state + district (fail-soft: the India Post lookup may be down)
+  let area = {};
+  if (pincode) {
+    try {
+      const IL = require('../hr/indiaLookup');
+      const r = await IL.lookupPincode(pincode, require('../hr/hireAssessment').formOptions().states);
+      if (r && !r.notFound) area = { state: r.state || '', district: r.district || r.city || '' };
+    } catch {
+      area = {};
+    }
+  }
+  const pending = { fullName, username, phone, accountType, pincode, location: clean(body.location, 120), ...area };
   return issueOtp({ email, purpose: 'register', name: fullName, pending, ip });
 }
 
@@ -191,7 +213,10 @@ async function registerVerifyOtp(body) {
       username: p.username || undefined,
       phone: p.phone,
       accountType: ACCOUNT_TYPES.includes(p.accountType) ? p.accountType : 'franchisee',
+      pincode: p.pincode || undefined,
       location: p.location,
+      state: p.state || undefined,
+      district: p.district || undefined,
       emailVerifiedAt: new Date(),
       lastLoginAt: new Date(),
     });
@@ -199,7 +224,18 @@ async function registerVerifyOtp(body) {
     if (e.code === 11000) throw fail(409, 'An account with these details already exists. Please sign in.');
     throw e;
   }
-  return { token: signToken(user), user: publicUser(user) };
+  await linkFranchisor(user);
+  return { user };
+}
+
+// A new franchisee belongs to the franchisor who owns their district.
+async function linkFranchisor(user) {
+  if (user.accountType !== 'franchisee' || user.franchisor || !user.state || !user.district) return;
+  const d = await mongoose.model('FranchiseXDistrict').findOne({ state: user.state, name: user.district, removed: false }).select('franchisor').lean();
+  if (d?.franchisor) {
+    user.franchisor = d.franchisor;
+    await user.save();
+  }
 }
 
 // Sign in step 1: email (or username) → code emailed to the account's email.
@@ -209,8 +245,9 @@ async function loginSendOtp(body, { ip } = {}) {
   const user = await User().findOne({ $or: [{ email: identity }, { username: identity }], removed: false });
   if (!user) throw fail(404, 'No account found with this email. Please register first.', { identity: 'Not registered' });
   if (!user.enabled) throw fail(403, 'This account is disabled. Please contact support.');
-  if (body.accountType && ACCOUNT_TYPES.includes(body.accountType) && body.accountType !== user.accountType) {
-    throw fail(400, `This is a ${user.accountType === 'franchisor' ? 'Franchisor' : 'Franchisee'} account. Please choose the right tab.`);
+  const staff = user.role === 'admin' || user.role === 'superadmin';
+  if (!staff && body.accountType && ACCOUNT_TYPES.includes(body.accountType) && body.accountType !== user.accountType) {
+    throw fail(400, `This is a ${ACCOUNT_LABEL[user.accountType] || 'Franchisee'} account. Please choose the right tab.`);
   }
   return issueOtp({ email: user.email, purpose: 'login', name: user.fullName, ip });
 }
@@ -225,12 +262,17 @@ async function loginVerifyOtp(body) {
   await checkOtp({ email: user.email, purpose: 'login', otp: body.otp });
   user.lastLoginAt = new Date();
   await user.save();
-  return { token: signToken(user), user: publicUser(user) };
+  return { user };
 }
 
 async function updateProfile(user, body) {
   for (const k of ['fullName', 'phone', 'location', 'bio']) {
     if (body[k] !== undefined) user[k] = clean(body[k], k === 'bio' ? 1000 : 120);
+  }
+  if (body.pincode !== undefined) {
+    const pin = cleanPin(body.pincode);
+    if (pin && !PIN_RE.test(pin)) throw fail(400, 'Enter a valid 6-digit PIN code', { pincode: 'Enter a valid 6-digit PIN code' });
+    user.pincode = pin || undefined;
   }
   if (!user.fullName) throw fail(400, 'Enter your name', { fullName: 'Enter your name' });
   await user.save();
@@ -358,6 +400,20 @@ async function removeReferral(user, id) {
   return { removed: true };
 }
 
+/** The user's own permanent referral link (created on first use). */
+async function personalLink(user) {
+  let r = await Referral().findOne({ owner: user._id, audience: 'personal-link', removed: false });
+  for (let i = 0; i < 5 && !r; i += 1) {
+    try {
+      r = await Referral().create({ owner: user._id, code: makeCode(), name: user.businessName || user.fullName, audience: 'personal-link', opportunity: 'internship', destination: REFERRAL_PORTALS.internship, notes: 'Personal referral link' });
+    } catch (e) {
+      if (e.code !== 11000) throw e;
+    }
+  }
+  if (!r) throw fail(500, 'Could not create your link. Please try again.');
+  return { code: r.code, clicks: r.clicks || 0 };
+}
+
 // Public link /r/<code>: count the click, return where to send the visitor.
 async function referralClick(code) {
   const c = clean(code, 40).toUpperCase();
@@ -451,6 +507,8 @@ module.exports = {
   updateReferral,
   removeReferral,
   referralClick,
+  personalLink,
+  ACCOUNT_TYPES,
   adminSummary,
   adminList,
   adminUpdate,

@@ -244,6 +244,14 @@ try {
     FranchiseXBrandListing: unwrap(require('../src/models/appModels/franchisex/FranchiseXBrandListing')),
     FranchiseXConsultation: unwrap(require('../src/models/appModels/franchisex/FranchiseXConsultation')),
     FranchiseXReferral: unwrap(require('../src/models/appModels/franchisex/FranchiseXReferral')),
+    FranchiseXSession: unwrap(require('../src/models/appModels/franchisex/FranchiseXSession')),
+    FranchiseXDistrict: unwrap(require('../src/models/appModels/franchisex/FranchiseXDistrict')),
+    FranchiseXCandidate: unwrap(require('../src/models/appModels/franchisex/FranchiseXCandidate')),
+    FranchiseXDocument: unwrap(require('../src/models/appModels/franchisex/FranchiseXDocument')),
+    FranchiseXInstalment: unwrap(require('../src/models/appModels/franchisex/FranchiseXInstalment')),
+    FranchiseXNotification: unwrap(require('../src/models/appModels/franchisex/FranchiseXNotification')),
+    FranchiseXAudit: unwrap(require('../src/models/appModels/franchisex/FranchiseXAudit')),
+    FranchiseXSetting: unwrap(require('../src/models/appModels/franchisex/FranchiseXSetting')),
 
     // ---- core (coreDb) — shared/auth, plus appModels/core (Team, Permission).
     Permission: unwrap(require('../src/models/appModels/core/Permission')),

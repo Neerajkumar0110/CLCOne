@@ -1,0 +1,3091 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "FranchiseX API",
+    "version": "1.0.0",
+    "description": "Website + Franchise & Referral CRM API. See franchisex-api.md."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8888/api/franchisex-public"
+    },
+    {
+      "url": "https://clcone.careerlabconsulting.com/api/franchisex-public"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "fx_rt"
+      }
+    }
+  },
+  "paths": {
+    "/ping": {
+      "get": {
+        "tags": [
+          "Health & lookups"
+        ],
+        "summary": "Health check",
+        "description": "Health check\n\nAccess: public. Roles / permission: -.\n\nResult: { t }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ t }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        }
+      }
+    },
+    "/pincode/{code}": {
+      "get": {
+        "tags": [
+          "Health & lookups"
+        ],
+        "summary": "PIN code → city, district, state (India Post)",
+        "description": "PIN code → city, district, state (India Post)\n\nAccess: public. Roles / permission: -.\n\nInput: code: 6 digits\n\nResult: { pincode, city, district, state }",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ pincode, city, district, state }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        }
+      }
+    },
+    "/ifsc/{code}": {
+      "get": {
+        "tags": [
+          "Health & lookups"
+        ],
+        "summary": "IFSC → bank, branch, city (Razorpay IFSC directory)",
+        "description": "IFSC → bank, branch, city (Razorpay IFSC directory)\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: code: IFSC\n\nResult: { ifsc, bank, branch, city, state }",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ ifsc, bank, branch, city, state }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/auth/register/send-otp": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Sign up step 1: email a 6-digit code",
+        "description": "Sign up step 1: email a 6-digit code. Resend = call again (60 s gap, 5 per 10 min). 20 auth calls / 10 min / IP.\n\nAccess: public. Roles / permission: -.\n\nInput: fullName*, email*, phone, accountType (franchisor|franchisee|collaborator|student), pincode, location\n\nResult: { sent, email, expiresInSeconds, resendAfterSeconds }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ sent, email, expiresInSeconds, resendAfterSeconds }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "fullName*, email*, phone, accountType (franchisor|franchisee|collaborator|student), pincode, location"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/register/verify-otp": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Sign up step 2: right code creates the account and signs in",
+        "description": "Sign up step 2: right code creates the account and signs in. Sets the fx_rt refresh cookie.\n\nAccess: public. Roles / permission: -.\n\nInput: email*, otp*\n\nResult: { accessToken, expiresIn, user }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ accessToken, expiresIn, user }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "email*, otp*"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login/send-otp": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Sign in step 1 (wrong account-type tab → 400; admins may use any tab)",
+        "description": "Sign in step 1 (wrong account-type tab → 400; admins may use any tab)\n\nAccess: public. Roles / permission: -.\n\nInput: identity* (email or username), accountType\n\nResult: { sent, email, … }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ sent, email, … }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "identity* (email or username), accountType"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login/verify-otp": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Sign in step 2",
+        "description": "Sign in step 2. 5 wrong codes kill the code. Sets the fx_rt cookie.\n\nAccess: public. Roles / permission: -.\n\nInput: identity*, otp*\n\nResult: { accessToken, expiresIn, user }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ accessToken, expiresIn, user }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "identity*, otp*"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "New access token from the HttpOnly refresh cookie; the cookie is rotated",
+        "description": "New access token from the HttpOnly refresh cookie; the cookie is rotated. A reused (old) cookie ends the whole session family. Allowed origins only.\n\nAccess: cookie. Roles / permission: -.\n\nResult: { accessToken, expiresIn, user }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ accessToken, expiresIn, user }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Ends this browser session and clears the cookie (the access token stops at once)",
+        "description": "Ends this browser session and clears the cookie (the access token stops at once)\n\nAccess: cookie/token. Roles / permission: -.\n\nResult: { signedOut }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ signedOut }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/auth/logout-all": {
+      "post": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Ends every session of the user",
+        "description": "Ends every session of the user\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: { signedOut }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ signedOut }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/session": {
+      "get": {
+        "tags": [
+          "Authentication (email OTP — no passwords)"
+        ],
+        "summary": "Role, permissions and (franchisor) districts — drives the menu",
+        "description": "Role, permissions and (franchisor) districts — drives the menu\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: { role, isAdmin, permissions[], districts[] }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ role, isAdmin, permissions[], districts[] }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Signed-in user (masked payout bank)",
+        "description": "Signed-in user (masked payout bank)\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: user",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "user"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Update own profile",
+        "description": "Update own profile. District is fixed after the first referral (admins can change it). Payout bank stored encrypted.\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: fullName, phone, pincode, location, bio, businessName, collabType, existingWork, gstin, state, district, payoutBank{bankName,holder,account,ifsc}\n\nResult: user",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "user"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "fullName, phone, pincode, location, bio, businessName, collabType, existingWork, gstin, state, district, payoutBank{bankName,holder,account,ifsc}"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/submissions": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Website forms sent by the user",
+        "description": "Website forms sent by the user\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: { investor[], brand[], consultation[] }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ investor[], brand[], consultation[] }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/me/referral-link": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Personal referral link (created on first call)",
+        "description": "Personal referral link (created on first call)\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: { code, clicks }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ code, clicks }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/forms/{kind}": {
+      "post": {
+        "tags": [
+          "Website forms & referral links"
+        ],
+        "summary": "investor | brand | consultation (15 / 10 min / IP)",
+        "description": "investor | brand | consultation (15 / 10 min / IP)\n\nAccess: public. Roles / permission: -.\n\nInput: form fields\n\nResult: { id, status }",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ id, status }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "form fields"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/referrals": {
+      "get": {
+        "tags": [
+          "Website forms & referral links"
+        ],
+        "summary": "Own referral links",
+        "description": "Own referral links\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: referral[]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "referral[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Website forms & referral links"
+        ],
+        "summary": "Create a referral link",
+        "description": "Create a referral link\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: name*, email, phone, audience, opportunity, notes\n\nResult: referral",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "referral"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "name*, email, phone, audience, opportunity, notes"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/referrals/{id}": {
+      "patch": {
+        "tags": [
+          "Website forms & referral links"
+        ],
+        "summary": "Update status / notes",
+        "description": "Update status / notes\n\nAccess: token. Roles / permission: owner.\n\nInput: status, notes\n\nResult: referral",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "referral"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "status, notes"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Website forms & referral links"
+        ],
+        "summary": "Remove a referral link",
+        "description": "Remove a referral link\n\nAccess: token. Roles / permission: owner.\n\nResult: { removed }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ removed }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/r/{code}": {
+      "post": {
+        "tags": [
+          "Website forms & referral links"
+        ],
+        "summary": "Count a click, return the destination",
+        "description": "Count a click, return the destination\n\nAccess: public. Roles / permission: -.\n\nResult: { destination, name, opportunity }",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ destination, name, opportunity }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboards (each answers only the caller's scope)"
+        ],
+        "summary": "The caller's own dashboard (role picked by the server)",
+        "description": "The caller's own dashboard (role picked by the server)\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: state, division (admin)\n\nResult: dashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "dashboard"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard/admin": {
+      "get": {
+        "tags": [
+          "Dashboards (each answers only the caller's scope)"
+        ],
+        "summary": "KPIs, monthly referrals, district performance, funnel, franchisor table, fees per month, latest referrals",
+        "description": "KPIs, monthly referrals, district performance, funnel, franchisor table, fees per month, latest referrals\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: state, division\n\nResult: dashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "dashboard"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard/franchisor": {
+      "get": {
+        "tags": [
+          "Dashboards (each answers only the caller's scope)"
+        ],
+        "summary": "State overview: districts, franchisors, allocation (other franchisors' revenue hidden), own franchisees, own districts",
+        "description": "State overview: districts, franchisors, allocation (other franchisors' revenue hidden), own franchisees, own districts\n\nAccess: token. Roles / permission: franchisor.\n\nInput: state\n\nResult: dashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "dashboard"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard/franchisee": {
+      "get": {
+        "tags": [
+          "Dashboards (each answers only the caller's scope)"
+        ],
+        "summary": "Own referrals, admissions, fees, EMIs due, commission",
+        "description": "Own referrals, admissions, fees, EMIs due, commission\n\nAccess: token. Roles / permission: franchisee.\n\nResult: dashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "dashboard"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard/collaborator": {
+      "get": {
+        "tags": [
+          "Dashboards (each answers only the caller's scope)"
+        ],
+        "summary": "Own referrals, earnings, payouts",
+        "description": "Own referrals, earnings, payouts\n\nAccess: token. Roles / permission: collaborator.\n\nResult: dashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "dashboard"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard/student": {
+      "get": {
+        "tags": [
+          "Dashboards (each answers only the caller's scope)"
+        ],
+        "summary": "Own referrals, incentives",
+        "description": "Own referrals, incentives\n\nAccess: token. Roles / permission: student.\n\nResult: dashboard",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "dashboard"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/form-options": {
+      "get": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Technologies, programs, divisions, fees, EMI options, referrer info filled from the login",
+        "description": "Technologies, programs, divisions, fees, EMI options, referrer info filled from the login\n\nAccess: token. Roles / permission: candidates.create.\n\nResult: options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "options"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/drafts": {
+      "get": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Own drafts",
+        "description": "Own drafts\n\nAccess: token. Roles / permission: candidates.create.\n\nResult: draft[]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "draft[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates": {
+      "get": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Scoped list with filters, status-chip counts, paging",
+        "description": "Scoped list with filters, status-chip counts, paging\n\nAccess: token. Roles / permission: candidates.read.\n\nInput: q, stage (status or payment status), type, state, district, division, program, technology, since (days), from, to, referrer, franchisee, franchisor, sort (oldest|name), page, limit≤100\n\nResult: { items[], total, page, limit, counts{}, stages[], payStatuses[] }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ items[], total, page, limit, counts{}, stages[], payStatuses[] }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Create a referral",
+        "description": "Create a referral. draft:true saves a draft. Referrer, franchisor, franchisee, state and district come from the login (a franchisor/admin may pick one of their districts). Fees come from settings (admins may override). Duplicate email/phone → 409.\n\nAccess: token. Roles / permission: candidates.create.\n\nInput: name*, dob*, gender*, email*, phone*, whatsapp*, technology*, program*, customDuration, durationMonths, division*, aadhaar*, pan*, panName, bankName*, holder*, account*, ifsc*, tenure, emiSameAsBank, emiBankName, emiAccount, emiIfsc, consent*, draft, state, district, candidateFee†, otherCharges† (†admin)\n\nResult: candidate (masked)",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "candidate (masked)"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "name*, dob*, gender*, email*, phone*, whatsapp*, technology*, program*, customDuration, durationMonths, division*, aadhaar*, pan*, panName, bankName*, holder*, account*, ifsc*, tenure, emiSameAsBank, emiBankName, emiAccount, emiIfsc, consent*, draft, state, district, candidateFee†, otherCharges† (†admin)"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/export.csv": {
+      "get": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Same filters as the list, as CSV (scoped)",
+        "description": "Same filters as the list, as CSV (scoped)\n\nAccess: token. Roles / permission: candidates.read.\n\nInput: list filters\n\nResult: text/csv",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "text/csv"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}": {
+      "get": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "One candidate (404 outside scope)",
+        "description": "One candidate (404 outside scope). Aadhaar/PAN/bank masked; hidden for collaborators/students.\n\nAccess: token. Roles / permission: candidates.read.\n\nResult: candidate + timeline + notes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "candidate + timeline + notes"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Edit while New Referral / Under Review / Documents Pending (admins always)",
+        "description": "Edit while New Referral / Under Review / Documents Pending (admins always)\n\nAccess: token. Roles / permission: candidates.edit.\n\nInput: same fields as create\n\nResult: candidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "candidate"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "same fields as create"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Delete own draft",
+        "description": "Delete own draft\n\nAccess: token. Roles / permission: owner of the draft.\n\nResult: { removed }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ removed }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/submit": {
+      "post": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Submit a draft (all required fields + consent)",
+        "description": "Submit a draft (all required fields + consent)\n\nAccess: token. Roles / permission: candidates.create.\n\nInput: fields to update\n\nResult: candidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "candidate"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "fields to update"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/stage": {
+      "post": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Change status",
+        "description": "Change status. Admitted creates the EMI schedule (+ collaborator incentive). Rejected needs a reason.\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: stage*, note, reason, firstDueDate\n\nResult: candidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "candidate"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "stage*, note, reason, firstDueDate"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/notes": {
+      "post": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Add a note",
+        "description": "Add a note\n\nAccess: token. Roles / permission: candidates.read (in scope).\n\nInput: text*\n\nResult: candidate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "candidate"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "text*"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/remind": {
+      "post": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Notify the referrer about missing documents",
+        "description": "Notify the referrer about missing documents\n\nAccess: token. Roles / permission: documents.remind.\n\nInput: what\n\nResult: { sent }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ sent }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "what"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/reveal": {
+      "post": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Show a full number once (audited)",
+        "description": "Show a full number once (audited)\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: field* (aadhaar|pan|account|emiAccount), reason*\n\nResult: { field, value }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ field, value }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "field* (aadhaar|pan|account|emiAccount), reason*"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/access-log": {
+      "get": {
+        "tags": [
+          "Candidates / referrals"
+        ],
+        "summary": "Who opened sensitive data",
+        "description": "Who opened sensitive data\n\nAccess: token. Roles / permission: candidates.read (in scope).\n\nResult: entry[]",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "entry[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/documents": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Files (name, size, status — no content)",
+        "description": "Files (name, size, status — no content)\n\nAccess: token. Roles / permission: candidates.read (in scope).\n\nResult: doc[]",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "doc[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/documents/{kind}": {
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "multipart \"file\": JPG/PNG/PDF (checked by content), ≤5 MB",
+        "description": "multipart \"file\": JPG/PNG/PDF (checked by content), ≤5 MB. Encrypted on disk outside public folders. All 3 identity docs → Verification Pending.\n\nAccess: token. Roles / permission: documents.upload (in scope).\n\nInput: kind: aadhaarFront|aadhaarBack|pan\n\nResult: { id, kind, fileName, size, status, stage }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ id, kind, fileName, size, status, stage }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "description": "kind: aadhaarFront|aadhaarBack|pan"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Remove (not after verification)",
+        "description": "Remove (not after verification)\n\nAccess: token. Roles / permission: documents.upload (in scope).\n\nResult: { kind, status }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ kind, status }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/documents/{kind}/review": {
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Verify or reject (reason required); kind may be bank",
+        "description": "Verify or reject (reason required); kind may be bank\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: status* (Verified|Rejected), reason\n\nResult: { kind, status, stage }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ kind, status, stage }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "status* (Verified|Rejected), reason"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/documents/{kind}/open": {
+      "post": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Audited 2-minute signed link to the decrypted file",
+        "description": "Audited 2-minute signed link to the decrypted file\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: reason*\n\nResult: { url, expiresInSeconds }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ url, expiresInSeconds }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "reason*"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/documents/file/{token}": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Streams the file (no-store, nosniff, strict CSP)",
+        "description": "Streams the file (no-store, nosniff, strict CSP)\n\nAccess: signed link. Roles / permission: -.\n\nResult: file",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "file"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        }
+      }
+    },
+    "/documents/queue": {
+      "get": {
+        "tags": [
+          "Documents"
+        ],
+        "summary": "Verification queue, oldest first",
+        "description": "Verification queue, oldest first\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: queue (waiting|rejected|verified|missing), page, limit\n\nResult: { counts, items[], total }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ counts, items[], total }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/emi/options": {
+      "get": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "EMI options for the settings fees (admins may pass total)",
+        "description": "EMI options for the settings fees (admins may pass total)\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: total (admin)\n\nResult: { total, rules, options[] }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ total, rules, options[] }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/fees": {
+      "get": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "Fees, tenure table, schedule, progress",
+        "description": "Fees, tenure table, schedule, progress\n\nAccess: token. Roles / permission: fees.read or earnings.read (in scope).\n\nResult: { candidate, fees, rules, options[], schedule[], summary, emiBank }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ candidate, fees, rules, options[], schedule[], summary, emiBank }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/statement.csv": {
+      "get": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "EMI statement CSV",
+        "description": "EMI statement CSV\n\nAccess: token. Roles / permission: fees.read (in scope).\n\nResult: text/csv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/csv"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/candidates/{id}/payments": {
+      "post": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "Record a payment of whole instalments (oldest first)",
+        "description": "Record a payment of whole instalments (oldest first). First fee → student incentive. All paid → Payment Completed.\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: amount*, paidAt, mode, reference\n\nResult: fees",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "fees"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "amount*, paidAt, mode, reference"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/candidates/{id}/incentive/paid": {
+      "post": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "Mark the referral incentive paid",
+        "description": "Mark the referral incentive paid\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: paidAt\n\nResult: { status, paidAt }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ status, paidAt }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "paidAt"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/fees": {
+      "get": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "Scoped instalments",
+        "description": "Scoped instalments\n\nAccess: token. Roles / permission: fees.read.\n\nInput: show (due|week|overdue|month|paid), page, limit\n\nResult: { summary, items[], total }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ summary, items[], total }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/fees/reminders": {
+      "post": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "Notify referrers of EMIs due within 7 days / late",
+        "description": "Notify referrers of EMIs due within 7 days / late\n\nAccess: token. Roles / permission: fees.remind.\n\nInput: ids[] (optional)\n\nResult: { instalments, notified }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ instalments, notified }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "ids[] (optional)"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/earnings": {
+      "get": {
+        "tags": [
+          "Fees, EMI, payments, earnings"
+        ],
+        "summary": "Own incentives + payouts by month",
+        "description": "Own incentives + payouts by month\n\nAccess: token. Roles / permission: collaborator, student.\n\nResult: { perAdmission, totals, payouts[], items[], payoutBank }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ perAdmission, totals, payouts[], items[], payoutBank }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/geo/states": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "All states with district counts",
+        "description": "All states with district counts\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: [{ state, districts, assigned }]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "[{ state, districts, assigned }]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/geo/districts": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Districts of a state",
+        "description": "Districts of a state\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: state*\n\nResult: string[]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "string[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/districts/overview": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "KPIs, map tiles, legend",
+        "description": "KPIs, map tiles, legend\n\nAccess: token. Roles / permission: admin, franchisor (own states).\n\nInput: state\n\nResult: { state, states[], kpis, tiles[], legend[] }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ state, states[], kpis, tiles[], legend[] }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/districts": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "District table with franchisees + admissions",
+        "description": "District table with franchisees + admissions\n\nAccess: token. Roles / permission: admin, franchisor (own states).\n\nInput: state, status (Assigned|Unassigned), q, page, limit\n\nResult: { items[], counts, total, canManage }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ items[], counts, total, canManage }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Create a district (duplicate → 409)",
+        "description": "Create a district (duplicate → 409)\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: state*, name*\n\nResult: { id, state, name }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ id, state, name }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "state*, name*"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/districts/performance": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Referrals / admissions per district (scoped)",
+        "description": "Referrals / admissions per district (scoped)\n\nAccess: token. Roles / permission: reports.read.\n\nInput: state, division, limit\n\nResult: row[]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "row[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/districts/export.csv": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Allocation CSV",
+        "description": "Allocation CSV\n\nAccess: token. Roles / permission: admin, franchisor.\n\nInput: state\n\nResult: text/csv",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "text/csv"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/districts/{id}": {
+      "patch": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Rename / target / effective date",
+        "description": "Rename / target / effective date\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: name, admissionTarget, effectiveFrom\n\nResult: district",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "district"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "name, admissionTarget, effectiveFrom"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/districts/{id}/assign": {
+      "post": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Assign to a franchisor (one per district; moving needs replace:true)",
+        "description": "Assign to a franchisor (one per district; moving needs replace:true). Maps the district's franchisees. Past referrals keep their owner.\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: franchisorId*, effectiveFrom, admissionTarget, franchiseeIds[], replace\n\nResult: { franchisor, previous, mapped }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ franchisor, previous, mapped }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "franchisorId*, effectiveFrom, admissionTarget, franchiseeIds[], replace"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Remove the assignment",
+        "description": "Remove the assignment\n\nAccess: token. Roles / permission: admin, superadmin.\n\nResult: { previous }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ previous }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/districts/{id}/franchisees": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Franchisees in a district",
+        "description": "Franchisees in a district\n\nAccess: token. Roles / permission: admin, owning franchisor.\n\nResult: row[]",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "row[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/franchisors/options": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Franchisor picker (with district counts)",
+        "description": "Franchisor picker (with district counts)\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: q, state\n\nResult: row[]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "row[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/franchisors/{id}/districts": {
+      "get": {
+        "tags": [
+          "States & districts"
+        ],
+        "summary": "Districts of a franchisor",
+        "description": "Districts of a franchisor\n\nAccess: token. Roles / permission: admin, the franchisor.\n\nResult: row[]",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "row[]"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/partners": {
+      "get": {
+        "tags": [
+          "Partners (user management)"
+        ],
+        "summary": "List with referral stats",
+        "description": "List with referral stats\n\nAccess: token. Roles / permission: admin (all), franchisor (own franchisees / partners in own districts).\n\nInput: type (franchisor|franchisee|collaborator|student|admin), q, status, state, page, limit\n\nResult: { items[], total, canManage, canChangeRole }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ items[], total, canManage, canChangeRole }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/partners/{id}": {
+      "get": {
+        "tags": [
+          "Partners (user management)"
+        ],
+        "summary": "One partner",
+        "description": "One partner\n\nAccess: token. Roles / permission: partners.read (in scope).\n\nResult: partner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "partner"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Partners (user management)"
+        ],
+        "summary": "Status, enable/disable (signs them out), account type, franchisor, area",
+        "description": "Status, enable/disable (signs them out), account type, franchisor, area. role only by a Super Admin; nobody changes their own role.\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: partnerStatus, enabled, accountType, franchisorId, state, district, role\n\nResult: partner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "partner"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "partnerStatus, enabled, accountType, franchisorId, state, district, role"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/summary": {
+      "get": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "Referrals vs admissions, sources, divisions, franchisor / franchisee / district performance (scoped)",
+        "description": "Referrals vs admissions, sources, divisions, franchisor / franchisee / district performance (scoped)\n\nAccess: token. Roles / permission: reports.read.\n\nInput: period (6m|30d|quarter|year), state, division\n\nResult: report",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "report"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/reports/export/{kind}": {
+      "get": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "CSV: candidates, admissions-by-district, fees-ageing, payouts, documents-pending, districts, statement",
+        "description": "CSV: candidates, admissions-by-district, fees-ageing, payouts, documents-pending, districts, statement\n\nAccess: token. Roles / permission: per report.\n\nInput: kind filters\n\nResult: text/csv",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "text/csv"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "Own notifications",
+        "description": "Own notifications\n\nAccess: token. Roles / permission: any signed-in user.\n\nInput: page, limit\n\nResult: { items[], unread, total }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ items[], unread, total }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "Mark one (or \"all\") read",
+        "description": "Mark one (or \"all\") read\n\nAccess: token. Roles / permission: any signed-in user.\n\nResult: { updated }",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ updated }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/settings": {
+      "get": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "Fees, EMI rules, incentives, commission, technologies, programs",
+        "description": "Fees, EMI rules, incentives, commission, technologies, programs\n\nAccess: token. Roles / permission: settings.read.\n\nResult: settings + canEdit",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "settings + canEdit"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "Validated partial update (new referrals only)",
+        "description": "Validated partial update (new referrals only)\n\nAccess: token. Roles / permission: superadmin.\n\nInput: fees{}, emi{}, incentives{}, commission{}, technologies[], programs[{name,months}], escalateAfterDays\n\nResult: settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "settings"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "fees{}, emi{}, incentives{}, commission{}, technologies[], programs[{name,months}], escalateAfterDays"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "tags": [
+          "Reports, notifications, settings, audit"
+        ],
+        "summary": "Audit log",
+        "description": "Audit log\n\nAccess: token. Roles / permission: admin, superadmin.\n\nInput: action, candidate, page, limit\n\nResult: { items[], total }",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "{ items[], total }"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Role not allowed"
+          },
+          "404": {
+            "description": "Not found or outside your scope"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  }
+}
