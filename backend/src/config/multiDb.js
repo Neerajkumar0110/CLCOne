@@ -59,6 +59,8 @@ const DB_MAP = {
   AuditLog: 'lmsDb',
   LmsApproval: 'lmsDb',
   LmsAdminConfig: 'lmsDb',
+  LmsCbtQuestion: 'lmsDb', // Computer Basic Test (IXAI-COMP-03) question bank
+  LmsCbtAttempt: 'lmsDb', // CBT attempts + practical checklist + final flag
   LmsLearnerNote: 'lmsDb',
   LmsProblem: 'lmsDb',
   EligibilityRule: 'lmsDb',

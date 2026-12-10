@@ -710,21 +710,21 @@ function RoutingPanel({ data, onClose, onSaved }) {
     }
   };
   return (
-    <Modal open onCancel={onClose} title="Ticket routing & SLA" okText="Save" onOk={save} confirmLoading={busy} width={620} destroyOnClose>
-      <p className="ld-muted" style={{ marginTop: 0 }}>Every new ticket (learner, staff or email) gets an owner at once. The owner must acknowledge it (first reply, note or step) within the acknowledge time — after that the owner and Support get a reminder. Time spent waiting for the learner does not count.</p>
+    <Modal open onCancel={onClose} title="Ticket routing & SLA" okText="Save" onOk={save} confirmLoading={busy} width={620} destroyOnClose className="tk-routing-modal">
+      <p className="ld-muted tk-rt-intro">Every new ticket (learner, staff or email) gets an owner at once. The owner must acknowledge it (first reply, note or step) within the acknowledge time — after that the owner and Support get a reminder. Time spent waiting for the learner does not count.</p>
       <label className="ld-label">Initial owner of every new ticket
         <select className="ld-inp" value={f.defaultOwnerId} onChange={(e) => setF({ ...f, defaultOwnerId: e.target.value })}>
           <option value="">— pick —</option>
           {owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}
         </select>
       </label>
-      <div style={{ display: 'flex', gap: 12 }}>
-        <label className="ld-label" style={{ flex: 1 }}>Acknowledge within (hours, max 48)<input className="ld-inp" type="number" min={1} max={48} value={f.ackHours} onChange={(e) => setF({ ...f, ackHours: e.target.value })} /></label>
-        <label className="ld-label" style={{ flex: 1 }}>Overdue after (hours)<input className="ld-inp" type="number" min={1} max={168} value={f.resolveHours} onChange={(e) => setF({ ...f, resolveHours: e.target.value })} /></label>
+      <div className="tk-rt-two">
+        <label className="ld-label">Acknowledge within (hours, max 48)<input className="ld-inp" type="number" min={1} max={48} value={f.ackHours} onChange={(e) => setF({ ...f, ackHours: e.target.value })} /></label>
+        <label className="ld-label">Overdue after (hours)<input className="ld-inp" type="number" min={1} max={168} value={f.resolveHours} onChange={(e) => setF({ ...f, resolveHours: e.target.value })} /></label>
       </div>
-      <div className="tk-cap" style={{ marginTop: 10 }}>Owner by category (optional)</div>
+      <div className="tk-cap tk-rt-cap">Owner by category (optional)</div>
       {CATEGORIES.map((c) => (
-        <label key={c} className="ld-label" style={{ display: 'grid', gridTemplateColumns: '170px 1fr', alignItems: 'center', gap: 8 }}>
+        <label key={c} className="ld-label tk-rt-row">
           <span>{c}</span>
           <select className="ld-inp" value={f.byCategory[c] || ''} onChange={(e) => setF({ ...f, byCategory: { ...f.byCategory, [c]: e.target.value } })}>
             <option value="">Same as initial owner</option>

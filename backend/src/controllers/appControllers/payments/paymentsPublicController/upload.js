@@ -9,8 +9,8 @@ const mongoose = require('mongoose');
 // Auto-extracting Name/Father's Name/Address from the scan (tesseract.js)
 // was tried and pulled back out — the free OCR's guesses were unreliable
 // enough to do more harm than good. Left for a paid provider (Surepass/
-// Cashfree/Deepvue/etc.) to revisit later; see services/payments/idOcr.js,
-// still present but no longer called from here.
+// Cashfree/Deepvue/etc.) to revisit later (the old services/payments/idOcr.js
+// was removed 2026-12-04; it is in git history).
 async function upload(req, res) {
   const PaymentRequest = mongoose.model('PaymentRequest');
   const doc = await PaymentRequest.findOne({ publicToken: req.params.token, removed: false }).lean();

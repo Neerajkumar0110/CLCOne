@@ -186,6 +186,30 @@ function SessionsList({ sessions, loading, onUpdate }) {
   );
 }
 
+// Empty-state picture for "no batch in this track" (inline, follows the theme)
+function NoBatchArt() {
+  return (
+    <svg className="cur-nb-art" viewBox="0 0 220 160" role="img" aria-label="No batch" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="110" cy="146" rx="78" ry="8" className="cur-nb-shadow" />
+      <rect x="44" y="30" width="132" height="104" rx="14" className="cur-nb-card" />
+      <rect x="44" y="30" width="132" height="26" rx="14" className="cur-nb-head" />
+      <rect x="44" y="44" width="132" height="12" className="cur-nb-head" />
+      <rect x="70" y="20" width="8" height="22" rx="4" className="cur-nb-ring" />
+      <rect x="142" y="20" width="8" height="22" rx="4" className="cur-nb-ring" />
+      {[0, 1, 2].map((r) =>
+        [0, 1, 2, 3].map((c) => <rect key={`${r}-${c}`} x={60 + c * 26} y={68 + r * 20} width="16" height="10" rx="3" className="cur-nb-cell" />)
+      )}
+      <circle cx="160" cy="112" r="24" className="cur-nb-badge" />
+      <path d="M150 102 L170 122 M170 102 L150 122" className="cur-nb-x" />
+      <circle cx="36" cy="60" r="4" className="cur-nb-dot" />
+      <circle cx="190" cy="44" r="3" className="cur-nb-dot" />
+      <path d="M28 104 l6 0 M31 101 l0 6" className="cur-nb-spark" />
+    </svg>
+  );
+}
+
+const trackOf = (b) => (b && b.track) || 'FOUNDATION';
+
 /* ═══════════ TEACHER — pick a batch, mark delivery ═══════════ */
 function TeacherCurriculum() {
   const [track, setTrack] = useState('FOUNDATION');
@@ -199,9 +223,28 @@ function TeacherCurriculum() {
     lmsApi.teacherDashboard().then((d) => {
       const rows = (d && d.result && d.result.batches) || [];
       setBatches(rows);
-      if (rows.length) setBatch(rows[0].name);
+      if (rows.length) {
+        setBatch(rows[0].name);
+        setTrack(trackOf(rows[0]));
+      }
     }).finally(() => setBatchesLoading(false));
   }, []);
+
+  // Foundation / Elite pick: show only that track's batches; none → "No batch"
+  const trackBatches = useMemo(() => batches.filter((b) => trackOf(b) === track), [batches, track]);
+  const pickTrack = (t) => {
+    setTrack(t);
+    const cur = batches.find((b) => b.name === batch);
+    if (cur && trackOf(cur) === t) return;
+    const first = batches.find((b) => trackOf(b) === t);
+    autoTrackBatchRef.current = first ? first.name : null;
+    setBatch(first ? first.name : '');
+  };
+  const pickBatch = (name) => {
+    const b = batches.find((x) => x.name === name);
+    if (b) setTrack(trackOf(b));
+    setBatch(name);
+  };
 
   // Guards the auto track-correction below to once per batch selection — a
   // teacher's own manual Segmented click afterward is never overridden.
@@ -250,14 +293,32 @@ function TeacherCurriculum() {
         </div>
         {batches.length > 0 && (
           <div className="cur-pick">
-            <Select value={batch} onChange={setBatch} style={{ minWidth: 220 }} options={batches.map((b) => ({ value: b.name, label: b.name }))} placeholder="Select a batch…" />
-            <Segmented value={track} onChange={setTrack} options={TRACKS.map((t) => ({ value: t.value, label: t.label }))} />
+            <Select
+              value={batch || undefined}
+              onChange={pickBatch}
+              style={{ minWidth: 220 }}
+              options={trackBatches.map((b) => ({ value: b.name, label: b.name }))}
+              placeholder={trackBatches.length ? 'Select a batch…' : 'No batch'}
+              disabled={!trackBatches.length}
+            />
+            <Segmented value={track} onChange={pickTrack} options={TRACKS.map((t) => ({ value: t.value, label: t.label }))} />
           </div>
         )}
       </div>
 
       {batches.length === 0 ? (
         <div className="pol-empty"><span className="pol-empty-ic"><ScheduleOutlined /></span><b>No batches assigned yet</b></div>
+      ) : !trackBatches.length ? (
+        <div className="pol-empty cur-nb">
+          <NoBatchArt />
+          <b>No batch</b>
+          <span>
+            You have no {TRACKS.find((t) => t.value === track)?.label} batch yet. Switch to{' '}
+            {TRACKS.filter((t) => t.value !== track).map((t) => (
+              <button key={t.value} type="button" className="cur-nb-link" onClick={() => pickTrack(t.value)}>{t.label}</button>
+            ))}{' '}to see your batches.
+          </span>
+        </div>
       ) : (
         <>
           <BatchHeader

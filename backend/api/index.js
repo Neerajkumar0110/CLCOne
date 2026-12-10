@@ -274,6 +274,8 @@ try {
     LmsDriveConnection: unwrap(require('../src/models/appModels/lms/LmsDriveConnection')),
     LmsApproval: unwrap(require('../src/models/appModels/lms/LmsApproval')),
     LmsAdminConfig: unwrap(require('../src/models/appModels/lms/LmsAdminConfig')),
+    LmsCbtQuestion: unwrap(require('../src/models/appModels/lms/LmsCbtQuestion')),
+    LmsCbtAttempt: unwrap(require('../src/models/appModels/lms/LmsCbtAttempt')),
     LiveClassNote: unwrap(require('../src/models/appModels/lms/LiveClassNote')),
     LiveClassChat: unwrap(require('../src/models/appModels/lms/LiveClassChat')),
     FeedbackReminder: unwrap(require('../src/models/appModels/lms/FeedbackReminder')),

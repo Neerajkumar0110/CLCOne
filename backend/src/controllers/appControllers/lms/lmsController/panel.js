@@ -161,6 +161,13 @@ async function teacherDashboard(req, res) {
         endTime: b.endTime || '',
         seats: b.seats || 0,
         enrolled: b.enrolled || 0,
+        // FOUNDATION / ELITE — same rule as curriculumTracker.trackForBatch
+        // (course longer than 6 months = Elite); the Curriculum tracker shows
+        // "No batch" for a track the teacher has no batch in
+        track: (() => {
+          const c = b.course && allCourses.find((x) => x.title === b.course);
+          return c && Number(c.durationHours) > 6 ? 'ELITE' : 'FOUNDATION';
+        })(),
       })),
       charts: {
         attendanceByClass: ended.slice(-8).map((s) => ({

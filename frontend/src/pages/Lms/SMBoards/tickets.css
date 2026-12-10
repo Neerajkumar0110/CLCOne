@@ -196,3 +196,32 @@
 .tq-bar select.ld-inp { width: auto !important; max-width: 160px; }
 .tq-bar .ld-pill, .tq-bar .ld-btn2, .tq-bar .tq-sentbtn { padding: 0 11px !important; white-space: nowrap; }
 .tq-bar .tq-count { margin-left: auto; }
+
+/* Bug report 2026-12-09 #1 — Ticket routing & SLA pop-up: the global modal
+   rules leave header / body / footer with no padding (antd's own rule wins),
+   so everything touched the box edge. Padding + a tidy layout for this pop-up. */
+.tk-routing-modal .ant-modal-header { padding: 20px 24px 14px !important; }
+.tk-routing-modal .ant-modal-body { padding: 16px 24px 8px !important; max-height: 68vh; overflow-y: auto; }
+.tk-routing-modal .ant-modal-footer { padding: 14px 24px !important; }
+.tk-routing-modal .ant-modal-close { top: 18px; inset-inline-end: 18px; }
+.tk-routing-modal .tk-rt-intro { margin: 0 0 14px; line-height: 1.55; }
+.tk-routing-modal .ld-label { margin-bottom: 12px; }
+.tk-routing-modal .tk-rt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tk-routing-modal .tk-rt-cap { margin: 6px 0 10px; padding-top: 12px; border-top: 1px solid var(--hub-border, #e2e8f0); }
+.tk-routing-modal .tk-rt-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 8px; }
+.tk-routing-modal .tk-rt-row > span { font-size: 13px; font-weight: 600; }
+.tk-routing-modal .ld-inp { width: 100%; min-width: 0; }
+@media (max-width: 560px) {
+  .tk-routing-modal .tk-rt-two, .tk-routing-modal .tk-rt-row { grid-template-columns: 1fr; gap: 4px; }
+}
+
+/* Bug report 2026-12-09 #2 — dark mode: the page and the count cards stayed
+   white while the dark theme turns their text white (numbers vanished). */
+:root[data-theme='dark'] .hub-page:has(.tq-cards) { background: var(--hub-page-bg, #0b1220); }
+:root[data-theme='dark'] .tq-card { background: #111c2e; border-color: #24324a; color: #e2e8f0; box-shadow: none; }
+:root[data-theme='dark'] .tq-card:hover { box-shadow: 0 10px 22px rgba(0, 0, 0, .35); }
+:root[data-theme='dark'] .tq-card b { color: #f8fafc !important; }
+:root[data-theme='dark'] .tq-card span { color: #e2e8f0; }
+:root[data-theme='dark'] .tq-card small { color: #94a3b8; }
+:root[data-theme='dark'] .tq-card.c-late b { color: #f87171 !important; }
+:root[data-theme='dark'] .tq-card.on { border-color: var(--tq-c, #22d3ee); }
