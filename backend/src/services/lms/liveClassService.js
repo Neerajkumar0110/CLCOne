@@ -2119,6 +2119,12 @@ async function autoLifecycleTick() {
       .select('+moderatorPW +attendeePW +providerData')
       .limit(20);
     for (const d of stillLive) {
+      // A resume / re-create keeps the original actualStart, so the grace
+      // must also count from the latest BBB create — 10 Dec 2026
+      // (Aug264530PM) the owner's restart at 16:06:53 and 16:07:24 was ended
+      // 1 s later each time because actualStart (16:00) was already >5 min old.
+      const createdMs = Number(d.providerData && d.providerData.createTime) || 0;
+      if (createdMs > bbbGraceCutoff.getTime()) continue;
       const running = await provider.isRunning(d).catch(() => null);
       if (running === false) await endSession(d._id, null, { auto: true }).catch(() => {});
     }
