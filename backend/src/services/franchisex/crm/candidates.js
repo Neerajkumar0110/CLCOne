@@ -1,6 +1,6 @@
 // Candidate referrals — one common form for B2C Internship and Training.
 //
-// Scope fields (referrer, franchisor, franchisee, collaborator, student, state,
+// Scope fields (referrer, franchisor, franchisee, collaborator, state,
 // district) are ALWAYS derived from the signed-in user on the server; values
 // sent by the browser for them are ignored (except an admin / franchisor
 // picking a district they are allowed to use).
@@ -46,7 +46,7 @@ const page = (q, max = 100, def = 20) => {
 function toView(c, viewer, extra = {}) {
   const role = R.roleOf(viewer);
   const admin = R.isAdmin(viewer);
-  const hideIdentity = role === 'collaborator' || role === 'student';
+  const hideIdentity = role === 'collaborator';
   const id = c.identity || {};
   const bank = c.bank || {};
   const emiBank = c.emiBank || {};
@@ -85,7 +85,6 @@ function toView(c, viewer, extra = {}) {
     franchisor: extra.names?.franchisor ?? '',
     franchisee: extra.names?.franchisee ?? '',
     collaborator: extra.names?.collaborator ?? '',
-    student: extra.names?.student ?? '',
     state: c.state || '',
     district: c.district || '',
     stage: c.stage,
@@ -106,7 +105,7 @@ const canEdit = (user, c) => R.isAdmin(user) || Boolean(c.draft) || EDITABLE_STA
 
 async function namesFor(list) {
   const ids = new Set();
-  for (const c of list) for (const k of ['franchisor', 'franchisee', 'collaborator', 'student']) if (c[k]) ids.add(String(c[k]));
+  for (const c of list) for (const k of ['franchisor', 'franchisee', 'collaborator']) if (c[k]) ids.add(String(c[k]));
   if (!ids.size) return new Map();
   const users = await User().find({ _id: { $in: [...ids] } }).select('fullName businessName').lean();
   return new Map(users.map((u) => [String(u._id), u.businessName || u.fullName]));
@@ -115,7 +114,6 @@ const namesOf = (c, map) => ({
   franchisor: c.franchisor ? map.get(String(c.franchisor)) || '' : '',
   franchisee: c.franchisee ? map.get(String(c.franchisee)) || '' : '',
   collaborator: c.collaborator ? map.get(String(c.collaborator)) || '' : '',
-  student: c.student ? map.get(String(c.student)) || '' : '',
 });
 
 // ── form options (for the referral form) ─────────────────────────────────────
@@ -306,7 +304,6 @@ async function applyScope(c, user, body) {
   c.referrerName = user.businessName || user.fullName;
   c.franchisee = null;
   c.collaborator = null;
-  c.student = null;
   if (role === 'franchisor' || R.isAdmin(user)) {
     let pick = null;
     if (body.state && body.district) {
@@ -331,7 +328,6 @@ async function applyScope(c, user, body) {
     c.franchisor = user.franchisor || (await R.districtOwner(c.state, c.district));
   } else {
     if (role === 'collaborator') c.collaborator = user._id;
-    if (role === 'student') c.student = user._id;
     c.franchisor = await R.districtOwner(c.state, c.district);
   }
 }
@@ -445,7 +441,7 @@ function listFilter(query) {
     const re = new RegExp(escapeRe(q), 'i');
     f.$and = [{ $or: [{ name: re }, { code: re }, { email: re }, { referrerName: re }, { district: re }] }];
   }
-  if (query.type && ['franchisor', 'franchisee', 'collaborator', 'student', 'admin'].includes(String(query.type).toLowerCase())) f.referrerType = String(query.type).toLowerCase();
+  if (query.type && ['franchisor', 'franchisee', 'collaborator', 'admin'].includes(String(query.type).toLowerCase())) f.referrerType = String(query.type).toLowerCase();
   if (query.state) f.state = clean(query.state, 60);
   if (query.district) f.district = clean(query.district, 80);
   if (query.division && DIVISIONS.includes(query.division)) f.division = query.division;
@@ -525,7 +521,7 @@ async function setStage(user, id, body, { ip } = {}) {
         { ordered: true }
       );
     }
-    // collaborator incentive: per admission. Student: after the first fee (fees.js).
+    // collaborator incentive: per admission
     if (c.referrerType === 'collaborator' && !c.incentive?.status) {
       c.incentive = { amount: st.incentives.collaborator, status: 'Pending payout', dueOn: nextPayout(st.incentives.payoutDay) };
     }

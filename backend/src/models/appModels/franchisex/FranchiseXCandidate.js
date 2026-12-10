@@ -79,12 +79,11 @@ const schema = new mongoose.Schema(
 
     // scope — set by the server
     referrer: { type: ObjectId, ref: 'FranchiseXUser', required: true },
-    referrerType: { type: String, enum: ['franchisor', 'franchisee', 'collaborator', 'student', 'admin'] },
+    referrerType: { type: String, enum: ['franchisor', 'franchisee', 'collaborator', 'admin'] },
     referrerName: { type: String, trim: true },
     franchisor: { type: ObjectId, ref: 'FranchiseXUser', default: null },
     franchisee: { type: ObjectId, ref: 'FranchiseXUser', default: null },
     collaborator: { type: ObjectId, ref: 'FranchiseXUser', default: null },
-    student: { type: ObjectId, ref: 'FranchiseXUser', default: null },
     state: { type: String, trim: true },
     district: { type: String, trim: true },
 
@@ -97,7 +96,7 @@ const schema = new mongoose.Schema(
     paidCount: { type: Number, default: 0 },
     firstFeePaidAt: { type: Date },
 
-    // referral incentive for collaborators / students
+    // referral incentive for collaborators
     incentive: {
       amount: { type: Number, default: 0 },
       status: { type: String, enum: ['', 'Pending payout', 'Paid'], default: '' },

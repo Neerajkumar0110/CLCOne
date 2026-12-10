@@ -53,7 +53,7 @@ async function summary(user, query) {
     period: { label: per.label, from: per.from, to: per.to },
     scopeNote: R.isAdmin(user) ? 'All franchises' : R.roleOf(user) === 'franchisor' ? 'Your districts' : 'Your own records',
     monthly: months.map((m, i) => ({ month: m.label, referrals: refs[i].value, admissions: adms[i].value })),
-    sources: ['franchisee', 'franchisor', 'collaborator', 'student', 'admin'].map((t) => ({ type: t, n: sources.find((s) => s._id === t)?.n || 0, pct: pct(sources.find((s) => s._id === t)?.n || 0, total) })).filter((s) => s.n || s.type !== 'admin'),
+    sources: ['franchisee', 'franchisor', 'collaborator', 'admin'].map((t) => ({ type: t, n: sources.find((s) => s._id === t)?.n || 0, pct: pct(sources.find((s) => s._id === t)?.n || 0, total) })).filter((s) => s.n || s.type !== 'admin'),
     total,
     divisions: C.DIVISIONS.map((d) => ({ division: d, referrals: divisions.find((x) => x._id === d)?.referrals || 0, admitted: divisions.find((x) => x._id === d)?.admitted || 0 })),
     franchisors: franchisors.map((f) => ({ id: String(f._id), name: name(f._id), admissions: f.admissions, referrals: f.referrals })),

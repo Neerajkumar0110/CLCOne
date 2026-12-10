@@ -9,8 +9,8 @@ const Setting = () => mongoose.model('FranchiseXSetting');
 const DEFAULTS = {
   fees: { candidateFee: 110000, otherCharges: 8000 },
   emi: { noCostMaxMonths: 18, interestRate: 12, tenures: [6, 12, 18, 24, 36] },
-  // referral incentives (₹ per admission); student is paid after the first fee
-  incentives: { collaborator: 6000, student: 3000, payoutDay: 5 },
+  // referral incentive (₹ per admission) for collaborators
+  incentives: { collaborator: 6000, payoutDay: 5 },
   // franchise commission on fees collected (%); 0 = not set yet by finance
   commission: { franchisor: 0, franchisee: 0 },
   technologies: ['Data Science & AI', 'Machine Learning', 'Generative AI & LLMs', 'AI Agents & Automation', 'Data Analytics', 'Python with AI', 'Digital Marketing with AI'],
@@ -62,7 +62,6 @@ async function update(body, user) {
   setNum(['emi', 'noCostMaxMonths'], body.emi?.noCostMaxMonths, 0, 60);
   setNum(['emi', 'interestRate'], body.emi?.interestRate, 0, 60);
   setNum(['incentives', 'collaborator'], body.incentives?.collaborator, 0, 1000000);
-  setNum(['incentives', 'student'], body.incentives?.student, 0, 1000000);
   setNum(['incentives', 'payoutDay'], body.incentives?.payoutDay, 1, 28);
   setNum(['commission', 'franchisor'], body.commission?.franchisor, 0, 100);
   setNum(['commission', 'franchisee'], body.commission?.franchisee, 0, 100);

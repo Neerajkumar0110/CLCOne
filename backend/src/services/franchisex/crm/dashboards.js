@@ -193,7 +193,6 @@ async function admin(user, query) {
       franchisees: cnt('franchisee').n,
       franchiseesThisMonth: cnt('franchisee').month,
       collaborators: cnt('collaborator').n,
-      students: cnt('student').n,
     },
     monthly,
     collectedMonthly: collected,
@@ -323,7 +322,7 @@ async function franchisee(user) {
   };
 }
 
-// ── collaborator / student ───────────────────────────────────────────────────
+// ── collaborator ───────────────────────────────────────────────────
 async function referrerDashboard(user, role) {
   if (!R.can(user, `dashboard.${role}`)) throw R.forbid();
   const scope = await R.candidateScope(user);
@@ -347,7 +346,7 @@ async function forRole(user, role, query) {
   if (r !== R.roleOf(user)) throw R.forbid('This dashboard is not for your role.');
   if (r === 'franchisor') return franchisor(user, query);
   if (r === 'franchisee') return franchisee(user, query);
-  if (r === 'collaborator' || r === 'student') return referrerDashboard(user, r);
+  if (r === 'collaborator') return referrerDashboard(user, r);
   throw R.forbid();
 }
 

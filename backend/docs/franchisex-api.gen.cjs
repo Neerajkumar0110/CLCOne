@@ -13,7 +13,7 @@ const E = [
   ['GET', '/ifsc/:code', 'token', ALL, 'IFSC → bank, branch, city (Razorpay IFSC directory)', 'code: IFSC', '{ ifsc, bank, branch, city, state }'],
 
   ['Authentication (email OTP — no passwords)'],
-  ['POST', '/auth/register/send-otp', 'public', '-', 'Sign up step 1: email a 6-digit code. Resend = call again (60 s gap, 5 per 10 min). 20 auth calls / 10 min / IP.', 'fullName*, email*, phone, accountType (franchisor|franchisee|collaborator|student), pincode, location', '{ sent, email, expiresInSeconds, resendAfterSeconds }'],
+  ['POST', '/auth/register/send-otp', 'public', '-', 'Sign up step 1: email a 6-digit code. Resend = call again (60 s gap, 5 per 10 min). 20 auth calls / 10 min / IP.', 'fullName*, email*, phone, accountType (franchisor|franchisee|collaborator; anything else → 400), pincode, location', '{ sent, email, expiresInSeconds, resendAfterSeconds }'],
   ['POST', '/auth/register/verify-otp', 'public', '-', 'Sign up step 2: right code creates the account and signs in. Sets the fx_rt refresh cookie.', 'email*, otp*', '{ accessToken, expiresIn, user }'],
   ['POST', '/auth/login/send-otp', 'public', '-', 'Sign in step 1 (wrong account-type tab → 400; admins may use any tab)', 'identity* (email or username), accountType', '{ sent, email, … }'],
   ['POST', '/auth/login/verify-otp', 'public', '-', 'Sign in step 2. 5 wrong codes kill the code. Sets the fx_rt cookie.', 'identity*, otp*', '{ accessToken, expiresIn, user }'],
@@ -42,7 +42,6 @@ const E = [
   ['GET', '/dashboard/franchisor', 'token', 'franchisor', 'State overview: districts, franchisors, allocation (other franchisors\' revenue hidden), own franchisees, own districts', 'state', 'dashboard'],
   ['GET', '/dashboard/franchisee', 'token', 'franchisee', 'Own referrals, admissions, fees, EMIs due, commission', '-', 'dashboard'],
   ['GET', '/dashboard/collaborator', 'token', 'collaborator', 'Own referrals, earnings, payouts', '-', 'dashboard'],
-  ['GET', '/dashboard/student', 'token', 'student', 'Own referrals, incentives', '-', 'dashboard'],
 
   ['Candidates / referrals'],
   ['GET', '/candidates/form-options', 'token', 'candidates.create', 'Technologies, programs, divisions, fees, EMI options, referrer info filled from the login', '-', 'options'],
@@ -50,7 +49,7 @@ const E = [
   ['GET', '/candidates', 'token', 'candidates.read', 'Scoped list with filters, status-chip counts, paging', 'q, stage (status or payment status), type, state, district, division, program, technology, since (days), from, to, referrer, franchisee, franchisor, sort (oldest|name), page, limit≤100', '{ items[], total, page, limit, counts{}, stages[], payStatuses[] }'],
   ['GET', '/candidates/export.csv', 'token', 'candidates.read', 'Same filters as the list, as CSV (scoped)', 'list filters', 'text/csv'],
   ['POST', '/candidates', 'token', 'candidates.create', 'Create a referral. draft:true saves a draft. Referrer, franchisor, franchisee, state and district come from the login (a franchisor/admin may pick one of their districts). Fees come from settings (admins may override). Duplicate email/phone → 409.', 'name*, dob*, gender*, email*, phone*, whatsapp*, technology*, program*, customDuration, durationMonths, division*, aadhaar*, pan*, panName, bankName*, holder*, account*, ifsc*, tenure, emiSameAsBank, emiBankName, emiAccount, emiIfsc, consent*, draft, state, district, candidateFee†, otherCharges† (†admin)', 'candidate (masked)'],
-  ['GET', '/candidates/:id', 'token', 'candidates.read', 'One candidate (404 outside scope). Aadhaar/PAN/bank masked; hidden for collaborators/students.', '-', 'candidate + timeline + notes'],
+  ['GET', '/candidates/:id', 'token', 'candidates.read', 'One candidate (404 outside scope). Aadhaar/PAN/bank masked; hidden for collaborators.', '-', 'candidate + timeline + notes'],
   ['PATCH', '/candidates/:id', 'token', 'candidates.edit', 'Edit while New Referral / Under Review / Documents Pending (admins always)', 'same fields as create', 'candidate'],
   ['POST', '/candidates/:id/submit', 'token', 'candidates.create', 'Submit a draft (all required fields + consent)', 'fields to update', 'candidate'],
   ['DELETE', '/candidates/:id', 'token', 'owner of the draft', 'Delete own draft', '-', '{ removed }'],
@@ -73,11 +72,11 @@ const E = [
   ['GET', '/emi/options', 'token', ALL, 'EMI options for the settings fees (admins may pass total)', 'total (admin)', '{ total, rules, options[] }'],
   ['GET', '/candidates/:id/fees', 'token', 'fees.read or earnings.read (in scope)', 'Fees, tenure table, schedule, progress', '-', '{ candidate, fees, rules, options[], schedule[], summary, emiBank }'],
   ['GET', '/candidates/:id/statement.csv', 'token', 'fees.read (in scope)', 'EMI statement CSV', '-', 'text/csv'],
-  ['POST', '/candidates/:id/payments', 'token', ADM, 'Record a payment of whole instalments (oldest first). First fee → student incentive. All paid → Payment Completed.', 'amount*, paidAt, mode, reference', 'fees'],
+  ['POST', '/candidates/:id/payments', 'token', ADM, 'Record a payment of whole instalments (oldest first). All paid → Payment Completed.', 'amount*, paidAt, mode, reference', 'fees'],
   ['POST', '/candidates/:id/incentive/paid', 'token', ADM, 'Mark the referral incentive paid', 'paidAt', '{ status, paidAt }'],
   ['GET', '/fees', 'token', 'fees.read', 'Scoped instalments', 'show (due|week|overdue|month|paid), page, limit', '{ summary, items[], total }'],
   ['POST', '/fees/reminders', 'token', 'fees.remind', 'Notify referrers of EMIs due within 7 days / late', 'ids[] (optional)', '{ instalments, notified }'],
-  ['GET', '/earnings', 'token', 'collaborator, student', 'Own incentives + payouts by month', '-', '{ perAdmission, totals, payouts[], items[], payoutBank }'],
+  ['GET', '/earnings', 'token', 'collaborator', 'Own incentives + payouts by month', '-', '{ perAdmission, totals, payouts[], items[], payoutBank }'],
 
   ['States & districts'],
   ['GET', '/geo/states', 'token', ALL, 'All states with district counts', '-', '[{ state, districts, assigned }]'],
@@ -95,7 +94,7 @@ const E = [
   ['GET', '/franchisors/:id/districts', 'token', 'admin, the franchisor', 'Districts of a franchisor', '-', 'row[]'],
 
   ['Partners (user management)'],
-  ['GET', '/partners', 'token', 'admin (all), franchisor (own franchisees / partners in own districts)', 'List with referral stats', 'type (franchisor|franchisee|collaborator|student|admin), q, status, state, page, limit', '{ items[], total, canManage, canChangeRole }'],
+  ['GET', '/partners', 'token', 'admin (all), franchisor (own franchisees / partners in own districts)', 'List with referral stats', 'type (franchisor|franchisee|collaborator|admin), q, status, state, page, limit', '{ items[], total, canManage, canChangeRole }'],
   ['GET', '/partners/:id', 'token', 'partners.read (in scope)', 'One partner', '-', 'partner'],
   ['PATCH', '/partners/:id', 'token', ADM, 'Status, enable/disable (signs them out), account type, franchisor, area. role only by a Super Admin; nobody changes their own role.', 'partnerStatus, enabled, accountType, franchisorId, state, district, role', 'partner'],
 
@@ -137,7 +136,7 @@ The server keeps only the SHA-256 of the refresh token (\`FranchiseXSession\`). 
 | admin | same | everything; verification, payments, allocation, users (no role changes, no settings edit) |
 | franchisor | \`accountType\` | candidates of their districts (\`franchisor\` = them); if alone in a state, also unassigned districts of that state; state totals; other franchisors' money hidden |
 | franchisee | \`accountType\` | only their own candidates (\`franchisee\` = them) |
-| collaborator, student | \`accountType\` | only candidates they referred; identity/bank numbers hidden; own earnings |
+| collaborator | \`accountType\` (accounts made earlier as "student" act as collaborators) | only candidates they referred; identity/bank numbers hidden; own earnings |
 
 Sensitive data: Aadhaar, PAN and bank numbers are AES-256-GCM encrypted (\`FRANCHISEX_DATA_KEY\`); responses carry masked values only (\`XXXX XXXX 1234\`, \`ABCDE••••F\`, \`•••• •••• 7319\`). Full values and document images only for admins, with a reason, written to the audit log.
 
@@ -155,7 +154,7 @@ md.push(`
 ## Business rules (defaults from the approved design — confirm with CLC finance, change in Settings)
 - Fees: candidate fee ₹1,10,000 + other charges ₹8,000 = ₹1,18,000. Only admins can change a candidate's fees.
 - EMI: up to 18 months No Cost EMI; beyond 18 months 12% p.a. on the reducing balance (24 m → ₹5,555 × 24 = ₹1,33,312; 36 m → ₹3,919 × 36 = ₹1,41,094). The last instalment absorbs rounding.
-- Incentives: collaborator ₹6,000 per admission; student ₹3,000 after the friend's first fee; paid on the 5th of next month.
+- Incentive: collaborator ₹6,000 per admission, paid on the 5th of next month.
 - Franchise commission: 0% until finance sets it.
 
 ## Environment variables

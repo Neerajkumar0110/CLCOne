@@ -1355,6 +1355,11 @@ async function startSession(id, admin, { auto = false, force = false } = {}) {
 
   session.status = 'starting';
   await session.save();
+  // the recording's curriculum name (hour walk, 0.2–1.2 s) is worked out while
+  // BBB opens the room instead of after it — start is that much quicker
+  const topicP = session.recordingEnabled && s.recordingAutoStart && session.recordingStatus !== 'AVAILABLE'
+    ? require('./chapterProgress').topicForSession(session.batch, session._id).catch(() => null)
+    : Promise.resolve(null);
   try {
     await ensureProviderRoom(session, { forceNoRecord: !teacherPresent });
   } catch (e) {
@@ -1386,7 +1391,7 @@ async function startSession(id, admin, { auto = false, force = false } = {}) {
     // class's recording is named the way it already appears on Calendar,
     // falling back to session.title only when no curriculum chapter covers
     // this slot (e.g. no native curriculum set up for this course yet).
-    const topic = await require('./chapterProgress').topicForSession(session.batch, session._id).catch(() => null);
+    const topic = await topicP;
     // Created here (upsert), not when the session/schedule was generated —
     // only classes that actually go live get a recording row at all.
     const rec = await mongoose.model('LiveRecording').findOneAndUpdate(

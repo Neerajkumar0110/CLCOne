@@ -103,7 +103,6 @@ async function recordPayment(user, id, body, { ip } = {}) {
   c.payStatus = all.every((r) => r.paid) ? 'Payment Completed' : 'Payment Pending';
   if (!c.firstFeePaidAt) {
     c.firstFeePaidAt = paidAt;
-    if (c.referrerType === 'student' && !c.incentive?.status) c.incentive = { amount: st.incentives.student, status: 'Pending payout', dueOn: C.nextPayout(st.incentives.payoutDay) };
   }
   C.pushTimeline(c, c.payStatus === 'Payment Completed' ? 'Payment Completed' : 'Payment received', user, `₹${amount.toLocaleString('en-IN')} · ${mode}${reference ? ` · ${reference}` : ''}`);
   await c.save();
@@ -187,7 +186,7 @@ async function sendReminders(user, body, { ip } = {}) {
   return { instalments: rows.length, notified: sent };
 }
 
-/** Collaborator / student earnings + payouts by month. */
+/** Collaborator earnings + payouts by month. */
 async function earnings(user) {
   if (!R.can(user, 'earnings.read') && !R.isAdmin(user)) throw R.forbid();
   const st = await settings.get();
@@ -211,8 +210,8 @@ async function earnings(user) {
   }
   const role = R.roleOf(user);
   return {
-    perAdmission: role === 'student' ? st.incentives.student : st.incentives.collaborator,
-    rule: role === 'student' ? 'Paid after your friend takes admission and pays the first fee.' : 'Paid for every admission.',
+    perAdmission: st.incentives.collaborator,
+    rule: 'Paid for every admission.',
     totals: { earned: earned.reduce((a, c) => a + (c.incentive.amount || 0), 0), paid: paid.reduce((a, c) => a + (c.incentive.amount || 0), 0), pending: pending.reduce((a, c) => a + (c.incentive.amount || 0), 0), nextPayout: pending[0]?.incentive.dueOn || null },
     payouts: [...months.values()].sort((a, b) => b.month.localeCompare(a.month)),
     items: rows.map((c) => ({ id: String(c._id), code: c.code, name: c.name, program: c.program, durationMonths: c.durationMonths, stage: c.stage, createdAt: c.createdAt, incentive: c.incentive || {} })),

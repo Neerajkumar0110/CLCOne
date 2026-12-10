@@ -10,7 +10,12 @@ const mongoose = require('mongoose');
 const District = () => mongoose.model('FranchiseXDistrict');
 const User = () => mongoose.model('FranchiseXUser');
 
-const roleOf = (user) => (user && ['admin', 'superadmin'].includes(user.role) ? user.role : user?.accountType || 'franchisee');
+// accounts made as "student" before it was removed act as collaborators
+const roleOf = (user) => {
+  if (user && ['admin', 'superadmin'].includes(user.role)) return user.role;
+  const t = user?.accountType || 'franchisee';
+  return t === 'student' ? 'collaborator' : t;
+};
 const isAdmin = (user) => ['admin', 'superadmin'].includes(user?.role);
 
 const PERMS = {
@@ -26,7 +31,6 @@ const PERMS = {
   ],
   franchisee: ['dashboard.franchisee', 'candidates.create', 'candidates.read', 'candidates.edit', 'documents.upload', 'fees.read', 'fees.remind', 'reports.read', 'settings.read'],
   collaborator: ['dashboard.collaborator', 'candidates.create', 'candidates.read', 'candidates.edit', 'documents.upload', 'earnings.read', 'settings.read'],
-  student: ['dashboard.student', 'candidates.create', 'candidates.read', 'candidates.edit', 'documents.upload', 'earnings.read', 'settings.read'],
 };
 
 const can = (user, perm) => {
@@ -76,7 +80,7 @@ async function candidateScope(user) {
     return { ...base, $or: or };
   }
   if (role === 'franchisee') return { ...base, $or: [{ franchisee: user._id }, { referrer: user._id }] };
-  return { ...base, referrer: user._id }; // collaborator, student
+  return { ...base, referrer: user._id }; // collaborator
 }
 
 /** Same scope for instalment rows (copied scope fields). */
@@ -100,12 +104,12 @@ async function partnerScope(user, type) {
   if (type) base.accountType = type;
   if (isAdmin(user)) return base;
   if (roleOf(user) === 'franchisor') {
-    if (type && !['franchisee', 'collaborator', 'student'].includes(type)) throw forbid();
+    if (type && !['franchisee', 'collaborator'].includes(type)) throw forbid();
     const districts = await myDistricts(user);
     const inMine = districts.map((d) => ({ state: d.state, district: d.name }));
     const or = [{ franchisor: user._id }];
-    if (inMine.length) or.push({ accountType: { $in: ['franchisee', 'collaborator', 'student'] }, $or: inMine });
-    return { ...base, accountType: type || { $in: ['franchisee', 'collaborator', 'student'] }, $or: or };
+    if (inMine.length) or.push({ accountType: { $in: ['franchisee', 'collaborator'] }, $or: inMine });
+    return { ...base, accountType: type || { $in: ['franchisee', 'collaborator'] }, $or: or };
   }
   throw forbid();
 }

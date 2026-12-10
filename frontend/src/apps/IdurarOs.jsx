@@ -134,11 +134,13 @@ export default function IdurarOs() {
   // }, [navigator.onLine]);
 
   // College Student Assessment & Hiring Portal — open to anyone, signed in or not.
-  if (location.pathname === '/assessment' || location.pathname.startsWith('/assessment/')) {
+  // /aptitudetest is the short link shared with colleges — same portal.
+  if (location.pathname === '/assessment' || location.pathname.startsWith('/assessment/') || location.pathname === '/aptitudetest' || location.pathname === '/aptitudetest/') {
     return (
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/assessment" element={<HireRegister />} />
+          <Route path="/aptitudetest" element={<HireRegister />} />
           <Route path="/assessment/start/:token/*" element={<HireStart />} />
           <Route path="/assessment/privacy" element={<HirePolicy />} />
           <Route path="/assessment/terms" element={<HirePolicy />} />

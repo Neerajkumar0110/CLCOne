@@ -102,12 +102,33 @@ function HostBoard({ classId, onPickAll }) {
     }
   };
   const toggleRec = () => act('rec', () => lmsApi.pmRecording(cls.id, !recOn), (r) => (r && r.message) || 'Saved.');
-  const start = () => act('start', () => lmsApi.liveClassStart(cls.id), 'Class started.');
-  const join = async () => {
-    const r = await act('join', () => lmsApi.liveClassJoin(cls.id));
-    const url = r && res(r) && res(r).url;
-    if (url) window.open(url, '_blank', 'noopener');
+  // One click: Start opens the room AND takes the host in. The tab is opened
+  // inside the click (a tab opened after an await is popup-blocked), and the
+  // join call itself starts a scheduled class for the PM (backend issueJoin →
+  // startSession) — one request instead of start, full board reload, then a
+  // second click on Join (9 Dec: 31 s from Start to the PM entering).
+  const enterRoom = async (key) => {
+    const w = window.open('', '_blank');
+    setBusy(key);
+    try {
+      const r = await lmsApi.liveClassJoin(cls.id);
+      const url = r && r.success !== false && res(r) && res(r).url;
+      if (!url) throw new Error((r && r.message) || 'Could not open the class.');
+      if (w) {
+        w.opener = null;
+        w.location.href = url;
+      } else window.open(url, '_blank', 'noopener');
+      if (key === 'start') message.success('Class started.');
+    } catch (e) {
+      if (w) w.close();
+      message.error(errText(e, 'Could not open the class.'));
+    } finally {
+      setBusy('');
+      reload(); // board refresh in the background — the room is already opening
+    }
   };
+  const start = () => enterRoom('start');
+  const join = () => enterRoom('join');
   const end = () =>
     Modal.confirm({
       title: 'End class for all?',

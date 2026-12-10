@@ -52,7 +52,7 @@ const publicUser = (u) => ({
   username: u.username || '',
   email: u.email,
   phone: u.phone || '',
-  accountType: u.accountType,
+  accountType: typeOf(u),
   role: u.role && u.role !== 'user' ? u.role : 'user',
   isAdmin: u.role === 'admin' || u.role === 'superadmin',
   location: u.location || '',
@@ -83,8 +83,10 @@ const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_MS = 60 * 1000;
 const OTP_MAX_SENDS = 5;
 const OTP_MAX_TRIES = 5;
-const ACCOUNT_TYPES = ['franchisor', 'franchisee', 'collaborator', 'student'];
-const ACCOUNT_LABEL = { franchisor: 'Franchisor', franchisee: 'Franchisee', collaborator: 'Collaborator', student: 'Student' };
+const ACCOUNT_TYPES = ['franchisor', 'franchisee', 'collaborator'];
+const ACCOUNT_LABEL = { franchisor: 'Franchisor', franchisee: 'Franchisee', collaborator: 'Collaborator' };
+// accounts made as "student" before it was removed are collaborators now
+const typeOf = (u) => (u?.accountType === 'student' ? 'collaborator' : u?.accountType);
 const cleanPin = (v) => String(v || '').replace(/\D/g, '').slice(0, 6);
 const PIN_RE = /^[1-9]\d{5}$/;
 
@@ -170,7 +172,11 @@ async function registerSendOtp(body, { ip } = {}) {
   const email = clean(body.email, 160).toLowerCase();
   const username = clean(body.username, 40).toLowerCase() || undefined;
   const phone = clean(body.phone, 30);
-  const accountType = ACCOUNT_TYPES.includes(body.accountType) ? body.accountType : 'franchisee';
+  // only Franchisor / Franchisee / Collaborator can sign up (no default for a wrong value)
+  if (body.accountType !== undefined && body.accountType !== '' && !ACCOUNT_TYPES.includes(body.accountType)) {
+    throw fail(400, 'Choose Franchisor, Franchisee or Collaborator.', { accountType: 'Not available' });
+  }
+  const accountType = body.accountType || 'franchisee';
   const pincode = cleanPin(body.pincode);
 
   const errors = {};
@@ -246,8 +252,8 @@ async function loginSendOtp(body, { ip } = {}) {
   if (!user) throw fail(404, 'No account found with this email. Please register first.', { identity: 'Not registered' });
   if (!user.enabled) throw fail(403, 'This account is disabled. Please contact support.');
   const staff = user.role === 'admin' || user.role === 'superadmin';
-  if (!staff && body.accountType && ACCOUNT_TYPES.includes(body.accountType) && body.accountType !== user.accountType) {
-    throw fail(400, `This is a ${ACCOUNT_LABEL[user.accountType] || 'Franchisee'} account. Please choose the right tab.`);
+  if (!staff && body.accountType && ACCOUNT_TYPES.includes(body.accountType) && body.accountType !== typeOf(user)) {
+    throw fail(400, `This is a ${ACCOUNT_LABEL[typeOf(user)] || 'Franchisee'} account. Please choose the right tab.`);
   }
   return issueOtp({ email: user.email, purpose: 'login', name: user.fullName, ip });
 }
@@ -433,7 +439,17 @@ const ADMIN_KINDS = {
   brands: { model: Brand, statuses: ['New', 'Under Review', 'Approved', 'Listed', 'Rejected'], search: ['brandName', 'contactName', 'email', 'mobile', 'city'] },
   consultations: { model: Consultation, statuses: ['New', 'Contacted', 'Closed'], search: ['name', 'email', 'phone', 'interest'] },
   referrals: { model: Referral, statuses: REFERRAL_STATUSES, search: ['code', 'name', 'email', 'phone'] },
-  users: { model: User, statuses: [], search: ['fullName', 'email', 'username', 'phone'] },
+  users: { model: User, statuses: [], search: ['fullName', 'email', 'username', 'phone', 'businessName', 'district'] },
+  // "Refer a candidate" form (Franchise & Referral CRM). Read-only here: status
+  // changes go through the FranchiseX CRM so they are audited and notified.
+  candidates: {
+    model: () => mongoose.model('FranchiseXCandidate'),
+    statuses: ['New Referral', 'Under Review', 'Documents Pending', 'Verification Pending', 'Approved', 'Admission in Progress', 'Admitted', 'Rejected'],
+    statusField: 'stage',
+    search: ['code', 'name', 'email', 'phone', 'referrerName', 'district', 'state'],
+    base: { draft: false },
+    readOnly: true,
+  },
 };
 const kindCfg = (kind) => {
   const cfg = ADMIN_KINDS[kind];
@@ -446,14 +462,23 @@ async function adminSummary() {
   const out = {};
   await Promise.all(
     Object.entries(ADMIN_KINDS).map(async ([kind, cfg]) => {
-      const base = { removed: false };
-      const [total, fresh] = await Promise.all([
+      const base = { removed: false, ...(cfg.base || {}) };
+      const field = cfg.statusField || 'status';
+      const weekAgo = new Date(Date.now() - 7 * 86400000);
+      const [total, fresh, week] = await Promise.all([
         cfg.model().countDocuments(base),
-        cfg.statuses.length ? cfg.model().countDocuments({ ...base, status: cfg.statuses[0] }) : Promise.resolve(0),
+        cfg.statuses.length ? cfg.model().countDocuments({ ...base, [field]: cfg.statuses[0] }) : Promise.resolve(0),
+        cfg.model().countDocuments({ ...base, createdAt: { $gte: weekAgo } }),
       ]);
-      out[kind] = { total, [cfg.statuses[0] || 'new']: fresh };
+      out[kind] = { total, [cfg.statuses[0] || 'new']: fresh, new: fresh, week };
     })
   );
+  // registered accounts by type (Franchisor / Franchisee / Collaborator)
+  const types = await User().aggregate([
+    { $match: { removed: false } },
+    { $group: { _id: { $cond: [{ $eq: ['$accountType', 'student'] }, 'collaborator', '$accountType'] }, n: { $sum: 1 }, week: { $sum: { $cond: [{ $gte: ['$createdAt', new Date(Date.now() - 7 * 86400000)] }, 1, 0] } } } },
+  ]);
+  out.accountTypes = Object.fromEntries(ACCOUNT_TYPES.map((t) => [t, { total: types.find((x) => x._id === t)?.n || 0, week: types.find((x) => x._id === t)?.week || 0 }]));
   return out;
 }
 
@@ -461,22 +486,33 @@ async function adminList(kind, query) {
   const cfg = kindCfg(kind);
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 25));
-  const filter = { removed: false };
-  if (query.status && cfg.statuses.includes(query.status)) filter.status = query.status;
+  const filter = { removed: false, ...(cfg.base || {}) };
+  const field = cfg.statusField || 'status';
+  if (query.status && cfg.statuses.includes(query.status)) filter[field] = query.status;
+  // users: one account type per tab (franchisor / franchisee / collaborator)
+  if (kind === 'users' && ACCOUNT_TYPES.includes(query.type)) filter.accountType = query.type === 'collaborator' ? { $in: ['collaborator', 'student'] } : query.type;
+  if (kind === 'users' && ['true', 'false'].includes(String(query.enabled))) filter.enabled = String(query.enabled) === 'true';
   const q = clean(query.q, 60);
   if (q) {
     const re = new RegExp(escapeRe(q), 'i');
     filter.$or = cfg.search.map((f) => ({ [f]: re }));
   }
-  const [items, total] = await Promise.all([
-    cfg.model().find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate(kind === 'referrals' ? { path: 'owner', select: 'fullName email' } : []).lean(),
+  const [rows, total, counts] = await Promise.all([
+    cfg.model().find(filter).select('-__v -payoutBank.accountEnc').sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate(kind === 'referrals' ? { path: 'owner', select: 'fullName email accountType' } : ['investors', 'brands', 'consultations'].includes(kind) ? { path: 'user', select: 'fullName email accountType' } : []).lean(),
     cfg.model().countDocuments(filter),
+    cfg.statuses.length
+      ? cfg.model().aggregate([{ $match: { ...filter, [field]: { $exists: true } } }, { $group: { _id: `$${field}`, n: { $sum: 1 } } }])
+      : Promise.resolve([]),
   ]);
-  return { items, total, page, limit, statuses: cfg.statuses };
+  let items = rows;
+  if (kind === 'users') items = await require('./crm/ownerView').withUserStats(rows);
+  if (kind === 'candidates') items = rows.map(require('./crm/ownerView').candidateRow);
+  return { items, total, page, limit, statuses: cfg.statuses, statusField: field, readOnly: Boolean(cfg.readOnly), counts: Object.fromEntries(counts.map((c) => [c._id, c.n])) };
 }
 
 async function adminUpdate(kind, id, body) {
   const cfg = kindCfg(kind);
+  if (cfg.readOnly) throw fail(400, 'Change candidates in the FranchiseX CRM (it keeps the audit log and notifies the referrer).');
   if (!mongoose.isValidObjectId(id)) throw fail(404, 'Not found.');
   const set = {};
   if (body.status !== undefined) {
@@ -488,6 +524,11 @@ async function adminUpdate(kind, id, body) {
   if (!Object.keys(set).length) throw fail(400, 'Nothing to update.');
   const doc = await cfg.model().findOneAndUpdate({ _id: id, removed: false }, { $set: set }, { new: true }).lean();
   if (!doc) throw fail(404, 'Not found.');
+  // a disabled website account is signed out everywhere at once
+  if (kind === 'users' && set.enabled === false) {
+    await mongoose.model('FranchiseXSession').updateMany({ user: doc._id, revokedAt: null }, { $set: { revokedAt: new Date(), revokedReason: 'user-disabled' } });
+  }
+  if (kind === 'users') return (await require('./crm/ownerView').withUserStats([doc]))[0];
   return doc;
 }
 

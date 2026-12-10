@@ -149,6 +149,8 @@ adminRouter.use((req, res, next) => {
   return next();
 });
 adminRouter.get('/summary', wrap(async (req, res) => ok(res, await F.adminSummary())));
+// one registered person: account + forms + referral links + candidates + districts + earnings
+adminRouter.get('/users/:id/profile', wrap(async (req, res) => ok(res, await require('../../../services/franchisex/crm/ownerView').userProfile(req.params.id))));
 adminRouter.get('/:kind', wrap(async (req, res) => ok(res, await F.adminList(req.params.kind, req.query))));
 adminRouter.patch('/:kind/:id', wrap(async (req, res) => ok(res, await F.adminUpdate(req.params.kind, req.params.id, req.body || {}), 'Saved')));
 

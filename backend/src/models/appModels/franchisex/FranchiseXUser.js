@@ -5,7 +5,9 @@ const mongoose = require('mongoose');
 // No passwords: sign-up and sign-in are both by an email OTP (FranchiseXOtp).
 //
 //   accountType  what the person signed up as (franchisor / franchisee /
-//                collaborator / student). Chosen at sign-up, changed only by an admin.
+//                collaborator). Chosen at sign-up, changed only by an admin.
+//                ("student" was removed 2026-12-10; it stays in the enum only so the
+//                accounts made before that still load — they act as collaborators.)
 //   role         'user' for everyone; 'admin' / 'superadmin' are given ONLY by
 //                an admin (or scripts/franchisex-set-role.js) — never from a form.
 //   state, district   the person's area (from their PIN code); a franchisor's
@@ -31,12 +33,12 @@ const schema = new mongoose.Schema(
 
     // franchise / partner details (Collaboration profile, franchisee header)
     businessName: { type: String, trim: true },
-    collabType: { type: String, enum: ['business', 'student', 'freelancer', 'partner', ''], default: '' },
+    collabType: { type: String, enum: ['business', 'freelancer', 'partner', ''], default: '' },
     existingWork: { type: String, trim: true },
     gstin: { type: String, trim: true },
     partnerStatus: { type: String, enum: ['Onboarding', 'Active', 'Inactive'], default: 'Onboarding' },
     franchisor: { type: ObjectId, ref: 'FranchiseXUser' },
-    // payout bank (collaborators / students): number kept encrypted, only last 4 shown
+    // payout bank (collaborators): number kept encrypted, only last 4 shown
     payoutBank: {
       bankName: { type: String, trim: true },
       holder: { type: String, trim: true },

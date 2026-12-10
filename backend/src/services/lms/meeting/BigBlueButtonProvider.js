@@ -73,6 +73,16 @@ class BigBlueButtonProvider extends MeetingProvider {
     const base = lmsConfig.meeting.crmBaseUrl || '';
     const record = ctx.record !== undefined ? !!ctx.record : this.cfg.record;
 
+    // Already running (the lifecycle tick opened it at the scheduled time, or the
+    // teacher pressed Start / Join again): BBB would ignore a second `create`
+    // for a running meeting except for one thing — it re-downloads and
+    // re-converts the 31-page welcome PDF into the live class every time
+    // (seen 9 Dec: create at 14:02:40 re-uploaded slide.pdf into a meeting
+    // running since 14:00). Skip it; same meetingId / passwords as before.
+    if (session.meetingId && session.moderatorPW && session.attendeePW && (await this.isRunning(session)) === true) {
+      return { meetingId, roomName: session.roomName || session.title, moderatorPW: modPW, attendeePW: attPW, alreadyRunning: true };
+    }
+
     const params = {
       name: session.roomName || session.title || `Class ${meetingId}`,
       meetingID: meetingId,

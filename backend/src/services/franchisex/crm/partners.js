@@ -1,5 +1,5 @@
-// Partner (user) management: franchisors, franchisees, collaborators,
-// students — with referral stats. Admin: everyone; franchisor: their
+// Partner (user) management: franchisors, franchisees, collaborators —
+// with referral stats. Admin: everyone; franchisor: their
 // franchisees + partners in their districts. Role changes: Super Admin only.
 const mongoose = require('mongoose');
 const R = require('./rbac');
@@ -13,7 +13,7 @@ const District = () => mongoose.model('FranchiseXDistrict');
 
 const fail = (status, message, errors) => Object.assign(new Error(message), { status, errors });
 const clean = (v, max = 120) => (v == null ? '' : String(v).trim().slice(0, max));
-const TYPES = ['franchisor', 'franchisee', 'collaborator', 'student'];
+const TYPES = ['franchisor', 'franchisee', 'collaborator'];
 
 /** Referral stats per user id for the field that links candidates to them. */
 async function statsFor(ids, field) {
@@ -169,7 +169,7 @@ async function franchisorOptions(user, query) {
 }
 
 // ── own profile (partner fields) ─────────────────────────────────────────────
-const COLLAB = ['business', 'student', 'freelancer', 'partner'];
+const COLLAB = ['business', 'freelancer', 'partner'];
 async function updateOwnProfile(user, body) {
   const errors = {};
   if (body.businessName !== undefined) user.businessName = clean(body.businessName, 120);

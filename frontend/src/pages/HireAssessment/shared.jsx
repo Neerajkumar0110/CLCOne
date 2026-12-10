@@ -2,6 +2,9 @@ import { useEffect } from 'react';
 import Ic from './icons';
 import './hire.css';
 import markUrl from './clc-mark.png';
+// the original Career Lab Consulting wordmark (same artwork as the CRM login
+// logo, lettering in dark navy so it reads on the portal's light pages)
+import wordmarkUrl from './clc-logo.png';
 
 // the company mark (colour "C" of the Career Lab Consulting logo)
 export function Logo({ size = 36, className = '' }) {
@@ -39,11 +42,9 @@ export function useTitle(title) {
 export function Brand({ className = '' }) {
   return (
     <div className={`hp-brand ${className}`}>
-      <Logo size={40} />
-      <div className="hp-brand-txt">
-        <span className="hp-brand-name">Career Lab Consulting</span>
-        <span className="hp-brand-sub">Talent Assessment</span>
-      </div>
+      <img className="hp-wordmark" src={wordmarkUrl} alt="Career Lab Consulting" width={186} height={46} />
+      <span className="hp-brand-divider" aria-hidden="true" />
+      <span className="hp-brand-sub">Talent Assessment</span>
     </div>
   );
 }
