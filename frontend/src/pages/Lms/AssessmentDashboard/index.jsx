@@ -25,6 +25,7 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { request } from '@/request';
 import lmsApi from '@/pages/Lms/api';
+import LearnerCbt from '@/pages/Lms/Cbt/LearnerCbt';
 import { BasicTest, MajorTestPythonSql, MajorTestNlp, MajorTestLlm, MajorTestMl, MicroTestSqlDb, MicroTestNlpSerp } from '../TestIntro/variants';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
@@ -81,6 +82,8 @@ export default function AssessmentDashboard() {
   const isManagerRole = MGR.includes(admin.role);
   const [msgApi, contextHolder] = message.useMessage();
   const [activeKey, setActiveKey] = useState(null);
+  // Computer Basic Test open full-page (taking it / its result) — the rest of the dashboard hides
+  const [cbtFocus, setCbtFocus] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -246,6 +249,9 @@ export default function AssessmentDashboard() {
   return (
     <div className="asx">
       {contextHolder}
+      {/* Computer Basic Test (CBT, 2026-12-09) — learners only, always first */}
+      {!staff && <LearnerCbt onFocusChange={setCbtFocus} />}
+      <div style={cbtFocus ? { display: 'none' } : { display: 'contents' }}>
 
       <div className="asx-hero">
         <div className="asx-hero-l">
@@ -440,6 +446,7 @@ export default function AssessmentDashboard() {
           </Form.Item>
         </Form>
       </Modal>
+      </div>
     </div>
   );
 }

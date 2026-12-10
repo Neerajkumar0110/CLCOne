@@ -134,3 +134,26 @@
 .cur-card-now { background: linear-gradient(90deg, #f1f5f9, #f8fafc); box-shadow: inset 0 0 0 1px #eef2f7; }
 .cur-card-go { padding: 4px 10px; border-radius: 8px; background: linear-gradient(135deg, #0e7490, #4f46e5); color: #fff; box-shadow: 0 4px 10px rgba(79,70,229,.25); }
 .cur .pol-stat { box-shadow: 0 4px 14px rgba(15,23,42,.05); }
+
+/* "No batch" for a Foundation / Elite pick with no batch (2026-12-09) */
+.cur-nb { gap: 8px; padding: 36px 20px 40px; }
+.cur-nb-art { width: 220px; max-width: 70%; height: auto; margin-bottom: 4px; }
+.cur-nb-shadow { fill: rgba(15, 23, 42, .08); }
+.cur-nb-card { fill: #fff; stroke: #dbe3ee; stroke-width: 2; }
+.cur-nb-head { fill: #e0f2f1; }
+.cur-nb-ring { fill: #0f766e; }
+.cur-nb-cell { fill: #eef2f7; }
+.cur-nb-badge { fill: #fff1f2; stroke: #fecdd3; stroke-width: 2; }
+.cur-nb-x { stroke: #e11d48; stroke-width: 4; stroke-linecap: round; fill: none; }
+.cur-nb-dot { fill: #99f6e4; }
+.cur-nb-spark { stroke: #a78bfa; stroke-width: 2; stroke-linecap: round; }
+.cur-nb b { font-size: 18px; }
+.cur-nb-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: #0f766e; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+:root[data-theme='dark'] .cur-nb-shadow { fill: rgba(0, 0, 0, .35); }
+:root[data-theme='dark'] .cur-nb-card { fill: #111c2e; stroke: #2a3a55; }
+:root[data-theme='dark'] .cur-nb-head { fill: #134e4a; }
+:root[data-theme='dark'] .cur-nb-ring { fill: #2dd4bf; }
+:root[data-theme='dark'] .cur-nb-cell { fill: #1e2b42; }
+:root[data-theme='dark'] .cur-nb-badge { fill: #3b0d1a; stroke: #7f1d1d; }
+:root[data-theme='dark'] .cur-nb-x { stroke: #fb7185; }
+:root[data-theme='dark'] .cur-nb-link { color: #5eead4; }

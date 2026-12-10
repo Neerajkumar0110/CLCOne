@@ -1281,6 +1281,17 @@ export const FEATURE_SECTIONS = [
           { key: 'escalations', label: 'Staff escalations', embed: 'lmsSm_escalations' },
         ],
       },
+      // Computer Basic Test for newly onboarded learners (IXAI-COMP-03, design
+      // canvas Xde5Q4sNVZPvyX71uEGiEi, 2026-12-09): results + practical checklist, setup + question bank
+      {
+        key: 'cbt',
+        label: 'Computer Basic Test',
+        Icon: LaptopOutlined,
+        combo: [
+          { key: 'results', label: 'CBT results', embed: 'lmsCbt_results' },
+          { key: 'setup', label: 'Setup & questions', embed: 'lmsCbt_setup' },
+        ],
+      },
       {
         key: 'attendance',
         label: 'Attendance',
