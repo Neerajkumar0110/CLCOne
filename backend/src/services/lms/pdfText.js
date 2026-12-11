@@ -32,7 +32,8 @@ function readObjects(buf) {
       const dataStart = start + si + body.slice(si).match(/stream\r?\n/)[0].length;
       let dataEnd = s.indexOf('endstream', dataStart);
       if (dataEnd < 0) dataEnd = end;
-      const lenM = dict.match(/\/Length\s+(\d+)(?!\s+\d+\s+R)/);
+      // \b: without it "/Length 34 0 R" backtracked to a direct length of 3
+      const lenM = dict.match(/\/Length\s+(\d+)\b(?!\s+\d+\s+R)/);
       if (lenM && dataStart + Number(lenM[1]) <= dataEnd) dataEnd = dataStart + Number(lenM[1]);
       let raw = buf.slice(dataStart, dataEnd);
       if (/\/FlateDecode/.test(dict)) raw = inflate(raw) || Buffer.alloc(0);
@@ -162,14 +163,20 @@ function decode(bytes, font) {
 const WIN_ANSI = { 0x80: '€', 0x82: '‚', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x89: '‰', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x99: '™' };
 
 // tokenise one content stream and pull the text out
-function streamText(content, fonts) {
+// Every branch below must move i forward: this runs on the API's only thread,
+// so a loop that never ends takes the whole CRM down (2026-12-11: an
+// unclosed "<" sent i back to 0 and hung the server for an hour).
+function streamText(content, fonts, deadline = Infinity) {
   const s = content.toString('latin1');
   let out = '';
   let font = null;
   const stack = [];
   let i = 0;
+  let steps = 0;
   const nl = () => { if (out && !out.endsWith('\n')) out += '\n'; };
   while (i < s.length) {
+    steps += 1;
+    if ((steps & 4095) === 0 && Date.now() > deadline) break;
     const c = s[i];
     if (c === '(') {
       let depth = 1;
@@ -187,6 +194,7 @@ function streamText(content, fonts) {
       i = j + 1;
     } else if (c === '<' && s[i + 1] !== '<') {
       const j = s.indexOf('>', i);
+      if (j < 0) { i += 1; continue; } // unclosed "<": skip it, never jump back to 0
       stack.push({ t: 'str', v: hexBytes(s.slice(i + 1, j)) });
       i = j + 1;
     } else if (c === '[') { stack.push({ t: 'arr' }); i += 1; } else if (c === ']') {
@@ -197,6 +205,7 @@ function streamText(content, fonts) {
       i += 1;
     } else if (c === '/') {
       const m = s.slice(i).match(/^\/[^\s/<>[\]()]+/);
+      if (!m) { i += 1; continue; }
       stack.push({ t: 'name', v: m[0].slice(1) });
       i += m[0].length;
     } else if (/[\d.+-]/.test(c)) {
@@ -252,8 +261,10 @@ function subDictRaw(txt, key) {
   return m ? m[1] : '';
 }
 
-function extract(buf) {
+// budgetMs: a hard cap so no PDF can hold the server; what was read so far is returned
+function extract(buf, budgetMs = 5000) {
   if (!Buffer.isBuffer(buf) || buf.slice(0, 5).toString() !== '%PDF-') return '';
+  const deadline = Date.now() + budgetMs;
   const objs = readObjects(buf);
   const fontCache = new Map();
   const fontFor = (id) => {
@@ -270,6 +281,7 @@ function extract(buf) {
   };
   let text = '';
   for (const page of pageList(objs)) {
+    if (Date.now() > deadline) break;
     // resources may be inherited from a parent Pages node — fall back to any
     const res = subDict(objs, page.dict, 'Resources');
     const fontDict = subDict(objs, res, 'Font');
@@ -285,7 +297,7 @@ function extract(buf) {
       return o && !o.stream && /\[/.test(o.body) ? refs(o.body) : [one];
     })();
     const parts = contentIds.map((id) => objs.get(id)).filter((o) => o && o.stream).map((o) => o.stream);
-    if (parts.length) text += `${streamText(Buffer.concat(parts), fonts)}\n\n`;
+    if (parts.length) text += `${streamText(Buffer.concat(parts), fonts, deadline)}\n\n`;
   }
   return text
     .replace(/\u0000/g, '')
