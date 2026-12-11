@@ -56,6 +56,14 @@ function nextOpens(now = clock()) {
   return opensAt(ws);
 }
 
+const latest = (a, b) => {
+  const ta = a ? new Date(a).getTime() : NaN;
+  const tb = b ? new Date(b).getTime() : NaN;
+  if (Number.isNaN(ta)) return Number.isNaN(tb) ? null : new Date(tb);
+  if (Number.isNaN(tb)) return new Date(ta);
+  return new Date(Math.max(ta, tb));
+};
+
 async function learnerContext(admin) {
   const Student = mongoose.model('Student');
   const row = await Student.findOne({ removed: false, email: rx(admin.email), status: { $nin: ['Dropped'] } }).sort({ created: -1 }).lean();
@@ -65,7 +73,10 @@ async function learnerContext(admin) {
     batch: row.batch,
     course: row.course || (batch && batch.course) || '',
     pmName: batch ? trainerNames(batch.trainer)[0] || '' : '',
-    startDate: (batch && batch.startDate) || row.enrolledOn || row.created,
+    // the later of batch start and the learner's own joining: a learner added to a
+    // running batch (e.g. 7 Dec into a batch that began in November) owes no
+    // feedback — and gets no lock — for weeks before they joined
+    startDate: latest((batch && batch.startDate) || null, row.enrolledOn || row.created || null),
   };
 }
 

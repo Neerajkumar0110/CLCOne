@@ -21,6 +21,9 @@ export const PERMISSION_MODULES = [
   'Communication',
   // Call center (Plivo; mock provider by default)
   'Calling',
+  // FranchiseX website: every form + registered franchisors / franchisees /
+  // collaborators / students (pages/FranchiseX). The API is management-only.
+  'FranchiseX',
   // Analytics (Reports ▸ nests Performance in the sidebar)
   'Reports',
   'Performance',
@@ -61,6 +64,7 @@ export const MODULE_NAV_KEY = {
   Messenger: 'messenger',
   Communication: 'communication',
   Calling: 'calling',
+  FranchiseX: 'franchisex',
   Reports: 'reports',
   Performance: 'performance',
   Finance: 'finance',

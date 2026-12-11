@@ -236,6 +236,14 @@ const DB_MAP = {
   FranchiseXBrandListing: 'FranchiseX', // "List Your Brand" applications
   FranchiseXConsultation: 'FranchiseX', // consultation / contact enquiries
   FranchiseXReferral: 'FranchiseX', // referral links + click / status tracking
+  FranchiseXSession: 'FranchiseX', // refresh-token sessions (rotation + revoke)
+  FranchiseXDistrict: 'FranchiseX', // state → district master + franchisor allocation
+  FranchiseXCandidate: 'FranchiseX', // referred candidates (encrypted identity / bank)
+  FranchiseXDocument: 'FranchiseX', // uploaded identity / bank documents (encrypted files)
+  FranchiseXInstalment: 'FranchiseX', // EMI schedule + payments
+  FranchiseXNotification: 'FranchiseX', // in-app notifications
+  FranchiseXAudit: 'FranchiseX', // audit log (sensitive data, roles, allocation)
+  FranchiseXSetting: 'FranchiseX', // fees / EMI / incentive settings + counters
 
   // ---- coreDb (shared / auth) ----
   Admin: 'coreDb',

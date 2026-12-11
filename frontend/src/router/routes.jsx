@@ -61,6 +61,7 @@ const Communication = lazy(() => import('@/pages/Communication'));
 const Finance = lazy(() => import('@/pages/Finance'));
 const Support = lazy(() => import('@/pages/Support'));
 const GitManagement = lazy(() => import('@/pages/GitManagement'));
+const FranchiseX = lazy(() => import('@/pages/FranchiseX'));
 const VercelManagement = lazy(() => import('@/pages/VercelManagement'));
 const CodeEditor = lazy(() => import('@/pages/CodeEditor'));
 
@@ -167,6 +168,14 @@ let routes = {
       element: (
         <RequirePermission module="Support">
           <Support />
+        </RequirePermission>
+      ),
+    },
+    {
+      path: '/franchisex',
+      element: (
+        <RequirePermission module="FranchiseX">
+          <FranchiseX />
         </RequirePermission>
       ),
     },

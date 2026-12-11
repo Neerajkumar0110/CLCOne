@@ -22,6 +22,7 @@ import useResponsive from '@/hooks/useResponsive';
 import { DEPARTMENT_ROLES } from '@/config/roles';
 import {
   SettingOutlined,
+  ShopOutlined,
   ContainerOutlined,
   DashboardOutlined,
   CreditCardOutlined,
@@ -159,6 +160,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     'calling-reports': '/calling?tab=reports',
     'calling-demos': '/calling?tab=demos',
     communication: '/communication',
+    franchisex: '/franchisex',
     // Analytics
     performance: '/performance',
     reports: '/reports',
@@ -354,6 +356,13 @@ function Sidebar({ collapsible, isMobile = false }) {
     // ---- Calls ---- its tabs (in-page ?tab=…, see pages/Calling/index.jsx
     // and routeByKey / CALLING_TABS above) now sit inside Sales — see
     // buildSalesItem. No separate Calls menu.
+
+    // ---- FranchiseX website (forms + registered accounts) ----
+    {
+      key: 'franchisex',
+      icon: <ShopOutlined />,
+      label: 'FranchiseX',
+    },
 
     // ---- Analytics: Reports ▸ (Overview + Performance) ----
     {

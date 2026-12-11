@@ -1355,6 +1355,11 @@ async function startSession(id, admin, { auto = false, force = false } = {}) {
 
   session.status = 'starting';
   await session.save();
+  // the recording's curriculum name (hour walk, 0.2–1.2 s) is worked out while
+  // BBB opens the room instead of after it — start is that much quicker
+  const topicP = session.recordingEnabled && s.recordingAutoStart && session.recordingStatus !== 'AVAILABLE'
+    ? require('./chapterProgress').topicForSession(session.batch, session._id).catch(() => null)
+    : Promise.resolve(null);
   try {
     await ensureProviderRoom(session, { forceNoRecord: !teacherPresent });
   } catch (e) {
@@ -1386,7 +1391,7 @@ async function startSession(id, admin, { auto = false, force = false } = {}) {
     // class's recording is named the way it already appears on Calendar,
     // falling back to session.title only when no curriculum chapter covers
     // this slot (e.g. no native curriculum set up for this course yet).
-    const topic = await require('./chapterProgress').topicForSession(session.batch, session._id).catch(() => null);
+    const topic = await topicP;
     // Created here (upsert), not when the session/schedule was generated —
     // only classes that actually go live get a recording row at all.
     const rec = await mongoose.model('LiveRecording').findOneAndUpdate(
@@ -2119,6 +2124,12 @@ async function autoLifecycleTick() {
       .select('+moderatorPW +attendeePW +providerData')
       .limit(20);
     for (const d of stillLive) {
+      // A resume / re-create keeps the original actualStart, so the grace
+      // must also count from the latest BBB create — 10 Dec 2026
+      // (Aug264530PM) the owner's restart at 16:06:53 and 16:07:24 was ended
+      // 1 s later each time because actualStart (16:00) was already >5 min old.
+      const createdMs = Number(d.providerData && d.providerData.createTime) || 0;
+      if (createdMs > bbbGraceCutoff.getTime()) continue;
       const running = await provider.isRunning(d).catch(() => null);
       if (running === false) await endSession(d._id, null, { auto: true }).catch(() => {});
     }
