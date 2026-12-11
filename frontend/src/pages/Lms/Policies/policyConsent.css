@@ -57,3 +57,110 @@
 .spv-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 48px 16px; border-radius: 16px; background: #fff; border: 1px dashed #cbd5e1; color: #64748b; text-align: center; }
 .spv-empty > .anticon { font-size: 26px; color: #fff; padding: 12px; border-radius: 14px; background: linear-gradient(135deg, #14b8a6, #6366f1); }
 .spv-empty b { color: #0f172a; }
+
+:root[data-theme='dark'] #root .ld-root .spv-card,
+:root[data-theme='dark'] #root .ld-root .spv-empty {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-title,
+:root[data-theme='dark'] #root .ld-root .spv-empty b {
+  color: #f8fafc !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-foot {
+  border-color: #303a47 !important;
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-chip {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-chip.v {
+  background: #10232e !important;
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-chip.ok {
+  background: #10251f !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-cat {
+  background: #1e1b4b !important;
+  color: #c7d2fe !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spv-view {
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .ant-modal-content {
+  background: #0c0f14 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm {
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-steps,
+:root[data-theme='dark'] .pcm-root .pcm-body {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-step {
+  background: #0c0f14 !important;
+  border-color: #303a47 !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-chip {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-chip.v {
+  background: #10232e !important;
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-chip.req {
+  background: #2a171c !important;
+  color: #fda4af !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-text {
+  background: #0c0f14 !important;
+  border-color: #303a47 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-pdf {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-file {
+  background: #1e1b4b !important;
+  color: #c7d2fe !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-foot,
+:root[data-theme='dark'] .pcm-root .pcm-note {
+  background: #0c0f14 !important;
+  border-color: #303a47 !important;
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-foot .ant-checkbox-wrapper {
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] .pcm-root .pcm-done {
+  color: #86efac !important;
+}

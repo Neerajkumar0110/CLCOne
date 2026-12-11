@@ -1,0 +1,1641 @@
+/* ==========================================================================
+   CIRCADIUM TIME-BASED THEME — Night-readability hardening
+   ==========================================================================
+   This file was last updated to fix 5 reported night-mode visibility issues:
+   - Curriculum: Ant Collapse, .spf-subtitle, assessment pills
+   - Assessments & tests: .asx-meta span, .asx-ts, .asx-bar, .asx-reach-bar,
+     .asx-state open/lock, .asx-foot-lock, .asx-bar-scale, .asx-hero p,
+     .asx-card.locked h3, .asx-eyebrow
+   - Messages: .hub-chat-person-name, .hub-chat-person-preview,
+     .hub-chat-people-heading/empty, hub-badge types, hub controls
+   - 360 Report: Live banner, ring "77"/"Almost Ready", stat tiles,
+     "No resume uploaded" box, job-ready chips
+   - Practice Tracker: Today's goal checklist, "100%" ring, stat tiles,
+     heatmap cells
+
+   Build: npm run build ✓ (only pre-existing warnings)
+   ========================================================================= */
+
+/*! useStrict */
+
+:root[data-circadian='afternoon'] {
+  --circ-bg: #fff9f0;
+  --circ-surface: #fff7ed;
+  --circ-surface-soft: #ffefdc;
+  --circ-text: #1f2937;
+  --circ-text-soft: #374151;
+  --circ-muted: #6b7280;
+  --circ-border: #fed7aa;
+  --circ-border-strong: #fdba74;
+  --circ-accent: #f97316;
+  --circ-accent-strong: #ea580c;
+  --circ-accent-soft: #ffedd5;
+  --circ-link: #f97316;
+  --circ-chip-bg: #ffedd5;
+  --circ-chip-text: #9a3412;
+  --circ-warm: #c2410c;
+  --circ-warm-soft: #ffedd5;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root {
+  --hub-text: #1f2937 !important;
+  --hub-text-soft: #374151 !important;
+  --hub-muted: #6b7280 !important;
+  --hub-border: #fed7aa !important;
+  --hub-border-strong: #fdba74 !important;
+  --hub-bg-soft: #ffefdc !important;
+  --hub-page-bg: #fff9f0 !important;
+  --hub-surface: #fff7ed !important;
+  --hub-surface-2: #ffefdc !important;
+  --hub-blue: #f97316 !important;
+  --hub-blue-dark: #ea580c !important;
+  --hub-blue-soft: #ffedd5 !important;
+  --hub-card-blue: #fff7ed !important;
+  --hub-card-yellow: #fff7ed !important;
+  --hub-card-green: #fff7ed !important;
+  --hub-card-hover: #ffefdc !important;
+  --hub-card-text: #1f2937 !important;
+  --hub-card-muted: #6b7280 !important;
+  --lms-accent: #f97316 !important;
+  --lms-accent-soft: #ffedd5 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root,
+:root[data-circadian='afternoon'] #root .ld-root .ld-page {
+  background: #fff9f0 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-main-layout,
+:root[data-circadian='afternoon'] #root .ld-main-layout > .ant-layout-content {
+  background: #fff9f0 !important;
+}
+
+/* Learner Home (/.learn) is a .spf-page board and does not carry the older
+   .ld-page wrapper, so the warm phase has to repaint its own tokens too —
+   otherwise the shell turns warm but the dashboard cards/links stay blue. */
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page {
+  background: #fff9f0 !important;
+  --spf-bg: #fff9f0;
+  --spf-surface: #fff7ed;
+  --spf-surface-soft: #ffefdc;
+  --spf-border: #fed7aa;
+  --spf-border-strong: #fdba74;
+  --spf-text: #1f2937;
+  --spf-text-soft: #374151;
+  --spf-muted: #6b7280;
+  --spf-accent: #f97316;
+  --spf-accent-hover: #ea580c;
+  --spf-accent-soft: #ffedd5;
+  --spf-shadow: 0 2px 12px rgba(194, 65, 12, 0.06), 0 1px 2px rgba(194, 65, 12, 0.04);
+  --spf-shadow-hover: 0 10px 26px rgba(234, 88, 12, 0.12);
+}
+
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-muted) {
+  color: #6b7280 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-link, a, .ant-btn-link) {
+  color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-link, a, .ant-btn-link):hover {
+  color: #c2410c !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-track > div, .ld-stp.on) {
+  background: #f97316 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-btn, .ant-btn-primary) {
+  background: #f97316 !important;
+  border-color: #f97316 !important;
+  color: #ffffff !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page .spf-insight {
+  background: linear-gradient(90deg, #fff7ed 0%, #ffedd5 100%) !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page .spf-insight-ic {
+  background: #f97316 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page .spf-insight-body b {
+  color: #c2410c !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-main-layout .ld-topbar.app-header,
+:root[data-circadian='afternoon'] #root .ld-tabbar {
+  background: #fff7ed !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-main-layout .ld-topbar.app-header :where(span, button, .ant-btn, .anticon),
+:root[data-circadian='afternoon'] #root .ld-tabbar button {
+  color: #1f2937 !important;
+}
+
+/* ── Afternoon · every learner tab ────────────────────────────────────────
+   The light palette in LearnerDesign/StudentPanelFresh is teal + white and
+   many legacy boards hard-code those colours (often with !important). These
+   rules re-map the shared tokens on all learner page roots and then repaint
+   the surfaces that ignore the tokens, so Afternoon is consistent across
+   Home, Tests, Classes, Recordings, Material, Curriculum, Assessments,
+   Results, Projects, Growth boards, Attendance, Overview, Certificates,
+   Fees, Messages, Support, Policies and Announcements.
+   Morning/Night are untouched — they keep their own blocks below. */
+
+/* 1 · shared tokens (hub / fresh panel / policies / home cards) */
+:root[data-circadian='afternoon'] #root .ld-root,
+:root[data-circadian='afternoon'] #root .ld-root :is(.spf-page, .g-root, .pol) {
+  --hub-text: #1f2937 !important;
+  --hub-text-soft: #374151 !important;
+  --hub-muted: #6b7280 !important;
+  --hub-border: #fed7aa !important;
+  --hub-border-strong: #fdba74 !important;
+  --hub-bg-soft: #ffefdc !important;
+  --hub-page-bg: #fff9f0 !important;
+  --hub-surface: #fffaf3 !important;
+  --hub-surface-2: #ffefdc !important;
+  --hub-blue: #f97316 !important;
+  --hub-blue-dark: #ea580c !important;
+  --hub-blue-soft: #ffedd5 !important;
+  --hub-cyan: #f97316 !important;
+  --hub-cyan-soft: #ffedd5 !important;
+  --hub-card-blue: #fffaf3 !important;
+  --hub-card-yellow: #fffaf3 !important;
+  --hub-card-green: #fffaf3 !important;
+  --hub-card-hover: #ffefdc !important;
+  --hub-card-text: #1f2937 !important;
+  --hub-card-muted: #6b7280 !important;
+
+  --spf-bg: #fff9f0 !important;
+  --spf-surface: #fffaf3 !important;
+  --spf-surface-soft: #ffefdc !important;
+  --spf-border: #fed7aa !important;
+  --spf-border-strong: #fdba74 !important;
+  --spf-text: #1f2937 !important;
+  --spf-text-soft: #374151 !important;
+  --spf-muted: #6b7280 !important;
+  --spf-accent: #f97316 !important;
+  --spf-accent-hover: #ea580c !important;
+  --spf-accent-soft: #ffedd5 !important;
+  --spf-shadow: 0 2px 12px rgba(194, 65, 12, 0.06), 0 1px 2px rgba(194, 65, 12, 0.04) !important;
+  --spf-shadow-hover: 0 10px 26px rgba(234, 88, 12, 0.12) !important;
+
+  --pol-text: #1f2937 !important;
+  --pol-muted: #6b7280 !important;
+  --pol-border: #fed7aa !important;
+  --pol-surface: #fffaf3 !important;
+  --pol-soft: #ffefdc !important;
+  --pol-accent: #f97316 !important;
+  --pol-accent-soft: #ffedd5 !important;
+
+  --sh-bg-card: #fffaf3 !important;
+  --sh-border: #fed7aa !important;
+  --sh-line: #ffe4c7 !important;
+  --sh-text: #1f2937 !important;
+  --sh-muted: #6b7280 !important;
+  --sh-accent: #f97316 !important;
+  --sh-track: #ffe4c7 !important;
+
+  --lms-accent: #f97316 !important;
+  --lms-accent-soft: #ffedd5 !important;
+}
+
+/* Growth boards set their colours on .g-root itself */
+:root[data-circadian='afternoon'] #root .ld-root .g-root {
+  --pri: #f97316 !important;
+  --priL: #ffedd5 !important;
+  --priM: #fdba74 !important;
+  --ink: #1f2937 !important;
+  --ink2: #374151 !important;
+  --sub: #6b7280 !important;
+  --mut: #6b7280 !important;
+  --fa: #9ca3af !important;
+  --ln: #fed7aa !important;
+  --bg: #fff9f0 !important;
+  --bg2: #ffefdc !important;
+  --w: #fffaf3 !important;
+  --or: #c2410c !important;
+  --orL: #ffedd5 !important;
+}
+
+/* 2 · page canvas + generic cards / soft panels / tables / inputs */
+:root[data-circadian='afternoon'] #root .ld-root,
+:root[data-circadian='afternoon'] #root .ld-root .ld-page,
+:root[data-circadian='afternoon'] #root .ld-root .spf-page,
+:root[data-circadian='afternoon'] #root .ld-root .g-root {
+  background: #fff9f0 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-card, .ld-k, .ld-kv, .ld-soft, .ld-qi, .ld-q, .ld-a, .ld-f,
+  .ant-card, .ant-card-body,
+  .spf-card, .spf-kpi-box, .spf-table,
+  .pol-card, .pol-stat, .pol-list, .pol-row,
+  .g-card, .g-kpi, .g-note, .g-box, .g-table,
+  .pm-k, .pm-cls, .pm-a, .pm-f, .pm-q, .pm-mat, .pm-msg, .pm-tip, .pm-drop,
+  .cr-list, .cr-row, .cr-stats > div,
+  .rs-rules span, .rs-kpi, .rs-test, .rs-att,
+  .lms-stat.ant-card, .lms-course-card.ant-card, .lms-card, .hub-card, .ao-card,
+  .material-file-card, .material-stat, .live-class-card, .course-card,
+  .additional-course-card, .explore-card, .course-meta-box, .hero-progress-card,
+  .hero-stat, .modern-course-card, .recent-activity-card, .course-toolbar,
+  .course-search-box, .detail-card, .filter-card, .score-card, .info-box,
+  .elig-card, .elig-missing-card, .announcement-filter, .announcement-list > *,
+  .lms-cal-card, .lms-cal-head, .tk-row, .tk-card,
+  .fees-page .fee-stat-card, .fees-page .dashboard-card, .fees-page .transaction-card,
+  .pjl-card, .pjl-step, .pjl-ms-row, .pjl-ver, .pjl-rub-row, .pjl-empty,
+  .rcl-card, .rcl-filters, .rcl-tr,
+  .tix-card, .tix-tile, .tix-tr, .tix-empty, .tix-tbl, .tix-links button,
+  .asx-track, .asx-ts, .asx-card, .asx-meta span,
+  .cur-head, .cur-us, .cur-row,
+  .anm-row, .anm-card, .anm-list > *, .elig-req-row, .elg-c
+) {
+  background: #fffaf3 !important;
+  background-image: none !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+
+/* Secondary / muted tiles that should stay a shade darker than cards */
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-kv, .ld-soft, .pm-msg, .pm-tip, .pm-drop,
+  .spf-soft, .spf-row-soft,
+  .rs-test.locked, .asx-state.lock,
+  .rcl-th, .rcl-filters, .tix-th, .tix-empty, .tix-mix em,
+  .cur-hs, .cur-us i, .lms-cal-cell
+) {
+  background: #ffefdc !important;
+  border-color: #fed7aa !important;
+  color: #374151 !important;
+}
+
+/* legacy learner pages: keep the board normalization but warm it */
+:root[data-circadian='afternoon'] #root .ld-root .ld-legacy :is(.ant-card, .ant-card-body) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ld-legacy :is(
+  .live-class-card, .material-file-card, .lms-cal-card, .elig-card,
+  .elig-missing-card, .asm-card, .course-card, .additional-course-card,
+  .explore-card, .detail-card, .filter-card, .score-card, .announcement-filter,
+  .announcement-list > *, .hero-stat, .lms-livenow2, .lms-paused,
+  .asm-batchbar, .info-box
+) {
+  background: #fffaf3 !important;
+  background-image: none !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ld-legacy :is(
+  .live-class-card, .material-file-card, .asm-card, .course-card,
+  .announcement-list > *
+):hover {
+  border-color: #fdba74 !important;
+}
+
+/* 3 · links, accents, buttons, chips, progress rails */
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-link, a, .ant-btn-link, .ant-btn-text, .ld-tab.on,
+  .pol-pill:hover, .pol-row:hover, .rs-next, .rs-clear,
+  .pjl-more, .tix-links button, .cur-us:hover, .cr-row:hover
+) {
+  color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.ld-link, a, .ant-btn-link):hover {
+  color: #c2410c !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root :is(.ld-eyebrow, .spf-eyebrow, .pol-kicker) {
+  color: #ea580c !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-btn, .ant-btn-primary, .ld-stp.on, .ld-r.on, .ld-tab.on,
+  .pol-pill.on, .rcl-pill.on, .tix-start.sm, .continue-course-btn,
+  .asm-start-btn, .create-btn, .save-btn, .explore-button, .lms-livenow2-btn,
+  .pjl-hbtn:not(.ghost), .asx-go, .cr-btn
+) {
+  background: #f97316 !important;
+  border-color: #f97316 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root .ld-tabbar button.on {
+  background: none !important;
+  color: #ea580c !important;
+  -webkit-text-fill-color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-btn, .ant-btn-primary, .ld-stp.on, .pol-pill.on, .rcl-pill.on,
+  .asm-start-btn, .create-btn, .save-btn, .explore-button, .lms-livenow2-btn
+):hover {
+  background: #ea580c !important;
+  border-color: #ea580c !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.ld-btn, .ant-btn-primary) :is(span, b, strong, .anticon) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-track, .ld-track > div, .fb-trk, .fb-fill, .pjm-bar, .pjm-bar div,
+  .asx-bar-fill, .asx-reach-bar div, .lms-cal-cell-mark, .cr-meter span
+) {
+  background: #f97316 !important;
+  border-color: #f97316 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.ld-track, .fb-trk, .pjm-bar, .asx-bar, .asx-reach-bar) {
+  background: #ffe4c7 !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-chip.naya, .ld-chip.gray, .pol-stat-ic.blue, .pol-stat-ic.violet,
+  .asm-type, .lms-pill[data-tone='info'], .lms-pill[data-tone='neutral'],
+  .ant-tag-blue, .ant-tag-geekblue, .ant-tag-processing, .ant-tag-cyan,
+  .ant-tag-purple, .cur-hs, .tix-count, .tix-no, .tix-mix em,
+  .rcl-pill, .pol-pill, .asx-meta span, .asx-eyebrow, .asx-kicker
+) {
+  background: #ffedd5 !important;
+  border-color: #fed7aa !important;
+  color: #9a3412 !important;
+}
+
+/* tables */
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-table th, .ld-table td, .ant-table-thead > tr > th,
+  .ant-table-tbody > tr > td
+) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ant-table-tbody > tr:hover > td {
+  background: #ffefdc !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.ld-tablewrap, .ant-table-content, .ant-table-body) {
+  background: transparent !important;
+}
+
+/* inputs */
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .ld-inp, .ant-input, .ant-input-affix-wrapper, .ant-input-number,
+  .ant-picker, .ant-select-selector, .ld-label select
+) {
+  background-color: #fffaf3 !important;
+  border-color: #fdba74 !important;
+  color: #1f2937 !important;
+}
+
+/* 4 · page-specific light heroes (dark heroes stay as design anchors) */
+:root[data-circadian='afternoon'] #root .ld-root :is(.asx-hero, .courses-hero, .pol-hero, .cur-head, .attendance-hero, .elig-hero, .elg-head) {
+  background: linear-gradient(125deg, #fff7ed 0%, #ffedd5 55%, #ffd9b0 100%) !important;
+  border-color: #fed7aa !important;
+  background-image: linear-gradient(125deg, #fff7ed 0%, #ffedd5 55%, #ffd9b0 100%) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.asx-hero h1 span, .asx-kicker, .asx-batch, .cur-hs b) {
+  color: #c2410c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.asx-batch, .asx-kicker, .asx-hero-ic) {
+  border-color: #fdba74 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .asx-hero-ic {
+  background: linear-gradient(135deg, #f97316, #ea580c) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.asx-track-big b, .asx-ts.ok b, .rs-hicon, .pol-hero-ic) {
+  color: #c2410c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.rs-hicon, .pol-hero-ic) {
+  background: linear-gradient(135deg, #fb923c, #ea580c) !important;
+}
+
+/* Recordings / Project / Test light surfaces */
+:root[data-circadian='afternoon'] #root .ld-root :is(
+  .rcl-pill, .rcl-pill.on, .rcl-play, .rcl-tr.on,
+  .pjl-step.on, .pjl-step.on .pjl-step-ic, .tix-hd-ic,
+  .pol-card-ic, .tix-tile-ic, .cr-btn
+) {
+  background: #ffedd5 !important;
+  border-color: #fdba74 !important;
+  color: #c2410c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.rcl-pill.on, .rcl-play, .pjl-step.on .pjl-step-ic) {
+  background: linear-gradient(120deg, #f97316, #ea580c) !important;
+  color: #ffffff !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.rcl-tr.on, .pjl-step.on) {
+  background: linear-gradient(90deg, #ffedd5, #fffaf3) !important;
+  box-shadow: inset 3px 0 0 #f97316 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .rcl-tr:not(.rcl-th):hover {
+  background: #ffefdc !important;
+}
+
+/* Certificates roster + announcement rows */
+:root[data-circadian='afternoon'] #root .ld-root :is(.cr-head, .cr-row, .cr-stats > div) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.cr-head, .cr-row):hover {
+  background: #ffefdc !important;
+}
+
+/* Team chat / Messages */
+:root[data-circadian='afternoon'] #root .ld-root :is(.lu-chat, .hub-chat-people-list, .hub-chat-thread) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.hub-chat-person:hover, .hub-chat-person.active, .hub-chat-reply-btn) {
+  background: #ffefdc !important;
+  border-color: #fdba74 !important;
+  color: #1f2937 !important;
+}
+
+/* Calendar cells */
+:root[data-circadian='afternoon'] #root .ld-root :is(.lms-cal-card, .lms-cal-cell) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .lms-cal-cell:hover {
+  background: #ffefdc !important;
+  border-color: #fdba74 !important;
+}
+
+/* Support dropzone / FAQ / ticket rows */
+:root[data-circadian='afternoon'] #root .ld-root :is(.support-upload-zone, .support-faq) {
+  background: #ffefdc !important;
+  border-color: #fdba74 !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .support-upload-zone:hover {
+  background: #fffaf3 !important;
+  border-color: #f97316 !important;
+}
+
+/* Status colours keep their meaning inside the warm canvas */
+:root[data-circadian='afternoon'] #root .ld-root :is(.pjl-step.done, .cur-us.done, .elg-c.pass) {
+  background: #f0fdf4 !important;
+  border-color: #bbf7d0 !important;
+  color: #166534 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.pjl-step.bad, .elg-c.fail) {
+  background: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #b91c1c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .cur-row.cur {
+  background: #ffedd5 !important;
+  box-shadow: inset 3px 0 0 #f97316 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .lms-cal-cell.is-holiday {
+  background: #fff1f0 !important;
+  border-color: #ffccc7 !important;
+}
+
+/* 5 · page-specific leftovers the shared token remap cannot reach */
+
+/* Student Policies — hero stays a dark anchor, its cards go warm */
+:root[data-circadian='afternoon'] #root .ld-root :is(.spv-card, .spv-empty) {
+  background: #fffaf3 !important;
+  background-image: none !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+  box-shadow: 0 6px 18px rgba(194, 65, 12, 0.06) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .spv-card:hover {
+  border-color: #fdba74 !important;
+  box-shadow: 0 14px 28px rgba(234, 88, 12, 0.1) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.spv-title, .spv-empty b) {
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.spv-view, .spv-cat) {
+  color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .spv-card-ic {
+  background: linear-gradient(135deg, #fb923c, #ea580c) !important;
+  box-shadow: 0 6px 14px rgba(234, 88, 12, 0.28) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .spv-empty > .anticon {
+  background: linear-gradient(135deg, #fb923c, #ea580c) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .spv-cat {
+  background: #ffedd5 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.spv-chip, .spv-foot) {
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .spv-chip:not(.ok):not(.v) {
+  background: #ffefdc !important;
+  color: #9a3412 !important;
+}
+
+/* Policy consent modal (portaled to <body>, so no #root in the selector) */
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) :is(.pcm-steps, .pcm-body) {
+  background: #fff9f0 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) .pcm-step {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #6b7280 !important;
+}
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) .pcm-step.on {
+  background: linear-gradient(120deg, #f97316, #ea580c) !important;
+  border-color: #f97316 !important;
+  color: #fff !important;
+}
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) :is(.pcm-text, .pcm-pdf, .pcm-foot, .pcm-note) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) .pcm-chip:not(.req):not(.v) {
+  background: #ffefdc !important;
+  color: #9a3412 !important;
+}
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) .pcm-file {
+  background: #ffedd5 !important;
+  color: #9a3412 !important;
+}
+:root[data-circadian='afternoon'] :is(.pcm-root, .pcm) .pcm-agree {
+  background: linear-gradient(120deg, #f97316, #ea580c) !important;
+  box-shadow: 0 6px 16px rgba(234, 88, 12, 0.32) !important;
+}
+
+/* Eligibility — page pastel gradient + empty state */
+:root[data-circadian='afternoon'] #root .ld-root .elig-page {
+  background: #fff9f0 !important;
+  background-image: none !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .elig-empty {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .elig-hero-icon {
+  background: #fffaf3 !important;
+  color: #ea580c !important;
+  box-shadow: 0 12px 25px rgba(234, 88, 12, 0.12) !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .elig-hero :is(h1, .elig-hero-content h1) {
+  color: #1f2937 !important;
+}
+
+/* Curriculum unit progress rail */
+:root[data-circadian='afternoon'] #root .ld-root .cur-unit-bar {
+  background: #ffe4c7 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .cur-unit-hd:hover {
+  background: #ffefdc !important;
+}
+
+/* Assignments (legacy board) */
+:root[data-circadian='afternoon'] #root .ld-root :is(.assignments-page .table-card, .assignments-page .filter-card) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .assignments-page .title-icon {
+  background: #ffedd5 !important;
+  background-image: none !important;
+  color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .assignments-page thead th {
+  background: #ffefdc !important;
+  border-color: #fed7aa !important;
+  color: #9a3412 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .assignments-page tbody td {
+  border-color: #ffe4c7 !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .assignments-page tbody tr:hover td {
+  background: #ffefdc !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .assignments-page h1 {
+  color: #1f2937 !important;
+}
+
+/* Content Progress (Growth) stat tiles */
+:root[data-circadian='afternoon'] #root .ld-root .cpx-stat {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .cpx-stat span {
+  color: #6b7280 !important;
+}
+
+/* Growth heatmaps / SVG fills follow the warm scale in the afternoon */
+:root[data-circadian='afternoon'] #root .ld-root .g-root svg text {
+  fill: #374151;
+}
+:root[data-circadian='afternoon'] #root .ld-root .g-root svg text[font-weight='700'] {
+  fill: #1f2937;
+}
+:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#f1f5f9'] {
+  fill: #ffefdc !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#cffafe'] {
+  fill: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#67e8f9'] {
+  fill: #fdba74 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#06b6d4'] {
+  fill: #fb923c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#0e7490'] {
+  fill: #ea580c !important;
+}
+
+/* Practice tracker tree keeps its inner table scrollable but on-brand */
+:root[data-circadian='afternoon'] #root .ld-root .spf-pt-tree .g-table th {
+  background: #ffefdc !important;
+  border-color: #fed7aa !important;
+  color: #9a3412 !important;
+}
+
+/* Chat names / previews / empty states */
+:root[data-circadian='afternoon'] #root .ld-root :is(.hub-chat-person-name, .hub-chat-people-heading) {
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .hub-chat-person-preview {
+  color: #6b7280 !important;
+}
+
+/* Support notes + FAQ headings */
+:root[data-circadian='afternoon'] #root .ld-root .ld-page :is(.support-security-note, .support-faq) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .ld-page .support-faq-title {
+  color: #9a3412 !important;
+}
+
+/* Small leftovers: calendar scope pill, teal stat icons, recording material
+   buttons, search boxes and hover states that still use the old teal. */
+:root[data-circadian='afternoon'] #root .ld-root .lms-cal-scope {
+  color: #9a3412 !important;
+  background: #ffedd5 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .pol-stat-ic.teal {
+  background: #ffedd5 !important;
+  color: #9a3412 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .rcl-mat {
+  background: linear-gradient(90deg, #fffaf3, #ffedd5) !important;
+  border-color: #fed7aa !important;
+  color: #9a3412 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.spf-search-wrap, .spf-toolbar-controls .ld-inp) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root :is(.spf-file-row, .spf-list-row):hover {
+  background: #ffefdc !important;
+}
+
+/* Student-facing modals are portaled to <body>; the attribute is on <html>
+   only while the learner shell is mounted, so these never touch staff screens. */
+:root[data-circadian='afternoon'] :is(.crud-modal, .lms-cal-modal, .pjl-modal, .sr-modal, .pol-modal, .qr-modal, .pcm-root) .ant-modal-content {
+  background: #fffaf3 !important;
+  border: 1px solid #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] :is(.crud-modal, .lms-cal-modal, .pjl-modal, .sr-modal, .pol-modal, .qr-modal) :is(.ant-modal-header, .ant-modal-body, .ant-modal-footer) {
+  background: #fffaf3 !important;
+  border-color: #fed7aa !important;
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] :is(.crud-modal, .lms-cal-modal, .pjl-modal, .sr-modal, .pol-modal) :is(.crud-modal-title-main, .ant-modal-title, h1, h2, h3, b) {
+  color: #1f2937 !important;
+}
+:root[data-circadian='afternoon'] :is(.crud-modal, .lms-cal-modal, .pjl-modal, .sr-modal, .pol-modal) .crud-modal-title-kicker {
+  color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] .pjl-modal .pjl-brief-full .pjm-ps-n {
+  background: #ffefdc !important;
+  color: #1f2937 !important;
+}
+
+/* Live class detail: dark player/room stay as anchors, light rows go warm */
+:root[data-circadian='afternoon'] #root .ld-root .cd-list tr.on td {
+  background: #ffedd5 !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .cd-cmsg.mine b {
+  color: #ea580c !important;
+}
+:root[data-circadian='afternoon'] #root .ld-root .cd-chk {
+  border-color: #ffe4c7 !important;
+}
+
+:root[data-circadian='night'] #root .ld-root,
+:root[data-circadian='night'] #root .ld-root .spf-page,
+:root[data-circadian='night'] #root .ld-root .cur.spf-cur,
+:root[data-circadian='night'] #root .ld-root .tix.spf-tix,
+:root[data-circadian='night'] #root .ld-root .g-root,
+:root[data-circadian='night'] #root .ld-root .pol {
+  --hub-text: var(--circ-text) !important;
+  --hub-text-soft: var(--circ-text-soft) !important;
+  --hub-muted: var(--circ-muted) !important;
+  --hub-border: var(--circ-border) !important;
+  --hub-border-strong: var(--circ-border-strong) !important;
+  --hub-bg-soft: var(--circ-surface-soft) !important;
+  --hub-page-bg: var(--circ-bg) !important;
+  --hub-surface: var(--circ-surface) !important;
+  --hub-surface-2: var(--circ-surface-soft) !important;
+  --hub-blue: var(--circ-link) !important;
+  --hub-blue-dark: var(--circ-accent-strong) !important;
+  --hub-blue-soft: var(--circ-accent-soft) !important;
+  --hub-card-blue: var(--circ-surface) !important;
+  --hub-card-yellow: var(--circ-surface) !important;
+  --hub-card-green: var(--circ-surface) !important;
+  --hub-card-hover: var(--circ-surface-soft) !important;
+  --hub-card-text: var(--circ-text) !important;
+  --hub-card-muted: var(--circ-muted) !important;
+
+  --spf-bg: var(--circ-bg) !important;
+  --spf-surface: var(--circ-surface) !important;
+  --spf-surface-soft: var(--circ-surface-soft) !important;
+  --spf-border: var(--circ-border) !important;
+  --spf-border-strong: var(--circ-border-strong) !important;
+  --spf-text: var(--circ-text) !important;
+  --spf-text-soft: var(--circ-text-soft) !important;
+  --spf-muted: var(--circ-muted) !important;
+  --spf-accent: var(--circ-link) !important;
+  --spf-accent-hover: var(--circ-accent-strong) !important;
+  --spf-accent-soft: var(--circ-accent-soft) !important;
+
+  --pol-text: var(--circ-text) !important;
+  --pol-muted: var(--circ-muted) !important;
+  --pol-border: var(--circ-border) !important;
+  --pol-surface: var(--circ-surface) !important;
+  --pol-soft: var(--circ-surface-soft) !important;
+  --pol-accent: var(--circ-accent) !important;
+  --pol-accent-soft: var(--circ-accent-soft) !important;
+
+  --bg: var(--circ-bg) !important;
+  --bg2: var(--circ-surface-soft) !important;
+  --w: var(--circ-surface) !important;
+  --ln: var(--circ-border) !important;
+  --ink: var(--circ-text) !important;
+  --ink2: var(--circ-text-soft) !important;
+  --sub: var(--circ-muted) !important;
+  --mut: var(--circ-muted) !important;
+  --fa: var(--circ-muted) !important;
+  --pri: var(--circ-accent) !important;
+  --priL: var(--circ-accent-soft) !important;
+  --lms-accent: var(--circ-accent) !important;
+  --lms-accent-soft: var(--circ-accent-soft) !important;
+}
+
+:root[data-circadian='night'] #root .ld-root :where(.spf-header-copy h1, .ld-page > h1) {
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(.spf-subtitle, .spf-header-copy p) {
+  color: var(--circ-muted) !important;
+}
+
+/* Ant Design Collapse — used by "Topic preparation & tests" on Curriculum */
+:root[data-circadian='night'] #root .ld-root :where(
+  .ant-collapse, .ant-collapse-item, .ant-collapse-header,
+  .ant-collapse-content, .ant-collapse-content-box,
+  .ant-collapse-ghost, .ant-collapse-borderless
+) {
+  background: var(--circ-surface) !important;
+  border-color: var(--circ-border) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ant-collapse-item > .ant-collapse-header,
+:root[data-circadian='night'] #root .ld-root .ant-collapse-header-text,
+:root[data-circadian='night'] #root .ld-root .ant-collapse-expand-icon,
+:root[data-circadian='night'] #root .ld-root .ant-collapse-content {
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ant-collapse-content {
+  border-top-color: var(--circ-border) !important;
+}
+
+/* Assessment cards — duration / unlock pills and progress rails */
+:root[data-circadian='night'] #root .ld-root :where(.asx-meta > span, .asx-ts) {
+  background: var(--circ-surface-soft) !important;
+  border-color: var(--circ-border-strong) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-meta > span .anticon,
+:root[data-circadian='night'] #root .ld-root .asx-ts small {
+  color: var(--circ-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-ts b {
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-ts.ok {
+  background: rgba(20, 184, 166, 0.14) !important;
+  border-color: rgba(45, 212, 191, 0.35) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-ts.ok b {
+  color: #5eead4 !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(.asx-bar, .asx-reach-bar) {
+  background: var(--circ-border) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-state.open {
+  background: rgba(34, 197, 94, 0.16) !important;
+  color: #86efac !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-state.lock {
+  background: var(--circ-chip-bg) !important;
+  color: var(--circ-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(.asx-bar-scale, .asx-foot-lock, .asx-hero p, .asx-card.locked h3) {
+  color: var(--circ-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-eyebrow {
+  background: var(--circ-chip-bg) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .asx-card h3 {
+  color: var(--circ-text) !important;
+}
+
+/* Team Chat (Messages tab) */
+:root[data-circadian='night'] #root .ld-root :where(.lu-chat, .hub-chat-people-list) {
+  background: var(--circ-surface) !important;
+  border-color: var(--circ-border) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(
+  .hub-chat-person-name, .hub-chat-people-heading, .hub-empty,
+  .hub-chat-people-empty, .hub-chat-person
+) {
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(
+  .hub-chat-person-preview, .hub-chat-people-heading span
+) {
+  color: var(--circ-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-chat-person:hover,
+:root[data-circadian='night'] #root .ld-root .hub-chat-person.active {
+  background: var(--circ-surface-soft) !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-chat-reply-btn {
+  background: var(--circ-surface-soft) !important;
+  border-color: var(--circ-border-strong) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-badge-gray {
+  background: var(--circ-chip-bg) !important;
+  color: var(--circ-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-badge-green {
+  background: rgba(34, 197, 94, 0.16) !important;
+  color: #86efac !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-badge-red {
+  background: rgba(248, 113, 113, 0.18) !important;
+  color: #fca5a5 !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-badge-yellow {
+  background: var(--circ-warm-soft) !important;
+  color: var(--circ-warm) !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-badge-blue {
+  background: var(--circ-accent-soft) !important;
+  color: var(--circ-accent-strong) !important;
+}
+:root[data-circadian='night'] #root .ld-root .hub-badge-purple {
+  background: rgba(167, 139, 250, 0.16) !important;
+  color: #c4b5fd !important;
+}
+
+/* Growth boards (360° Report, Practice Tracker...) */
+:root[data-circadian='night'] #root .ld-root .g-root
+  :where(
+    [style*='background: rgb(248, 250, 252)'],
+    [style*='background: rgb(241, 245, 249)'],
+    [style*='background: rgb(255, 255, 255)'],
+    [style*='background: #f8fafc'],
+    [style*='background:#f8fafc'],
+    [style*='background: #f1f5f9'],
+    [style*='background:#f1f5f9'],
+    [style*='background: #ffffff'],
+    [style*='background:#ffffff'],
+    [style*='background: #fff'],
+    [style*='background:#fff'],
+    [style*='background-color: rgb(248, 250, 252)'],
+    [style*='background-color: rgb(241, 245, 249)'],
+    [style*='background-color: rgb(255, 255, 255)'],
+    [style*='background-color: #f8fafc'],
+    [style*='background-color: #f1f5f9'],
+    [style*='background-color: #ffffff'],
+    [style*='background-color: #fff'],
+    [style*='background: rgba(255, 255, 255'],
+    [style*='background-color: rgba(255, 255, 255']
+  ) {
+  background: var(--circ-surface-soft) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-root
+  :where(
+    [style*='border: 1px solid rgb(226, 232, 240)'],
+    [style*='border: 1px solid #e2e8f0']
+  ) {
+  border-color: var(--circ-border) !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(.g-check, .g-note > span) {
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-check {
+  background: none !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-check-b {
+  background: var(--circ-surface-soft) !important;
+  border-color: var(--circ-border-strong) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-check.on .g-check-b {
+  background: var(--circ-accent) !important;
+  border-color: var(--circ-accent) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-note {
+  background: var(--circ-surface-soft) !important;
+  color: var(--circ-text) !important;
+  border: 1px solid var(--circ-border) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-note.t-ok {
+  background: rgba(34, 197, 94, 0.14) !important;
+  color: #86efac !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-note.t-wa {
+  background: var(--circ-warm-soft) !important;
+  color: var(--circ-warm) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-note.t-er {
+  background: rgba(248, 113, 113, 0.14) !important;
+  color: #fca5a5 !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-note.t-pri {
+  background: var(--circ-accent-soft) !important;
+  color: var(--circ-accent-strong) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-root svg text {
+  fill: var(--circ-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-root svg text[font-weight='700'] {
+  fill: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#f1f5f9'] {
+  fill: var(--circ-border) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#cffafe'] {
+  fill: #164e63 !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#67e8f9'] {
+  fill: #0e7490 !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#06b6d4'] {
+  fill: #22d3ee !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#0e7490'] {
+  fill: #67e8f9 !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(
+  .g-root svg path[stroke='#f1f5f9'], .g-root svg path[stroke='#e2e8f0'],
+  .g-root svg line[stroke='#f1f5f9'], .g-root svg line[stroke='#e2e8f0'],
+  .g-root svg polyline[stroke='#f1f5f9'], .g-root svg polyline[stroke='#e2e8f0'],
+  .g-root svg polygon[stroke='#f1f5f9'], .g-root svg polygon[stroke='#e2e8f0'],
+  .g-root svg rect[stroke='#f1f5f9'], .g-root svg rect[stroke='#e2e8f0']
+) {
+  stroke: var(--circ-border) !important;
+}
+
+:root[data-circadian='night'] #root .ld-root .g-chip {
+  background: var(--circ-chip-bg) !important;
+  border-color: var(--circ-border-strong) !important;
+  color: var(--circ-chip-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-chip.t-ok {
+  background: rgba(34, 197, 94, 0.16) !important;
+  color: #86efac !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-chip.t-wa {
+  background: var(--circ-warm-soft) !important;
+  color: var(--circ-warm) !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-chip.t-er {
+  background: rgba(248, 113, 113, 0.16) !important;
+  color: #fca5a5 !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(.g-chip.t-pri, .g-chip.t-sky) {
+  background: var(--circ-accent-soft) !important;
+  color: var(--circ-accent-strong) !important;
+}
+:root[data-circadian='night'] #root .ld-root :where(.g-chip.t-ind, .g-chip.t-pu) {
+  background: rgba(167, 139, 250, 0.16) !important;
+  color: #c4b5fd !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-chip.t-pk {
+  background: rgba(244, 114, 182, 0.16) !important;
+  color: #f9a8d4 !important;
+}
+:root[data-circadian='night'] #root .ld-root .g-chip.t-or {
+  background: rgba(251, 146, 60, 0.16) !important;
+  color: #fdba74 !important;
+}
+
+/* SVG charts use JS colours for text / heat cells / rails. */
+
+/* Growth tone chips keep their meaning but move onto the dark canvas. */
+
+
+
+/* ==========================================================================
+   Page header subtitle pinning (subdiv is plain div, not reached by light rule)
+   ========================================================================== */
+
+/* Test intro hero — the Start test button keeps a dark ink from the light
+   theme rule, which made it unreadable once the button surface went dark. */
+:root[data-circadian='night'] #root .ld-root .ld-page .tix-hero .tix-start {
+  background: var(--circ-accent) !important;
+  border-color: var(--circ-accent) !important;
+  color: #121212 !important;
+  -webkit-text-fill-color: #121212 !important;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .tix-hero .tix-start:disabled {
+  background: var(--circ-border-strong) !important;
+  color: var(--circ-muted) !important;
+  -webkit-text-fill-color: var(--circ-muted) !important;
+}
+
+/* Help & Support — the upload dropzone, security reminder and FAQ callout
+   carry inline light fills + inline ink, so the light text sat on white. */
+:root[data-circadian='night'] #root .ld-root .ld-page .support-upload-zone {
+  background: var(--circ-surface-soft) !important;
+  border-color: var(--circ-border-strong) !important;
+  color: var(--circ-text) !important;
+  font-weight: 600;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .support-upload-zone:hover {
+  background: var(--circ-surface) !important;
+  border-color: var(--circ-accent) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .support-upload-zone.dragging {
+  background: var(--circ-accent-soft) !important;
+  border-color: var(--circ-accent) !important;
+  color: var(--circ-accent-strong) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .support-security-note {
+  background: rgba(248, 113, 113, 0.14) !important;
+  border: 1px solid rgba(248, 113, 113, 0.4) !important;
+  color: #fca5a5 !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .support-faq {
+  background: var(--circ-accent-soft) !important;
+  border: 1px solid var(--circ-border-strong) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .support-faq-title {
+  color: var(--circ-accent-strong) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .tk-row {
+  background: var(--circ-surface-soft) !important;
+  border-color: var(--circ-border) !important;
+  color: var(--circ-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root .ld-page .tk-row:hover {
+  background: var(--circ-surface) !important;
+  border-color: var(--circ-accent) !important;
+}
+
+/* Compact theme filter in the learner navbar */
+.circ-nav-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--circ-muted, #475569);
+}
+.circ-nav-filter-label { white-space: nowrap; }
+.circ-nav-filter select {
+  height: 32px;
+  max-width: 132px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--circ-border-strong, #cbd5e1);
+  background: var(--circ-surface, #ffffff);
+  color: var(--circ-text, #0f172a);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.35s ease, border-color 0.35s ease,
+    color 0.35s ease;
+}
+.circ-nav-filter select:focus-visible {
+  outline: 2px solid var(--circ-accent, #0284c7);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .circ-nav-filter select { max-width: 112px; height: 30px; }
+}
+
+/* ==========================================================================
+   NIGHT — MUTED TONE LAYER (dull, low-glare dark)
+   ==========================================================================
+   Night used pure-black canvases (#000 / #080808), near-white copy (#fff /
+   #f8fafc) and a saturated cyan accent (#22d3ee / #67e8f9). That combination
+   glares on large bright panels and makes small secondary data hard to read.
+   This layer keeps the same layout and hierarchy but moves night onto a soft
+   slate canvas, off-white copy and a desaturated teal accent.
+
+   Specificity notes:
+   - `:root[data-theme='dark']:root` beats every other root token block
+     regardless of which stylesheet the bundler emits last.
+   - Student page CSS loads per-route (page chunks can come after this file),
+     so surface overrides carry the extra `.ld-main-layout` class to stay
+     ahead of them without touching those files.
+   - Portaled modals live on <body>, so their rules use body + doubled class
+     selectors instead of `#root`.
+   ========================================================================== */
+
+:root[data-theme='dark']:root {
+  --night-canvas: #0f141b;
+  --night-surface: #161e29;
+  --night-surface-2: #1b2431;
+  --night-surface-3: #222c39;
+  --night-line: #2a3441;
+  --night-line-strong: #37424f;
+  --night-text: #e3e9f0;
+  --night-text-soft: #c3cedb;
+  --night-muted: #94a2b3;
+  --night-placeholder: #7d8b9c;
+  --night-accent: #7fb3c1;
+  --night-accent-hover: #a9d2db;
+  --night-accent-soft: rgba(127, 179, 193, 0.14);
+
+  /* App-wide dark tokens (portaled antd surfaces read these). */
+  --app-page-bg: var(--night-canvas);
+  --app-surface: var(--night-surface);
+  --app-surface-raised: var(--night-surface-2);
+  --app-border: var(--night-line);
+  --app-text: var(--night-text);
+  --app-text-soft: var(--night-text-soft);
+  --app-text-muted: var(--night-muted);
+  --app-accent: var(--night-accent);
+
+  --hub-page-bg: var(--night-canvas);
+  --hub-surface: var(--night-surface);
+  --hub-surface-2: var(--night-surface-2);
+  --hub-bg-soft: var(--night-surface-2);
+  --hub-text: var(--night-text);
+  --hub-text-soft: var(--night-text-soft);
+  --hub-muted: var(--night-muted);
+  --hub-border: var(--night-line);
+  --hub-border-strong: var(--night-line-strong);
+  --hub-blue: var(--night-accent);
+  --hub-blue-dark: #9fc6d0;
+  --hub-blue-soft: var(--night-accent-soft);
+  --hub-cyan: var(--night-accent);
+  --hub-cyan-soft: var(--night-accent-soft);
+  --hub-green: #7fc59a;
+  --hub-green-soft: rgba(127, 197, 154, 0.14);
+  --hub-red: #e6a3a3;
+  --hub-red-soft: rgba(230, 163, 163, 0.14);
+  --hub-yellow: #d9bd84;
+  --hub-yellow-soft: rgba(217, 189, 132, 0.14);
+  --hub-card-blue: var(--night-surface);
+  --hub-card-yellow: var(--night-surface);
+  --hub-card-green: var(--night-surface);
+  --hub-card-hover: var(--night-surface-3);
+  --hub-card-text: var(--night-text);
+  --hub-card-muted: var(--night-muted);
+}
+
+/* The `night` circadian block above is written against --circ-* tokens; they
+   were only ever defined for afternoon, which silently voided those rules.
+   Defining them here re-enables that hardening layer with the muted palette. */
+:root[data-circadian='night']:root {
+  --circ-bg: var(--night-canvas);
+  --circ-surface: var(--night-surface);
+  --circ-surface-soft: var(--night-surface-2);
+  --circ-text: var(--night-text);
+  --circ-text-soft: var(--night-text-soft);
+  --circ-muted: var(--night-muted);
+  --circ-border: var(--night-line);
+  --circ-border-strong: var(--night-line-strong);
+  --circ-accent: var(--night-accent);
+  --circ-accent-strong: #9fc6d0;
+  --circ-accent-soft: var(--night-accent-soft);
+  --circ-link: #8fc0cc;
+  --circ-chip-bg: var(--night-surface-3);
+  --circ-chip-text: var(--night-text-soft);
+  --circ-warm: #d9b184;
+  --circ-warm-soft: rgba(217, 177, 132, 0.14);
+}
+
+/* ── Canvas ─────────────────────────────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout,
+:root[data-theme='dark'] #root .ld-main-layout > .ant-layout-content,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-page,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root.spf-growth,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root.spf-growth .g-content {
+  background: var(--night-canvas) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-topbar.app-header,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root.spf-growth .g-top {
+  background: #141b24 !important;
+  border-bottom-color: var(--night-line) !important;
+  --nav-text: var(--night-text);
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-topbar.app-header :where(span, button, .ant-btn, .anticon) {
+  color: var(--night-text) !important;
+}
+
+/* Sidebar: keep its deep teal identity, just drop the saturation. */
+:root[data-theme='dark'] #root .ld-sider .ant-menu-item-selected {
+  background: #17657a !important;
+  color: #eef4f5 !important;
+}
+:root[data-theme='dark'] #root .ld-sider .ant-menu-item:hover,
+:root[data-theme='dark'] #root .ld-sider .ant-menu-submenu-title:hover {
+  background: #0d3540 !important;
+}
+:root[data-theme='dark'] #root .ld-sider .ld-brand span {
+  color: var(--night-accent) !important;
+}
+
+/* ── Shell tokens every learner page reads ──────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .spf-page,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root.spf-growth,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .pol {
+  --hub-page-bg: var(--night-canvas) !important;
+  --hub-surface: var(--night-surface) !important;
+  --hub-surface-2: var(--night-surface-2) !important;
+  --hub-bg-soft: var(--night-surface-2) !important;
+  --hub-text: var(--night-text) !important;
+  --hub-text-soft: var(--night-text-soft) !important;
+  --hub-muted: var(--night-muted) !important;
+  --hub-border: var(--night-line) !important;
+  --hub-border-strong: var(--night-line-strong) !important;
+  --hub-blue: var(--night-accent) !important;
+  --hub-blue-dark: #9fc6d0 !important;
+  --hub-blue-soft: var(--night-accent-soft) !important;
+  --hub-card-blue: var(--night-surface) !important;
+  --hub-card-yellow: var(--night-surface) !important;
+  --hub-card-green: var(--night-surface) !important;
+  --hub-card-hover: var(--night-surface-3) !important;
+  --hub-card-text: var(--night-text) !important;
+  --hub-card-muted: var(--night-muted) !important;
+
+  --spf-bg: var(--night-canvas) !important;
+  --spf-surface: var(--night-surface) !important;
+  --spf-surface-soft: var(--night-surface-2) !important;
+  --spf-border: var(--night-line) !important;
+  --spf-border-strong: var(--night-line-strong) !important;
+  --spf-text: var(--night-text) !important;
+  --spf-text-soft: var(--night-text-soft) !important;
+  --spf-muted: var(--night-muted) !important;
+  --spf-accent: var(--night-accent) !important;
+  --spf-accent-hover: var(--night-accent-hover) !important;
+  --spf-accent-soft: var(--night-accent-soft) !important;
+  --spf-shadow: 0 2px 14px rgba(0, 0, 0, 0.28) !important;
+
+  --pol-text: var(--night-text) !important;
+  --pol-muted: var(--night-muted) !important;
+  --pol-border: var(--night-line) !important;
+  --pol-surface: var(--night-surface) !important;
+  --pol-soft: var(--night-surface-2) !important;
+  --pol-accent: var(--night-accent) !important;
+  --pol-accent-soft: var(--night-accent-soft) !important;
+
+  --bg: var(--night-canvas) !important;
+  --bg2: var(--night-surface-2) !important;
+  --w: var(--night-surface) !important;
+  --ln: var(--night-line) !important;
+  --ink: var(--night-text) !important;
+  --ink2: var(--night-text-soft) !important;
+  --sub: var(--night-muted) !important;
+  --mut: var(--night-muted) !important;
+  --fa: var(--night-muted) !important;
+  --pri: var(--night-accent) !important;
+  --priL: var(--night-accent-soft) !important;
+  --lms-accent: var(--night-accent) !important;
+  --lms-accent-soft: var(--night-accent-soft) !important;
+}
+
+/* ── Surfaces & cards ───────────────────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root:not(.ld-certificates-route) :is(
+  .ld-card,
+  .ld-k,
+  .ld-profile-card,
+  .ld-summary-card,
+  .ld-insight-banner,
+  .ld-dashboard-head,
+  .ld-dashboard-overview
+) {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text) !important;
+  box-shadow: none !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-kv, .ld-soft) {
+  background: var(--night-surface-2) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-k, .ld-card .ld-k, .ld-profile-card) b {
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-card :is(h1, h2, h3) {
+  color: var(--night-text) !important;
+}
+
+/* ── Copy ───────────────────────────────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-page h1,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-page b,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .spf-header-copy h1 {
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(
+  .ld-muted,
+  .ld-empty,
+  .spf-subtitle,
+  .spf-header-copy p,
+  .ld-card .ld-muted
+) {
+  color: var(--night-muted) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-eyebrow, .ld-link, .ld-page a) {
+  color: var(--night-accent) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-link, .ld-page a):hover {
+  color: var(--night-accent-hover) !important;
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-table th, .g-table th, .ant-table-thead > tr > th) {
+  background: var(--night-surface-2) !important;
+  color: var(--night-muted) !important;
+  border-color: var(--night-line) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-table td, .g-table td, .ant-table-tbody > tr > td) {
+  border-color: var(--night-line) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-table tbody tr:hover td, .g-table tbody tr:hover td, .ant-table-tbody > tr.ant-table-row:hover > td) {
+  background: var(--night-surface-3) !important;
+}
+
+/* ── Inputs & controls ──────────────────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(
+  .ld-inp,
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-picker,
+  .ant-select-selector,
+  select.ld-inp,
+  textarea.ld-inp
+) {
+  background: var(--night-surface-2) !important;
+  border-color: var(--night-line-strong) !important;
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-inp, .ant-input, textarea)::placeholder {
+  color: var(--night-placeholder) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-inp:focus,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ant-input:focus {
+  border-color: var(--night-accent) !important;
+  box-shadow: 0 0 0 3px rgba(127, 179, 193, 0.18) !important;
+}
+
+/* ── Chips / notes ──────────────────────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-chip {
+  background: var(--night-surface-3) !important;
+  border-color: var(--night-line-strong) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-chip.gray {
+  background: rgba(148, 162, 179, 0.12) !important;
+  color: var(--night-muted) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .ld-warn {
+  background: rgba(217, 177, 132, 0.14) !important;
+  color: #d9b184 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root :is(.ld-li, .ld-gate, .ld-pol, .ld-q, .ld-legacy .ld-pol) {
+  border-bottom-color: var(--night-line) !important;
+}
+
+/* ── Growth heatmaps & chart ink ───────────────────────────────────────── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root svg text {
+  fill: var(--night-muted) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root svg text[font-weight='700'] {
+  fill: var(--night-text) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-heat svg rect[fill='#f1f5f9'] {
+  fill: var(--night-surface-3) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-heat svg rect[fill='#cffafe'] {
+  fill: #1f3b42 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-heat svg rect[fill='#67e8f9'] {
+  fill: #356a76 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-heat svg rect[fill='#06b6d4'] {
+  fill: #4d8793 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-heat svg rect[fill='#0e7490'] {
+  fill: #6ba3ae !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root :is(
+  svg path[stroke='#f1f5f9'],
+  svg path[stroke='#e2e8f0'],
+  svg line[stroke='#f1f5f9'],
+  svg line[stroke='#e2e8f0'],
+  svg polyline[stroke='#f1f5f9'],
+  svg polyline[stroke='#e2e8f0'],
+  svg rect[stroke='#f1f5f9'],
+  svg rect[stroke='#e2e8f0']
+) {
+  stroke: var(--night-line) !important;
+}
+
+/* ── Portaled student modals (rendered on <body>) ──────────────────────── */
+:root[data-theme='dark'] body :is(
+  .crud-modal.crud-modal,
+  .lms-cal-modal.lms-cal-modal,
+  .pjl-modal.pjl-modal,
+  .sr-modal.sr-modal,
+  .pol-modal.pol-modal,
+  .qr-modal.qr-modal,
+  .pcm-root.pcm-root
+) .ant-modal-content {
+  background: var(--night-surface) !important;
+  border: 1px solid var(--night-line) !important;
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] body :is(
+  .crud-modal.crud-modal,
+  .lms-cal-modal.lms-cal-modal,
+  .pjl-modal.pjl-modal,
+  .sr-modal.sr-modal,
+  .pol-modal.pol-modal,
+  .qr-modal.qr-modal,
+  .pcm-root.pcm-root
+) :is(.ant-modal-header, .ant-modal-body, .ant-modal-footer) {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] body :is(
+  .crud-modal.crud-modal,
+  .pjl-modal.pjl-modal,
+  .lms-cal-modal.lms-cal-modal,
+  .sr-modal.sr-modal,
+  .pol-modal.pol-modal,
+  .pcm-root.pcm-root
+) :is(.ant-modal-title, .crud-modal-title-main, h1, h2, h3, b) {
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] body :is(
+  .crud-modal.crud-modal,
+  .pjl-modal.pjl-modal,
+  .pcm-root.pcm-root
+) :is(.crud-modal-title-kicker, .pcm-kicker) {
+  color: var(--night-accent) !important;
+}
+:root[data-theme='dark'] body .pcm-root.pcm-root :is(.pcm-steps, .pcm-body, .pcm-step, .pcm-text, .pcm-pdf, .pcm-foot, .pcm-note) {
+  background: var(--night-surface-2) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text-soft) !important;
+}
+
+/* ── Per-page hardcoded cyan accents (page chunks load after this file) ── */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root.g-root {
+  --pri: var(--night-accent) !important;
+  --priL: var(--night-accent-soft) !important;
+  --priM: #356a76 !important;
+  --ink: var(--night-text) !important;
+  --ink2: var(--night-text-soft) !important;
+  --sub: var(--night-muted) !important;
+  --mut: var(--night-muted) !important;
+  --ln: var(--night-line-strong) !important;
+  --bg: var(--night-canvas) !important;
+  --bg2: var(--night-surface-2) !important;
+  --w: var(--night-surface) !important;
+  background: var(--night-canvas) !important;
+  color: var(--night-text-soft) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix .tix-links button {
+  background: var(--night-surface-2) !important;
+  border-color: var(--night-line-strong) !important;
+  color: var(--night-accent) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix :is(.tix-card, .tix-tile, .tix-empty, .tix-tr) {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix .tix-th {
+  background: var(--night-surface-2) !important;
+  color: var(--night-muted) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix .tix-tr:hover {
+  background: var(--night-surface-3) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix .tix-result.pass {
+  background: linear-gradient(180deg, #182a24, var(--night-surface) 55%) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .tix.spf-tix .tix-result.fail {
+  background: linear-gradient(180deg, #2a1c20, var(--night-surface) 55%) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.cur-row {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.cur-row:hover {
+  background: var(--night-surface-2) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.cur-row.cur {
+  background: #17313a !important;
+  box-shadow: inset 3px 0 0 var(--night-accent) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.cur-row.behind {
+  background: #2a1b1f !important;
+  box-shadow: inset 3px 0 0 #c97373 !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl :is(.rcl-card, .rcl-filters) {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl .rcl-pill:not(.on) {
+  background: var(--night-surface-2) !important;
+  border-color: var(--night-line-strong) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl .rcl-pill.on {
+  background: linear-gradient(120deg, #20707f, #4a5a96) !important;
+  color: #f2f6f8 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl :is(.rcl-th, .rcl-tr:not(.rcl-th)) {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl .rcl-th {
+  background: var(--night-surface-2) !important;
+  color: var(--night-muted) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl .rcl-tr:not(.rcl-th):hover {
+  background: var(--night-surface-2) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl .rcl-tr.on {
+  background: #17313a !important;
+  box-shadow: inset 3px 0 0 var(--night-accent) !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .rcl .rcl-mat {
+  background: var(--night-surface-2) !important;
+  border-color: var(--night-line-strong) !important;
+  color: var(--night-accent) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .asx .asx-go {
+  background: var(--night-surface-2) !important;
+  color: var(--night-accent) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .spv .spv-view,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .spv .spv-chip.v {
+  color: var(--night-accent) !important;
+}
+:root[data-theme='dark'] body .pcm-root.pcm-root .pcm-chip.v {
+  background: var(--night-surface-3) !important;
+  color: var(--night-accent) !important;
+}

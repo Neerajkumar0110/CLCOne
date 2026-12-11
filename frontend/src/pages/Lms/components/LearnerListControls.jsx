@@ -104,6 +104,7 @@ export function LearnerListControls({
       </Space>
       {page != null && pageSize != null && onPageChange && onPageSizeChange && total > 0 && (
         <Pagination
+          className="llc-pagination"
           current={page}
           pageSize={pageSize}
           total={total}

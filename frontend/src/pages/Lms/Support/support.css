@@ -27,3 +27,37 @@
   white-space: pre-wrap;
   color: var(--hub-muted, #64748b);
 }
+
+:root[data-theme='dark'] #root .ld-root .ld-page .support-upload-zone {
+  background: #111922 !important;
+  border-color: #64748b !important;
+  color: #f8fafc !important;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] #root .ld-root .ld-page .support-upload-zone:hover {
+  background: #17202b !important;
+  border-color: #22d3ee !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .ld-page .support-upload-zone.dragging {
+  background: #10232e !important;
+  border-color: #22d3ee !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .ld-page .support-security-note {
+  background: #3b1d24 !important;
+  border: 1px solid #7f1d1d;
+  color: #fecaca !important;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] #root .ld-root .ld-page .support-faq {
+  background: #10232e !important;
+  border: 1px solid #155e75;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .ld-page .support-faq-title {
+  color: #67e8f9 !important;
+}

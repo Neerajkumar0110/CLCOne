@@ -11,6 +11,7 @@ import { LMS_TEACHER_ROLES, LMS_FULL_ACCESS_ROLES } from '@/config/roles';
 import lmsApi from '@/pages/Lms/api';
 import '../Policies/policyDesign.css';
 import './cur.css';
+import '../components/StudentPanelFresh.css';
 import MyTopics from './MyTopics';
 import { LearnerListControls, useLearnerList } from '../components/LearnerListControls';
 
@@ -194,13 +195,21 @@ function TeacherCurriculum() {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [batchesLoading, setBatchesLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    lmsApi.teacherDashboard().then((d) => {
-      const rows = (d && d.result && d.result.batches) || [];
-      setBatches(rows);
-      if (rows.length) setBatch(rows[0].name);
-    }).finally(() => setBatchesLoading(false));
+    (async () => {
+      try {
+        const d = await lmsApi.teacherDashboard();
+        const rows = (d && d.result && d.result.batches) || [];
+        setBatches(rows);
+        if (rows.length) setBatch(rows[0].name);
+      } catch (err) {
+        setError(err?.message || 'Failed to load batches. Please try again.');
+      } finally {
+        setBatchesLoading(false);
+      }
+    })();
   }, []);
 
   // Guards the auto track-correction below to once per batch selection — a
@@ -210,20 +219,25 @@ function TeacherCurriculum() {
   const load = useCallback(async () => {
     if (!batch) { setSessions([]); setLoading(false); return; }
     setLoading(true);
-    const res = await lmsApi.assessmentCurriculumSessions({ batch, track });
-    const data = (res && res.result) || {};
-    // The backend resolves which track (FOUNDATION/ELITE) actually matches
-    // this batch's own course length — auto-switch to it the first time
-    // this batch is opened, instead of silently showing 0% against the
-    // wrong track.
-    if (data.resolvedTrack && data.resolvedTrack !== track && autoTrackBatchRef.current !== batch) {
+    try {
+      const res = await lmsApi.assessmentCurriculumSessions({ batch, track });
+      const data = (res && res.result) || {};
+      // The backend resolves which track (FOUNDATION/ELITE) actually matches
+      // this batch's own course length — auto-switch to it the first time
+      // this batch is opened, instead of silently showing 0% against the
+      // wrong track.
+      if (data.resolvedTrack && data.resolvedTrack !== track && autoTrackBatchRef.current !== batch) {
+        autoTrackBatchRef.current = batch;
+        setTrack(data.resolvedTrack);
+        return;
+      }
       autoTrackBatchRef.current = batch;
-      setTrack(data.resolvedTrack);
-      return;
+      setSessions(Array.isArray(data.sessions) ? data.sessions : []);
+    } catch (err) {
+      setError(err?.message || 'Failed to load sessions. Please try again.');
+    } finally {
+      setLoading(false);
     }
-    autoTrackBatchRef.current = batch;
-    setSessions(data.sessions || []);
-    setLoading(false);
   }, [batch, track]);
 
   useEffect(() => { load(); }, [load]);
@@ -237,9 +251,18 @@ function TeacherCurriculum() {
   };
 
   if (batchesLoading) return <Skeleton active paragraph={{ rows: 6 }} style={{ padding: 24 }} />;
+  if (error) return (
+    <div className="pol-empty" style={{ padding: 40 }}>
+      <span className="pol-empty-ic"><WarningOutlined /></span>
+      <b>{error}</b>
+      <button type="button" className="pol-empty-btn" onClick={() => { setError(null); setLoading(true); window.location.reload(); }}>
+        Retry
+      </button>
+    </div>
+  );
 
   return (
-    <div className="pol cur" style={{ padding: 4 }}>
+    <div className="pol cur spf-cur">
       <div className="pol-hero">
         <div className="pol-hero-l">
           <span className="pol-hero-ic"><ScheduleOutlined /></span>
@@ -285,6 +308,7 @@ function AdminCurriculum() {
   const [rows, setRows] = useState([]);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   // filters
   const [q, setQ] = useState('');
@@ -304,12 +328,15 @@ function AdminCurriculum() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await lmsApi.curriculumOverview();
       const r = (res && res.result) || {};
       // trainer may come as an array of names — show them comma-separated
       setRows((r.batches || []).map((b) => ({ ...b, trainer: Array.isArray(b.trainer) ? b.trainer.filter(Boolean).join(', ') : b.trainer })));
       setSummary(r.summary || null);
+    } catch (err) {
+      setError(err?.message || 'Failed to load curriculum overview. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -333,6 +360,8 @@ function AdminCurriculum() {
         setTrack(data.resolvedTrack);
       }
       drillTrackRef.current = drill.name;
+    } catch (err) {
+      setError(err?.message || 'Failed to load sessions. Please try again.');
     } finally {
       setSessionsLoading(false);
     }
@@ -400,7 +429,7 @@ function AdminCurriculum() {
   }
 
   return (
-    <div className="pol cur" style={{ padding: 4 }}>
+    <div className="pol cur spf-cur">
       <div className="pol-hero">
         <div className="pol-hero-l">
           <span className="pol-hero-ic"><ScheduleOutlined /></span>
@@ -435,6 +464,14 @@ function AdminCurriculum() {
 
       {loading ? (
         <Skeleton active paragraph={{ rows: 6 }} />
+      ) : error ? (
+        <div className="pol-empty" style={{ padding: 40 }}>
+          <span className="pol-empty-ic"><WarningOutlined /></span>
+          <b>{error}</b>
+          <button type="button" className="pol-empty-btn" onClick={() => { setError(null); setLoading(true); load(); }}>
+            Retry
+          </button>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="pol-empty"><span className="pol-empty-ic"><SearchOutlined /></span><b>{rows.length ? 'No batch matches these filters' : 'No batches yet'}</b></div>
       ) : (
@@ -486,6 +523,7 @@ function StudentCurriculum() {
   const [sessions, setSessions] = useState([]);
   const [resolvedTrack, setResolvedTrack] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const list = useLearnerList(sessions, {
     getSearchText: (s) => [s.unit, s.chapter, s.topic, s.title, s.className, s.status].filter(Boolean).join(' '),
     getFilterValue: (s) => s.status,
@@ -493,54 +531,109 @@ function StudentCurriculum() {
 
   useEffect(() => {
     (async () => {
-      const d = await lmsApi.studentDashboard();
-      const enrolment = ((d && d.result && d.result.courses) || []).find((c) => c.batch);
-      if (!enrolment) { setLoading(false); return; }
-      const res = await lmsApi.assessmentCurriculumSessions({ batch: enrolment.batch });
-      const data = (res && res.result) || {};
-      setBatch({ name: enrolment.batch, course: enrolment.course });
-      setResolvedTrack(data.resolvedTrack);
-      setSessions(data.sessions || []);
-      setLoading(false);
+      try {
+        const d = await lmsApi.studentDashboard();
+        const enrolment = ((d && d.result && d.result.courses) || []).find((c) => c.batch);
+        if (!enrolment) { setLoading(false); return; }
+        const res = await lmsApi.assessmentCurriculumSessions({ batch: enrolment.batch });
+        const data = (res && res.result) || {};
+        setBatch({ name: enrolment.batch, course: enrolment.course });
+        setResolvedTrack(data.resolvedTrack);
+        setSessions(data.sessions || []);
+        setLoading(false);
+      } catch (err) {
+        setError(err?.message || 'Failed to load curriculum data. Please try again.');
+        setLoading(false);
+      }
     })();
   }, []);
 
   const stats = useMemo(() => sessionStats(sessions), [sessions]);
 
   if (loading) return <Skeleton active paragraph={{ rows: 6 }} style={{ padding: 24 }} />;
+  if (error) return (
+    <div className="pol-empty" style={{ padding: 40 }}>
+      <span className="pol-empty-ic"><WarningOutlined /></span>
+      <b>{error}</b>
+      <button type="button" className="pol-empty-btn" onClick={() => { setError(null); setLoading(true); window.location.reload(); }}>
+        Retry
+      </button>
+    </div>
+  );
 
   return (
-    <div className="pol cur" style={{ padding: 4 }}>
+    <div className="cur-spf-page">
       {!batch ? (
-        <div className="pol-empty"><span className="pol-empty-ic"><ScheduleOutlined /></span><b>You&apos;re not on a batch yet</b></div>
+        <div className="cur-spf-empty">
+          <span className="cur-spf-empty-ic"><ScheduleOutlined /></span>
+          <b>You're not on a batch yet</b>
+          <p>Once you're enrolled in a batch, your curriculum progress will appear here.</p>
+        </div>
       ) : (
         <>
-          <MyTopics />
-          <BatchHeader
-            title="Curriculum Progress"
-            percent={stats.percent}
-            stats={{ ...stats, behind: 0 }}
-            sub={(
-              <>
-                <span>{batch.name}</span>
-                {batch.course && <span>{batch.course}</span>}
+          {/* ── Creative Header ── */}
+          <header className="cur-spf-header">
+            <div className="cur-spf-header-glow"></div>
+            <div className="cur-spf-header-content">
+              <div className="cur-spf-header-badge">
+                <CalendarOutlined />
                 <span>{TRACKS.find((t) => t.value === resolvedTrack)?.label || resolvedTrack}</span>
-              </>
-            )}
-          />
-          <LearnerListControls
-            search={list.search}
-            onSearchChange={list.setSearch}
-            searchPlaceholder="Search curriculum sessions…"
-            filter={list.filter}
-            onFilterChange={list.setFilter}
-            filterPlaceholder="All delivery statuses"
-            filterOptions={[...new Set(sessions.map((s) => s.status).filter(Boolean))].map((value) => ({
-              value,
-              label: value.charAt(0) + value.slice(1).toLowerCase(),
-            }))}
-          />
-          <SessionsList sessions={list.filteredRows} loading={loading} />
+              </div>
+              <div className="cur-spf-header-info">
+                <h1>Curriculum Progress</h1>
+                <p className="cur-spf-header-sub">
+                  {batch.name} · {batch.course || 'Course'} · Learning Track
+                </p>
+              </div>
+              <div className="cur-spf-header-stats">
+                <div className="cur-spf-stat">
+                  <b>{stats.delivered}</b><span>Delivered</span>
+                </div>
+                <div className="cur-spf-stat">
+                  <b>{stats.pending}</b><span>Pending</span>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* ── Quick Progress Bar ── */}
+          <div className="cur-spf-quick-progress">
+            <div className="cur-spf-qp-label">
+              <span>Your Learning Path</span>
+              <span className="cur-spf-qp-pct" style={{ color: pctTone(stats.percent) }}>{stats.percent}% Complete</span>
+            </div>
+            <div className="cur-spf-qp-track">
+              <div className="cur-spf-qp-fill" style={{ width: `${stats.percent}%`, background: pctTone(stats.percent) }}></div>
+            </div>
+            <div className="cur-spf-qp-stats">
+              <span>{stats.delivered} delivered</span>
+              <span>{stats.pending} pending</span>
+              <span>{stats.skipped} skipped</span>
+            </div>
+          </div>
+
+          <MyTopics />
+
+          {/* ── Syllabus Sessions ── */}
+          <section className="cur-spf-sessions">
+            <div className="cur-spf-section-head">
+              <h2>Syllabus Sessions</h2>
+              <span className="cur-spf-section-count">{sessions.length} sessions</span>
+            </div>
+            <LearnerListControls
+              search={list.search}
+              onSearchChange={list.setSearch}
+              searchPlaceholder="Search curriculum sessions…"
+              filter={list.filter}
+              onFilterChange={list.setFilter}
+              filterPlaceholder="All delivery statuses"
+              filterOptions={[...new Set(sessions.map((s) => s.status).filter(Boolean))].map((value) => ({
+                value,
+                label: value.charAt(0) + value.slice(1).toLowerCase(),
+              }))}
+            />
+            <SessionsList sessions={list.filteredRows} loading={loading} />
+          </section>
         </>
       )}
     </div>

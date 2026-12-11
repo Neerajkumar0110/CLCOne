@@ -186,3 +186,218 @@
 .pjl-pc-due.ok { background: #22c55e; } .pjl-pc-due.warn { background: #f59e0b; } .pjl-pc-due.bad { background: #dc2626; }
 /* code-editor button subtitle stays on one line */
 .pjl-code-t small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-step,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-card,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-kpi,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-brief,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-empty,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-ms-row,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-lk,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-ver,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-quote,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-act,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-rub-box,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-rub-row,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-file,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-tab {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-step.done {
+  background: #10251f !important;
+  border-color: #1d5b48 !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-step.on,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc.on,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-tab.on {
+  background: #10232e !important;
+  border-color: #0e7490 !important;
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-step.bad {
+  background: #2a171c !important;
+  border-color: #7f1d1d !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-due.warn {
+  background: #78350f !important;
+  color: #fef3c7 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-due.bad {
+  background: #7f1d1d !important;
+  color: #fecaca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-due.ok {
+  background: #14532d !important;
+  color: #bbf7d0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-link {
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-step-ic,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-count,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-tab b,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-ver-no,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-rub-no {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-blocker,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-changes {
+  background: #2b2114 !important;
+  border-color: #6b4d1f !important;
+  color: #fcd34d !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-review.r-approved {
+  background: linear-gradient(180deg, #10251f, #111922 55%) !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-review.r-rejected {
+  background: linear-gradient(180deg, #2a171c, #111922 55%) !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-review.r-revision_requested {
+  background: linear-gradient(180deg, #2b2114, #111922 55%) !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-rub span {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st.s-in_progress {
+  background: #10232e !important;
+  color: #7dd3fc !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st.s-submitted,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st.s-in_review,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st.s-revision_requested {
+  background: #2b2114 !important;
+  color: #fcd34d !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st.s-approved {
+  background: #10251f !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-st.s-rejected {
+  background: #2a171c !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-sub,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-kpi span,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-ms-d,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-lk small,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-ver em,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-m,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-foot,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-foot,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-top-sub {
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-pc-bar,
+:root[data-theme='dark'] #root .ld-root .pjl .pjl-track {
+  background: #26303d !important;
+}
+
+:root[data-theme='dark'] .pjl-modal .ant-modal-header {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+}
+
+:root[data-theme='dark'] .pjl-modal .ant-modal-footer,
+:root[data-theme='dark'] .pjl-modal .pjl-drop,
+:root[data-theme='dark'] .pjl-modal .pjl-rub-box,
+:root[data-theme='dark'] .pjl-modal .pjl-rub-row,
+:root[data-theme='dark'] .pjl-modal .pjl-file {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+}
+
+:root[data-theme='dark'] .pjl-modal .pjl-m-help,
+:root[data-theme='dark'] .pjl-modal .pjl-m-count,
+:root[data-theme='dark'] .pjl-modal .pjl-fld > span,
+:root[data-theme='dark'] .pjl-modal .pjl-drop small,
+:root[data-theme='dark'] .pjl-modal .pjl-brief-full .pjm-ps,
+:root[data-theme='dark'] .pjl-modal .pjl-brief-full .pjm-ps-n span {
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] .pjl-modal .pjl-brief-full .pjm-ps-n {
+  background: #10232e !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-card,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-empty,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-kpi,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-tab {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc.on,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-tab.on {
+  background: #10232e !important;
+  border-color: #0e7490 !important;
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-empty.big b {
+  color: #f8fafc !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-empty.big small,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-kpi span,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-m,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-foot,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-top-sub {
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st {
+  background: #1e293b !important;
+  color: #cbd5e1 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st.s-in_progress {
+  background: #10232e !important;
+  color: #7dd3fc !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st.s-submitted,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st.s-in_review,
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st.s-revision_requested {
+  background: #2b2114 !important;
+  color: #fcd34d !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st.s-approved {
+  background: #10251f !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .pjl-page .pjl-pc-st.s-rejected {
+  background: #2a171c !important;
+  color: #fda4af !important;
+}

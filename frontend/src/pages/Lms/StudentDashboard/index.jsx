@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Empty, Skeleton, Alert } from 'antd';
+import { BookOutlined, CheckCircleFilled, ClockCircleOutlined, MailOutlined, UserOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_STUDENT_ROLES } from '@/config/roles';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
+import '../components/StudentPanelFresh.css';
 
 // Learner Home — design board L3, same layout and order. Everything here is read from endpoints that
 // already exist — /student/dashboard (classes, recordings, certificates),
@@ -172,49 +174,77 @@ export default function StudentDashboard() {
   const go = (to) => () => navigate(to);
 
   return (
-    <div className="ld-page ld-dashboard-page">
-      <div className="ld-hd ld-dashboard-head">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <h1>Namaste, {(d.student?.name || 'there').split(' ')[0]}</h1>
-          <div className="ld-muted" style={{ fontSize: 14 }}>
-            {[batch && `${batch} batch`, onboarding && onboarding.pmName && `Project Manager: ${onboarding.pmName}`].filter(Boolean).join(' · ') || course || 'Your internship'} · last updated {fmtTime(new Date())}
+    <div className="spf-page ld-dashboard-page">
+      <section className="spf-hero-card" aria-label="Student welcome summary">
+        <div className="spf-hero-left">
+          <div className="spf-hero-status-row">
+            <span className="spf-hero-pill"><i /> Active · Live sync</span>
+            <span className="spf-hero-pill"><BookOutlined /> {batch || course || 'Internship batch'}</span>
+          </div>
+
+          <div className="spf-hero-profile">
+            <div className="spf-hero-avatar-wrap">
+              <div className="spf-hero-av" aria-hidden="true">
+                {(d.student?.name || 'Student').charAt(0).toUpperCase()}
+              </div>
+              <span className="spf-hero-online" aria-label="Active" />
+            </div>
+            <div className="spf-hero-copy">
+              <h1>
+                Namaste, {(d.student?.name || 'there').split(' ')[0]}
+                <span className="spf-hero-sparkle" aria-hidden="true">✦</span>
+              </h1>
+              {d.student?.email && (
+                <div className="spf-hero-email"><MailOutlined /> {d.student.email}</div>
+              )}
+            </div>
+          </div>
+
+          <div className="spf-hero-meta">
+            {onboarding?.pmName && <span><UserOutlined /> PM: {onboarding.pmName}</span>}
+            <span><ClockCircleOutlined /> Last updated: {fmtTime(new Date())}</span>
           </div>
         </div>
-        {k.liveNow > 0 && (
-          <button type="button" className="ld-btn md" onClick={go('/learn/classes')}>Join live class</button>
-        )}
-      </div>
-
-      <div className="ld-dashboard-overview">
-        <section className="ld-profile-card" aria-label="Student summary">
-          <div className="ld-profile-avatar" aria-hidden="true">
-            {(d.student?.name || 'Student').charAt(0).toUpperCase()}
+        <div className="spf-hero-right">
+          <div className="spf-hero-progress-head">
+            <div>
+              <h2>Course Progress</h2>
+              <span>Overall completion</span>
+            </div>
+            <span className="spf-hero-track"><CheckCircleFilled /> On Track</span>
           </div>
-          <div className="ld-profile-copy">
-            <span className="ld-profile-name">{d.student?.name || 'Student'}</span>
-            <span className="ld-muted">{d.student?.email || ''}</span>
-            <span className="ld-profile-status"><i /> Active · live sync</span>
-          </div>
-          <div className="ld-profile-progress">
-            <span className="ld-profile-progress-ring" style={{ '--progress': `${courseProgress}%` }}>
+          <div className="spf-hero-progress-main">
+            <span className="spf-hero-ring" style={{ '--progress': `${courseProgress}%` }}>
               <b>{courseProgress}%</b>
             </span>
-            <span className="ld-muted">Course progress</span>
+            <div className="spf-hero-progress-detail">
+              <div className="spf-hero-progress-label">
+                <b>{courseProgress}% completed</b>
+                <span>100%</span>
+              </div>
+              <div className="spf-hero-progress-bar" role="progressbar" aria-label="Course progress" aria-valuenow={courseProgress} aria-valuemin="0" aria-valuemax="100">
+                <span style={{ width: `${courseProgress}%` }} />
+              </div>
+              <div className="spf-hero-progress-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+            </div>
           </div>
-        </section>
+          {k.liveNow > 0 && (
+            <button type="button" className="spf-hero-cta" onClick={go('/learn/classes')}>Join live class</button>
+          )}
+        </div>
+      </section>
 
-        <section className="ld-summary-card" aria-label="Dashboard summary">
-          <div><span className="ld-muted">Courses enrolled</span><b>{k.enrolledCourses ?? d.courses?.length ?? 0}</b></div>
-          <div><span className="ld-muted">Live now</span><b>{k.liveNow || 0}</b></div>
-          <div><span className="ld-muted">Upcoming</span><b>{(d.todaysClasses || []).length}</b></div>
-          <div><span className="ld-muted">Open requests</span><b>{ticketsLoading ? '…' : openTickets.length}</b></div>
-        </section>
-      </div>
+      <section className="spf-kpi-strip" aria-label="Dashboard summary">
+        <div className="spf-kpi-box"><span>Courses enrolled</span><b>{k.enrolledCourses ?? d.courses?.length ?? 0}</b></div>
+        <div className="spf-kpi-box"><span>Live now</span><b style={{ color: k.liveNow > 0 ? '#dc2626' : undefined }}>{k.liveNow || 0}</b></div>
+        <div className="spf-kpi-box"><span>Upcoming classes</span><b>{(d.todaysClasses || []).length}</b></div>
+        <div className="spf-kpi-box"><span>Open requests</span><b>{ticketsLoading ? '…' : openTickets.length}</b></div>
+      </section>
 
       {actions.length > 0 && (
-        <section className="ld-insight-banner" aria-label="AI insights">
-          <div className="ld-insight-icon" aria-hidden="true">✦</div>
-          <div>
+        <section className="spf-insight" aria-label="AI insights">
+          <div className="spf-insight-ic" aria-hidden="true">✦</div>
+          <div className="spf-insight-body">
             <b>AI insights</b>
             <p>{actions[0].label}</p>
           </div>
@@ -222,16 +252,19 @@ export default function StudentDashboard() {
         </section>
       )}
 
-      <div className="ld-grid ld-dashboard-main-grid" style={{ gridTemplateColumns: '1.3fr 1fr 1fr', alignItems: 'stretch' }}>
-        <section className="ld-card" aria-label="Overall eligibility">
-          <div className="ld-hd"><b>Overall eligibility</b>{elig && <span className={`ld-chip ${elig.eligible ? 'hai' : 'adh'}`}>{elig.score}%</span>}</div>
+      <div className="spf-dash-bento">
+        <section className="spf-card" aria-label="Overall eligibility">
+          <div className="spf-card-head">
+            <h3 className="spf-card-title">Overall eligibility</h3>
+            {elig && <span className={`ld-chip ${elig.eligible ? 'hai' : 'adh'}`}>{elig.score}%</span>}
+          </div>
           {overviewLoading ? (
             <Skeleton active title={false} paragraph={{ rows: 4 }} />
           ) : elig ? (
             <>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
                 <span className="ld-big" style={{ color: elig.eligible ? '#166534' : '#9a3412' }}>{elig.eligible ? 'Eligible' : 'Not yet eligible'}</span>
-                <span className="ld-muted" style={{ fontSize: 14 }}>{doneGates} of {totalGates} gates done</span>
+                <span className="ld-muted" style={{ fontSize: 13.5 }}>{doneGates} of {totalGates} gates done</span>
               </div>
               <div>
                 {(elig.items || []).map((item) => (
@@ -241,19 +274,21 @@ export default function StudentDashboard() {
                   </div>
                 ))}
               </div>
-              <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={() => navigate('/learn/support', { state: { raise: { category: 'Other', subject: 'Eligibility calculation review', description: `My eligibility shows ${elig.score}%. What looks wrong:` } } })}>
-                Calculation looks wrong? Request a review
-              </button>
-              <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/eligibility')}>Details of every gate →</button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 'auto', paddingTop: 4 }}>
+                <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={() => navigate('/learn/support', { state: { raise: { category: 'Other', subject: 'Eligibility calculation review', description: `My eligibility shows ${elig.score}%. What looks wrong:` } } })}>
+                  Calculation looks wrong? Request a review
+                </button>
+                <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/eligibility')}>Details of every gate →</button>
+              </div>
             </>
           ) : (
             <div className="ld-muted" style={{ fontSize: 14 }}>No eligibility rule is set for your internship yet.</div>
           )}
         </section>
 
-        <div className="ld-dashboard-stack">
-          <section className="ld-card" aria-label="Attendance">
-            <div className="ld-hd"><b>Attendance</b></div>
+        <div className="spf-stack">
+          <section className="spf-card" aria-label="Attendance" style={{ flex: 1 }}>
+            <div className="spf-card-head"><h3 className="spf-card-title">Attendance</h3></div>
             <div className="ld-big">{att ? `${att.attendancePct}%` : overviewLoading ? '…' : '—'}</div>
             {overviewLoading && <Skeleton active title={false} paragraph={{ rows: 1 }} />}
             {att && (
@@ -262,10 +297,10 @@ export default function StudentDashboard() {
                 <div className="ld-track" role="img" aria-label={`Attendance ${att.attendancePct}%`}><div style={{ width: `${Math.min(att.attendancePct, 100)}%` }} /></div>
               </>
             )}
-            <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/attendance')}>View session-wise →</button>
+            <button type="button" className="ld-link" style={{ fontSize: 13, marginTop: 'auto' }} onClick={go('/learn/attendance')}>View session-wise →</button>
           </section>
-          <section className="ld-card" aria-label="Assessments">
-            <div className="ld-hd"><b>Assessments</b></div>
+          <section className="spf-card" aria-label="Assessments" style={{ flex: 1 }}>
+            <div className="spf-card-head"><h3 className="spf-card-title">Assessments</h3></div>
             {overviewLoading ? (
               <Skeleton active title={false} paragraph={{ rows: 3 }} />
             ) : testTypes.length === 0 ? (
@@ -276,7 +311,7 @@ export default function StudentDashboard() {
                   const last = latestByType[t];
                   const a = attemptsByType[t];
                   return (
-                    <div className="ld-li" key={t}>
+                    <div className="spf-list-row" key={t}>
                       <span>{TEST_TYPE_LABELS[t] || t}</span>
                       {last && last.qualified ? (
                         <b>{last.score}/{last.totalCount} · Qualified</b>
@@ -291,15 +326,15 @@ export default function StudentDashboard() {
           </section>
         </div>
 
-        <div className="ld-dashboard-stack">
-          <section className="ld-card" aria-label="Next actions">
-            <div className="ld-hd"><b>Next actions</b></div>
+        <div className="spf-stack">
+          <section className="spf-card" aria-label="Next actions" style={{ flex: 1 }}>
+            <div className="spf-card-head"><h3 className="spf-card-title">Next actions</h3></div>
             {actions.length === 0 ? (
               <div className="ld-muted" style={{ fontSize: 13 }}>{overviewLoading || ticketsLoading ? 'Loading actions…' : 'All up to date.'}</div>
             ) : (
               <div>
                 {actions.slice(0, 5).map((a) => (
-                  <div className="ld-li" key={a.key}>
+                  <div className="spf-list-row" key={a.key}>
                     <button type="button" className="ld-link" onClick={go(a.to)}>{a.label}</button>
                     {a.tag && <span className="ld-chip red">{a.tag}</span>}
                   </div>
@@ -308,9 +343,9 @@ export default function StudentDashboard() {
             )}
           </section>
           {(onboardingLoading || (onboarding && onboarding.steps)) && (
-            <section className="ld-card" aria-label="Onboarding checklist">
-              <div className="ld-hd">
-                <b>Onboarding checklist</b>
+            <section className="spf-card" aria-label="Onboarding checklist" style={{ flex: 1 }}>
+              <div className="spf-card-head">
+                <h3 className="spf-card-title">Onboarding checklist</h3>
                 {!onboardingLoading && <span className={`ld-chip ${onboarding.done === onboarding.total ? 'hai' : 'gray'}`}>{onboarding.done} / {onboarding.total}</span>}
               </div>
               {onboardingLoading ? (
@@ -319,13 +354,13 @@ export default function StudentDashboard() {
                 <>
                   <div>
                     {onboarding.steps.slice(0, 4).map((s) => (
-                      <div className="ld-li" key={s.key}>
+                      <div className="spf-list-row" key={s.key}>
                         <span>{s.title}</span>
                         <span className={`ld-chip ${s.state === 'done' ? 'hai' : s.state === 'blocked' ? 'red' : 'gray'}`}>{s.state === 'done' ? 'Done' : s.state === 'blocked' ? 'Blocked' : 'Pending'}</span>
                       </div>
                     ))}
                   </div>
-                  <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/onboarding')}>Open checklist →</button>
+                  <button type="button" className="ld-link" style={{ fontSize: 13, marginTop: 'auto' }} onClick={go('/learn/onboarding')}>Open checklist →</button>
                 </>
               )}
             </section>
@@ -333,30 +368,33 @@ export default function StudentDashboard() {
         </div>
       </div>
 
-      <div className="ld-grid ld-dashboard-mini-row" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
-        <section className="ld-card" aria-label="Project">
-          <div className="ld-hd"><b>Project</b>{project && <span className={`ld-chip ${project.status === 'approved' ? 'hai' : 'gray'}`}>{project.status}</span>}</div>
-          <div style={{ fontSize: 14 }}>{project ? project.title : overviewLoading ? 'Loading project…' : 'No project assigned yet'}</div>
+      <div className="spf-grid-4">
+        <section className="spf-card" aria-label="Project">
+          <div className="spf-card-head">
+            <h3 className="spf-card-title">Project</h3>
+            {project && <span className={`ld-chip ${project.status === 'approved' ? 'hai' : 'gray'}`}>{project.status}</span>}
+          </div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{project ? project.title : overviewLoading ? 'Loading project…' : 'No project assigned yet'}</div>
           {project && <div className="ld-muted" style={{ fontSize: 13 }}>{[project.mentor && `Mentor: ${project.mentor}`, project.dueDate && `Due ${fmtDay(project.dueDate)}`].filter(Boolean).join(' · ')}</div>}
-          <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/projects')}>Open →</button>
+          <button type="button" className="ld-link" style={{ fontSize: 13, marginTop: 'auto' }} onClick={go('/learn/projects')}>Open →</button>
         </section>
-        <section className="ld-card" aria-label="Feedback and policies">
-          <div className="ld-hd"><b>Feedback &amp; policies</b></div>
-          <div style={{ fontSize: 14 }}>{feedbackLoading ? 'Loading feedback…' : !feedbackWin ? 'Weekly feedback not open' : feedbackPending ? `Week of ${feedbackWin.weekKey} pending` : feedback.submitted && feedback.submitted.weekly ? 'This week submitted' : 'Next window opens Friday'}</div>
+        <section className="spf-card" aria-label="Feedback and policies">
+          <div className="spf-card-head"><h3 className="spf-card-title">Feedback &amp; policies</h3></div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{feedbackLoading ? 'Loading feedback…' : !feedbackWin ? 'Weekly feedback not open' : feedbackPending ? `Week of ${feedbackWin.weekKey} pending` : feedback.submitted && feedback.submitted.weekly ? 'This week submitted' : 'Next window opens Friday'}</div>
           <div className="ld-muted" style={{ fontSize: 13 }}>{overviewLoading ? 'Loading policies…' : policies.length ? `${policies.length - pendingPolicies.length} / ${policies.length} policies accepted` : 'No policies published yet'}</div>
-          <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go(pendingPolicies.length ? '/learn/policies' : '/learn/feedback')}>{pendingPolicies.length ? 'Accept policies →' : feedbackPending ? 'Fill now →' : 'Open →'}</button>
+          <button type="button" className="ld-link" style={{ fontSize: 13, marginTop: 'auto' }} onClick={go(pendingPolicies.length ? '/learn/policies' : '/learn/feedback')}>{pendingPolicies.length ? 'Accept policies →' : feedbackPending ? 'Fill now →' : 'Open →'}</button>
         </section>
-        <section className="ld-card" aria-label="Notifications">
-          <div className="ld-hd"><b>Notifications</b></div>
-          <div style={{ fontSize: 14 }}>{overviewLoading ? 'Loading notifications…' : `${notif.unread || 0} unread`}</div>
+        <section className="spf-card" aria-label="Notifications">
+          <div className="spf-card-head"><h3 className="spf-card-title">Notifications</h3></div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{overviewLoading ? 'Loading notifications…' : `${notif.unread || 0} unread`}</div>
           <div className="ld-muted" style={{ fontSize: 13 }}>{overviewLoading ? '' : latestNotif.length ? latestNotif.map((n) => n.title).join(' · ') : 'No notifications'}</div>
-          <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/notifications')}>View all →</button>
+          <button type="button" className="ld-link" style={{ fontSize: 13, marginTop: 'auto' }} onClick={go('/learn/notifications')}>View all →</button>
         </section>
-        <section className="ld-card" aria-label="Support requests">
-          <div className="ld-hd"><b>Support requests</b></div>
-          <div style={{ fontSize: 14 }}>{ticketsLoading ? 'Loading requests…' : openTickets[0] ? `${openTickets[0].ticketNo} · ${openTickets[0].status}` : 'No open requests'}</div>
+        <section className="spf-card" aria-label="Support requests">
+          <div className="spf-card-head"><h3 className="spf-card-title">Support requests</h3></div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>{ticketsLoading ? 'Loading requests…' : openTickets[0] ? `${openTickets[0].ticketNo} · ${openTickets[0].status}` : 'No open requests'}</div>
           {openTickets[0] && <div className="ld-muted" style={{ fontSize: 13 }}>{openTickets[0].subject}</div>}
-          <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={go('/learn/support')}>{openTickets.length ? 'Track →' : 'Raise a request →'}</button>
+          <button type="button" className="ld-link" style={{ fontSize: 13, marginTop: 'auto' }} onClick={go('/learn/support')}>{openTickets.length ? 'Track →' : 'Raise a request →'}</button>
         </section>
       </div>
     </div>

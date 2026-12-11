@@ -30,7 +30,8 @@ function readPalette() {
 
 export function ThemeProvider({ children }) {
   const [storedPaletteKey, setStoredPaletteKey] = useState(readPalette);
-  const paletteKey = storedPaletteKey;
+  const [paletteOverride, setPaletteOverrideState] = useState(null);
+  const paletteKey = paletteOverride || storedPaletteKey;
   const theme = THEMES[paletteKey] || THEMES[DEFAULT_THEME_KEY];
   const mode = theme.mode; // 'light' | 'dark'
   const isDark = mode === "dark";
@@ -47,6 +48,10 @@ export function ThemeProvider({ children }) {
     storePersist.set(PAL_KEY, key);
     storePersist.set(MODE_KEY, THEMES[key].mode);
     setStoredPaletteKey(key);
+  }, []);
+
+  const setPaletteOverride = useCallback((key) => {
+    if (key == null || THEMES[key]) setPaletteOverrideState(key);
   }, []);
 
   // Sun/moon quick toggle — flips between the current palette's light form and
@@ -67,8 +72,8 @@ export function ThemeProvider({ children }) {
 
   const t = theme.tokens;
   const value = useMemo(
-    () => ({ mode, isDark, palette: paletteKey, theme, palettes: THEME_LIST, setPalette, setTheme, toggleTheme }),
-    [mode, isDark, paletteKey, theme, setPalette, setTheme, toggleTheme]
+    () => ({ mode, isDark, palette: paletteKey, theme, palettes: THEME_LIST, setPalette, setPaletteOverride, setTheme, toggleTheme }),
+    [mode, isDark, paletteKey, theme, setPalette, setPaletteOverride, setTheme, toggleTheme]
   );
 
   return (
@@ -108,6 +113,7 @@ export function useTheme() {
       theme: THEMES[DEFAULT_THEME_KEY],
       palettes: THEME_LIST,
       setPalette: () => {},
+      setPaletteOverride: () => {},
       setTheme: () => {},
       toggleTheme: () => {},
     };

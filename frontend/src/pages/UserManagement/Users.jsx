@@ -3,7 +3,6 @@ import { Tooltip, message } from "antd";
 import HubModal from "@/components/HubModal";
 import "./users.css";
 import UserDetailModal from "./UserDetailModal";
-import CandidateDetailModal from "@/pages/Lms/components/CandidateDetailModal";
 import { request } from "@/request";
 import { getFileUrl } from "@/config/serverApiConfig";
 import { usePermission } from "@/context/permissionContext";
@@ -1706,16 +1705,10 @@ export default function Users({
       />
 
       <UserDetailModal
-        open={!!detailUser && detailUser.role !== "Student"}
+        open={!!detailUser}
         userId={detailUser?._id}
         color={detailUser?.color}
         init={detailUser?.init}
-        onClose={() => setDetailUser(null)}
-      />
-
-      <CandidateDetailModal
-        open={!!detailUser && detailUser.role === "Student"}
-        email={detailUser?.email}
         onClose={() => setDetailUser(null)}
       />
 

@@ -8,6 +8,7 @@ import { getSocket } from '@/socket';
 import { BASE_URL } from '@/config/serverApiConfig';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
+import './support.css';
 
 // Student Help & Support (LMS panel). Tickets land on the CRM Support page;
 // Support is emailed + notified live, and the student is emailed + notified
@@ -238,6 +239,7 @@ export default function SupportTickets() {
             <input className="ld-inp full" style={{ height: 38, fontSize: 14 }} maxLength={1000} name="expected" value={f.expected} onChange={set('expected')} placeholder="e.g. The Join button should appear" />
           </label>
           <label
+            className={`support-upload-zone${shotDrag ? ' dragging' : ''}`}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 56, padding: 10, border: `1.5px dashed ${shotDrag ? '#0e7490' : '#cbd5e1'}`, borderRadius: 8, background: shotDrag ? '#ecfeff' : '#f8fafc', fontSize: 13, color: '#475569', cursor: 'pointer', textAlign: 'center' }}
             onDragOver={(e) => { e.preventDefault(); setShotDrag(true); }}
             onDragLeave={() => setShotDrag(false)}
@@ -256,10 +258,10 @@ export default function SupportTickets() {
               ))}
             </div>
           )}
-          <div style={{ padding: 12, borderRadius: 8, background: '#fef2f2', fontSize: 13, color: '#991b1b' }}>Never send passwords, OTPs or card details.</div>
+          <div className="support-security-note" style={{ padding: 12, borderRadius: 8, background: '#fef2f2', fontSize: 13, color: '#991b1b' }}>Never send passwords, OTPs or card details.</div>
           {FAQ[f.category] && (
-            <div style={{ padding: 14, borderRadius: 8, background: '#eff6ff', fontSize: 13, lineHeight: '19px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <b style={{ color: '#1e40af' }}>Suggested answer (FAQ)</b>
+            <div className="support-faq" style={{ padding: 14, borderRadius: 8, background: '#eff6ff', fontSize: 13, lineHeight: '19px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <b className="support-faq-title" style={{ color: '#1e40af' }}>Suggested answer (FAQ)</b>
               <span>{FAQ[f.category]}</span>
             </div>
           )}

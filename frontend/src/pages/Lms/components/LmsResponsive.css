@@ -1,0 +1,689 @@
+/* ==========================================================================
+   LMS RESPONSIVE LAYOUT — learner panel + teacher boards
+   ==========================================================================
+   CSS only: no route, data or component changes. Layout/sizing only.
+
+   Why container queries:
+   - Every learner route renders inside `.ld-root`, which LearnerDesign.css
+     already declares as `container-type: inline-size; container-name: lms-main`.
+     The usable width there changes when the sidebar opens/closes, so a plain
+     viewport @media misses the cramped cases (wide window + open sidebar).
+   - Teacher boards render outside `.ld-root`; `.ld-page.pm` becomes their size
+     container below. Legacy teacher pages that use `.lms-portal` get viewport
+     media queries because that wrapper is not a container.
+
+   Breakpoints are picked from the design's own steps (1180 / 960 / 680) and
+   extended with 1200 / 900 / 760 / 600 so intermediate tablet sizes reflow too.
+   ========================================================================== */
+
+/* ── containers ─────────────────────────────────────────────────────────── */
+/* The learner shell is the size container for every learner route. This file
+   is imported by the panel shell itself, so the queries below work even on
+   pages that never import StudentPanelFresh.css (Recordings, Projects,
+   Policies, Fees, Support, Calendar, Assignments …). */
+.ld-root {
+  container-type: inline-size;
+  container-name: lms-main;
+}
+
+/* Teacher boards: their own size container (they sit outside .ld-root). */
+.ld-page.pm {
+  container-type: inline-size;
+  container-name: lms-pm;
+}
+
+/* ── shared hardening ───────────────────────────────────────────────────── */
+.ld-root,
+.ld-root .ld-page,
+.ld-root .spf-page,
+.ld-page.pm,
+.lms-portal {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.ld-root :is(img, video, iframe) {
+  max-width: 100%;
+}
+.ld-root .ant-table-wrapper,
+.lms-portal .ant-table-wrapper {
+  max-width: 100%;
+}
+.ld-root :is(.ld-tablewrap, .ant-table-content, .ant-table-body),
+.lms-portal :is(.ld-tablewrap, .ant-table-content, .ant-table-body) {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Tabs never force the page wider than the screen — they scroll instead */
+.ld-root .ld-tabs,
+.ld-page.pm .ld-tabs,
+.lms-portal .ld-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.ld-root .ld-tabs > .ld-tab,
+.ld-page.pm .ld-tabs > .ld-tab,
+.lms-portal .ld-tabs > .ld-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1 · LEARNER PANEL — container: lms-main
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 1a · laptop / sidebar-open content width */
+@container lms-main (max-width: 1200px) {
+  /* Home (fresh panel) */
+  .spf-dash-bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .spf-dash-bento > :first-child {
+    grid-column: 1 / -1;
+  }
+  .spf-ov-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .spf-ov-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+  .sh-grid-top {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .sh-grid-top > :first-child {
+    grid-column: 1 / -1;
+  }
+  .sh-grid-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  /* My Courses */
+  .courses-layout {
+    grid-template-columns: 1fr !important;
+  }
+  .courses-layout .modern-course-card {
+    grid-template-columns: 215px minmax(0, 1fr) !important;
+  }
+
+  /* Recordings */
+  .rcl-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .rcl-player {
+    position: static !important;
+  }
+
+  /* Projects */
+  .pjl-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .pjl-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  /* Tests */
+  .tix-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .tix-result {
+    position: static !important;
+  }
+  .tix-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .tix-rules {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Attendance */
+  .attendance-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .attendance-filter {
+    flex-wrap: wrap;
+  }
+
+  /* Policies / consent */
+  .pol-m-grid,
+  .pol-2 {
+    grid-template-columns: 1fr !important;
+  }
+  .pol-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .pol-flow-i:nth-child(3) {
+    border-left: 0;
+  }
+  .pol-flow-i:nth-child(n + 3) {
+    border-top: 1px solid var(--pol-border, #e2e8f0);
+  }
+
+  /* Feedback */
+  .fbx-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Growth boards */
+  .g-root .g-row.g-rs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px;
+  }
+  .g-root .g-row.g-rs > * {
+    width: auto !important;
+    flex: initial !important;
+    min-width: 0;
+  }
+  /* 360 report cards use auto-fit already; the fixed rules strip is not */
+  .r36-cols {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+
+/* 1b · tablet */
+@container lms-main (max-width: 960px) {
+  .spf-dash-top {
+    grid-template-columns: 1fr !important;
+  }
+  .spf-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .spf-grid-2-1,
+  .spf-pt-split,
+  .spf-pt-charts,
+  .spf-pt-bottom,
+  .spf-cp-split {
+    grid-template-columns: 1fr !important;
+  }
+  .spf-mat-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  /* Teacher-made inline 2/3-up grids inside learner pages */
+  .ld-root .ld-page :is(.ld-grid, .course-grid) {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* My Courses hero loses its floating ring card first */
+  .hero-progress-card {
+    display: none !important;
+  }
+  .hero-content {
+    width: 55% !important;
+  }
+  .hero-illustration {
+    right: 200px;
+    opacity: 0.55;
+  }
+
+  /* Feedback score sheet */
+  .fb-bar {
+    grid-template-columns: 1fr 60px 36px 44px !important;
+    gap: 8px;
+  }
+
+  /* Announcement rows */
+  .pol-row.anm-row {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+  }
+  .pol-row.anm-row .anm-act {
+    display: none;
+  }
+}
+
+/* 1c · small tablet / large phone */
+@container lms-main (max-width: 760px) {
+  .ld-root .ld-page,
+  .ld-root .spf-page,
+  .ld-root .cur.spf-cur,
+  .ld-root .tix.spf-tix,
+  .ld-root .g-root .g-content {
+    padding: 16px !important;
+  }
+  .ld-root .ld-page h1 {
+    font-size: 22px;
+  }
+  .ld-root :is(.ld-hd, .ld-head) {
+    flex-wrap: wrap;
+  }
+
+  /* all multi-column stat strips collapse */
+  .spf-kpi-strip,
+  .spf-grid-4,
+  .spf-dash-bento,
+  .spf-ov-grid,
+  .sh-grid-top,
+  .sh-grid-four,
+  .attendance-stats,
+  .spf-mat-stats {
+    grid-template-columns: 1fr !important;
+  }
+  .spf-dash-bento > *,
+  .spf-ov-grid > *,
+  .sh-grid-top > * {
+    grid-column: auto !important;
+  }
+  .attendance-stat-card {
+    padding: 16px;
+  }
+
+  /* My Courses */
+  .my-courses-page {
+    padding: 4px 8px 20px;
+  }
+  .courses-hero {
+    min-height: 300px;
+    padding: 20px;
+  }
+  .hero-content {
+    width: 100% !important;
+  }
+  .hero-illustration {
+    opacity: 0.18;
+    right: 40px;
+    top: 80px;
+  }
+  .courses-layout .modern-course-card {
+    grid-template-columns: 1fr !important;
+  }
+  .course-image-wrapper {
+    min-height: 200px;
+  }
+  .course-toolbar {
+    flex-wrap: wrap;
+  }
+  .course-search-box {
+    width: 100%;
+  }
+  .course-filter-buttons {
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .course-filter-buttons button {
+    flex-shrink: 0;
+  }
+
+  /* Recordings — collapse the transcript/status columns like the 640 rule */
+  .rcl-tr {
+    grid-template-columns: 90px minmax(0, 1fr) 120px !important;
+  }
+  .rcl-tr > span:nth-child(3),
+  .rcl-tr > span:nth-child(5) {
+    display: none;
+  }
+  .rcl-pills {
+    margin-left: 0;
+  }
+  .rcl-hero-stats {
+    width: 100%;
+  }
+
+  /* Project steps */
+  .pjl-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .pjl-hero-r {
+    align-items: flex-start;
+  }
+
+  /* Tests table scrolls instead of squeezing */
+  .tix-tbl {
+    overflow-x: auto;
+  }
+  .tix-tr {
+    min-width: 520px;
+  }
+  .tix-tiles {
+    grid-template-columns: 1fr !important;
+  }
+  .tix-hero-r {
+    align-items: flex-start;
+  }
+
+  /* Calendar: keep readable day cells, scroll horizontally */
+  .lms-cal {
+    overflow-x: auto;
+  }
+  .lms-cal > .lms-cal-card {
+    min-width: 640px;
+  }
+  .lms-cal-card {
+    padding: 16px;
+  }
+  .lms-cal-cell {
+    min-height: 84px;
+  }
+
+  /* Fees / generic cards */
+  .ld-root .ld-card {
+    padding: 14px;
+  }
+
+  /* Growth */
+  .g-root .g-row.g-rs {
+    grid-template-columns: 1fr !important;
+  }
+  .g-root :is(.g-top, .g-content) {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .g-root .r36-cols {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* 1d · phone */
+@container lms-main (max-width: 600px) {
+  .ld-root .ld-page,
+  .ld-root .spf-page,
+  .ld-root .cur.spf-cur,
+  .ld-root .tix.spf-tix {
+    padding: 14px !important;
+    gap: 14px;
+  }
+  .spf-hero-card {
+    padding: 16px;
+    gap: 16px;
+  }
+  .spf-hero-left,
+  .spf-hero-right {
+    flex-basis: 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  .spf-hero-meta {
+    gap: 8px 14px;
+  }
+
+  /* Curriculum rows already have a dedicated phone layout in
+     StudentPanelFresh; keep the same guarantee for the legacy table. */
+  .cur-rows {
+    overflow-x: auto;
+  }
+  .cur-row {
+    min-width: 560px;
+  }
+
+  /* Projects */
+  .pjl-steps {
+    grid-template-columns: 1fr !important;
+  }
+  .pjl-plist {
+    grid-template-columns: 1fr !important;
+  }
+  .pjl-hero {
+    padding: 16px 18px;
+  }
+
+  /* Recordings player height */
+  .rcl-screen {
+    height: 190px;
+  }
+
+  /* Tests */
+  .tix-tiles {
+    grid-template-columns: 1fr !important;
+  }
+  .tix-tr {
+    min-width: 480px;
+  }
+
+  /* Attendance */
+  .attendance-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px;
+  }
+  .attendance-hero-illustration {
+    display: none;
+  }
+  .attendance-table {
+    min-width: 760px;
+  }
+
+  /* Fees table stays scrollable, never clipped */
+  .transaction-table {
+    min-width: 620px;
+  }
+
+  /* Policies flow stacks */
+  .pol-flow {
+    grid-template-columns: 1fr !important;
+  }
+  .pol-flow-i + .pol-flow-i {
+    border-left: 0;
+    border-top: 1px solid var(--pol-border, #e2e8f0);
+  }
+
+  /* Announcements */
+  .anm-row .pol-row-t b {
+    white-space: normal;
+  }
+  .pol-row-v {
+    justify-content: flex-start;
+  }
+
+  /* Growth */
+  .g-root .g-content {
+    padding: 12px;
+    gap: 12px;
+  }
+  .g-root .g-top {
+    padding: 12px 14px;
+  }
+  .g-root .g-card {
+    padding: 14px;
+  }
+}
+
+/* 1e · layouts that are written as inline `gridTemplateColumns` in JSX.
+   A stylesheet can still override them with `!important`, which is the only
+   CSS-only way to make those pages reflow (Fees metrics, Certificates
+   preview, Onboarding checklist). */
+@container lms-main (max-width: 960px) {
+  .ld-root .ld-page [style*="grid-template-columns: 520px"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@container lms-main (max-width: 900px) {
+  .ld-root .ld-page [style*="grid-template-columns"]:not([style*="520px"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@container lms-main (max-width: 600px) {
+  .ld-root .ld-page [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+  /* Fees installments table keeps its columns, but scrolls in its wrapper */
+  .ld-root .ld-page .ld-tablewrap {
+    overflow-x: auto;
+  }
+  .ld-root .ld-page .elig-page {
+    padding: 12px 12px 24px;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2 · TEACHER BOARDS — container: lms-pm
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* 2a · content narrower than the window (sidebar open / small laptop) */
+@container lms-pm (max-width: 1180px) {
+  .pm-g {
+    grid-template-columns: 1fr !important;
+  }
+  .pm-g6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .pm-g5,
+  .pm-g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 2b · tablet: 2-up steps, inline field grids stop being 3-wide */
+@container lms-pm (max-width: 900px) {
+  .pm-g6,
+  .pm-g5,
+  .pm-g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  /* Unclassed inline `gridTemplateColumns` layouts (ProjectSetup, ClassHost,
+     Curriculum form rows) sit at 2 columns so fields remain usable. */
+  [style*="grid-template-columns"]:not(.pm-g):not(.pm-g4):not(.pm-g5):not(.pm-g6):not(.pm-rr) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* 2c · phone */
+@container lms-pm (max-width: 640px) {
+  .pm-g6,
+  .pm-g5,
+  .pm-g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  [style*="grid-template-columns"]:not(.pm-g):not(.pm-g4):not(.pm-g5):not(.pm-g6):not(.pm-rr) {
+    grid-template-columns: 1fr !important;
+  }
+  .ld-hd {
+    flex-wrap: wrap;
+  }
+  .pm-scroll {
+    max-height: none;
+  }
+}
+
+@container lms-pm (max-width: 460px) {
+  .pm-g6,
+  .pm-g5,
+  .pm-g4 {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3 · LEGACY TEACHER PAGES (.lms-portal) — viewport queries
+   ══════════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1200px) {
+  .lms-portal {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .lms-portal-head {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .lms-portal-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 960px) {
+  .lms-portal .lms-cal {
+    overflow-x: auto;
+  }
+  .lms-portal .lms-cal-card {
+    min-width: 640px;
+  }
+  .lms-portal .lms-stats,
+  .lms-portal .lms-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .lms-portal {
+    padding: 16px 14px 24px;
+  }
+  .lms-portal h2 {
+    font-size: 20px;
+  }
+  .lms-portal-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lms-portal-actions {
+    width: 100%;
+  }
+  .lms-portal .lms-cal-card {
+    min-width: 560px;
+    padding: 14px;
+  }
+  .lms-portal .lms-cal-cell {
+    min-height: 80px;
+  }
+  .lms-portal .lms-cal-title {
+    font-size: 16px;
+  }
+  .lms-portal .lms-stat,
+  .lms-portal .lms-stat-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .lms-portal :is(.lms-section-student, .lms-section-live, .lms-section-recordings, .lms-section-attendance) {
+    padding: 18px 14px;
+    border-radius: 14px;
+  }
+}
+
+/* Small learner shell touches (the bottom tab bar lives outside .ld-root,
+   so it is matched from the viewport, not the content container) */
+@media (max-width: 520px) {
+  .ld-tabbar button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 2px;
+  }
+  .ld-tabbar button span {
+    font-size: 10px;
+  }
+  .ld-main-layout .ld-topbar.app-header {
+    padding: 0 8px !important;
+  }
+  .ld-hdr-actions {
+    gap: 4px !important;
+  }
+  .circ-nav-filter select {
+    max-width: 104px;
+  }
+}
+
+/* ── Learner list pagination (Library / Material, Assignments, Calendar …) ──
+   Shared `LearnerListControls` rows packed the page chips almost edge to edge.
+   Give every control a clear gap and keep the "x–y of n" summary separated
+   from the arrows and the page-size select. */
+.llc-pagination.ant-pagination {
+  row-gap: 8px;
+}
+.llc-pagination.ant-pagination .ant-pagination-item,
+.llc-pagination.ant-pagination .ant-pagination-prev,
+.llc-pagination.ant-pagination .ant-pagination-next,
+.llc-pagination.ant-pagination .ant-pagination-jump-prev,
+.llc-pagination.ant-pagination .ant-pagination-jump-next {
+  margin-inline-end: 10px;
+}
+.llc-pagination.ant-pagination .ant-pagination-total-text {
+  margin-inline-end: 16px;
+}
+.llc-pagination.ant-pagination .ant-pagination-options {
+  margin-inline-start: 6px;
+}
+
+@media (max-width: 600px) {
+  .llc-pagination.ant-pagination .ant-pagination-item,
+  .llc-pagination.ant-pagination .ant-pagination-prev,
+  .llc-pagination.ant-pagination .ant-pagination-next,
+  .llc-pagination.ant-pagination .ant-pagination-jump-prev,
+  .llc-pagination.ant-pagination .ant-pagination-jump-next {
+    margin-inline-end: 6px;
+  }
+  .llc-pagination.ant-pagination .ant-pagination-total-text {
+    margin-inline-end: 10px;
+  }
+}

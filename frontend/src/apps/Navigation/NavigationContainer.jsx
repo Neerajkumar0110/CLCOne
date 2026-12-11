@@ -43,6 +43,7 @@ import {
   PlayCircleOutlined,
   MessageOutlined,
   AppstoreOutlined,
+  CodeOutlined,
 } from '@ant-design/icons';
 // Same list as apps/Header/ChatChannels.jsx (who sees the ad-chat inbox).
 const SUPER_ADMIN_ROLES = ['owner', 'Super Admin'];
@@ -403,6 +404,11 @@ function Sidebar({ collapsible, isMobile = false }) {
       key: 'vercel-management',
       label: 'Vercel Management',
       icon: <CloudServerOutlined />,
+    },
+    {
+      key: 'code-editor',
+      label: 'Code Editor',
+      icon: <CodeOutlined />,
     },
     {
       key: 'generalSettings',

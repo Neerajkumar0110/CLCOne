@@ -37,8 +37,6 @@ export default function ContentGuard({ page, children }) {
       message.info('Copying course content is not allowed.');
     }
   };
-  const mark = `${me.email || ''} · ${String(me._id || '').slice(-6)} · ${new Date().toLocaleDateString('en-IN')}`;
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='340' height='180'><text x='10' y='100' transform='rotate(-22 170 90)' font-family='Arial' font-size='13' fill='rgba(100,116,139,0.13)'>${mark.replace(/[<&>'"]/g, '')}</text></svg>`;
   return (
     <div
       onCopy={block}
@@ -48,7 +46,6 @@ export default function ContentGuard({ page, children }) {
       style={{ position: 'relative', userSelect: 'none', WebkitUserSelect: 'none' }}
     >
       {children}
-      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`, backgroundRepeat: 'repeat', zIndex: 5 }} />
     </div>
   );
 }

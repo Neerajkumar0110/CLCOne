@@ -3987,3 +3987,30 @@
 /* pill bar + an optional action button on the right (comboAction) */
 .hub-combo-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; }
 .hub-combo-top > .hub-combo-bar { margin: 0; }
+
+/* =========================================================
+   Unified cards & KPIs — same border, height, width, gap
+   and the same fly hover effect across the app.
+   No new features; only visual consistency.
+   ========================================================= */
+
+/* Same gap in KPI rows */
+.hub-kpi-row { gap: 16px; }
+
+/* Identical rest state for cards and KPIs */
+.hub-kpi,
+.hub-card {
+  border: 1px solid var(--hub-border);
+  border-radius: 16px;
+  min-height: 120px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Uniform "fly" hover for cards & KPIs */
+.hub-kpi:hover,
+.hub-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--hub-shadow-md);
+  border-color: var(--hub-border-strong);
+}

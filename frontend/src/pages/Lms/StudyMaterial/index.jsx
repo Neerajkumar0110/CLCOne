@@ -14,6 +14,7 @@ import { request } from '@/request';
 import lmsApi from '../api';
 import MaterialViewer from '../Growth/MaterialViewer';
 import { LearnerListControls, useLearnerList } from '../components/LearnerListControls';
+import '../components/StudentPanelFresh.css';
 
 // Same "New record" modal look used everywhere else in the LMS (Announcements,
 // Assignments, Projects) — see .crud-modal / .crud-form-grid in featureHub.css.
@@ -728,15 +729,15 @@ function StudentStudyMaterial() {
   if (loading) return <Skeleton active paragraph={{ rows: 8 }} style={{ padding: 24 }} />;
 
   return (
-    <div className="study-material-container" style={{ minHeight: 'auto', background: 'transparent', padding: 4 }}>
-      <div className="study-material-header">
-        <div>
-          <h2 className="study-material-title"><FolderOpenOutlined /> Study Material</h2>
-          <p className="study-material-subtitle">Resources shared by your project manager.</p>
+    <div className="spf-page">
+      <div className="spf-header">
+        <div className="spf-header-copy">
+          <h1>Study Material</h1>
+          <div className="spf-subtitle">Resources shared by your project manager.</div>
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
+      <div className="spf-mat-stats">
         {[
           ['all', <FolderOpenOutlined />, '#2563eb', 'Total Files', stats.total],
           ['pdf', <FilePdfOutlined />, '#dc2626', 'PDFs', stats.pdf],
@@ -744,62 +745,101 @@ function StudentStudyMaterial() {
           ['video', <PlayCircleOutlined />, '#7c3aed', 'Videos', stats.video],
           ['image', <FileImageOutlined />, '#059669', 'Images', stats.image],
           ['other', <LinkOutlined />, '#d97706', 'Other Files', stats.other],
-        ].map(([k, icon, color, label, value]) => (
-          <StatCard
-            key={k}
-            icon={icon}
-            color={color}
-            label={label}
-            value={value}
-            active={k !== 'all' && list.filter === k}
-            onClick={() => list.setFilter(k === 'all' || list.filter === k ? 'all' : k)}
-          />
-        ))}
-      </div>
-
-      <div className="study-material-card">
-        <div className="uploaded-material-section" style={{ marginTop: 0 }}>
-          <div className="uploaded-material-heading">
-            <h3>Files</h3>
-            <div className="material-toolbar student-material-toolbar">
-              <div className="material-search-box">
-                <SearchOutlined />
-                <input
-                  className="material-input"
-                  placeholder="Search files by name or subject…"
-                  value={list.search}
-                  onChange={(e) => list.setSearch(e.target.value)}
-                />
+        ].map(([k, icon, color, label, value]) => {
+          const active = k !== 'all' && list.filter === k;
+          return (
+            <div
+              key={k}
+              role="button"
+              tabIndex={0}
+              onClick={() => list.setFilter(k === 'all' || list.filter === k ? 'all' : k)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && list.setFilter(k === 'all' || list.filter === k ? 'all' : k)}
+              title={active ? 'Showing only these — click to show all' : `Show only ${label.toLowerCase()}`}
+              className="spf-mat-stat"
+              style={{ borderColor: active ? color : undefined, boxShadow: active ? `0 0 0 2px ${color}33` : undefined }}
+            >
+              <div className="spf-mat-stat-ic" style={{ color }}>{icon}</div>
+              <div style={{ minWidth: 0 }}>
+                <div className="spf-mat-stat-lbl">{label}</div>
+                <div className="spf-mat-stat-val">{value}</div>
               </div>
-              <select className="material-select-sm" value={list.filter} onChange={(e) => list.setFilter(e.target.value)}>
-                <option value="all">All Types</option>
-                <option value="pdf">PDF</option>
-                <option value="text">Text (TXT)</option>
-                <option value="video">Video</option>
-                <option value="image">Image</option>
-                <option value="other">Other</option>
-              </select>
             </div>
-          </div>
-
-          {list.total === 0 ? (
-            rows.length === 0
-              ? <Empty description="No study material has been shared yet." />
-              : <div className="material-empty-state"><p>No files match your search.</p></div>
-          ) : (
-            <>
-              <CurriculumList rows={list.pageRows} renderCard={(m) => <FileCard key={m.id} m={m} canManage={false} onView={setViewing} />} />
-              <LearnerListControls
-                total={list.total}
-                page={list.page}
-                pageSize={list.pageSize}
-                onPageChange={list.setPage}
-                onPageSizeChange={list.setPageSize}
-              />
-            </>
-          )}
-        </div>
+          );
+        })}
       </div>
+
+      <section className="spf-card" aria-label="Study material files">
+        <div className="spf-toolbar">
+          <h3 className="spf-card-title">Files</h3>
+          <div className="spf-toolbar-controls">
+            <div className="spf-search-wrap">
+              <SearchOutlined style={{ color: 'var(--spf-muted)' }} />
+              <input
+                placeholder="Search files by name or subject…"
+                value={list.search}
+                onChange={(e) => list.setSearch(e.target.value)}
+              />
+            </div>
+            <select className="ld-inp" value={list.filter} onChange={(e) => list.setFilter(e.target.value)} aria-label="Filter by file type">
+              <option value="all">All Types</option>
+              <option value="pdf">PDF</option>
+              <option value="text">Text (TXT)</option>
+              <option value="video">Video</option>
+              <option value="image">Image</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        {list.total === 0 ? (
+          rows.length === 0
+            ? <Empty description="No study material has been shared yet." />
+            : <div className="ld-empty">No files match your search.</div>
+        ) : (
+          <>
+            <CurriculumList
+              rows={list.pageRows}
+              renderCard={(m) => (
+                <div className="spf-file-row" key={m.id}>
+                  <div className="spf-file-left">
+                    <div className="spf-file-ic" style={{ background: `${KIND_COLOR[viewKind(m)]}1a`, color: KIND_COLOR[viewKind(m)] }}>
+                      {kindIcon(m)}
+                    </div>
+                    <div className="spf-file-info">
+                      <p className="spf-file-title" title={m.title}>{m.title}</p>
+                      <div className="spf-file-meta">
+                        <span>{m.sourceType === 'link' ? 'Link' : (KIND_LABEL[viewKind(m)] || 'Other')}</span>
+                        {m.subject ? <span>· {m.subject}</span> : null}
+                        <span>· {m.course ? `${m.courseTitle} (whole internship)` : m.batch}</span>
+                        <span>· {m.teacherName}</span>
+                        <span>· {dayjs(m.uploadedAt).format('D MMM, HH:mm')}</span>
+                        {m.sourceType === 'file' ? <span>· {fmtSize(m.sizeBytes)}</span> : null}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="spf-file-actions">
+                    {m.sourceType !== 'link' ? (
+                      <button type="button" className="spf-icon-btn" onClick={() => setViewing(m)} title="View" aria-label={`View ${m.title}`}><EyeOutlined /></button>
+                    ) : (
+                      <a className="spf-icon-btn" href={m.fileUrl} target="_blank" rel="noreferrer" title="View" aria-label={`Open ${m.title}`}><EyeOutlined /></a>
+                    )}
+                    {m.sourceType === 'file' && (
+                      <a className="spf-icon-btn" href={m.fileUrl} download title="Download" aria-label={`Download ${m.title}`}><DownloadOutlined /></a>
+                    )}
+                  </div>
+                </div>
+              )}
+            />
+            <LearnerListControls
+              total={list.total}
+              page={list.page}
+              pageSize={list.pageSize}
+              onPageChange={list.setPage}
+              onPageSizeChange={list.setPageSize}
+            />
+          </>
+        )}
+      </section>
       {viewing && <MaterialViewer m={viewing} kind={viewKind(viewing)} onClose={() => setViewing(null)} />}
     </div>
   );

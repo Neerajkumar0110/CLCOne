@@ -78,6 +78,7 @@ export default function LmsCalendar() {
     getFilterValue: (s) => s.status,
   });
   const [loading, setLoading] = useState(true);
+  const [calendarError, setCalendarError] = useState('');
   const [holidays, setHolidays] = useState(new Map()); // "YYYY-MM-DD" -> name
   const [holidayPanel, setHolidayPanel] = useState(false);
   const [holidayData, setHolidayData] = useState(null);
@@ -117,10 +118,25 @@ export default function LmsCalendar() {
 
   const reload = useCallback(
     (silent) => {
-      if (!silent) setLoading(true);
+      if (!silent) {
+        setLoading(true);
+        setCalendarError('');
+      }
       return lmsApi
         .liveClassesRange(gridStart.toISOString(), gridEnd.endOf('day').toISOString())
-        .then((res) => setSessions(res && res.success ? res.result : []))
+        .then((res) => {
+          if (!res || !res.success || !Array.isArray(res.result)) {
+            setSessions([]);
+            setCalendarError((res && res.message) || 'Could not load calendar classes.');
+            return;
+          }
+          setSessions(res.result);
+          setCalendarError('');
+        })
+        .catch((error) => {
+          setSessions([]);
+          setCalendarError(error?.message || 'Could not load calendar classes.');
+        })
         .finally(() => !silent && setLoading(false));
     },
     [gridStart, gridEnd]
@@ -155,12 +171,14 @@ export default function LmsCalendar() {
   const byDate = useMemo(() => {
     const map = new Map();
     for (const s of list.filteredRows) {
-      if (!s.scheduledStart) continue;
-      const key = dayjs(s.scheduledStart).format('YYYY-MM-DD');
+      // Use scheduledStart if available, otherwise fall back to scheduledEnd
+      const start = s.scheduledStart || s.scheduledEnd;
+      if (!start) continue;
+      const key = dayjs(start).format('YYYY-MM-DD');
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(s);
     }
-    for (const list of map.values()) list.sort((a, b) => new Date(a.scheduledStart) - new Date(b.scheduledStart));
+    for (const list of map.values()) list.sort((a, b) => new Date(a.scheduledStart || a.scheduledEnd || 0) - new Date(b.scheduledStart || b.scheduledEnd || 0));
     return map;
   }, [list.filteredRows]);
 
@@ -311,6 +329,8 @@ export default function LmsCalendar() {
           filterOptions={Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label }))}
         />
 
+        {calendarError && <Alert type="error" showIcon message={calendarError} style={{ marginBottom: 12 }} />}
+
         <div className="lms-cal-weekdays">
           {WEEKDAYS.map((w) => (
             <div key={w} className="lms-cal-weekday">{w}</div>
@@ -371,7 +391,7 @@ export default function LmsCalendar() {
                       >
                         <div
                           className="lms-cal-chip"
-                          style={{ '--chip-color': (STATUS_META[s.status] || {}).color || '#475569' }}
+                          style={{ '--chip-color': (STATUS_META[s.status] && STATUS_META[s.status].color) || '#475569' }}
                         >
                           <span className="lms-cal-chip-dot" />
                           <span className="lms-cal-chip-time">{t(s.scheduledStart)}</span>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { message } from 'antd';
 import api from './api';
 import { C, TONE, IB, Bar, Card, Row, Col, KPI, Table, Tabs, Donut, Heat, Bars, Leg, Toggle, Check, Lbl, Note, Field, Screen, Loading, ErrorBox, useData, fmtHM, HEAT } from './ui';
+import '../components/StudentPanelFresh.css';
 
 // Figma 3A "Practice tracker & daily goals" (Learner).
 
@@ -34,6 +35,7 @@ export default function PracticeTracker() {
 
   return (
     <Screen
+      className="spf-growth"
       crumb="LMS / Practice Tracker"
       title="My Practice Tracker"
       actions={
@@ -56,8 +58,8 @@ export default function PracticeTracker() {
         <KPI i="sparkle" label="Engagement score" val={k.score == null ? '—' : k.score} sub={k.level.label} tone={k.level.tone === 'mut' ? 'ok' : k.level.tone} bar={k.score || 0} style={{ flex: 1 }} />
       </Row>
 
-      <Row className="g-rm" style={{ alignItems: 'flex-start' }}>
-        <Card title="Today's goal" i="target" sub="Set by you · default from admin" style={{ width: 340, flexShrink: 0 }}>
+      <div className="spf-pt-split">
+        <Card title="Today's goal" i="target" sub="Set by you · default from admin">
           <Row g={14} className="g-ac">
             <Donut
               segs={[
@@ -137,14 +139,13 @@ export default function PracticeTracker() {
             ))}
           </Row>
         </Card>
-      </Row>
+      </div>
 
-      <Row className="g-rm" style={{ alignItems: 'flex-start' }}>
+      <div className="spf-pt-charts">
         <Card
           title={range === 'day' ? 'Practice time today' : range === 'week' ? 'Practice time this week' : 'Practice time this month'}
           i="chart"
           sub={range === 'day' ? 'Hours per hour of the day' : `Hours per day · dashed line = daily goal (${fmtHM(d.goalMin)})`}
-          style={{ flex: 1 }}
         >
           <Bars
             d={d.bars.values}
@@ -157,7 +158,7 @@ export default function PracticeTracker() {
             title="Practice hours"
           />
         </Card>
-        <Card title="Where your time went" i="pie" sub={`Active time only · this ${range}`} style={{ width: 400, flexShrink: 0 }}>
+        <Card title="Where your time went" i="pie" sub={`Active time only · this ${range}`}>
           {WHERE.filter(([key]) => key !== 'live' || d.where.live).map(([key, ic, l, col]) => (
             <Row key={key} g={10} className="g-ac">
               <IB n={ic} box={30} s={15} bg={C.bg2} c={col} />
@@ -174,10 +175,10 @@ export default function PracticeTracker() {
             Idle detection: {fmtHM(d.idleRange / 60)} not counted (no keyboard, mouse or video for {d.idleTimeoutMin} min).
           </Note>
         </Card>
-      </Row>
+      </div>
 
-      <Row className="g-rm" style={{ alignItems: 'flex-start' }}>
-        <Card title="Time per course, module & topic" i="layers" style={{ flex: 1 }}>
+      <div className="spf-pt-bottom">
+        <Card title="Time per course, module & topic" i="layers" className="spf-pt-tree">
           <Table
             cols={[
               ['Course › Module › Topic', 'f'],
@@ -186,9 +187,9 @@ export default function PracticeTracker() {
               ['Exercises', 90],
             ]}
             rows={d.tree.map((r) => [
-              <span style={{ paddingLeft: r.level * 16, fontWeight: r.level === 0 ? 700 : r.level === 1 ? 600 : 400, fontSize: 12.5 }}>
-                {r.level ? '› ' : ''}
-                {r.name}
+              <span className="spf-pt-tree-name" style={{ paddingLeft: r.level * 16, fontWeight: r.level === 0 ? 700 : r.level === 1 ? 600 : 400, fontSize: 12.5 }}>
+                {r.level ? <span aria-hidden="true">›</span> : null}
+                <span>{r.name}</span>
               </span>,
               r.time,
               r.completion == null ? (
@@ -204,7 +205,7 @@ export default function PracticeTracker() {
             empty="No tracked learning yet — time shows up here as you study."
           />
         </Card>
-        <Card title="Exercises & reminders" i="code" style={{ width: 400, flexShrink: 0 }}>
+        <Card title="Exercises & reminders" i="code">
           <Row g={10}>
             {[
               ['Attempted', d.exercises.attempted, 'ind'],
@@ -227,7 +228,7 @@ export default function PracticeTracker() {
             </Row>
           ))}
         </Card>
-      </Row>
+      </div>
     </Screen>
   );
 }

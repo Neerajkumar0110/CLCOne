@@ -59,7 +59,12 @@ export default function CodeEditor() {
 
   const openSession = useCallback(async () => {
     setState({ status: 'loading', url: null, message: null });
-    const res = await request.post({ entity: 'code-editor/session', jsonData: projectId ? { projectId } : {} });
+    let res = null;
+    try {
+      res = await request.post({ entity: 'code-editor/session', jsonData: projectId ? { projectId } : {} });
+    } catch (e) {
+      res = null;
+    }
     if (!res?.success || !res?.result?.url) {
       setState({
         status: 'error',

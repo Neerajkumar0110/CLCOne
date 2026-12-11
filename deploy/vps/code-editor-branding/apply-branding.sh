@@ -42,29 +42,14 @@ cp "$SRC_DIR/code-192.png" "$SRC_DIR/code-512.png" "$SRC_DIR/favicon.ico" "$SRC_
 cp "$SRC_DIR/letterpress-light.svg" "$SRC_DIR/letterpress-dark.svg" \
    "$SRC_DIR/letterpress-hcLight.svg" "$SRC_DIR/letterpress-hcDark.svg" "$SRC_DIR/code-icon.svg" "$OVSC_DIR/out/media/"
 
-echo "==> Patching workbench.html: sidebar wordmark top-left, stock blue app icon hidden"
-# Always re-patch from the pristine backup, so changing the badge here and re-running updates it.
+echo "==> Patching workbench.html: use the native CareerLab titlebar icon"
+# Older versions of this script floated a stretched wordmark on top of the
+# titlebar, which covered the menu and looked blurry at 24px. Reset to the
+# pristine workbench instead and let VS Code's own `.window-appicon` render
+# `media/code-icon.svg` (already replaced with the CareerLab C above) at its
+# native, correctly-aligned 16px position. It also avoids hiding the app icon.
 WORKBENCH_HTML="$OVSC_DIR/out/vs/code/browser/workbench/workbench.html"
 cp "$WORKBENCH_HTML.orig-backup" "$WORKBENCH_HTML"
-python3 - "$WORKBENCH_HTML" <<'PYEOF'
-import sys
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = '\t<body aria-label="">\n\t</body>'
-badge = '''	<body aria-label="">
-		<style>.monaco-workbench .part.titlebar .window-appicon:not(.codicon){display:none!important}</style>
-		<img src="{{WORKBENCH_WEB_BASE_URL}}/resources/server/logo-sidebar-expanded.png" alt="Career Lab Consulting" title="CLC InternX Code Lab"
-			style="position:fixed;top:5px;left:10px;height:24px;width:auto;z-index:2147483647;pointer-events:none;" />
-	</body>'''
-if content.count(old) != 1:
-    print("!! workbench.html body marker not found as expected — skipping badge patch, check manually", file=sys.stderr)
-    sys.exit(1)
-content = content.replace(old, badge, 1)
-with open(path, 'w') as f:
-    f.write(content)
-print("badge inserted")
-PYEOF
 
 echo "==> Restarting openvscode-server"
 systemctl restart openvscode-server

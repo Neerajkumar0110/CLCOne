@@ -56,9 +56,6 @@ function hashText(text) {
   return h;
 }
 
-// Recordings are listed by batch + class date ("Sep266730PM — 21 Oct 2026")
-// rather than the curriculum topic stored in className — the topic is kept
-// in the database, just not shown.
 export function recTitle(r) {
   const date = r.date
     ? new Date(r.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })

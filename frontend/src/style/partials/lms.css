@@ -1342,6 +1342,26 @@
   background: rgba(255, 120, 117, 0.12);
 }
 
+:root[data-theme='dark'] .lms-cal-daynum {
+  color: var(--hub-text, #f1f5f9);
+}
+
+:root[data-theme='dark'] .lms-cal-chip {
+  background: color-mix(in srgb, var(--chip-color, #6b7280) 10%, var(--hub-surface, #1f2937));
+}
+
+:root[data-theme='dark'] .lms-cal-chip-dot {
+  background: var(--chip-color, #6b7280);
+}
+
+:root[data-theme='dark'] .lms-cal-chip-time {
+  color: var(--chip-color, #6b7280);
+}
+
+:root[data-theme='dark'] .lms-cal-chip-name {
+  color: var(--hub-text, #f1f5f9);
+}
+
 .lms-cal-more-btn {
   position: absolute; top: 6px; right: 6px; z-index: 1;
   width: 20px; height: 20px;
@@ -2868,3 +2888,29 @@
 /* the ongoing curriculum topic (LMS testing report #18) */
 .lms-row-current > td { background: #ecfeff !important; }
 .lms-row-current > td:first-child { box-shadow: inset 3px 0 0 #0e7490; }
+
+/* =========================================================
+   Unified cards & KPIs — same border, height, width, gap
+   and the same fly hover effect across the app.
+   No new features; only visual consistency.
+   ========================================================= */
+
+/* Identical rest state for cards and KPIs */
+.lms-kpi-tile,
+.lms-portal .hub-card,
+.lms-portal .ant-card {
+  border: 1px solid var(--hub-border);
+  border-radius: 16px;
+  min-height: 120px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Uniform "fly" hover for cards & KPIs */
+.lms-kpi-tile:hover,
+.lms-portal .hub-card:hover,
+.lms-portal .ant-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--hub-shadow-md);
+  border-color: var(--hub-border-strong);
+}

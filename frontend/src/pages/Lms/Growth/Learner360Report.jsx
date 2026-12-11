@@ -736,8 +736,8 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
         </Card>
       </Row>
 
-      <Row className="g-rm">
-        <Card title="Mentor remarks" i="msg" sub="Written by your mentor · also printed on the PDF" style={{ flex: 1 }}>
+      <Row className="g-rm r36-bottom">
+        <Card title="Mentor remarks" i="msg" sub="Written by your mentor · also printed on the PDF" className="r36-mentor">
           {r.remarks.length === 0 && <div className="g-empty">No remarks yet.</div>}
           {r.remarks.map((m) => (
             <Row key={m.id} g={12} style={{ background: C.bg, borderRadius: 10, padding: 12 }}>
@@ -758,7 +758,7 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
             </Row>
           ))}
         </Card>
-        <Card title="Engagement snapshot" i="flame" sub="From Practice & Engagement Tracker" style={{ width: 360, flexShrink: 0 }}>
+        <Card title="Engagement snapshot" i="flame" sub="From Practice & Engagement Tracker" className="r36-engage">
           <Row g={8}>
             {[
               ['Engagement', e && e.score != null ? String(e.score) : '—', 'ok'],

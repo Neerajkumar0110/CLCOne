@@ -3,7 +3,7 @@ const CodeEditorTicket = require('../../../../models/internal/CodeEditorTicket')
 const codeEditorAccess = require('../../../../services/access/codeEditorAccess');
 const auditLog = require('../../../../services/lms/auditLog');
 const fileAuditTick = require('../../../../jobs/codeEditorFileAuditTick');
-const { TICKET_TTL_SEC, IDLE_TIMEOUT_SEC, PUBLIC_BASE } = require('../../../../config/codeEditor');
+const { TICKET_TTL_SEC, IDLE_TIMEOUT_SEC, PUBLIC_BASE, FALLBACK_BASE } = require('../../../../config/codeEditor');
 
 // A learner's project folder on the editor host (2026-11-30): one folder per
 // learner + project, with the brief as README.md, opened via OpenVSCode's
@@ -62,7 +62,43 @@ async function access(req, res) {
 }
 
 function publicBase(req) {
-  return PUBLIC_BASE || `${req.protocol}://${req.get('host')}`;
+  if (PUBLIC_BASE) return PUBLIC_BASE;
+  const host = req.get('host') || '';
+  // Keep the local editor URL on the local backend origin, matching the
+  // existing local response for /code-editor/.
+  if (host) return `${req.protocol}://${host}`;
+  return FALLBACK_BASE || `${req.protocol}://${host}`;
+}
+
+// The editor's own asset / websocket requests can only carry a cookie — the
+// one-time ticket is in the very first document URL and nothing else. nginx
+// `auth_request` throws away the subrequest's response headers, so relying on
+// the auth check to Set-Cookie leaves the workbench shell loaded but every
+// asset 403'ing (the "only the logo shows, rest is blank" symptom). Set the
+// same cookie on the session API response too: that request is same-origin
+// with the CRM (and therefore with the editor on the VPS), so the browser has
+// the cookie before the iframe even navigates.
+function setSessionCookie(req, res, token) {
+  const secure = req.secure || req.protocol === 'https';
+  // SameSite=Lax is correct for the normal same-domain VPS setup. Only fall
+  // back to None+Secure when the CRM page that called this API is on another
+  // host (e.g. `npm run dev` on localhost embedding the production editor) —
+  // Lax cookies are not sent inside a cross-site iframe, which is another way
+  // the workbench shell can load with only its inline badge showing.
+  let originHost = '';
+  try {
+    originHost = new URL(req.get('origin') || '').host;
+  } catch {
+    originHost = '';
+  }
+  const crossSite = !!originHost && originHost !== req.get('host');
+  res.cookie('ce_session', token, {
+    httpOnly: true,
+    secure,
+    sameSite: secure && crossSite ? 'none' : 'lax',
+    path: '/code-editor/',
+    maxAge: IDLE_TIMEOUT_SEC * 1000,
+  });
 }
 
 // POST /api/code-editor/session — bearer-gated (mounted with
@@ -83,12 +119,18 @@ async function createSession(req, res) {
 
   const folder = await projectFolder(req, req.body && req.body.projectId).catch(() => null);
   const ticket = crypto.randomBytes(20).toString('hex');
+  const sessionToken = crypto.randomBytes(24).toString('hex');
   await CodeEditorTicket.create({
     ticket,
+    sessionToken,
     admin: req.admin._id,
     createdIp: req.ip,
     expiresAt: new Date(Date.now() + TICKET_TTL_SEC * 1000),
   });
+  // Give the browser the session cookie up front (see setSessionCookie) so the
+  // editor's assets never depend on nginx forwarding a Set-Cookie from the
+  // auth_request subrequest.
+  setSessionCookie(req, res, sessionToken);
 
   await auditLog.record({
     module: 'Code Editor',
@@ -131,18 +173,14 @@ async function authCheck(req, res) {
     const doc = await CodeEditorTicket.findOne({ ticket: ticketStr, used: false, expiresAt: { $gt: new Date() } });
     if (!doc) return res.status(401).end();
     doc.used = true;
-    doc.sessionToken = crypto.randomBytes(24).toString('hex');
+    // createSession already minted this (and set it as a cookie on the CRM's
+    // own response); only mint one here for older/edge-issued tickets.
+    if (!doc.sessionToken) doc.sessionToken = crypto.randomBytes(24).toString('hex');
     doc.expiresAt = new Date(Date.now() + IDLE_TIMEOUT_SEC * 1000);
     await doc.save();
     fileAuditTick.ensureWatching();
 
-    res.cookie('ce_session', doc.sessionToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'lax',
-      path: '/code-editor/',
-      maxAge: IDLE_TIMEOUT_SEC * 1000,
-    });
+    setSessionCookie(req, res, doc.sessionToken);
     return res.status(200).end();
   }
 

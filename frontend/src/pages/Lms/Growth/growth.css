@@ -899,3 +899,82 @@ textarea.g-input {
 .r36-cols { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; }
 .r36-cols > * { min-width: 0; }
 .r36-cols span, .r36-cols b { overflow-wrap: anywhere; }
+
+/* 360 report bottom row — Mentor remarks + Engagement snapshot.
+   The snapshot now gets enough width for its 4-column period table and the
+   multi-week heatmap, and mentor remarks yields that space (a little less
+   wide, same content). Below the breakpoints the two stack so neither card
+   squeezes its data. */
+.r36-bottom { align-items: stretch; }
+.r36-bottom > .r36-mentor {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.r36-bottom > .r36-engage {
+  flex: 0 0 clamp(360px, 36%, 460px);
+  width: auto !important;
+  min-width: 340px;
+}
+/* Keep the heatmap readable inside the card instead of clipping its weeks. */
+.r36-engage .g-heat {
+  overflow-x: hidden;
+}
+.r36-engage .g-heat svg {
+  max-width: 100%;
+  height: auto;
+}
+@media (max-width: 1180px) {
+  .r36-bottom > .r36-engage { flex-basis: 400px; }
+}
+@media (max-width: 1024px) {
+  .r36-bottom { flex-wrap: wrap; }
+  .r36-bottom > .r36-mentor,
+  .r36-bottom > .r36-engage {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0;
+  }
+}
+
+:root[data-theme='dark'] #root .ld-root .g-root {
+  --pri: #67e8f9;
+  --priL: #10232e;
+  --priM: #155e75;
+  --ind: #a5b4fc;
+  --indL: #24214a;
+  --ink: #f8fafc;
+  --ink2: #e2e8f0;
+  --sub: #cbd5e1;
+  --mut: #aab8ca;
+  --fa: #94a3b8;
+  --ln: #303a47;
+  --bg: #0c0f14;
+  --bg2: #1e293b;
+  --w: #111922;
+  --ok: #22c55e;
+  --okL: #10251f;
+  --okD: #86efac;
+  --wa: #f59e0b;
+  --waL: #2b2114;
+  --waD: #fcd34d;
+  --er: #ef4444;
+  --erL: #2a171c;
+  --erD: #fda4af;
+  --pu: #a78bfa;
+  --puL: #2a1e45;
+  --sky: #38bdf8;
+  --skyL: #102a40;
+  --pk: #f472b6;
+  --pkL: #3a1830;
+  --or: #fb923c;
+  --orL: #3b2013;
+  background: #0b0f14 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .g-root .g-top,
+:root[data-theme='dark'] #root .ld-root .g-root .g-card,
+:root[data-theme='dark'] #root .ld-root .g-root .g-box,
+:root[data-theme='dark'] #root .ld-root .g-root .g-modal {
+  border-color: #303a47 !important;
+}

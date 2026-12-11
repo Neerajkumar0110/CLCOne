@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import request from '@/request/request';
 import { Layout, Menu, Button, Grid, Drawer, Empty, message, ConfigProvider, theme as antdTheme } from 'antd';
 import axios from 'axios';
@@ -64,6 +64,9 @@ import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { useAppContext } from '@/context/appContext';
 import { useTheme } from '@/context/themeContext';
 import '@/pages/Lms/components/LearnerDesign.css';
+import '@/pages/Lms/components/CircadianTheme.css';
+import '@/pages/Lms/components/LmsResponsive.css';
+import { useCircadianTheme } from '@/pages/Lms/components/circadian';
 import useSidebarLogo from '@/hooks/useSidebarLogo';
 // one LMS design system (radius / type / tables / modals / tooltip) — look only
 import LmsUi from '@/components/LmsUi';
@@ -195,44 +198,80 @@ const PMCandidates = lazy(() => import('@/pages/Lms/PMBoards/Candidates'));
 const PMProjectSetup = lazy(() => import('@/pages/Lms/PMBoards/ProjectSetup'));
 const PMDoubts = lazy(() => import('@/pages/Lms/PMBoards/Doubts'));
 
-// Learner side = the design canvas L-boards: light only, #0e7490 accent,
-// Inter, 8px controls / 12px cards. Every learner route renders inside this
-// so antd pieces of the pages that predate the boards (material, curriculum,
-// tests, assignments, calendar, doubts, results…) come out in the same look.
-const LD_THEME = {
-  algorithm: antdTheme.defaultAlgorithm,
-  token: {
-    colorPrimary: '#0e7490',
-    colorLink: '#0e7490',
-    colorLinkHover: '#155e75',
-    colorText: '#0f172a',
-    colorTextSecondary: '#475569',
-    colorTextTertiary: '#64748b',
-    colorTextPlaceholder: '#64748b',
-    colorBorder: '#cbd5e1',
-    colorBorderSecondary: '#e2e8f0',
-    colorBgContainer: '#ffffff',
-    colorBgElevated: '#ffffff',
-    colorBgLayout: '#f4f6f8',
-    colorSuccess: '#16a34a',
-    colorWarning: '#d97706',
-    colorError: '#b91c1c',
-    borderRadius: 8,
-    borderRadiusLG: 12,
-    fontFamily: 'Inter, system-ui, sans-serif',
-  },
-  components: {
-    Button: { controlHeight: 40, fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none' },
-    Card: { paddingLG: 18, headerFontSize: 15 },
-    Table: { headerBg: '#ffffff', headerColor: '#475569', headerSplitColor: 'transparent', borderColor: '#f1f5f9', rowHoverBg: '#f8fafc', cellFontSize: 13 },
-    Tabs: { itemColor: '#475569', itemSelectedColor: '#0e7490', inkBarColor: '#0e7490' },
-    Segmented: { itemSelectedBg: '#0f172a', itemSelectedColor: '#ffffff' },
-    Progress: { defaultColor: '#0e7490', remainingColor: '#e2e8f0' },
-  },
+// Learner side = the design canvas L-boards: Inter, 8px controls / 12px cards.
+// Every learner route renders inside this so antd pieces of the pages that
+// predate the boards (material, curriculum, tests, assignments, calendar,
+// doubts, results…) follow the active time-based palette.
+const getLdTheme = (isDark, palette) => {
+  const accent = palette === 'orangeWarm' ? '#f97316' : '#0e7490';
+  const accentHover = palette === 'orangeWarm' ? '#ea580c' : '#155e75';
+  return {
+    algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+    token: isDark
+      ? {
+          // Dulled night palette: slate canvas instead of pure black, off-white
+          // copy instead of #fff, and a desaturated teal accent — long sessions
+          // stay readable without the glare of the old cyan-on-black scheme.
+          colorPrimary: '#7fb3c1',
+          colorLink: '#8fc0cc',
+          colorLinkHover: '#a9d2db',
+          colorText: '#e3e9f0',
+          colorTextSecondary: '#c3cedb',
+          colorTextTertiary: '#9aa8b9',
+          colorTextPlaceholder: '#7d8b9c',
+          colorBorder: '#2c3746',
+          colorBorderSecondary: '#232c38',
+          colorBgContainer: '#161e29',
+          colorBgElevated: '#1b2431',
+          colorBgLayout: '#0f141b',
+          colorSuccess: '#5aa878',
+          colorWarning: '#c9a05c',
+          colorError: '#c97373',
+          borderRadius: 8,
+          borderRadiusLG: 12,
+          fontFamily: 'Inter, system-ui, sans-serif',
+        }
+      : {
+          colorPrimary: accent,
+          colorLink: accent,
+          colorLinkHover: accentHover,
+          colorText: '#0f172a',
+          colorTextSecondary: '#475569',
+          colorTextTertiary: '#64748b',
+          colorTextPlaceholder: '#64748b',
+          colorBorder: '#cbd5e1',
+          colorBorderSecondary: '#e2e8f0',
+          colorBgContainer: '#ffffff',
+          colorBgElevated: '#ffffff',
+          colorBgLayout: '#eef4f9',
+          colorSuccess: '#16a34a',
+          colorWarning: '#d97706',
+          colorError: '#b91c1c',
+          borderRadius: 8,
+          borderRadiusLG: 12,
+          fontFamily: 'Inter, system-ui, sans-serif',
+        },
+    components: {
+      Button: { controlHeight: 40, fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none' },
+      Card: { paddingLG: 18, headerFontSize: 15 },
+      Table: isDark
+        ? { headerBg: '#161e29', headerColor: '#9aa8b9', headerSplitColor: 'transparent', borderColor: '#232c38', rowHoverBg: '#1d2733', cellFontSize: 13 }
+        : { headerBg: '#ffffff', headerColor: '#475569', headerSplitColor: 'transparent', borderColor: '#f1f5f9', rowHoverBg: '#f8fafc', cellFontSize: 13 },
+      Tabs: isDark
+        ? { itemColor: '#9aa8b9', itemSelectedColor: '#9fc8d2', inkBarColor: '#7fb3c1' }
+        : { itemColor: '#475569', itemSelectedColor: accent, inkBarColor: accent },
+      Segmented: isDark
+        ? { itemSelectedBg: '#2f3d4b', itemSelectedColor: '#e6edf5' }
+        : { itemSelectedBg: palette === 'orangeWarm' ? accent : '#0f172a', itemSelectedColor: '#ffffff' },
+      Progress: isDark
+        ? { defaultColor: '#7fb3c1', remainingColor: '#26313d' }
+        : { defaultColor: accent, remainingColor: '#e2e8f0' },
+    },
+  };
 };
 // Learner routes already rebuilt to their board (they render their own
 // .ld-page); every other learner route gets the board shell around it.
-const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress'];
+const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress', '/learn/material', '/learn/curriculum'];
 const isBoardBuilt = (path) => BOARD_BUILT.some((p) => path === p || (p !== '/learn' && path.startsWith(`${p}/`)));
 
 const ComingSoon = ({ title }) => (
@@ -609,14 +648,23 @@ export default function LmsPanelApp() {
   const { state: stateApp, appContextAction } = useAppContext();
   const { isNavMenuClose } = stateApp;
   const { navMenu } = appContextAction;
-  const { isDark, toggleTheme, palette, setPalette, setTheme, palettes } = useTheme();
+  const { isDark, toggleTheme, palette, setPalette, setPaletteOverride, palettes } = useTheme();
 
   const isTeacher = LMS_TEACHER_ROLES.includes(admin.role);
-  // The learner boards are light-only (and the older pages hard-code dark
-  // colours under data-theme="dark"), so a learner always gets light mode.
-  useEffect(() => {
-    if (!isTeacher && isDark) setTheme('light');
-  }, [isTeacher, isDark, setTheme]);
+  // Time-of-day theme for the whole learner panel (every /learn/* tab):
+  // morning / afternoon / night, with a manual override in the header bar.
+  const circadian = useCircadianTheme(!isTeacher);
+  // Keep the learner's existing time-based theme in sync with the app palette.
+  useLayoutEffect(() => {
+    const paletteForPhase = {
+      morning: 'blueLight',
+      afternoon: 'orangeWarm',
+      night: 'dark',
+    };
+    setPaletteOverride(isTeacher ? null : paletteForPhase[circadian.phase]);
+  }, [isTeacher, circadian.phase, setPaletteOverride]);
+  useLayoutEffect(() => () => setPaletteOverride(null), [setPaletteOverride]);
+
   const base = isTeacher ? '/teacher' : '/learn';
   // Code Editor in the learner menu: the test emails, or anyone with a real
   // Code Editor grant (Roles & Permissions) — checked on the server (2026-11-30)
@@ -800,7 +848,7 @@ export default function LmsPanelApp() {
   }, [policyGate, enrollmentId]);
   const shell = (path, element) =>
     isTeacher ? element : (
-      <ConfigProvider theme={LD_THEME}>
+      <ConfigProvider theme={getLdTheme(isDark, palette)}>
         <div className={isBoardBuilt(path) ? 'ld-root' : 'ld-root ld-page ld-legacy'}>{element}</div>
       </ConfigProvider>
     );
@@ -960,7 +1008,7 @@ export default function LmsPanelApp() {
         </Sider>
       </Drawer>
 
-      <Layout style={{ marginLeft: sidebarGap, height: '100vh', overflowY: 'auto', transition: 'margin-left .2s ease-in-out' }}>
+      <Layout className={!isTeacher ? 'ld-main-layout' : undefined} style={{ marginLeft: sidebarGap, height: '100vh', overflowY: 'auto', transition: 'margin-left .2s ease-in-out' }}>
         <Header className={`app-header${isTeacher ? '' : ' ld-topbar'}`} style={{ padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: isMobile ? '0 0 auto' : '1 1 auto' }}>
             {isMobile && <Button type="text" icon={<MenuOutlined />} onClick={() => setDrawer(true)} style={{ color: 'var(--nav-text)', flexShrink: 0 }} />}
@@ -1023,55 +1071,36 @@ export default function LmsPanelApp() {
               </Button>
             </div>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
-                          <LmsNotificationBell
+            <div className="ld-hdr-actions" style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 6 : 10, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
+              <label className="circ-nav-filter" title="Time-based theme">
+                <span className="circ-nav-filter-label">{isMobile ? null : 'Theme'}</span>
+                <select
+                  value={circadian.override}
+                  onChange={(e) => circadian.setOverride(e.target.value)}
+                  aria-label="Choose time-based theme"
+                >
+                  <option value="auto">Auto Time</option>
+                  <option value="morning">Morning</option>
+                  <option value="afternoon">Afternoon</option>
+                  <option value="night">Night</option>
+                </select>
+              </label>
+              <LmsNotificationBell
                 notifications={updates.notifications || []}
                 unread={updates.unread || 0}
                 onOpenItem={openNotification}
                 onMarkAllRead={markAllNotificationsRead}
               />
-              <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)' }} title={admin.email}>
+              <Button type="text" icon={<UserOutlined />} onClick={() => go(base)} style={{ color: 'var(--nav-text)', display: 'inline-flex', alignItems: 'center' }} title={admin.email}>
                 {isMobile ? null : admin.email}
               </Button>
-              {isTeacher && (<>
-              <button
-                type="button"
-                className={`theme-toggle ${isDark ? 'is-dark' : ''}`}
-                onClick={toggleTheme}
-                role="switch"
-                aria-checked={isDark}
-                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                title={isDark ? 'Light mode' : 'Dark mode'}
-              >
-                <span className="theme-toggle-track">
-                  <SunOutlined className="tt-icon tt-sun" />
-                  <MoonOutlined className="tt-icon tt-moon" />
-                  <span className="theme-toggle-knob" />
-                </span>
-              </button>
-              <select
-                className="theme-picker"
-                value={palette}
-                onChange={(e) => setPalette(e.target.value)}
-                aria-label="Colour theme"
-                title="Colour theme"
-              >
-                {(palettes || []).map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.emoji} {p.label}
-                  </option>
-                ))}
-              </select>
-              </>)}
-              {/* teacher: link their own WhatsApp; chats with learners also show in Team Chat */}
-              {isTeacher && <WhatsAppButton />}
-              <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())}>
-                Logout
+              <Button className="lms-logout-btn" type="text" icon={<LogoutOutlined />} onClick={() => dispatch(logoutAction())} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                {isMobile ? null : 'Logout'}
               </Button>
             </div>
             )}
         </Header>
-        <Content style={{ margin: 10, overflow: 'initial', width: 'calc(100% - 20px)', padding: 0, maxWidth: 'none' }}>
+        <Content style={{ margin: isMobile ? '8px 8px 72px' : 10, overflow: 'initial', width: isMobile ? 'calc(100% - 16px)' : 'calc(100% - 20px)', padding: 0, maxWidth: 'none', minWidth: 0 }}>
           <LmsUi>{routes}</LmsUi>
         </Content>
         {/* board L16: on a phone the learner's main pages sit in a bottom tab bar (44px targets); ☰ still opens the full menu */}

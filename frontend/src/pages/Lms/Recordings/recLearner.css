@@ -57,6 +57,70 @@
 @media (max-width: 1380px) { .rcl-grid { grid-template-columns: 1fr; } .rcl-player { position: static; } }
 @media (max-width: 640px) { .rcl-tr { grid-template-columns: 90px minmax(0, 1fr) 120px; } .rcl-tr > span:nth-child(3), .rcl-tr > span:nth-child(5) { display: none; } .rcl-pills { margin-left: 0; } }
 
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-filters,
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-card {
+  background: #0c0f14 !important;
+  border-color: #26303d !important;
+  color: #f8fafc !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-filters {
+  box-shadow: none;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-pill:not(.on) {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-pill.on {
+  background: linear-gradient(120deg, #0e7490, #4f46e5) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-th {
+  background: #121720 !important;
+  border-color: #26303d !important;
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-tr:not(.rcl-th) {
+  background: #0c0f14 !important;
+  border-color: #26303d !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-tr:not(.rcl-th):hover {
+  background: #141b25 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-tr.on {
+  background: #10232e !important;
+  box-shadow: inset 3px 0 0 #22d3ee;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-tr.on:hover {
+  background: #10232e !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-ses small,
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-cc,
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-foot {
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-foot {
+  background: #0c0f14 !important;
+  border-color: #26303d !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .rcl .rcl-mat {
+  background: #111922 !important;
+  border-color: #303a47 !important;
+  color: #67e8f9 !important;
+}
+
 /* Full-window player (learner + support) — 2026-11-27 polish */
 .lms-recording-player-modal .ant-modal-wrap, .ant-modal-wrap.lms-recording-player-modal { overflow: hidden !important; }
 .lms-recording-player-modal .ant-modal, .lms-recording-player-modal.ant-modal { width: 100% !important; max-width: 100% !important; margin: 0 !important; top: 0 !important; padding: 0 !important; }

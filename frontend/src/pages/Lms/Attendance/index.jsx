@@ -19,6 +19,7 @@ import '../AdminOps/opsPages.css';
 import '../AdminOps/reports.css';
 import '../SMBoards/smDesign.css';
 import '../components/LearnerDesign.css';
+import '../components/StudentPanelFresh.css';
 import { tablePagination } from '../components/ui';
 
 const MGR = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Support'];
@@ -372,53 +373,53 @@ function MyAttendance() {
 
   // design board L13 — 4 KPI tiles, session-wise table | "Attendance galat hai?" request card
   return (
-    <div className="ld-page">
-      <div className="ld-head">
-        <div>
+    <div className="spf-page">
+      <div className="spf-header">
+        <div className="spf-header-copy">
           <h1>My attendance</h1>
-          <div className="ld-muted ld-sub">Calculated from join/leave events · grace 10 min{required ? ` · threshold ${required}%` : ''}</div>
+          <div className="spf-subtitle">Calculated from join/leave events · grace 10 min{required ? ` · threshold ${required}%` : ''}</div>
         </div>
       </div>
 
-      <div className="ld-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14 }}>
-        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Overall</span><b style={{ fontSize: 26, color: gap ? '#9a3412' : '#166534' }}>{s.attendancePct || 0}%</b></div>
-        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Attended / eligible</span><b style={{ fontSize: 26 }}>{(s.present || 0) + (s.late || 0)} / {counted}</b></div>
-        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Excluded</span><b style={{ fontSize: 26 }}>{s.excused || 0}</b><span className="ld-muted" style={{ fontSize: 13 }}>excused sessions</span></div>
-        <div className="ld-card" style={{ gap: 4, padding: 16 }}>
+      <div className="spf-grid-4">
+        <div className="spf-kpi-box"><span>Overall</span><b style={{ color: gap ? '#9a3412' : '#166534' }}>{s.attendancePct || 0}%</b></div>
+        <div className="spf-kpi-box"><span>Attended / eligible</span><b>{(s.present || 0) + (s.late || 0)} / {counted}</b></div>
+        <div className="spf-kpi-box"><span>Excluded</span><b>{s.excused || 0}</b><span className="ld-muted" style={{ fontSize: 12.5 }}>excused sessions</span></div>
+        <div className="spf-kpi-box">
           <span>{required ? `Gap to ${required}%` : 'Requirement'}</span>
-          <b style={{ fontSize: 26 }}>{required ? (gap ? `${gap} pts` : 'Met') : '—'}</b>
-          <span className="ld-muted" style={{ fontSize: 13 }}>{required ? (gap ? `≈ ${moreClasses} more full session${moreClasses === 1 ? '' : 's'}` : 'requirement met') : 'no rule set yet'}</span>
+          <b>{required ? (gap ? `${gap} pts` : 'Met') : '—'}</b>
+          <span className="ld-muted" style={{ fontSize: 12.5 }}>{required ? (gap ? `≈ ${moreClasses} more full session${moreClasses === 1 ? '' : 's'}` : 'requirement met') : 'no rule set yet'}</span>
         </div>
       </div>
 
-      <div className="ld-grid attendance-session-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, flex: 1, alignItems: 'stretch', width: '100%' }}>
-        <section className="ld-card attendance-session-card" aria-label="Session-wise" style={{ flex: '1 1 560px', minWidth: 0, width: '100%' }}>
-          <div className="ld-hd" style={{ flexWrap: 'wrap' }}>
-            <b style={{ fontSize: 16 }}>Session-wise</b>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Input allowClear aria-label="Search attendance sessions" placeholder="Search sessions…" value={sessionSearch} onChange={(e) => setSessionSearch(e.target.value)} style={{ width: 180 }} />
-              {courseOptions.length > 1 && <select className="ld-inp" aria-label="Internship" value={course} onChange={(e) => setCourse(e.target.value)}><option value="">All internships</option>{courseOptions.map((c) => <option key={c} value={c}>{c}</option>)}</select>}
-              {batchOptions.length > 1 && <select className="ld-inp" aria-label="Batch" value={batch} onChange={(e) => setBatch(e.target.value)}><option value="">All batches</option>{batchOptions.map((b) => <option key={b} value={b}>{b}</option>)}</select>}
-              <select className="ld-inp" aria-label="Attendance status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                <option value="">All statuses</option>
-                {['PRESENT', 'LATE', 'PARTIAL', 'ABSENT', 'EXCUSED'].map((status) => <option key={status} value={status}>{status}</option>)}
-              </select>
-              <input className="ld-inp" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} aria-label="Start date" />
-              <input className="ld-inp" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="End date" />
-              {(sessionSearch || course || batch || statusFilter || dateFrom || dateTo) && (
-                <Button size="small" onClick={() => {
-                  setSessionSearch('');
-                  setCourse('');
-                  setBatch('');
-                  setStatusFilter('');
-                  setDateFrom('');
-                  setDateTo('');
-                  setPage(1);
-                }}>
-                  Clear filters
-                </Button>
-              )}
-            </div>
+      <div className="spf-grid-2-1" style={{ alignItems: 'stretch' }}>
+        <section className="spf-card attendance-session-card" aria-label="Session-wise">
+          <div className="spf-card-head">
+            <h3 className="spf-card-title">Session-wise</h3>
+          </div>
+          <div className="spf-att-filters">
+            <Input allowClear aria-label="Search attendance sessions" placeholder="Search sessions…" value={sessionSearch} onChange={(e) => setSessionSearch(e.target.value)} style={{ flex: '1 1 180px', maxWidth: 240 }} />
+            {courseOptions.length > 1 && <select className="ld-inp" aria-label="Internship" value={course} onChange={(e) => setCourse(e.target.value)}><option value="">All internships</option>{courseOptions.map((c) => <option key={c} value={c}>{c}</option>)}</select>}
+            {batchOptions.length > 1 && <select className="ld-inp" aria-label="Batch" value={batch} onChange={(e) => setBatch(e.target.value)}><option value="">All batches</option>{batchOptions.map((b) => <option key={b} value={b}>{b}</option>)}</select>}
+            <select className="ld-inp" aria-label="Attendance status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="">All statuses</option>
+              {['PRESENT', 'LATE', 'PARTIAL', 'ABSENT', 'EXCUSED'].map((status) => <option key={status} value={status}>{status}</option>)}
+            </select>
+            <input className="ld-inp" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} aria-label="Start date" />
+            <input className="ld-inp" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="End date" />
+            {(sessionSearch || course || batch || statusFilter || dateFrom || dateTo) && (
+              <Button size="small" onClick={() => {
+                setSessionSearch('');
+                setCourse('');
+                setBatch('');
+                setStatusFilter('');
+                setDateFrom('');
+                setDateTo('');
+                setPage(1);
+              }}>
+                Clear filters
+              </Button>
+            )}
           </div>
           <div className="ld-tablewrap">
             <table className="ld-table attendance-table">
@@ -427,14 +428,14 @@ function MyAttendance() {
                 {!loading && pagedClasses.length === 0 && <tr><td colSpan={6} className="ld-empty">No classes found</td></tr>}
                 {pagedClasses.map((c, i) => (
                   <tr key={`${c.id || c.className}-${i}`}>
-                    <td>{fmtDate(c.date)}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(c.date)}</td>
                     <td>{c.className}</td>
                     {c.status === 'EXCUSED' ? (
                       <td colSpan={3} className="ld-muted">Excused — not counted</td>
                     ) : (
                       <>
-                        <td>{clock(c.firstJoinAt)}</td>
-                        <td>{c.online ? 'live' : clock(c.lastLeftAt)}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{clock(c.firstJoinAt)}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>{c.online ? 'live' : clock(c.lastLeftAt)}</td>
                         <td>{c.attendedMin || 0}{c.online ? '+' : ''}</td>
                       </>
                     )}
@@ -447,11 +448,11 @@ function MyAttendance() {
             </table>
           </div>
           {classes.length > 0 && (
-            <div className="ld-hd" style={{ fontSize: 13 }}>
+            <div className="ld-hd" style={{ fontSize: 13, flexWrap: 'wrap' }}>
               <span className="ld-muted">
                 Showing {(currentPage - 1) * pageSize + 1}-{Math.min(currentPage * pageSize, classes.length)} of {classes.length}
               </span>
-              <span style={{ display: 'flex', gap: 6 }}>
+              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <select className="ld-inp" aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
                   {[10, 20, 50, 100].map((size) => <option key={size} value={size}>{size} / page</option>)}
                 </select>
@@ -463,8 +464,8 @@ function MyAttendance() {
           <div className="ld-muted" style={{ fontSize: 12, marginTop: 'auto' }}>Reconnects are merged — no duplicate attendance · the calculation basis is visible for every session</div>
         </section>
 
-        <section className="ld-card attendance-wrong-card" aria-label="Attendance correction" style={{ flex: '1 1 320px', minWidth: 280, maxWidth: '100%' }}>
-          <b style={{ fontSize: 16 }}>Attendance wrong?</b>
+        <section className="spf-card attendance-wrong-card" aria-label="Attendance correction">
+          <h3 className="spf-card-title">Attendance wrong?</h3>
           {correctable.length === 0 ? (
             <div className="ld-muted" style={{ fontSize: 13 }}>No absent / partial / late session — no correction needed.</div>
           ) : (
@@ -474,6 +475,15 @@ function MyAttendance() {
                   showSearch
                   optionFilterProp="label"
                   placement="bottomLeft"
+                  listHeight={220}
+                  getPopupContainer={(trigger) => trigger.parentElement}
+                  builtinPlacements={{
+                    bottomLeft: {
+                      points: ['tl', 'bl'],
+                      offset: [0, 4],
+                      overflow: { adjustX: true, adjustY: false },
+                    },
+                  }}
                   className="ld-inp full"
                   style={{ height: 38, fontSize: 14 }}
                   value={picked ? picked.id : undefined}
@@ -487,11 +497,11 @@ function MyAttendance() {
               <label className="ld-label">What happened
                 <textarea className="ld-inp full" style={{ fontSize: 14 }} value={corrText} onChange={(e) => setCorrText(e.target.value)} placeholder="e.g. My network dropped, I rejoined but it was not recorded." />
               </label>
-              <div className="ld-muted" style={{ height: 60, border: '2px dashed #cbd5e1', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, textAlign: 'center', padding: 8 }}>Attach a screenshot / proof in the next step (ticket)</div>
+              <div className="ld-muted" style={{ minHeight: 60, border: '2px dashed #cbd5e1', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, textAlign: 'center', padding: 8 }}>Attach a screenshot / proof in the next step (ticket)</div>
               <button type="button" className="ld-btn" disabled={corrText.trim().length < 5} onClick={sendCorrection}>Send correction request</button>
             </>
           )}
-          <div className="ld-muted" style={{ fontSize: 12, lineHeight: '18px' }}>Only authorised staff make corrections — you will be notified of the result.</div>
+          <div className="ld-muted" style={{ fontSize: 12, lineHeight: '18px', marginTop: 'auto' }}>Only authorised staff make corrections — you will be notified of the result.</div>
         </section>
       </div>
     </div>

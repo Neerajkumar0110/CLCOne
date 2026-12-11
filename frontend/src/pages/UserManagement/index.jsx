@@ -122,7 +122,7 @@ function DeletedUsers() {
       />
 
       <UserDetailModal
-        open={!!detailUser && detailUser.role !== "Student"}
+        open={!!detailUser}
         userId={detailUser?._id}
         color={detailUser?.color}
         init={detailUser?.init}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from './api';
 import { C, I, Chip, Btn, Bar, Card, Row, Col, KPI, Table, Leg, KV, Note, Screen, Loading, ErrorBox, useData, ago } from './ui';
 import './contentProgress.css';
+import '../components/StudentPanelFresh.css';
 
 // Figma 3B "Content reading & video progress" (Learner).
 
@@ -60,7 +61,7 @@ export default function ContentProgress() {
   })() : 0;
 
   return (
-    <Screen className="cpx" crumb="LMS / Content Progress" title="Content Progress">
+    <Screen className="cpx spf-growth" crumb="LMS / Content Progress" title="Content Progress">
       <Row className="g-rs">
         <KPI i="layers" label="Modules opened" val={k.totalModules ? `${k.modulesOpened} / ${k.totalModules}` : String(k.modulesOpened)} sub={k.totalModules ? `${Math.max(0, k.totalModules - k.modulesOpened)} not started` : 'modules with activity'} tone="pri" bar={k.totalModules ? (k.modulesOpened / k.totalModules) * 100 : undefined} style={{ flex: 1 }} />
         <KPI i="reading" label="Pages read" val={k.pagesRead} sub={k.avgPageSec != null ? `avg ${Math.floor(k.avgPageSec / 60)}m ${String(k.avgPageSec % 60).padStart(2, '0')}s per page` : 'no reading yet'} tone="ind" style={{ flex: 1 }} />
@@ -68,12 +69,11 @@ export default function ContentProgress() {
         <KPI i="video" label="Video watch" val={k.videoWatch == null ? '—' : `${k.videoWatch}%`} sub={`pauses ${k.pauses} · rewatches ${k.rewatches}`} tone="pu" bar={k.videoWatch || 0} style={{ flex: 1 }} />
       </Row>
 
-      <Row className="g-rm" style={{ alignItems: 'flex-start' }}>
+      <div className="spf-cp-split">
         <Card
           title={<span className="cpx-ttl" title={d.module || ''}>{d.module || 'Recently opened'}</span>}
           i="book"
           sub={`${d.rows.length} item${d.rows.length === 1 ? '' : 's'}${d.moduleCompletion != null ? ` · ${d.moduleCompletion}% complete` : ''}`}
-          style={{ flex: 1 }}
           right={
             d.modules.length > 0 && (
               <div className="g-input" style={{ width: 'auto', padding: '5px 10px' }}>
@@ -125,7 +125,7 @@ export default function ContentProgress() {
           />
         </Card>
 
-        <Col className="cpx-side">
+        <Col className="spf-stack">
           <Card title="Video analytics" sub={vid ? <span className="cpx-sub" title={vid.title}>{vid.title}</span> : undefined} i="video" tone="pu">
             {!vid ? (
               <span className="g-s12 g-fa">Watch a recording or video lesson to see its analytics.</span>
@@ -176,7 +176,7 @@ export default function ContentProgress() {
             </Note>
           </Card>
         </Col>
-      </Row>
+      </div>
     </Screen>
   );
 }

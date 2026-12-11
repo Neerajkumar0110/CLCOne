@@ -766,3 +766,32 @@ h1, h2, h3, h4, h5, h6,
   border-color: #475569 !important;
   color: #e2e8f0 !important;
 }
+
+/* =========================================================
+   Unified cards & KPIs — same border, height, width, gap
+   and the same fly hover effect across the app.
+   No new features; only visual consistency.
+   ========================================================= */
+
+/* Same gap in KPI grid */
+.dash-kpi-grid { gap: 16px; }
+
+/* Identical rest state for KPI cards */
+.dash-kpi {
+  border: 1px solid var(--hub-border);
+  border-radius: 16px;
+  min-height: 120px;
+  width: 100%;
+  box-sizing: border-box;
+  background: #000;
+  color: #fff;
+}
+
+/* Uniform "fly" hover for KPI cards */
+.dash-kpi:hover,
+.dash-kpi-click:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--hub-shadow-md);
+  border-color: var(--hub-border-strong);
+  color: #000;
+}

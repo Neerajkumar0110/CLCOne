@@ -940,3 +940,23 @@
   width: 100% !important;
   min-width: 500px !important;
 }
+
+:root[data-theme='dark'] #root .ld-root .spf-page .attendance-session-card .attendance-table thead th {
+  background: #121720 !important;
+  border-color: #303a47 !important;
+  color: #aab8ca !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spf-page .attendance-session-card .attendance-table tbody tr > td {
+  background: #0c0f14 !important;
+  border-color: #26303d !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spf-page .attendance-session-card .attendance-table tbody tr:nth-child(even) > td {
+  background: #141b25 !important;
+}
+
+:root[data-theme='dark'] #root .ld-root .spf-page .attendance-session-card .attendance-table tbody tr:hover > td {
+  background: #192330 !important;
+}

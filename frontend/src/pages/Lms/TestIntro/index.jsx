@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import AssessmentRunner, { TIME_LIMITS } from './AssessmentRunner';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
+import '../components/StudentPanelFresh.css';
 import './testIntro.css';
 
 /**
@@ -82,7 +83,7 @@ export default function TestIntro({ icon, eyebrow, title, description, testType 
   // 2026-11-27: tidied — hero header, icon info tiles, compact fonts / sizes
   const leftN = t ? t.remaining : null;
   return (
-    <div className="ld-page tix" style={{ padding: '24px 28px', gap: 18 }}>
+    <div className="ld-page tix spf-tix" style={{ gap: 18 }}>
       <div className="tix-hero">
         <div className="tix-hero-l">
           <span className="tix-hero-ic"><FileDoneOutlined /></span>
