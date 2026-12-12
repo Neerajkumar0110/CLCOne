@@ -562,7 +562,7 @@ function StudentCurriculum() {
   );
 
   return (
-    <div className="cur-spf-page">
+    <div className="cur spf-cur cur-spf-page">
       {!batch ? (
         <div className="cur-spf-empty">
           <span className="cur-spf-empty-ic"><ScheduleOutlined /></span>
@@ -575,40 +575,67 @@ function StudentCurriculum() {
           <header className="cur-spf-header">
             <div className="cur-spf-header-glow"></div>
             <div className="cur-spf-header-content">
-              <div className="cur-spf-header-badge">
-                <CalendarOutlined />
-                <span>{TRACKS.find((t) => t.value === resolvedTrack)?.label || resolvedTrack}</span>
-              </div>
-              <div className="cur-spf-header-info">
-                <h1>Curriculum Progress</h1>
-                <p className="cur-spf-header-sub">
-                  {batch.name} · {batch.course || 'Course'} · Learning Track
-                </p>
-              </div>
-              <div className="cur-spf-header-stats">
-                <div className="cur-spf-stat">
-                  <b>{stats.delivered}</b><span>Delivered</span>
+              <div className="cur-spf-header-main">
+                <div className="cur-spf-header-badge">
+                  <CalendarOutlined />
+                  <span>{TRACKS.find((t) => t.value === resolvedTrack)?.label || resolvedTrack}</span>
                 </div>
-                <div className="cur-spf-stat">
-                  <b>{stats.pending}</b><span>Pending</span>
+                <div className="cur-spf-header-info">
+                  <span className="cur-spf-header-eyebrow">Learning dashboard</span>
+                  <h1>Curriculum Progress</h1>
+                  <p className="cur-spf-header-sub">
+                    {batch.name} · {batch.course || 'Course'} · Learning Track
+                  </p>
+                </div>
+              </div>
+              <div className="cur-spf-header-stats" aria-label="Session totals">
+                <div className="cur-spf-stat delivered">
+                  <span className="cur-spf-stat-icon"><CheckCircleOutlined /></span>
+                  <div><b>{stats.delivered}</b><span>Delivered</span></div>
+                </div>
+                <div className="cur-spf-stat pending">
+                  <span className="cur-spf-stat-icon"><ClockCircleOutlined /></span>
+                  <div><b>{stats.pending}</b><span>Pending</span></div>
                 </div>
               </div>
             </div>
           </header>
 
-          {/* ── Quick Progress Bar ── */}
           <div className="cur-spf-quick-progress">
-            <div className="cur-spf-qp-label">
-              <span>Your Learning Path</span>
-              <span className="cur-spf-qp-pct" style={{ color: pctTone(stats.percent) }}>{stats.percent}% Complete</span>
+            <div className="cur-spf-qp-head">
+              <div className="cur-spf-qp-copy">
+                <span className="cur-spf-qp-kicker">Track overview</span>
+                <h2>Your Learning Path</h2>
+                <p>Sessions completed across your learning track</p>
+              </div>
+              <div className="cur-spf-qp-score">
+                <b style={{ color: pctTone(stats.percent) }}>{stats.percent}%</b>
+                <span>complete</span>
+              </div>
             </div>
-            <div className="cur-spf-qp-track">
+            <div
+              className="cur-spf-qp-track"
+              role="progressbar"
+              aria-label="Curriculum completion"
+              aria-valuenow={stats.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
               <div className="cur-spf-qp-fill" style={{ width: `${stats.percent}%`, background: pctTone(stats.percent) }}></div>
             </div>
             <div className="cur-spf-qp-stats">
-              <span>{stats.delivered} delivered</span>
-              <span>{stats.pending} pending</span>
-              <span>{stats.skipped} skipped</span>
+              <div className="cur-spf-qp-stat delivered">
+                <span className="cur-spf-qp-stat-icon"><CheckCircleOutlined /></span>
+                <div><b>{stats.delivered}</b><span>Delivered</span></div>
+              </div>
+              <div className="cur-spf-qp-stat pending">
+                <span className="cur-spf-qp-stat-icon"><ClockCircleOutlined /></span>
+                <div><b>{stats.pending}</b><span>Pending</span></div>
+              </div>
+              <div className="cur-spf-qp-stat skipped">
+                <span className="cur-spf-qp-stat-icon"><StepForwardOutlined /></span>
+                <div><b>{stats.skipped}</b><span>Skipped</span></div>
+              </div>
             </div>
           </div>
 
