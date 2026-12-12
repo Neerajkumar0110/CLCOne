@@ -120,7 +120,8 @@ const { FULL_ACCESS_ROLES } = require('../../services/access/salesScope');
 adminRouter.use(async (req, res, next) => {
   try {
     const a = req.admin;
-    let allowed = !!a && FULL_ACCESS_ROLES.includes(a.role);
+    // the HR department role counts as an HR admin (2026-12-12)
+    let allowed = !!a && (FULL_ACCESS_ROLES.includes(a.role) || a.role === 'HR');
     if (!allowed && a) {
       const p = await mongoose.model('ErpProfile').findOne({ admin: a._id }).select('erpRole').lean();
       allowed = !!p && p.erpRole === 'hr_admin';

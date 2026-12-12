@@ -4,7 +4,7 @@ import { request } from "@/request";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 
 // Same list as backend config/roles.js NON_SALES_ROLES — they never call.
-const NON_CALLING_ROLES = ["Support", "Finance", "Teacher", "Student"];
+const NON_CALLING_ROLES = ["Support", "Finance", "HR", "Teacher", "Student"];
 
 // Browser phone for the "browser" connect mode (backend services/calling/
 // connectModes.js). While the mode is on, every calling user's CRM tab logs

@@ -1342,13 +1342,11 @@ export default function Users({
   const permUser = users.find((u) => u._id === permUserEmail) ?? null;
   const editUser = users.find((u) => u._id === editUserEmail) ?? null;
 
-  // Role changed → their permissions should reflect the NEW position, not
-  // stay frozen on the old one, so reset the override to the new role's default.
+  // Role changed → the server already gave them the NEW role's permissions
+  // (same as that role's other users — services/access/seedPermissions.js,
+  // 2026-12-12). This used to overwrite that with the static out-of-the-box
+  // default, losing what admins had set up for the role.
   const saveUserEdit = async (user, newRole, teamInfo) => {
-    if (newRole !== user.role) {
-      const defaults = defaultMatrix()[newRole];
-      await savePermissionRecord({ id: user.permRecordId, scope: "user", key: permissionKeyFor({ ...user, role: newRole }), matrix: defaults });
-    }
     onAssignTeam(user.name, teamInfo.teamChoice, teamInfo.newTeamName);
     await loadUsers();
   };

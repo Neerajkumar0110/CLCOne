@@ -17,6 +17,8 @@ export const ROLES = [
   "Executive",
   "Sales Intern",
   "Finance",
+  // HR department (2026-12-12)
+  "HR",
   // IT department (2026-11-30)
   "Web Developer",
   "AI Intern",
@@ -59,6 +61,7 @@ export const ROLE_COLORS = {
   Executive: "#475569",
   "Sales Intern": "#15803d",
   Finance: "#a16207",
+  HR: "#be185d",
   "Web Developer": "#0891b2",
   "AI Intern": "#9333ea",
   Teacher: "#1d4ed8",
@@ -88,6 +91,7 @@ export const DEPARTMENT_ROLES = {
   Sales: ["Sales Manager", "Team Manager", "Team Leader", "Assistant Team Leader", "Senior Executive", "Executive", "Sales Intern"],
   Finance: ["Finance"],
   Support: ["Support"],
+  HR: ["HR"],
   Admin: ["Admin"],
   IT: ["Web Developer", "AI Intern"],
   LMS: ["Teacher", "Student"],

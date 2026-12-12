@@ -525,6 +525,8 @@ const lmsApi = {
   teacherRequests: () => request.get({ entity: 'lms/teacher/requests' }),
   teacherRequestCreate: (b) => request.post({ entity: 'lms/teacher/requests', jsonData: b }),
   teacherRequestNote: (id, note) => request.post({ entity: `lms/teacher/requests/${id}/note`, jsonData: { note } }),
+  // a ticket Support sent to the teacher: { reply?, note?, stage?: 'In progress' | 'Resolved' }
+  teacherAssignedUpdate: (id, b) => request.post({ entity: `lms/teacher/assigned/${id}`, jsonData: b }),
   smAttendance: (f = {}) => request.get({ entity: `lms/admin/sm/attendance${qs(f)}` }),
   smCorrect: (sessionId, b) => request.post({ entity: `lms/live-classes/${sessionId}/attendance/correct`, jsonData: b }),
   smEscalations: () => request.get({ entity: 'lms/admin/sm/escalations' }),

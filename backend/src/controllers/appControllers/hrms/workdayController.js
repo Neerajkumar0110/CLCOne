@@ -13,7 +13,8 @@ const { search: sales360Search } = require('./sales360Search');
 // services/hr/workday.js; this file is request/response only.
 const ok = (res, result, message = 'ok') => res.status(200).json({ success: true, result, message });
 const bad = (res, message, status = 400) => res.status(status).json({ success: false, result: null, message });
-const isManager = (req) => FULL_ACCESS_ROLES.includes(req.admin.role);
+// HR department (2026-12-12): sees every employee in the Work & Leave Tracker, like management
+const isManager = (req) => FULL_ACCESS_ROLES.includes(req.admin.role) || req.admin.role === 'HR';
 const done = (res, r, okMsg) => (r.ok ? ok(res, r.leave || r.session || r, okMsg) : bad(res, r.error));
 
 // ── me ───────────────────────────────────────────────────────────────────
@@ -110,7 +111,8 @@ const minutes = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 6
 // CLC-POL-001 section 15: corrections and waivers are the Sales Manager's.
 const policyAdmin = (fn) => async (req, res) => (MANAGEMENT_ROLES.includes(req.admin.role) ? fn(req, res) : bad(res, 'Only the Sales Manager can do this.', 403));
 // Section 7: Team Leaders verify prospects, so they see every pending one.
-const canVerify = (req) => isManager(req) || req.admin.role === 'Team Leader';
+// (management only — not HR: prospect checks are Sales work)
+const canVerify = (req) => FULL_ACCESS_ROLES.includes(req.admin.role) || req.admin.role === 'Team Leader';
 const verifierOrSelf = (fn) => async (req, res) => {
   req.query.me = String(req.admin._id);
   await sales360.prepareFilters(req.query);

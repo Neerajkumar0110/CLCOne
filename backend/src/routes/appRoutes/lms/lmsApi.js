@@ -199,6 +199,8 @@ router.route('/teacher/dashboard').get(catchErrors(lms.teacherDashboard));
 // a teacher's own tickets to owner / Super Admin / Admin (header "Raise a ticket", 2026-12-04)
 router.route('/teacher/requests').get(catchErrors(lms.teacherRequests)).post(catchErrors(lms.smSupportRequest));
 router.route('/teacher/requests/:id/note').post(catchErrors(lms.teacherRequestNote));
+// a ticket Support sent to this teacher: reply / note / in progress / resolve (2026-12-12)
+router.route('/teacher/assigned/:id').post(catchErrors(lms.teacherAssignedUpdate));
 router.post(
   '/teacher/requests/upload',
   (req, res, next) => (req.admin && req.admin.role === 'Teacher' ? next() : res.status(403).json({ success: false, result: null, message: 'Teachers only.' })),

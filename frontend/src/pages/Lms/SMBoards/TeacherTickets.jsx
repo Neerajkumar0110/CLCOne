@@ -5,7 +5,7 @@
 // history) with "Add a note". Opens itself on /teacher?tickets=1 (the link in
 // the "reply on your request" notification).
 import { useCallback, useEffect, useState } from 'react';
-import { Modal } from 'antd';
+import { Modal, message } from 'antd';
 import lmsApi from '../api';
 import { SupportRequestModal } from './SupportRequest';
 import { RequestView } from './Tickets';
@@ -33,6 +33,11 @@ export default function TeacherTickets() {
   const [list, setList] = useState(() => {
     try { return new URLSearchParams(window.location.search).get('tickets') === '1'; } catch (e) { return false; }
   });
+  // "Tickets for me" — tickets Support sent to this teacher (2026-12-12); the
+  // notification link /teacher?forme=1 opens it
+  const [forMeOpen, setForMeOpen] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get('forme') === '1'; } catch (e) { return false; }
+  });
   const [data, setData] = useState(null);
   const load = useCallback(async () => {
     const r = await lmsApi.teacherRequests().catch(() => null);
@@ -41,12 +46,18 @@ export default function TeacherTickets() {
   useEffect(() => { load(); }, [load]);
   // the notification link (/teacher?tickets=1) opens the list once
   useEffect(() => {
-    if (!list) return;
+    if (!list && !forMeOpen) return;
     try {
       const u = new URL(window.location.href);
-      if (u.searchParams.has('tickets')) { u.searchParams.delete('tickets'); window.history.replaceState(null, '', u.toString()); }
+      if (u.searchParams.has('tickets') || u.searchParams.has('forme')) {
+        u.searchParams.delete('tickets');
+        u.searchParams.delete('forme');
+        window.history.replaceState(null, '', u.toString());
+      }
     } catch (e) { /* ignore */ }
-  }, [list]);
+  }, [list, forMeOpen]);
+  const forMe = (data && data.forMe) || [];
+  const forMeOpenCount = forMe.filter((t) => !['Resolved', 'Closed'].includes(t.stage)).length;
   const open = (data ? data.rows : []).filter((t) => answerOf(t) !== 'done').length;
   const fresh = (data ? data.rows : []).filter((t) => answerOf(t) === 'replied').length;
 
@@ -62,6 +73,13 @@ export default function TeacherTickets() {
           My tickets
           {open > 0 && <i className={fresh ? 'new' : ''}>{open}</i>}
         </button>
+        {(forMe.length > 0 || forMeOpen) && (
+          <button type="button" className="tt-mine" onClick={() => { setForMeOpen(true); load(); }} title="Tickets Support sent to you">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>
+            Tickets for me
+            {forMeOpenCount > 0 && <i className="new">{forMeOpenCount}</i>}
+          </button>
+        )}
       </div>
       {raise && (
         <SupportRequestModal
@@ -75,6 +93,7 @@ export default function TeacherTickets() {
         />
       )}
       {list && <MyTickets data={data} reload={load} onRaise={() => { setList(false); setRaise(true); }} onClose={() => setList(false)} />}
+      {forMeOpen && <TicketsForMe data={data} reload={load} onClose={() => setForMeOpen(false)} />}
     </>
   );
 }
@@ -143,5 +162,113 @@ function MyTickets({ data, reload, onRaise, onClose }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+// tickets Support sent to this teacher: list → detail with reply / note /
+// "I'm on it" / resolve. Support sees the answer under "Sent to admin".
+const FORME_ST = [['open', 'Open'], ['done', 'Resolved'], ['all', 'All']];
+const isDone = (t) => ['Resolved', 'Closed'].includes(t.stage);
+function TicketsForMe({ data, reload, onClose }) {
+  const [sel, setSel] = useState(null);
+  const [st, setSt] = useState('open');
+  const rows = (data && data.forMe) || [];
+  const cur = rows.find((t) => t.id === sel);
+  const shown = rows.filter((t) => st === 'all' || (st === 'done' ? isDone(t) : !isDone(t)));
+  const count = (k) => rows.filter((t) => k === 'all' || (k === 'done' ? isDone(t) : !isDone(t))).length;
+  return (
+    <Modal open onCancel={onClose} footer={null} width={cur ? 1040 : 820} centered rootClassName={cur ? 'tk-modal-root' : 'sr-modal-root'} styles={{ body: { padding: 0 } }} destroyOnClose>
+      {cur ? (
+        <div className="tt-detail">
+          <button type="button" className="tq-back tt-back" onClick={() => setSel(null)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5" /><path d="m12 19-7-7 7-7" /></svg>
+            Tickets for me
+          </button>
+          <RequestView
+            t={{ ...cur, internalNotes: cur.internalNotes || [], history: cur.history || [], attachments: cur.attachments || [], links: cur.links || [] }}
+            replyLabel="Your reply"
+            requestLabel={`From ${cur.raisedBy || 'Support'}`}
+            withText={`From ${cur.raisedBy || 'Support'} (${cur.raisedByRole || 'Support'}) · to you`}
+            actions={<AnswerBox t={cur} onSaved={reload} />}
+            onSaved={reload}
+          />
+        </div>
+      ) : (
+        <div className="tt-list">
+          <header className="tt-list-hd">
+            <div>
+              <h2>Tickets for me</h2>
+              <p>Tickets the Support team sent to you — open one to reply or mark it resolved.</p>
+            </div>
+          </header>
+          <div className="tq-seg" role="tablist" aria-label="Status">
+            {FORME_ST.map(([k, l]) => (
+              <button key={k} type="button" role="tab" aria-selected={st === k} className={st === k ? 'on' : ''} onClick={() => setSt(k)}>{l} <i>{count(k)}</i></button>
+            ))}
+          </div>
+          {!data ? <div className="tq-empty">Loading…</div> : shown.length === 0 ? (
+            <div className="tq-empty"><b>{rows.length ? 'Nothing in this list.' : 'No tickets for you.'}</b>{rows.length ? 'Pick another filter.' : 'When Support sends you a ticket it shows here.'}</div>
+          ) : (
+            <ul className="tt-rows">
+              {shown.map((t) => {
+                const done = isDone(t);
+                const replied = !done && !!t.resolutionNote;
+                return (
+                  <li key={t.id}>
+                    <button type="button" className="tt-row" onClick={() => setSel(t.id)}>
+                      <span className="tt-row-main">
+                        <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}</span>
+                        <b>{t.subject}</b>
+                        <small>From {t.raisedBy || 'Support'} · {fmtDayTime(t.created)} · {t.priority}</small>
+                      </span>
+                      <span className="tt-row-ans">
+                        <span className={`tq-ans-st ${done ? 'done' : replied ? 'rep' : 'wait'}`}>{done ? '✓ Resolved' : replied ? '💬 You replied' : t.stage === 'In progress' ? '⏳ In progress' : '⏳ Needs your answer'}</span>
+                        {t.resolutionNote && <span className="tq-ans-txt">“{t.resolutionNote.length > 110 ? `${t.resolutionNote.slice(0, 110)}…` : t.resolutionNote}”</span>}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function AnswerBox({ t, onSaved }) {
+  const [reply, setReply] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+  const done = isDone(t);
+  const send = async (kind, body) => {
+    setBusy(kind);
+    const r = await lmsApi.teacherAssignedUpdate(t.id, body).catch((e) => ({ success: false, message: (e && e.message) || 'Could not save.' }));
+    setBusy('');
+    if (!(r && r.success)) return message.error((r && r.message) || 'Could not save.');
+    message.success(r.message || 'Saved.');
+    if (body.reply) setReply('');
+    if (body.note) setNote('');
+    return onSaved();
+  };
+  return (
+    <section className="tk-box">
+      <label className="ld-label">
+        Reply to Support
+        <textarea className="ld-inp tk-ta sm" maxLength={2000} placeholder="What you checked or did, and what Support should tell the learner…" value={reply} onChange={(e) => setReply(e.target.value)} />
+      </label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="ld-btn" disabled={!!busy || !reply.trim()} onClick={() => send('reply', { reply: reply.trim() })}>{busy === 'reply' ? 'Sending…' : 'Send reply'}</button>
+        {!done && <button type="button" className="ld-btn" disabled={!!busy || (!reply.trim() && !t.resolutionNote)} title={!reply.trim() && !t.resolutionNote ? 'Write your reply first' : ''} onClick={() => send('resolve', { reply: reply.trim() || undefined, stage: 'Resolved' })}>{busy === 'resolve' ? 'Saving…' : '✓ Reply & mark resolved'}</button>}
+        {!done && t.stage !== 'In progress' && <button type="button" className="ld-btn2" disabled={!!busy} onClick={() => send('start', { stage: 'In progress' })}>{busy === 'start' ? 'Saving…' : "I'm on it"}</button>}
+        {done && <button type="button" className="ld-btn2" disabled={!!busy} onClick={() => send('start', { stage: 'In progress' })}>{busy === 'start' ? 'Saving…' : 'Reopen'}</button>}
+      </div>
+      <label className="ld-label" style={{ marginTop: 12 }}>
+        Note (for Support only)
+        <textarea className="ld-inp tk-ta sm" maxLength={1000} placeholder="Ask for more detail, a learner name, a screenshot…" value={note} onChange={(e) => setNote(e.target.value)} />
+      </label>
+      <div><button type="button" className="ld-btn2" disabled={!!busy || !note.trim()} onClick={() => send('note', { note: note.trim() })}>{busy === 'note' ? 'Adding…' : 'Add note'}</button></div>
+    </section>
   );
 }

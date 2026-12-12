@@ -32,7 +32,7 @@ function fmtClock(v) {
 
 // Mirrors backend/src/config/roles.js's NON_SALES_ROLES — the Instant Lead
 // Pool is Sales-only, so Support/Finance/LMS accounts never see the toggle.
-const NON_SALES_ROLES = ["Support", "Finance", "Teacher", "Student"];
+const NON_SALES_ROLES = ["Support", "Finance", "HR", "Teacher", "Student"];
 
 const MY_OUTCOMES = [
   { key: "", label: "All calls" },

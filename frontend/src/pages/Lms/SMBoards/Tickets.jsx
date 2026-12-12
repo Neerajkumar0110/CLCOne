@@ -459,7 +459,9 @@ function LinkList({ links }) {
 
 // what a Support user sees on a request they sent to management: status,
 // who has it, the reply, files, links, history — and a box to add a note
-export function RequestView({ t, onSaved, addNote }) {
+// replyLabel / requestLabel / withText / actions: the Teacher's "Tickets for me"
+// view reuses this for a ticket Support sent them (2026-12-12)
+export function RequestView({ t, onSaved, addNote, replyLabel = 'Reply from management', requestLabel = 'Your request', withText, actions }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const i = STAGES.indexOf(t.stage);
@@ -486,7 +488,7 @@ export function RequestView({ t, onSaved, addNote }) {
           <h2 className="tk-title">{t.subject}</h2>
           <div className="tk-meta">
             <span>🕒 Sent {fmtDayTime(t.created)}</span>
-            <span>🧑‍💼 {t.owner ? `With ${t.owner}` : 'With owner, Super Admin & Admin'}</span>
+            <span>🧑‍💼 {withText || (t.owner ? `With ${t.owner}` : 'With owner, Super Admin & Admin')}</span>
             <span>Priority: {PRI_LABEL[t.priority] || t.priority}</span>
           </div>
         </div>
@@ -503,12 +505,12 @@ export function RequestView({ t, onSaved, addNote }) {
         <div className="tk-col">
           {t.resolutionNote && (
             <section className="tk-box tq-reply">
-              <div className="tk-cap">Reply from management</div>
+              <div className="tk-cap">{replyLabel}</div>
               <div className="tk-desc">{t.resolutionNote}</div>
             </section>
           )}
           <section className="tk-box">
-            <div className="tk-cap">Your request</div>
+            <div className="tk-cap">{requestLabel}</div>
             {t.description ? <div className="tk-desc">{t.description}</div> : <div className="ld-muted">No description.</div>}
             {t.attachments.some(isImg) && (
               <div className="tk-shots">
@@ -528,10 +530,10 @@ export function RequestView({ t, onSaved, addNote }) {
             </div>
             {t.links.length > 0 && <LinkList links={t.links} />}
           </section>
-          <section className="tk-box">
+          {actions || (<section className="tk-box">
             <label className="ld-label">Add a note<textarea className="ld-inp tk-ta sm" placeholder="More detail, a new screenshot link, “still happening”…" value={note} onChange={(e) => setNote(e.target.value)} /></label>
             <div><button type="button" className="ld-btn" disabled={busy || !note.trim()} onClick={add}>{busy ? 'Adding…' : 'Add note'}</button></div>
-          </section>
+          </section>)}
         </div>
         <aside className="tk-col">
           {t.internalNotes.length > 0 && (

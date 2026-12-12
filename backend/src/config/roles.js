@@ -14,6 +14,8 @@ const ROLES = [
   'Assistant Team Leader',
   'Sales Intern',
   'Finance',
+  // HR department (2026-12-12)
+  'HR',
   // IT department (2026-11-30)
   'Web Developer',
   'AI Intern',
@@ -87,7 +89,7 @@ const LMS_FULL_ACCESS_ROLES = [...CRM_ADMIN_ROLES, 'Support'];
 // unaffected: it already sends a caller straight to whichever department's
 // Team the menu option names, independent of this list.
 const IT_ROLES = ['Web Developer', 'AI Intern'];
-const NON_SALES_ROLES = ['Support', 'Finance', ...IT_ROLES, ...LMS_PANEL_ROLES];
+const NON_SALES_ROLES = ['Support', 'Finance', 'HR', ...IT_ROLES, ...LMS_PANEL_ROLES];
 
 // The actual Sales/CRM pipeline roles — every ROLES entry except the admin
 // tiers (owner/Super Admin/Admin) and NON_SALES_ROLES. Used to decide who
@@ -121,6 +123,7 @@ const DEPARTMENT_ROLES = {
   Sales: ['Sales Manager', 'Team Manager', 'Team Leader', 'Assistant Team Leader', 'Senior Executive', 'Executive', 'Sales Intern'],
   Finance: ['Finance'],
   Support: ['Support'],
+  HR: ['HR'],
   Admin: ['Admin', 'Super Admin', 'owner'],
   IT: IT_ROLES,
   LMS: ['Teacher', 'Student'],

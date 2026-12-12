@@ -7,7 +7,7 @@ import { B, Drawer, Empty, ErrorState, Ic, ModalHead, Name, Search, Select, Skel
 
 // A8 · Employees — the CRM user accounts themselves (no second employee
 // list). Add employee creates the CRM login through /api/admin/create.
-const ROLES = ['Admin', 'Sales Manager', 'Team Manager', 'Senior Executive', 'Executive', 'Support', 'Team Leader', 'Assistant Team Leader', 'Sales Intern', 'Finance'];
+const ROLES = ['Admin', 'Sales Manager', 'Team Manager', 'Senior Executive', 'Executive', 'Support', 'Team Leader', 'Assistant Team Leader', 'Sales Intern', 'Finance', 'HR'];
 const createUser = async (body) => {
   const token = storePersist.get('auth')?.current?.token;
   try {

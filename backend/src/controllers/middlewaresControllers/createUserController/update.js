@@ -211,6 +211,12 @@ const update = async (userModel, req, res) => {
     });
   }
 
+  if (prevForAudit && prevForAudit.role !== result.role && userModel === 'Admin') {
+    // new role → that role's permissions, same as its other users (2026-12-12)
+    await require('../../../services/access/seedPermissions')
+      .seedUserPermission(result, { force: true })
+      .catch((e) => console.error('permission seed failed:', e.message));
+  }
   if (prevForAudit && prevForAudit.role !== result.role) {
     require('../../../services/lms/auditLog')
       .record({

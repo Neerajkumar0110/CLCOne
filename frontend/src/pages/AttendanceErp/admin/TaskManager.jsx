@@ -152,7 +152,7 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
 export default function TaskManager({ noTickets = false, teacher = false } = {}) {
   const me = useSelector(selectCurrentAdmin);
   const toast = useToast();
-  const lite = useLite();
+  const lite = useLite({ forTasks: true });
   const people = lite && lite.list;
   const [tasks, setTasks, tq] = useTasks('all');
   const [tickets, setTickets] = useState(null);

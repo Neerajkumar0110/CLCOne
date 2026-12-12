@@ -26,7 +26,7 @@ import SuPager from "@/components/SalesTheme/SuPager";
 // The Auto-Dialer is Sales-only — mirrors backend/src/config/roles.js's
 // NON_SALES_ROLES, since a campaign's `agents` list is Sales-department
 // agents by design and the backend rejects anyone else anyway.
-const NON_SALES_ROLES = ["Support", "Finance", "Teacher", "Student"];
+const NON_SALES_ROLES = ["Support", "Finance", "HR", "Teacher", "Student"];
 
 const BLANK = {
   name: "",

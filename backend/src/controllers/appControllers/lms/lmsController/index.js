@@ -403,6 +403,7 @@ module.exports = {
   smSupportRequest: smBoards.supportRequestCreate,
   smSupportPeople: smBoards.supportRequestPeople,
   teacherRequests: smBoards.teacherRequests,
+  teacherAssignedUpdate: smBoards.teacherAssignedUpdate,
   teacherRequestNote: smBoards.teacherRequestNote,
   smAttendance: smBoards.attendanceBoard,
   smEscalations: smBoards.escalationList,

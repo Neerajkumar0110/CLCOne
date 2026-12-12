@@ -296,7 +296,9 @@ export default function EmployeePortal() {
               </div>
             )}
             <main className="ep-body">
-              {today && today.noAccess ? (
+              {/* not tracked by the ERP (Support, Finance, Admin, HR …): My Tasks still
+                  opens — the owner / Super Admin can give anyone a task (2026-12-12) */}
+              {today && today.noAccess && !loc.pathname.startsWith('/employee/tasks') ? (
                 <section className="e-card pad" style={{ maxWidth: 560, margin: '40px auto', textAlign: 'center', padding: 32 }}>
                   <div style={{ width: 52, height: 52, borderRadius: 14, background: 'var(--e-priS)', color: 'var(--e-pri)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
                     <Ic n="user" s={24} />
@@ -321,7 +323,10 @@ export default function EmployeePortal() {
                     </div>
                   )}
                   <div className="e-row" style={{ justifyContent: 'center' }}>
-                    <a className="e-btn p" href="/">
+                    <button type="button" className="e-btn p" onClick={() => navigate('/employee/tasks')}>
+                      My tasks
+                    </button>
+                    <a className="e-btn" href="/">
                       Open the CRM
                     </a>
                     <button type="button" className="e-btn" onClick={doLogout}>

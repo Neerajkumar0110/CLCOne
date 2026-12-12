@@ -1699,9 +1699,10 @@ export default function Sales360({ initialUser, view }) {
   const showGroups = SHOW_GROUPS.map(([g, items]) => [g, items.filter(([k]) => inView(k))]).filter(([, items]) => items.length);
   const filterGroups = FILTER_GROUPS.filter(([g]) => !VIEW_FILTERS[view] || VIEW_FILTERS[view].has(g));
   const me = useSelector(selectCurrentAdmin);
-  const manager = FULL_ACCESS.includes(me?.role);
+  // HR (2026-12-12) sees every employee, like management (server: workdayController isManager)
+  const manager = FULL_ACCESS.includes(me?.role) || me?.role === "HR";
   const policyAdmin = POLICY_ADMIN.includes(me?.role);
-  const canVerify = manager || me?.role === "Team Leader";
+  const canVerify = FULL_ACCESS.includes(me?.role) || me?.role === "Team Leader";
   const [role, setRole] = useState("");
   // The filter bar: empty = all. Every section below reads these through `base`.
   const [fx, setFx] = useState(NO_FILTERS);

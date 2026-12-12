@@ -20,7 +20,7 @@ export const canReview = (u) => !!u && REVIEW_ROLES.includes(u.role);
 export const isClosed = (t) => t.status === 'Submitted' || t.status === 'Done';
 // Task demo login (2026-11-30): "Panel to work in" can be a role — the
 // employee then gets a link that logs in as that role's demo account.
-export const DEMO_ROLES = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Manager', 'Senior Executive', 'Executive', 'Team Leader', 'Assistant Team Leader', 'Sales Intern', 'Support', 'Finance', 'Web Developer', 'AI Intern', 'Teacher', 'Student'];
+export const DEMO_ROLES = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Manager', 'Senior Executive', 'Executive', 'Team Leader', 'Assistant Team Leader', 'Sales Intern', 'Support', 'Finance', 'HR', 'Web Developer', 'AI Intern', 'Teacher', 'Student'];
 export const roleName = (r) => (r === 'owner' ? 'Owner' : r);
 // close a task's demo link (submitted / done / deleted)
 export function closeDemo(t, reason) {

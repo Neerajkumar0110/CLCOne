@@ -10,7 +10,8 @@ const { FULL_ACCESS_ROLES } = require('../../../../services/access/salesScope');
 // "HR Admin" in Employees. Checked here on every request, not only in the UI.
 const ok = (res, result, message = 'ok') => res.status(200).json({ success: true, result, message });
 const bad = (res, message, status = 400) => res.status(status).json({ success: false, result: null, message });
-const isErpAdmin = (req) => !!req.admin && FULL_ACCESS_ROLES.includes(req.admin.role);
+// the HR department role counts as an HR admin (2026-12-12)
+const isErpAdmin = (req) => !!req.admin && (FULL_ACCESS_ROLES.includes(req.admin.role) || req.admin.role === 'HR');
 const guard = (fn) => async (req, res) => {
   if (!isErpAdmin(req)) {
     const p = await mongoose.model('ErpProfile').findOne({ admin: req.admin._id }).select('erpRole').lean();
@@ -1052,7 +1053,12 @@ const idleCount = guard(async (req, res) => {
 // (a Teacher reads it too — their Task Manager's "assign to" list, 2026-12-07)
 const employeesLiteBody = async (req, res) => {
   const S = await E.getSettings();
-  const all = await E.trackedEmployees();
+  // ?forTasks=1 from the owner / Super Admin's Task Manager: every user, not only
+  // the ones the Attendance ERP tracks (Support, Finance, Admin, Teacher, HR …;
+  // user ask 2026-12-12). They see their tasks in Employee Portal › My Tasks
+  // (a Teacher in their own Task Manager).
+  const everyone = req.query.forTasks && req.admin && !req.admin.demoAccount && ['owner', 'Super Admin'].includes(req.admin.role);
+  const all = await E.trackedEmployees(everyone ? { includeUntracked: true } : {});
   // a Teacher assigns tasks to the IT team only (Web Developer / AI Intern, 2026-12-07)
   const list = req.admin && req.admin.role === 'Teacher' ? all.filter((e) => require('../../../../config/roles').IT_ROLES.includes(e.role)) : all;
   return ok(res, { list: list.map((e) => ({ _id: e._id, name: e.name, department: e.department, employeeCode: e.employeeCode })), departments: S.departments, leaveTypes: E.LEAVE_TYPES });

@@ -7,6 +7,9 @@ const FRONTLINE_ROLES = ["Senior Executive", "Executive", "Sales Intern"];
 // IT department (Web Developer / AI Intern) — Dashboard + Messenger by default;
 // anything more (e.g. Code Editor) is granted per role / per user.
 const IT_ROLES = ["Web Developer", "AI Intern"];
+// HR department (2026-12-12) — the whole HRMS tab (view + edit + delete, like
+// Support on LMS) plus Dashboard and Messenger.
+const HR_MODULES = ["Dashboard", "HRMS", "Communication"];
 // Sales department head — full visibility across the whole sales org chart
 // (enforced server-side, see MANAGEMENT_ROLES in salesHierarchy.js/
 // salesScope.js/performanceController.js), but scoped to Sales-relevant
@@ -97,16 +100,18 @@ export function defaultMatrixForRole(role) {
       (FRONTLINE_ROLES.includes(role) && ["Dashboard", "Sales", "Calling", "Payments", "Reports", "Performance", "Communication"].includes(mod)) ||
       (role === "Sales Manager" && SALES_MANAGER_MODULES.includes(mod)) ||
       (isFinance && ["Dashboard", "Invoices", "Payments", "Finance"].includes(mod)) ||
-      (IT_ROLES.includes(role) && ["Dashboard", "Communication"].includes(mod));
+      (IT_ROLES.includes(role) && ["Dashboard", "Communication"].includes(mod)) ||
+      (role === "HR" && HR_MODULES.includes(mod));
 
     const canEdit =
       fullAccess ||
       isSupportRole ||
       (LEAD_TIER_ROLES.includes(role) && canView) ||
       (role === "Sales Manager" && canView) ||
-      (isFinance && ["Invoices", "Payments", "Finance"].includes(mod));
+      (isFinance && ["Invoices", "Payments", "Finance"].includes(mod)) ||
+      (role === "HR" && mod === "HRMS");
 
-    const canDelete = fullAccess || isSupportRole;
+    const canDelete = fullAccess || isSupportRole || (role === "HR" && mod === "HRMS");
 
     perModule[mod] = { view: canView, edit: canEdit, delete: canDelete };
   });

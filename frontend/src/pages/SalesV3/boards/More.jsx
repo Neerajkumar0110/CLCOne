@@ -243,7 +243,7 @@ function CallsDash() {
 }
 
 // ── Campaigns (+ C8 edit + add lead) ───────────────────────────────────
-const NON_SALES = ["Support", "Finance", "Teacher", "Student"];
+const NON_SALES = ["Support", "Finance", "HR", "Teacher", "Student"];
 const C_BLANK = { name: "", description: "", campaignType: "Outbound", team: "", agents: [], startDate: "", endDate: "", callingHoursStart: "10:00", callingHoursEnd: "20:00", priority: "Normal", callerId: "", dialRatio: 1 };
 const C_ST = { Active: ["Running", "b gr"], Paused: ["Paused", "b or"], Draft: ["Draft", "b gy"], Scheduled: ["Scheduled", "b bl"], Completed: ["Completed", "b tl"], Cancelled: ["Cancelled", "b rd"] };
 

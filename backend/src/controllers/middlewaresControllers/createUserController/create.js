@@ -143,6 +143,13 @@ const create = async (userModel, req, res) => {
     user: newUser._id,
   }).save();
 
+  // permissions come automatically: same as the other users of this role (2026-12-12)
+  if (userModel === 'Admin') {
+    await require('../../../services/access/seedPermissions')
+      .seedUserPermission(newUser)
+      .catch((e) => console.error('permission seed failed:', e.message));
+  }
+
   notify({
     audience: 'management',
     actorId: req.admin?._id,

@@ -24,18 +24,25 @@ export function SalesLine({ s }) {
   );
 }
 
-export function useLite() {
-  const [lite, setLite] = useState(liteCache);
+// forTasks: the Task Manager's "Assign to" list — for the owner / Super Admin
+// the server returns every user, not only ERP-tracked staff (own cache)
+const taskLite = { cache: null, at: 0 };
+export function useLite({ forTasks = false } = {}) {
+  const [lite, setLite] = useState(forTasks ? taskLite.cache : liteCache);
   useEffect(() => {
-    if (liteCache && Date.now() - liteAt < 60000) return;
-    api.get('admin/employees-lite').then((r) => {
+    const at = forTasks ? taskLite.at : liteAt;
+    if ((forTasks ? taskLite.cache : liteCache) && Date.now() - at < 60000) return;
+    api.get(forTasks ? 'admin/employees-lite?forTasks=1' : 'admin/employees-lite').then((r) => {
       if (r.success) {
-        liteCache = r.result;
-        liteAt = Date.now();
+        if (forTasks) Object.assign(taskLite, { cache: r.result, at: Date.now() });
+        else {
+          liteCache = r.result;
+          liteAt = Date.now();
+        }
         setLite(r.result);
       }
     });
-  }, []);
+  }, [forTasks]);
   return lite || { list: [], departments: [], leaveTypes: ['Casual', 'Sick', 'Earned', 'Emergency', 'Other'] };
 }
 export const deptOptions = (lite) => [{ value: 'All', label: 'All' }, ...lite.departments.map((d) => ({ value: d, label: d }))];

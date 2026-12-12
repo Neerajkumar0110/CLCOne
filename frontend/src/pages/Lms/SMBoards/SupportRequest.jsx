@@ -163,7 +163,7 @@ export function SupportRequestModal({ onClose, pages: pagesIn, loadPeople, submi
       <div className="sr">
         <header className="sr-head">
           <h2>Raise a ticket</h2>
-          <p>{intro || <>For something you need from owner, Super Admin or Admin — a bug, an access problem, a decision. They get it in their Tickets list and you see every reply under <b>Sent to admin</b>.</>}</p>
+          <p>{intro || <>For something you need from owner, Super Admin, Admin or a Teacher — a bug, an access problem, a class question, a decision. They get it in their Tickets list and you see every reply under <b>Sent to admin</b>.</>}</p>
         </header>
 
         <div className="sr-grid">
@@ -247,7 +247,18 @@ export function SupportRequestModal({ onClose, pages: pagesIn, loadPeople, submi
             Send to
             <select className="ld-inp" value={f.toId} onChange={(e) => set('toId', e.target.value)}>
               <option value="">Owner, Super Admin & Admin (all)</option>
-              {people.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.role === 'owner' ? 'Owner' : p.role}</option>)}
+              {people.some((p) => p.role === 'Teacher') ? (
+                <>
+                  <optgroup label="Management">
+                    {people.filter((p) => p.role !== 'Teacher').map((p) => <option key={p.id} value={p.id}>{p.name} — {p.role === 'owner' ? 'Owner' : p.role}</option>)}
+                  </optgroup>
+                  <optgroup label="Teachers">
+                    {people.filter((p) => p.role === 'Teacher').map((p) => <option key={p.id} value={p.id}>{p.name} — Teacher</option>)}
+                  </optgroup>
+                </>
+              ) : (
+                people.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.role === 'owner' ? 'Owner' : p.role}</option>)
+              )}
             </select>
           </label>
         </div>
@@ -255,7 +266,7 @@ export function SupportRequestModal({ onClose, pages: pagesIn, loadPeople, submi
         {err && <div className="sr-err" role="alert">{err}</div>}
 
         <footer className="sr-foot">
-          <span className="sr-to">{to ? `Goes to ${to.name}` : 'Goes to everyone at owner, Super Admin and Admin'}</span>
+          <span className="sr-to">{to ? `Goes to ${to.name}${to.role === 'Teacher' ? ' (Teacher — sees it in their panel)' : ''}` : 'Goes to everyone at owner, Super Admin and Admin'}</span>
           <div>
             <button type="button" className="ld-btn2" onClick={onClose} disabled={busy}>Cancel</button>
             <button type="button" className="ld-btn" onClick={submit} disabled={busy || uploading}>{busy ? 'Sending…' : 'Send ticket'}</button>
