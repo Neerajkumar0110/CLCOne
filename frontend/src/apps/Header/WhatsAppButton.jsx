@@ -16,7 +16,7 @@ const Inbox = lazy(() => import('@/pages/WhatsApp/Inbox'));
 // QR to link their number if it isn't linked yet, otherwise their chats.
 // Owner / Super Admin already have the ad-chat WhatsApp button (ChatChannels),
 // so they don't get a second one here.
-const SUPER_ADMIN_ROLES = ['owner', 'Super Admin'];
+const SUPER_ADMIN_ROLES = ['owner', 'Super Admin', 'Admin']; // owner / Super Admin / Admin see the same CRM (2026-12-13)
 
 export default function WhatsAppButton() {
   const admin = useSelector(selectCurrentAdmin);

@@ -18,11 +18,12 @@ import { D as SV3_ICON, MY as SV3_MY, visibleGroups as sv3Groups } from '@/pages
 import { BASE_URL, FILE_BASE_URL } from '@/config/serverApiConfig';
 
 import useResponsive from '@/hooks/useResponsive';
-
+
 import { DEPARTMENT_ROLES } from '@/config/roles';
 import {
   SettingOutlined,
   ShopOutlined,
+  GlobalOutlined,
   ContainerOutlined,
   DashboardOutlined,
   CreditCardOutlined,
@@ -48,7 +49,7 @@ import {
   AppstoreOutlined,
 } from '@ant-design/icons';
 // Same list as apps/Header/ChatChannels.jsx (who sees the ad-chat inbox).
-const SUPER_ADMIN_ROLES = ['owner', 'Super Admin'];
+const SUPER_ADMIN_ROLES = ['owner', 'Super Admin', 'Admin']; // owner / Super Admin / Admin see the same CRM (2026-12-13)
 
 const { Sider } = Layout;
 
@@ -161,6 +162,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     'calling-demos': '/calling?tab=demos',
     communication: '/communication',
     franchisex: '/franchisex',
+    'website-enquiries': '/website-enquiries',
     // Analytics
     performance: '/performance',
     reports: '/reports',
@@ -363,6 +365,12 @@ function Sidebar({ collapsible, isMobile = false }) {
       icon: <ShopOutlined />,
       label: 'FranchiseX',
     },
+    // Contact Us messages from the CLC corporate website (owner / Super Admin / Admin)
+    {
+      key: 'website-enquiries',
+      icon: <GlobalOutlined />,
+      label: 'Website Enquiries',
+    },
 
     // ---- Analytics: Reports ▸ (Overview + Performance) ----
     {
@@ -443,6 +451,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     // Support's tickets are Support Manager › Tickets (SLA queue | All tickets)
     // …and for everyone who has Support Manager › Tickets (owner / admins) — same tickets
     .filter((item) => !(item.key === 'support' && (role === 'Support' || (canView('LMS') && roleOk(FEATURE_SECTIONS.find((s) => s.key === 'support-mgr') || {})))))
+    .filter((item) => item.key !== 'website-enquiries' || ['owner', 'Super Admin', 'Admin'].includes(role))
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
       if (item.salesMenu) return item.children ? item.children.length > 0 : true;

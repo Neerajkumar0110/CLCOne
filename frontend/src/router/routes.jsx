@@ -62,6 +62,7 @@ const Finance = lazy(() => import('@/pages/Finance'));
 const Support = lazy(() => import('@/pages/Support'));
 const GitManagement = lazy(() => import('@/pages/GitManagement'));
 const FranchiseX = lazy(() => import('@/pages/FranchiseX'));
+const WebsiteEnquiries = lazy(() => import('@/pages/WebsiteEnquiries'));
 const VercelManagement = lazy(() => import('@/pages/VercelManagement'));
 const CodeEditor = lazy(() => import('@/pages/CodeEditor'));
 
@@ -178,6 +179,10 @@ let routes = {
           <FranchiseX />
         </RequirePermission>
       ),
+    },
+    {
+      path: '/website-enquiries',
+      element: <WebsiteEnquiries />,
     },
     {
       path: '/git-management',

@@ -284,7 +284,7 @@ export default function FacebookLeadsDashboard({ connected }) {
   // chats come into the CRM as leads (jobs/facebookChatPoller.js).
   const [chatMsg, setChatMsg] = useState("");
   const me = useSelector(selectCurrentAdmin);
-  const canReadChats = ["owner", "Super Admin"].includes(me?.role);
+  const canReadChats = ["owner", "Super Admin", "Admin"].includes(me?.role);
   const [feed, setFeed] = useState([]); // live chat / lead events (socket)
   const loadRef = React.useRef(load);
   loadRef.current = load;

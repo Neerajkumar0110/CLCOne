@@ -1,6 +1,6 @@
 // The Sales One Place menu — shared by the /sales-v3 shell and the CRM sidebar
 // (agents see these tabs right under Sales).
-export const SUPER_ADMIN_ROLES = ["owner", "Super Admin"];
+export const SUPER_ADMIN_ROLES = ["owner", "Super Admin", "Admin"]; // owner / Super Admin / Admin see the same CRM (2026-12-13)
 
 // Icons — the same paths the design's sidebar uses.
 export const D = {

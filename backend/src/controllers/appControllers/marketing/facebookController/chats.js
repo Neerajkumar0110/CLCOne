@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const graph = require('../../../../utils/metaGraphClient');
 const { decryptedPageToken } = require('./_helpers');
-const { SUPER_ADMIN_ROLES } = require('../../../../config/roles');
+const { CRM_ADMIN_ROLES } = require('../../../../config/roles');
 
 // Ad chat inbox (user ask 2026-11-14): owner + Super Admin read every
 // connected chat — the list of chat leads and each full conversation, read
@@ -11,8 +11,8 @@ const { SUPER_ADMIN_ROLES } = require('../../../../config/roles');
 const VISIBLE = { $or: [{ removed: false }, { chatOnly: true }] };
 
 function allowed(req, res) {
-  if (req.admin && SUPER_ADMIN_ROLES.includes(req.admin.role)) return true;
-  res.status(403).json({ success: false, result: null, message: 'Only the owner and Super Admin can read the ad chats.' });
+  if (req.admin && CRM_ADMIN_ROLES.includes(req.admin.role)) return true;
+  res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin and Admin can read the ad chats.' });
   return false;
 }
 

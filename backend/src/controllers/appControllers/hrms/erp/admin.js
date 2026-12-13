@@ -1057,7 +1057,7 @@ const employeesLiteBody = async (req, res) => {
   // the ones the Attendance ERP tracks (Support, Finance, Admin, Teacher, HR …;
   // user ask 2026-12-12). They see their tasks in Employee Portal › My Tasks
   // (a Teacher in their own Task Manager).
-  const everyone = req.query.forTasks && req.admin && !req.admin.demoAccount && ['owner', 'Super Admin'].includes(req.admin.role);
+  const everyone = req.query.forTasks && req.admin && !req.admin.demoAccount && ['owner', 'Super Admin', 'Admin'].includes(req.admin.role);
   const all = await E.trackedEmployees(everyone ? { includeUntracked: true } : {});
   // a Teacher assigns tasks to the IT team only (Web Developer / AI Intern, 2026-12-07)
   const list = req.admin && req.admin.role === 'Teacher' ? all.filter((e) => require('../../../../config/roles').IT_ROLES.includes(e.role)) : all;

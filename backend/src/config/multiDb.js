@@ -243,6 +243,9 @@ const DB_MAP = {
   FranchiseXInstalment: 'FranchiseX', // EMI schedule + payments
   FranchiseXNotification: 'FranchiseX', // in-app notifications
   FranchiseXAudit: 'FranchiseX', // audit log (sensitive data, roles, allocation)
+
+  // ---- CLC corporate website (clc-ecosystem-website) ----
+  WebsiteEnquiry: 'operationDb', // Contact Us form enquiries
   FranchiseXSetting: 'FranchiseX', // fees / EMI / incentive settings + counters
 
   // ---- coreDb (shared / auth) ----

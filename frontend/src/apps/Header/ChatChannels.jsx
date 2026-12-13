@@ -14,7 +14,7 @@ import './chatChannels.css';
 // (byChannel); a "lead:chat" socket event refetches them instantly and
 // pulses the icon of the channel that just got a message.
 
-const SUPER_ADMIN_ROLES = ['owner', 'Super Admin'];
+const SUPER_ADMIN_ROLES = ['owner', 'Super Admin', 'Admin']; // owner / Super Admin / Admin see the same CRM (2026-12-13)
 
 const Messenger = () => (
   <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">

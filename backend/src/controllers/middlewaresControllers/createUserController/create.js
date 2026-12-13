@@ -81,7 +81,7 @@ const create = async (userModel, req, res) => {
       return res.status(403).json({
         success: false,
         result: null,
-        message: 'Only a Super Admin can create an Admin account.',
+        message: 'Only the owner, Super Admin or an Admin can create an Admin account.',
       });
     }
   } else if (

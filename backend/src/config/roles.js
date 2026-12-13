@@ -45,7 +45,9 @@ const SUPER_ADMIN_ROLES = ['owner', 'Super Admin'];
 
 // Who is allowed to create a user of a given role (backend/src/controllers/
 // middlewaresControllers/createUserController/create.js and update.js).
-const ADMIN_CREATOR_ROLES = SUPER_ADMIN_ROLES;
+// Admin may create / edit Admin accounts too (owner, Super Admin, Admin same, 2026-12-13);
+// the single Super Admin account itself stays Super-Admin-only (create.js / update.js)
+const ADMIN_CREATOR_ROLES = [...SUPER_ADMIN_ROLES, 'Admin'];
 const STAFF_CREATOR_ROLES = [...SUPER_ADMIN_ROLES, 'Admin'];
 
 // True CRM admins only — owner/Super Admin/Admin. Use this (not

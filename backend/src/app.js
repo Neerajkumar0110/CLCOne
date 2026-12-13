@@ -139,6 +139,9 @@ app.use('/api/hire-public', hireApi.publicRouter);
 // (routes/appRoutes/franchisex/franchisexApi.js). Website side has its own login.
 const franchisexApi = require('./routes/appRoutes/franchisex/franchisexApi');
 app.use('/api/franchisex-public', franchisexApi.publicRouter);
+// CLC corporate website: the public Contact Us form (no login)
+const websiteApi = require('./routes/appRoutes/websiteApi');
+app.use('/api/website', websiteApi.publicRouter);
 
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);
@@ -149,6 +152,7 @@ app.use('/api/workday', adminAuth.isValidAuthToken, workdayApi.router);
 app.use('/api/attendance-erp', adminAuth.isValidAuthToken, erpApi.router);
 app.use('/api/hire', adminAuth.isValidAuthToken, hireApi.adminRouter);
 app.use('/api/franchisex', adminAuth.isValidAuthToken, franchisexApi.adminRouter);
+app.use('/api/website-admin', adminAuth.isValidAuthToken, websiteApi.adminRouter);
 app.use('/api/erp-agent', adminAuth.isValidAuthToken, erpApi.agentAuthed);
 app.use('/api/whatsapp', adminAuth.isValidAuthToken, whatsappApi.router);
 app.use('/api/email-center', adminAuth.isValidAuthToken, emailCenterApi);

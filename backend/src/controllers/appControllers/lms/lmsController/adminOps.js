@@ -789,7 +789,7 @@ async function policyReject(req, res) {
   const doc = await M('PolicyDocument').findOne({ _id: req.params.id, removed: false });
   if (!doc) return bad(res, 404, 'Policy not found.');
   if (doc.status !== 'draft' || !doc.approvalRequestedAt) return bad(res, 409, 'There is no approval request on this policy.');
-  if (doc.approverId && !same(doc.approverId, req.admin._id) && !['owner', 'Super Admin'].includes(req.admin.role)) return bad(res, 403, `This request was sent to ${doc.approverName}.`);
+  if (doc.approverId && !same(doc.approverId, req.admin._id) && !['owner', 'Super Admin', 'Admin'].includes(req.admin.role)) return bad(res, 403, `This request was sent to ${doc.approverName}.`);
   const note = String((req.body && req.body.note) || '').trim();
   if (note.length < 3) return bad(res, 400, 'Write why it is sent back.');
   const by = doc.approvalRequestedBy;
@@ -824,7 +824,7 @@ async function policyApprove(req, res) {
   if (!doc) return bad(res, 404, 'Policy not found.');
   if (doc.status !== 'draft' || !doc.approvalRequestedAt) return bad(res, 409, 'There is no approval request on this policy.');
   if (doc.approvedAt) return ok(res, { approved: true });
-  if (doc.approverId && !same(doc.approverId, req.admin._id) && !['owner', 'Super Admin'].includes(req.admin.role)) return bad(res, 403, `This request was sent to ${doc.approverName}.`);
+  if (doc.approverId && !same(doc.approverId, req.admin._id) && !['owner', 'Super Admin', 'Admin'].includes(req.admin.role)) return bad(res, 403, `This request was sent to ${doc.approverName}.`);
   doc.approvedAt = new Date();
   doc.approvedBy = req.admin._id;
   doc.approvedByName = nameOf(req.admin);

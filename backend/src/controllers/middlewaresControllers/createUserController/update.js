@@ -113,7 +113,7 @@ const update = async (userModel, req, res) => {
       return res.status(403).json({
         success: false,
         result: null,
-        message: 'Only a Super Admin can promote someone to Admin.',
+        message: 'Only the owner, Super Admin or an Admin can promote someone to Admin.',
       });
     }
   }
