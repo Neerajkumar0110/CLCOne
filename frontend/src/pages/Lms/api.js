@@ -195,6 +195,16 @@ const lmsApi = {
   evaluateSubmission: (id, b) => request.post({ entity: `lms/submissions/${id}/evaluate`, jsonData: b }),
   myAssignments: () => request.get({ entity: 'lms/my/assignments' }),
   submitAssignment: (id, b) => request.post({ entity: `lms/assignments/${id}/submit`, jsonData: b }),
+  // LMS gaps PDF 2026-12-13 #05
+  uploadAssignmentFile: (id, file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request.post({ entity: `lms/assignments/${id}/files`, jsonData: fd });
+  },
+  assignmentTracker: (q = {}) => request.get({ entity: `lms/assignments/tracker?${new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString()}` }),
+  assignmentEvaluators: () => request.get({ entity: 'lms/assignments/evaluators' }),
+  // LMS gaps PDF 2026-12-13 #06
+  myActivityRules: (kind, testType) => request.get({ entity: `lms/my/activity-rules?kind=${kind}${testType ? `&testType=${testType}` : ''}` }),
 
   // ── quizzes / exams ────────────────────────────────────────────
   quizzes: (f = {}) => request.get({ entity: `lms/quizzes${qs(f)}` }),
@@ -467,10 +477,11 @@ const lmsApi = {
   opsAutomationRun: (key, dry) => request.post({ entity: `lms/admin/ops/automation/${key}/run`, jsonData: { dry: !!dry } }),
   opsAutomationToggle: (key, running) => request.post({ entity: `lms/admin/ops/automation/${key}`, jsonData: { running } }),
   opsSecurity: (f = {}) => request.get({ entity: `lms/admin/ops/security${qs(f)}` }),
+  opsSecurityReview: (b) => request.post({ entity: 'lms/admin/ops/security/alerts/review', jsonData: b }), // LMS gaps PDF 2026-12-13 #11
   opsApprovalEdit: (id, b) => request.post({ entity: `lms/admin/ops/approvals/${id}/edit`, jsonData: b }),
   opsApprovalRemove: (id, reason) => request.post({ entity: `lms/admin/ops/approvals/${id}/remove`, jsonData: { reason } }),
   opsApprovalStatus: (id, status, reason) => request.post({ entity: `lms/admin/ops/approvals/${id}/status`, jsonData: { status, reason } }),
-  opsEvidence: (type, q) => request.get({ entity: `lms/admin/ops/evidence${qs({ type, q })}` }),
+  opsEvidence: (type, q, from, to) => request.get({ entity: `lms/admin/ops/evidence${qs({ type, q, from, to })}` }), // from/to: LMS gaps PDF 2026-12-13 #12
   opsEvidenceAdd: (b) => request.post({ entity: 'lms/admin/ops/evidence', jsonData: b }),
   opsRules: () => request.get({ entity: 'lms/admin/ops/rules' }),
   opsReadinessGate: () => request.get({ entity: 'lms/admin/ops/readiness-gate' }),

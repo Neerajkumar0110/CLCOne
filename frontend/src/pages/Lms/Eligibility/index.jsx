@@ -16,6 +16,7 @@ import { LearnerListControls, useLearnerList } from '../components/LearnerListCo
 import './Eligibility.css';
 import '../Policies/policyDesign.css';
 import { tablePagination } from '../components/ui';
+import { eligShort, eligNote, statusOf } from '../components/eligStatus';
 
 const { Text, Paragraph } = Typography;
 const MGR = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Support'];
@@ -235,7 +236,7 @@ function ManageEligibility({ canEdit }) {
                 <div className="pol-cap">Criteria · required vs achieved</div>
                 <div className="elg-crit">
                   {(v.items || []).map((it) => {
-                    const st = !it.applicable ? 'na' : it.passed ? 'pass' : it.mandatory ? 'fail' : 'warn';
+                    const st = !it.applicable ? 'na' : statusOf(it) === 'pending' ? 'warn' : it.passed ? 'pass' : it.mandatory ? 'fail' : 'warn';
                     const pct = it.applicable ? Math.min(100, Number(it.achieved) || 0) : 0;
                     return (
                       <div key={it.key} className={`elg-c ${st}`}>
@@ -245,9 +246,10 @@ function ManageEligibility({ canEdit }) {
                             <b>{it.label}{it.mandatory && <span className="elg-req" title="Mandatory"> *</span>}</b>
                             <span className="elg-c-val">{it.applicable ? <><b>{it.achieved}%</b> / {it.required}%</> : <>— / {it.required}%</>}</span>
                           </div>
+                          {eligNote(it) && <div className="ld-muted" style={{ fontSize: 12 }}>{eligNote(it)}</div>}
                           <div className="elg-trk"><div style={{ width: `${pct}%` }} /><i style={{ left: `${Math.min(100, it.required)}%` }} /></div>
                         </div>
-                        <span className={`elg-pill ${st}`}>{st === 'na' ? 'n/a' : st === 'pass' ? 'Pass' : 'Below'}</span>
+                        <span className={`elg-pill ${st}`} title={eligNote(it)}>{eligShort(it) || (st === 'pass' ? 'Pass' : 'Below')}</span>
                       </div>
                     );
                   })}
@@ -346,7 +348,7 @@ function MyEligibility() {
             </div>
 
             <div className="elig-reqs">
-              {r.items.filter((i) => i.applicable).map((i) => {
+              {r.items.map((i) => {
                 const meta = reqMeta(i.key);
                 return (
                   <div className="elig-req-row" key={i.key || i.label}>
@@ -355,9 +357,15 @@ function MyEligibility() {
                       {i.label}
                       {i.mandatory && <span className="elig-mandatory-tag">Mandatory</span>}
                     </div>
-                    <div className={`elig-req-score ${i.passed ? 'pass' : 'fail'}`}>
-                      {i.achieved}%<span>/ {i.required}% required</span>
-                    </div>
+                    {i.applicable && statusOf(i) === 'ok' ? (
+                      <div className={`elig-req-score ${i.passed ? 'pass' : 'fail'}`} title={i.detail || ''}>
+                        {i.achieved}%<span>/ {i.required}% required</span>
+                      </div>
+                    ) : (
+                      <div className={`elig-req-score ${statusOf(i) === 'pending' ? 'fail' : ''}`} title={eligNote(i)}>
+                        {eligShort(i)}<span>{eligNote(i).replace(/^[^—]*—s*/, '')}</span>
+                      </div>
+                    )}
                   </div>
                 );
               })}

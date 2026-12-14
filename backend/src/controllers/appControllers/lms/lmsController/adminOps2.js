@@ -90,6 +90,9 @@ const REPORTS = [
   { key: 'audit', name: 'Audit / security', desc: '', formats: ['csv'], restricted: true, sensitive: true },
 ];
 
+// every report in every format, all laid out the same way (LMS gaps PDF 2026-12-13 #10)
+REPORTS.forEach((r) => { r.formats = ['xlsx', 'pdf', 'docx', 'csv']; });
+
 function rangeOf(q) {
   const from = q.from && !Number.isNaN(new Date(q.from).getTime()) ? new Date(q.from) : new Date(Date.now() - 30 * 24 * 3600 * 1000);
   const to = q.to && !Number.isNaN(new Date(q.to).getTime()) ? new Date(new Date(q.to).getTime() + 24 * 3600 * 1000) : new Date();
@@ -110,7 +113,23 @@ async function buildReport(key, q, admin) {
     case 'learner-360': {
       const students = await M('Student').find({ removed: false, ...bq('batch') }, { name: 1, email: 1, batch: 1, status: 1, course: 1 }).lean();
       const attempts = await M('AssessmentAttempt').find({ status: 'SUBMITTED' }, { candidateEmail: 1, testType: 1, qualified: 1 }).lean();
-      const pending = await M('PolicyAcknowledgement').find({ removed: false, status: 'pending' }, { studentEmail: 1 }).lean();
+      // every acknowledgement (not only pending) — status, version and date go in the report;
+      // tickets, concerns, projects and eligibility too (LMS gaps PDF 2026-12-13 #10)
+      const acks = await M('PolicyAcknowledgement').find({ removed: { $ne: true } }, { studentEmail: 1, status: 1, policyTitle: 1, policyVersion: 1, acknowledgedAt: 1 }).lean();
+      const tickets = await M('Ticket').find({ removed: false, source: 'student' }, { raisedByEmail: 1, status: 1, stage: 1 }).lean();
+      const concerns = await M('WeeklyFeedback').find({ concern: true }, { student: 1 }).lean().catch(() => []);
+      const projs = await M('Project').find({ removed: { $ne: true } }, { studentEmail: 1, status: 1, title: 1 }).lean();
+      const engine = require('../../../../services/lms/eligibilityEngine');
+      const lower = students.map((x) => String(x.email || '').toLowerCase()).filter(Boolean);
+      const logins = await M('Admin').find({ email: { $in: lower }, removed: { $ne: true } }).select('_id email').lean();
+      const loginOf = new Map(logins.map((x) => [String(x.email).toLowerCase(), x]));
+      const eligOf = new Map();
+      const people = [...loginOf.values()];
+      for (let i = 0; i < people.length; i += 8) {
+        // eslint-disable-next-line no-await-in-loop
+        const part = await Promise.all(people.slice(i, i + 8).map((x) => engine.myEligibility(x).then((r) => [String(x.email).toLowerCase(), r[0]]).catch(() => [String(x.email).toLowerCase(), null])));
+        part.forEach(([k, v]) => eligOf.set(k, v));
+      }
       const att = await M('LmsLiveSession').aggregate([
         { $match: { scheduledStart: { $gte: from, $lt: to }, status: { $in: ['ended', 'recording_processing', 'recording_available'] } } },
         { $unwind: '$participants' },
@@ -121,7 +140,31 @@ async function buildReport(key, q, admin) {
         const e = String(s.email || '').toLowerCase();
         const a = att.find((x) => x._id === e) || { present: 0, total: 0 };
         const mine = attempts.filter((x) => String(x.candidateEmail || '').toLowerCase() === e);
-        return { Name: s.name, Email: email(s.email), Batch: s.batch || '', Status: s.status, Course: s.course || '', 'Attendance %': pct(a.present, a.total) ?? '', 'Tests qualified': mine.filter((x) => x.qualified).length, 'Tests attempted': mine.length, 'Pending policies': pending.filter((p) => String(p.studentEmail || '').toLowerCase() === e).length };
+        const myAcks = acks.filter((p) => String(p.studentEmail || '').toLowerCase() === e);
+        const done = myAcks.filter((p) => p.status === 'acknowledged').sort((x, y) => new Date(y.acknowledgedAt || 0) - new Date(x.acknowledgedAt || 0));
+        const myT = tickets.filter((t) => String(t.raisedByEmail || '').toLowerCase() === e);
+        const myP = projs.filter((p) => String(p.studentEmail || '').toLowerCase() === e);
+        const login = loginOf.get(e);
+        const el = eligOf.get(e);
+        return {
+          Name: s.name,
+          Email: email(s.email),
+          Batch: s.batch || '',
+          Status: s.status,
+          Course: s.course || '',
+          'Attendance %': pct(a.present, a.total) ?? '',
+          'Tests qualified': mine.filter((x) => x.qualified).length,
+          'Tests attempted': mine.length,
+          Projects: myP.map((p) => `${p.title} (${String(p.status).replace(/_/g, ' ')})`).join('; '),
+          'Policies acknowledged': done.length,
+          'Pending policies': myAcks.length - done.length,
+          'Last acknowledged policy': done[0] ? `${done[0].policyTitle} v${done[0].policyVersion}` : '',
+          'Last acknowledged at': done[0] && done[0].acknowledgedAt ? d(done[0].acknowledgedAt) : '',
+          Tickets: myT.length,
+          'Open tickets': myT.filter((t) => !['Resolved', 'Closed'].includes(t.stage || t.status)).length,
+          Concerns: login ? concerns.filter((c) => String(c.student) === String(login._id)).length : 0,
+          Eligibility: el ? `${el.state} (${el.score}%)` : '',
+        };
       });
     }
     case 'batch-attendance': {
@@ -133,7 +176,7 @@ async function buildReport(key, q, admin) {
         { $sort: { scheduledStart: -1 } },
         { $limit: 5000 },
       ]);
-      return rows.map((r) => ({ Date: d(r.scheduledStart), Batch: r.batchName || '', Class: r.title || '', Learner: r.p.name || '', Email: email(r.p.email), Status: r.p.attendanceStatus, 'Minutes': r.p.totalDurationMin || 0, Corrected: r.p.correctedByName ? `by ${r.p.correctedByName}` : '' }));
+      return rows.map((r) => ({ Date: d(r.scheduledStart), Batch: r.batchName || '', Class: r.title || '', Learner: r.p.name || '', Email: email(r.p.email), Status: r.p.attendanceStatus, 'Minutes': r.p.totalDurationMin || 0, 'This class %': r.p.attendancePct ?? 0, Corrected: r.p.correctedByName ? `by ${r.p.correctedByName}` : '' }));
     }
     case 'assessment-attempts': {
       const rows = await M('AssessmentAttempt').find({ startedAt: { $gte: from, $lt: to }, ...bq('candidateBatch') }).sort({ startedAt: -1 }).limit(5000).lean();
@@ -225,7 +268,7 @@ async function reportDownload(req, res) {
   const def = REPORTS.find((r) => r.key === req.params.key);
   if (!def) return bad(res, 404, 'Unknown report.');
   if (def.restricted && !isMgmt(req.admin)) return bad(res, 403, 'Restricted report.');
-  const format = def.formats.includes(req.query.format) ? req.query.format : def.formats[0];
+  const format = def.formats.includes(req.query.format) ? req.query.format : 'xlsx';
   let rows = (await buildReport(def.key, req.query, req.admin)) || [];
   // "Fields": basic = no contact details (the field picker was a dead control)
   if (req.query.fields === 'basic') rows = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !/^(e-?mail|phone|mobile)/i.test(k))));
@@ -234,8 +277,25 @@ async function reportDownload(req, res) {
   const sensitive = !!def.sensitive && isMgmt(req.admin);
   await audit.record({ module: 'export', action: 'download', entityType: 'Report', admin: req.admin, meta: { report: `${def.name}${req.query.batch && req.query.batch !== 'all' ? ` · ${req.query.batch}` : ''}`, rows: rows.length, sensitive, format, filters: { batch: req.query.batch || 'all', from: req.query.from || '', to: req.query.to || '', fields: req.query.fields || 'role' } } });
   const base = `${def.key}-${new Date().toISOString().slice(0, 10)}`;
-  if (format === 'pdf') return sendPdf(res, def.name, rows, base);
-  return sendSheets(res, { [def.name]: rows }, base, format);
+  if (format === 'csv') return sendSheets(res, { [def.name]: rows }, base, format);
+  // Excel / PDF / Word through the shared renderer: title, filters, widths, page
+  // numbers — the same layout for every report (LMS gaps PDF 2026-12-13 #10)
+  const keys = rows[0] ? Object.keys(rows[0]) : ['No rows'];
+  const isDate = (v) => v instanceof Date || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(v));
+  const columns = keys.map((k) => {
+    const sample = rows.slice(0, 50).map((r) => r[k]).filter((v) => v != null && v !== '');
+    const type = sample.length && sample.every((v) => typeof v === 'number') ? 'number' : 'text';
+    const longest = Math.max(String(k).length, ...sample.map((v) => String(v).length));
+    return { key: k, label: k, type, width: sample.length && sample.every(isDate) ? 16 : Math.min(40, Math.max(6, longest)) };
+  });
+  const filters = [
+    ['Batch', req.query.batch && req.query.batch !== 'all' ? req.query.batch : 'All batches'],
+    ['From', req.query.from || 'last 30 days'],
+    ['To', req.query.to || 'today'],
+    ['Fields', req.query.fields === 'basic' ? 'Basic (no contact details)' : 'By role'],
+    ['Rows', String(rows.length)],
+  ];
+  return require('../../../../services/reports/tableExport').send(res, { title: def.name, subtitle: 'Career Lab Consulting · LMS · Admin & Ops', filters, columns, rows }, format, base);
 }
 
 // ── A8 · automation catalogue ────────────────────────────────────────────
@@ -304,6 +364,33 @@ async function automationToggle(req, res) {
 
 // ── A9 · login monitoring, alerts, audit viewer ──────────────────────────
 
+// alert review (LMS gaps PDF 2026-12-13 #11): Management and Support (Ops) may
+// review; the outcome, reviewer and time are kept in the audit log.
+const REVIEW_OUTCOMES = { genuine: 'Genuine — no action needed', false_alarm: 'False alarm', action_taken: 'Action taken' };
+const canReviewAlerts = (a) => !!(a && ['owner', 'Super Admin', 'Admin', 'Support'].includes(a.role));
+async function withReviews(alerts) {
+  if (!alerts.length) return alerts;
+  const rows = await M('AuditLog').find({ module: 'security', action: 'alert-review', 'meta.key': { $in: alerts.map((a) => a.key) } }).sort({ created: -1 }).lean();
+  const byKey = new Map();
+  rows.forEach((r) => { if (!byKey.has(r.meta.key)) byKey.set(r.meta.key, r); });
+  return alerts.map((a) => {
+    const r = byKey.get(a.key);
+    return r ? { ...a, review: { outcome: r.meta.outcome, label: REVIEW_OUTCOMES[r.meta.outcome] || r.meta.outcome, by: r.performedByName || '', role: r.performedByRole || '', at: r.created, note: r.reason || '' } } : a;
+  });
+}
+// POST /api/lms/admin/ops/security/alerts/review { key, kind, text, outcome, note }
+async function reviewAlert(req, res) {
+  if (!canReviewAlerts(req.admin)) return bad(res, 403, 'Only Management or Support can review security alerts.');
+  const b = req.body || {};
+  const key = String(b.key || '').slice(0, 120);
+  if (!/^(conc|login|copy):/.test(key)) return bad(res, 400, 'Unknown alert.');
+  if (!REVIEW_OUTCOMES[b.outcome]) return bad(res, 400, 'Pick the outcome of the review.');
+  const note = String(b.note || '').trim().slice(0, 1000);
+  if (b.outcome === 'action_taken' && note.length < 5) return bad(res, 400, 'Write what action was taken.');
+  await audit.record({ module: 'security', action: 'alert-review', entityType: 'SecurityAlert', admin: req.admin, reason: note, meta: { key, kind: String(b.kind || '').slice(0, 60), text: String(b.text || '').slice(0, 300), outcome: b.outcome } });
+  return ok(res, { key, outcome: b.outcome }, `Review saved — ${REVIEW_OUTCOMES[b.outcome]}.`);
+}
+
 // GET /api/lms/admin/ops/security?q=&module=
 // ?from=&to= (YYYY-MM-DD, default last 7 days) · ?user= name / email · ?q= any audit text or event id
 // (was: the latest 25 logins and 12 events only — LMS testing report #29)
@@ -349,12 +436,15 @@ async function security(req, res) {
   ]).catch(() => []);
   return ok(res, {
     logins: logins.map((l) => ({ at: l.loginAt, user: l.adminName || 'user', role: roleOf.get(String(l.admin)) || '', open: !l.logoutAt, minutes: l.durationSeconds ? Math.round(l.durationSeconds / 60) : null, ip: l.ip || null, device: l.device || null, newDevice: !!l.newDevice, newIp: !!l.newIp })),
-    alerts: [
-      ...concurrent.map((c) => ({ kind: 'Concurrent sessions', text: `${c.name || 'user'} (${c.n} open sessions)` })),
+    // every alert has a stable key, and its review (outcome, reviewer, time,
+    // note) when one was saved (LMS gaps PDF 2026-12-13 #11)
+    alerts: await withReviews([
+      ...concurrent.map((c) => ({ key: `conc:${c._id}:${new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)}`, kind: 'Concurrent sessions', text: `${c.name || 'user'} (${c.n} open sessions)` })),
       // D-09: a login from a device / IP this user has not used in 30 days (services/security/loginDevice.js)
-      ...logins.filter((l) => l.newDevice || l.newIp).slice(0, 10).map((l) => ({ kind: l.newDevice ? 'New device' : 'New IP', text: `${l.adminName || 'user'} · ${l.device || ''}${l.ip ? ` · ${l.ip}` : ''}` })),
-      ...copying.map((c) => ({ kind: 'Suspicious copying', text: `${c.name || 'learner'} · ${c.n} copy / save attempts on protected pages in 24 h` })),
-    ],
+      ...logins.filter((l) => l.newDevice || l.newIp).slice(0, 10).map((l) => ({ key: `login:${l._id}`, kind: l.newDevice ? 'New device' : 'New IP', text: `${l.adminName || 'user'} · ${l.device || ''}${l.ip ? ` · ${l.ip}` : ''}` })),
+      ...copying.map((c) => ({ key: `copy:${c._id}:${new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)}`, kind: 'Suspicious copying', text: `${c.name || 'learner'} · ${c.n} copy / save attempts on protected pages in 24 h` })),
+    ]),
+    canReview: canReviewAlerts(req.admin),
     // a readable label + the full record for the detail view
     audit: auditRows.map((r) => ({ ...auditRow(r), at: r.created, label: `${r.performedByName || 'System'} · ${String(r.action || '').replace(/[._-]+/g, ' ')} · ${r.module}${r.entityType ? ` (${r.entityType})` : ''}`, before: r.before || null, after: r.after || null, meta: r.meta || null, role: r.performedByRole || '' })),
     auditTotal,
@@ -379,45 +469,58 @@ async function evidence(req, res) {
   const want = (t) => type === 'All' || type === t;
   // ?q= a learner's name (or email start): that learner's evidence, tickets and reports together (report #30)
   const q = String(req.query.q || '').trim().toLowerCase();
-  const N = q ? 200 : type === 'All' ? 6 : 40;
+  // ?from=&to= (YYYY-MM-DD, IST days) — evidence created / submitted in that range,
+  // and many more rows per type than before (LMS gaps PDF 2026-12-13 #12)
+  const day = (v, end) => {
+    if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return null;
+    const t = new Date(`${v}T00:00:00+05:30`).getTime();
+    return new Date(end ? t + 86400000 : t);
+  };
+  const dFrom = day(req.query.from, false);
+  const dTo = day(req.query.to, true);
+  const ranged = !!(dFrom || dTo);
+  const dr = (field) => (ranged ? { [field]: { ...(dFrom ? { $gte: dFrom } : {}), ...(dTo ? { $lt: dTo } : {}) } } : {});
+  const inRange = (t) => !ranged || (t && (!dFrom || new Date(t) >= dFrom) && (!dTo || new Date(t) < dTo));
+  const N = q || ranged ? 300 : type === 'All' ? 25 : 150;
   const out = [];
   const id = (p, x) => `EV-${p}-${String(x).slice(-5).toUpperCase()}`;
   const full = isMgmt(req.admin);
   if (want('Policy')) {
-    const r = await M('PolicyAcknowledgement').find({ removed: false, status: 'acknowledged' }).sort({ acknowledgedAt: -1 }).limit(N).lean();
+    const r = await M('PolicyAcknowledgement').find({ removed: false, status: 'acknowledged', ...dr('acknowledgedAt') }).sort({ acknowledgedAt: -1 }).limit(N).lean();
     r.forEach((x) => out.push({ id: id('POL', x._id), type: 'Policy', who: x.studentName, obj: `${x.policyTitle} v${x.policyVersion}`, v: String(x.policyVersion || 1), src: 'learner UI', t: x.acknowledgedAt, scope: 'Learner + SM', ret: '3 yrs', detail: [['Learner', x.studentName], ['Policy', x.policyTitle], ['Version', `v${x.policyVersion}`], ['Accepted', x.acknowledgedAt]] }));
   }
   if (want('Attendance')) {
-    const r = await M('AuditLog').find({ module: 'attendance', action: 'correct' }).sort({ created: -1 }).limit(N).lean();
+    const r = await M('AuditLog').find({ module: 'attendance', action: 'correct', ...dr('created') }).sort({ created: -1 }).limit(N).lean();
     const recIds = r.filter((x) => !(x.meta && (x.meta.studentName || x.meta.learner)) && x.entityId).map((x) => x.entityId);
     const recs = recIds.length ? await M('AttendanceRecord').find({ _id: { $in: recIds } }).select('student batch date').lean().catch(() => []) : [];
     const recBy = new Map(recs.map((x) => [String(x._id), x]));
     r.forEach((x) => out.push({ id: id('ATT', x._id), type: 'Attendance', who: (x.meta && (x.meta.studentName || x.meta.learner)) || (recBy.get(String(x.entityId)) || {}).student || '—', obj: 'correction', v: '—', src: `${x.performedByName || 'staff'} correction`, t: x.created, scope: 'Learner + SM + PM', ret: '3 yrs', detail: [['Change', `${_h.summarise(x.before)} → ${_h.summarise(x.after)}`], ['Reason', x.reason || '—'], ['By', x.performedByName || '—']] }));
   }
   if (want('Assessment')) {
-    const r = await M('AssessmentAttempt').find({ status: 'SUBMITTED' }).sort({ submittedAt: -1 }).limit(N).lean();
+    const r = await M('AssessmentAttempt').find({ status: 'SUBMITTED', ...dr('submittedAt') }).sort({ submittedAt: -1 }).limit(N).lean();
     r.forEach((x) => out.push({ id: id('ASM', x._id), type: 'Assessment', who: x.candidateName || '—', obj: `${x.testType} · ${x.score ?? '?'}/${x.totalCount ?? '?'}`, v: '1', src: (x.warningCount || 0) > 0 ? `proctor (${x.warningCount} warnings)` : 'test engine', t: x.submittedAt, scope: 'PM + SM', ret: '2 yrs', detail: [['Test', x.testType], ['Score', `${x.score ?? '?'} / ${x.totalCount ?? '?'}`], ['Qualified', x.qualified ? 'yes' : 'no'], ['Proctor warnings', x.warningCount || 0]] }));
   }
   if (want('Feedback')) {
-    const r = await M('WeeklyFeedback').find({}).sort({ created: -1 }).limit(N).lean().catch(() => []);
+    const r = await M('WeeklyFeedback').find({ ...dr('created') }).sort({ created: -1 }).limit(N).lean().catch(() => []);
     r.forEach((x) => {
       const avg = (x.answers || []).length ? Math.round(((x.answers.reduce((s, n) => s + n, 0) / x.answers.length) * 10)) / 10 : null;
-      out.push({ id: id('FB', x._id), type: 'Feedback', who: x.studentName || '—', obj: `${x.kind === 'pm' ? 'PM feedback' : 'Weekly feedback'} · ${x.weekKey || ''}`, v: x.formVersion || '1.2', src: x.late ? 'form (late)' : 'form', t: x.created, scope: 'Mgmt', ret: '2 yrs', detail: [['Learner', x.studentName || '—'], ['Form', x.kind === 'pm' ? 'PM feedback' : 'Weekly feedback'], ['Week', x.weekKey || '—'], ['Batch', x.batch || '—'], ['Project Manager', x.teacherName || '—'], ['Average rating', avg == null ? '—' : `${avg} / 5`], ['Comment', x.comment || '—'], ['Concern raised', x.concern ? (x.concernText || 'yes') : 'no']] });
+      out.push({ id: id('FB', x._id), type: 'Feedback', who: x.studentName || '—', obj: `${x.kind === 'pm' ? 'PM feedback' : 'Weekly feedback'} · ${x.weekKey || ''}`, v: x.formVersion || '1.2', src: x.late ? 'form (late)' : 'form', t: x.created, scope: 'Mgmt', ret: '2 yrs', detail: [['Learner', x.studentName || '—'], ['Form', x.kind === 'pm' ? 'PM feedback' : 'Weekly feedback'], ['Week', x.weekKey || '—'], ['Batch', x.batch || '—'], ['Project Manager', x.teacherName || '—'], ['Average rating', avg == null ? '—' : `${avg} / 5`], ['Comment', x.comment || '—'], ['Concern raised', x.concern ? (full ? x.concernText || 'yes' : 'yes (details: management only)') : 'no']] });
     });
   }
   if (want('Project')) {
     const r = await M('Project').find({ removed: { $ne: true }, 'submissions.0': { $exists: true } }).lean();
     r.forEach((p) => {
       const last = p.submissions[p.submissions.length - 1];
+      if (!inRange(last.submittedAt)) return;
       out.push({ id: id('PRJ', p._id), type: 'Project', who: p.studentName || p.assigneeName || '—', obj: p.title, v: String(last.version), src: 'learner upload', t: last.submittedAt, scope: 'Learner + PM', ret: 'batch + 1 yr', detail: [['Project', p.title], ['Repo', last.githubUrl || '—'], ['Demo', last.demoUrl || '—'], ['Versions', p.submissions.map((s) => `v${s.version} · ${new Date(s.submittedAt).toLocaleDateString('en-IN')}`).join(', ')]] });
     });
   }
   if (want('Ticket')) {
-    const r = await M('Ticket').find({ removed: false }).sort({ created: -1 }).limit(N).lean();
+    const r = await M('Ticket').find({ removed: false, ...dr('created') }).sort({ created: -1 }).limit(N).lean();
     r.forEach((x) => out.push({ id: id('TKT', x._id), type: 'Ticket', who: x.raisedByName || '—', obj: x.subject, v: '—', src: x.source || 'learner', t: x.created, scope: 'SM', ret: '2 yrs', detail: [['Subject', x.subject], ['Learner', x.raisedByName || '—'], ['Email', full ? x.raisedByEmail || '—' : maskEmail(x.raisedByEmail || '')], ['Category', x.category], ['Priority', x.priority], ['Status', x.status], ['Owner', x.ownerName || '—'], ['Raised', x.created], ['Resolved', x.resolvedAt || '—'], ['Resolution', x.resolutionNote || '—'], ['History', `${(x.history || []).length} change(s)`]] }));
   }
   if (want('Communication')) {
-    const r = await M('EmailDeliveryLog').find({}).sort({ sentAt: -1 }).limit(N).lean();
+    const r = await M('EmailDeliveryLog').find({ ...dr('sentAt') }).sort({ sentAt: -1 }).limit(N).lean();
     const mails = [...new Set(r.map((x) => String(x.recipient || '').toLowerCase()).filter(Boolean))];
     const people = mails.length ? await M('Admin').find({ email: { $in: mails } }).select('name surname email').lean() : [];
     const nameBy = new Map(people.map((a) => [String(a.email).toLowerCase(), [a.name, a.surname].filter(Boolean).join(' ')]));
@@ -427,21 +530,22 @@ async function evidence(req, res) {
     });
   }
   if (want('Certificate')) {
-    const r = await M('Certificate').find({}).sort({ created: -1 }).limit(N).lean().catch(() => []);
+    const r = await M('Certificate').find({ ...dr('created') }).sort({ created: -1 }).limit(N).lean().catch(() => []);
     r.forEach((x) => out.push({ id: id('CRT', x._id), type: 'Certificate', who: x.student || x.studentName || '—', obj: x.certificateId || x.title || '', v: '1', src: x.source || 'approver', t: x.issuedOn || x.issuedAt || x.created, scope: 'Learner + SM', ret: 'permanent', detail: [['Learner', x.student || '—'], ['Certificate', x.certificateId || '—'], ['Title', x.title || '—'], ['Internship', x.course || '—'], ['Batch', x.batch || '—'], ['Issued', x.issuedOn || '—'], ['Status', x.status || '—']] }));
   }
   if (want('Upload')) {
     // documents staff uploaded as evidence (report #20)
-    const r = await M('AuditLog').find({ module: 'evidence', action: 'upload' }).sort({ created: -1 }).limit(N).lean();
+    const r = await M('AuditLog').find({ module: 'evidence', action: 'upload', ...dr('created') }).sort({ created: -1 }).limit(N).lean();
     r.forEach((x) => out.push({ id: id('UPL', x._id), type: 'Upload', who: (x.meta && x.meta.learner) || '—', obj: (x.meta && x.meta.title) || 'document', v: '1', src: `${x.performedByName || 'staff'} upload`, t: x.created, scope: 'SM + Mgmt', ret: '3 yrs', url: x.meta && x.meta.url, detail: [['Title', (x.meta && x.meta.title) || '—'], ['Learner', (x.meta && x.meta.learner) || '—'], ['Note', (x.meta && x.meta.note) || '—'], ['File', (x.meta && x.meta.name) || '—'], ['Uploaded by', x.performedByName || '—']] }));
   }
   if (want('Security') && full) {
-    const r = await M('LoginActivity').aggregate([{ $match: { removed: false, logoutAt: null, loginAt: { $gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) }, admin: { $in: await lmsUserIds() } } }, { $group: { _id: '$admin', name: { $first: '$adminName' }, n: { $sum: 1 }, t: { $max: '$loginAt' } } }, { $match: { n: { $gt: 1 } } }, { $limit: N }]);
+    const r = await M('LoginActivity').aggregate([{ $match: { removed: false, logoutAt: null, loginAt: ranged ? { ...(dFrom ? { $gte: dFrom } : {}), ...(dTo ? { $lt: dTo } : {}) } : { $gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) }, admin: { $in: await lmsUserIds() } } }, { $group: { _id: '$admin', name: { $first: '$adminName' }, n: { $sum: 1 }, t: { $max: '$loginAt' } } }, { $match: { n: { $gt: 1 } } }, { $limit: N }]);
     r.forEach((x) => out.push({ id: id('SEC', x._id), type: 'Security', who: x.name || '—', obj: 'Concurrent login', v: '—', src: 'monitor', t: x.t, scope: 'Admin only', ret: '180 days', detail: [['Open sessions', x.n]] }));
   }
   out.sort((a, b) => new Date(b.t || 0) - new Date(a.t || 0));
   const shown = q ? out.filter((r) => String(r.who || '').toLowerCase().includes(q) || (r.detail || []).some(([k, v]) => k === 'Email' && String(v || '').toLowerCase().startsWith(q))) : out;
-  return ok(res, { types: EV_TYPES, type, q, rows: shown.slice(0, q ? 200 : 60) });
+  const list = shown.filter((r) => inRange(r.t));
+  return ok(res, { types: EV_TYPES, type, q, from: req.query.from || '', to: req.query.to || '', total: list.length, rows: list.slice(0, 1500) });
 }
 
 // POST /api/lms/admin/ops/evidence { title, learner, note, url, name } — keep an uploaded document as evidence
@@ -514,4 +618,4 @@ async function rulesDiscard(req, res) {
   return rules(req, res);
 }
 
-module.exports = { healthExtras, reportsOverview, reportDownload, automationList, automationToggle, automationRunNow, security, evidence, evidenceAdd, rules, rulesPropose, rulesApprove, rulesDiscard };
+module.exports = { healthExtras, reportsOverview, reportDownload, automationList, automationToggle, automationRunNow, security, reviewAlert, evidence, evidenceAdd, rules, rulesPropose, rulesApprove, rulesDiscard };

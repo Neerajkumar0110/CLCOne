@@ -37,7 +37,7 @@ const REPORT_LOOK = [
   [/security|audit|login/i, SafetyOutlined, 'g2'],
 ];
 const lookOf = (name) => (REPORT_LOOK.find(([re]) => re.test(name)) || [null, BarChartOutlined, 'g3']).slice(1);
-const FMT_TONE = { csv: 'csv', xlsx: 'xlsx', pdf: 'pdf' };
+const FMT_TONE = { csv: 'csv', xlsx: 'xlsx', pdf: 'pdf', docx: 'pdf' }; // every report in Excel / PDF / Word / CSV (LMS gaps PDF 2026-12-13 #10)
 
 function rangeDates(key, custom) {
   if (key === 'custom' && custom && custom.from && custom.to) return { from: custom.from, to: custom.to };
@@ -97,7 +97,7 @@ export default function Reports() {
           <div style={{ minWidth: 0 }}>
             <span className="mg-kicker">Reports &amp; exports</span>
             <h1>Download any LMS report</h1>
-            <p>Preview first, then export as CSV, XLSX or PDF · fields are filtered by your role · every sensitive export is logged (spec §12.4, §19.1)</p>
+            <p>Preview first, then export as Excel, PDF, Word or CSV · fields are filtered by your role · every sensitive export is logged (spec §12.4, §19.1)</p>
           </div>
         </div>
         {data && (

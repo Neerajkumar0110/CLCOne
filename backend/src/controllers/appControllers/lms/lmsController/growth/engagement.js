@@ -41,9 +41,26 @@ async function beat(req, res) {
   const date = eng.istDate(now);
   const hour = Number(new Date(now.getTime() + 330 * 60000).toISOString().slice(11, 13));
   const D = M('LmsActivityDay');
-  const inc = { activeSec: active, idleSec: idle, [`byKind.${kind}`]: active };
+  // LMS gaps PDF 2026-12-13 #14 — accurate study time:
+  // • live classes: the page heartbeat is not counted; the class's real
+  //   attendance minutes are added when the class ends (creditLiveTime)
+  // • two tabs / devices at once: each wall-clock second counts once
+  let liveBeat = 0;
+  let dup = 0;
+  if (kind === 'live' && active) {
+    liveBeat = active;
+    active = 0;
+  }
+  if (active) {
+    const cur = await D.findOne({ crmUser: req.admin._id, date }).select('coveredUntil').lean();
+    const from = cur && cur.coveredUntil ? new Date(cur.coveredUntil).getTime() : 0;
+    const fresh = Math.max(0, Math.round((now.getTime() - Math.max(from, now.getTime() - active * 1000)) / 1000));
+    dup = Math.max(0, active - fresh);
+    active -= dup;
+  }
+  const inc = { activeSec: active, idleSec: idle, [`byKind.${kind}`]: active, ...(liveBeat ? { liveBeatSec: liveBeat } : {}), ...(dup ? { dupSec: dup } : {}) };
   if (b.first) inc.logins = 1;
-  const upd = { $inc: inc, $set: { lastAt: now, email: req.admin.email }, $setOnInsert: { firstAt: now } };
+  const upd = { $inc: inc, $set: { lastAt: now, email: req.admin.email, ...(active || dup ? { coveredUntil: now } : {}) }, $setOnInsert: { firstAt: now } };
   await D.updateOne({ crmUser: req.admin._id, date }, upd, { upsert: true });
   if (active) {
     // per-hour seconds (create the 24 slots once)

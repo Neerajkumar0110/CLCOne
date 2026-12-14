@@ -51,6 +51,8 @@ const schema = new mongoose.Schema({
       at: Date,
       by: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
       byName: String,
+      // project rule versions in force at this submission (LMS gaps PDF 2026-12-13 #06)
+      rules: { type: [{ _id: false, slug: String, title: String, version: Number, acknowledgedAt: Date }], default: undefined },
       _id: false,
     },
   ],

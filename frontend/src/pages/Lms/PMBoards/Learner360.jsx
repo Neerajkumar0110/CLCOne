@@ -2,6 +2,7 @@ import React, { lazy, useEffect, useState } from 'react';
 import { Alert, Modal, Input, message } from 'antd';
 import lmsApi from '../api';
 import { PMPage, PMTabs, Legacy, Loading, useLoad, useTab, res, initials, errText } from './shared';
+import { eligShort, eligNote, statusOf } from '../components/eligStatus';
 
 const CourseReport = lazy(() => import('../Learner360'));
 
@@ -94,7 +95,7 @@ function Profile({ email }) {
     });
   };
   const row = (label, it, fmt) => {
-    if (!it || !it.applicable) return <div className="ld-li"><span>{label}</span><span className="ld-muted">n/a</span></div>;
+    if (!it || !it.applicable || statusOf(it) !== 'ok') return <div className="ld-li"><span>{label}</span><span className="ld-muted" title={it ? eligNote(it) : 'Not applicable'}>{it ? eligShort(it) || 'Not yet' : 'Not applicable'}</span></div>;
     return <div className="ld-li"><span>{label}</span><b style={{ color: it.passed ? '#166534' : '#991b1b' }}>{fmt(it)}</b></div>;
   };
 

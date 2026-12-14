@@ -8,6 +8,7 @@ import lmsApi from '../api';
 import { useLoad, act, Loading, fmtTime } from './shared';
 import './mgmt.css';
 import './automation.css';
+import WhatsAppStatus from './WhatsAppStatus'; // LMS gaps PDF 2026-12-13 #16
 
 // Design A8 · Automation catalogue — the 16 spec §17.1 workflows plus the gap-fix rules (duplicate classes, approved-request follow-through). Running /
 // Paused is the real state of the background job; workflows with no job yet
@@ -82,6 +83,7 @@ export default function Automation() {
           </div>
         )}
       </div>
+      <WhatsAppStatus />
 
       <div className="au-phases">
         {PHASES.map(([p, t, d, Ic, st], i) => (

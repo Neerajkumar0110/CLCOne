@@ -19,6 +19,7 @@ const G = {
 
 const CATALOG = [
   // ── LMS · learners ────────────────────────────────────────────────────────
+  { key: 'lms-batch-welcome', group: G.lmsLearner, name: 'Batch & class schedule welcome', to: 'Learner', when: 'When a learner gets (or changes) a batch after enrolment, or Support resends it', vars: ['name', 'course', 'batch'] },
   { key: 'lms-enrolment-welcome', group: G.lmsLearner, name: 'Enrollment confirmed (welcome + login details)', to: 'New learner', when: 'When a learner is enrolled (Student created with a login)', vars: ['name', 'course', 'batch', 'loginEmail', 'password', 'portalLink'], sensitive: ['password'] },
   { key: 'lms-batch-classes', group: G.lmsLearner, name: 'Your live classes (batch schedule)', to: 'Every learner of the batch', when: 'When a batch’s class schedule is created, and when a learner is added to a batch', vars: ['batch', 'course', 'trainer', 'scheduleHtml', 'joinLink'] },
   { key: 'lms-class-reminder', group: G.lmsLearner, name: 'Class starting soon', to: 'Learners of the class’s batch', when: 'Before each live class', vars: ['classTitle', 'course', 'batch', 'startTime', 'joinLink'], timing: { label: 'Minutes before the class', default: 10, min: 5, max: 180 } },
@@ -30,6 +31,7 @@ const CATALOG = [
   { key: 'lms-assessment-scheduled', group: G.lmsLearner, name: 'Assessment scheduled (before it opens)', to: 'Every active learner of the batch', when: 'When a manager schedules a test for a batch (Assessments › Schedule… with an open time and deadline) — once per schedule', vars: ['name', 'testTitle', 'topic', 'opens', 'closes', 'total', 'pattern', 'duration', 'link'] },
   { key: 'lms-assessment-result', group: G.lmsLearner, name: 'Assessment result', to: 'Learner who took the test', when: 'Right after a test is submitted and scored', vars: ['name', 'testType', 'score', 'total', 'pct', 'status'] },
   { key: 'lms-assessment-suspended', group: G.lmsLearner, name: 'Test ended — proctoring violation', to: 'Learner whose test was ended', when: 'Right when proctoring ends a test (tab switch, camera / screen share off, another person, a phone, loud talking, or 3 warnings)', vars: ['name', 'testType', 'reason', 'when'] },
+  { key: 'lms-project-assigned', group: G.lmsLearner, name: 'Project assigned', to: 'Learner', when: 'When a project is assigned to the learner (My Project)', vars: ['name', 'projectTitle', 'course', 'mentor', 'dueDate'] },
   { key: 'lms-project-review', group: G.lmsLearner, name: 'Project reviewed', to: 'Learner', when: 'When the PM reviews a project submission', vars: ['projectTitle', 'decision', 'feedback'] },
   { key: 'lms-certificate-sent', group: G.lmsLearner, name: 'Certificate sent by hand (PDF attached)', to: 'The name + email entered', when: 'When a manager sends a certificate from LMS › Certificates › Send a certificate', vars: ['name', 'certificateTitle', 'course', 'certificateId', 'verifyLink'] },
   { key: 'lms-certificate-issued', group: G.lmsLearner, name: 'Certificate issued', to: 'Learner', when: 'When a certificate is issued', vars: ['name', 'certificateTitle', 'course', 'certificateId', 'score', 'grade', 'verifyLink'] },

@@ -58,6 +58,11 @@ export function PolicyReadModal({ policy, onClose, onDeleted }) {
                 <span style={{ marginLeft: 'auto', flex: 'none' }}>Open document →</span>
               </a>
             )}
+            {r.fileUrl && r.textStatus && (
+              <div role="status" style={{ fontSize: 12, padding: '6px 10px', borderRadius: 8, background: r.textStatus === 'ok' ? '#ecfdf5' : '#fef2f2', color: r.textStatus === 'ok' ? '#047857' : '#b91c1c' }}>
+                {r.textStatus === 'ok' ? `✓ Text read from the file${r.textMethod === 'ocr' ? ' (OCR — scanned)' : ''}` : `⚠ ${r.textMessage || 'Text could not be read from the file'}`}
+              </div>
+            )}
             <div className="pol-m-text">{r.content || 'No policy text.'}</div>
           </div>
           <div className="pol-m-foot">
@@ -104,7 +109,7 @@ function ViewPolicies({ canCreate, canDelete }) {
   if (loading) return <Skeleton active paragraph={{ rows: 5 }} style={{ padding: 24 }} />;
   const cats = [...new Set(rows.map((r) => r.category).filter(Boolean))].sort();
   const needle = q.trim().toLowerCase();
-  const shown = rows.filter((r) => (!cat || r.category === cat) && (!needle || `${r.title} ${r.category} ${r.content}`.toLowerCase().includes(needle)));
+  const shown = rows.filter((r) => (!cat || r.category === cat) && (!needle || `${r.title} ${r.category} ${r.content || ''} ${r.fileText || ''}`.toLowerCase().includes(needle)));
   return (
     <div className="pol">
       <div className="pol-hero">
@@ -168,8 +173,10 @@ function ViewPolicies({ canCreate, canDelete }) {
                   <div className="pol-card-x">{r.content}</div>
                   <div className="pol-card-f">
                     {r.category && <span className="pol-chip blue">{r.category}</span>}
+                    {r.activity && <span className="pol-chip" style={{ background: '#fef3c7', color: '#92400e' }}>{r.activity === 'assessment' ? `Assessment rules${r.testTypes && r.testTypes.length ? ` · ${r.testTypes.join(', ')}` : ''}` : 'Project rules'}</span>}
                     {r.effectiveDate && <span><CalendarOutlined /> {fmtD(r.effectiveDate)}</span>}
                     {r.fileUrl && <span><LinkOutlined /> Document</span>}
+                    {r.fileUrl && r.textStatus && r.textStatus !== 'ok' && <span className="pol-chip" style={{ background: '#fef2f2', color: '#b91c1c' }} title={r.textMessage}>Text not read</span>}
                     <span className="go">Read →</span>
                   </div>
                 </button>
@@ -222,7 +229,8 @@ function StudentPolicies() {
   const accepted = rows.filter((r) => r.status === 'acknowledged');
   const pendingN = rows.length - accepted.length;
   const needle = q.trim().toLowerCase();
-  const shown = accepted.filter((r) => !needle || `${r.title} ${r.category || ''}`.toLowerCase().includes(needle));
+  // keyword search reads the policy text too (LMS gaps PDF 2026-12-13 #02)
+  const shown = accepted.filter((r) => !needle || `${r.title} ${r.category || ''} ${r.content || ''} ${r.fileText || ''}`.toLowerCase().includes(needle));
 
   return (
     <div className="ld-page spv" style={{ gap: 18 }}>

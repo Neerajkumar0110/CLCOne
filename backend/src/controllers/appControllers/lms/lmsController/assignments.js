@@ -39,6 +39,8 @@ async function enrolledCourseIdsForStudent(admin) {
 }
 async function assertOwnsAssignmentCourse(admin, assignment) {
   if (isManager(admin)) return true;
+  // the assigned evaluator may read and grade its submissions (LMS gaps PDF 2026-12-13 #05)
+  if (assignment.evaluator && String(assignment.evaluator) === String(admin._id)) return true;
   if (assignment.teacherCrmUser && String(assignment.teacherCrmUser) === String(admin._id)) return true;
   const ids = await ownedCourseIdsForTeacher(admin);
   return ids.includes(String(assignment.course));
@@ -149,9 +151,131 @@ async function create(req, res) {
     published: b.published !== false,
     assignedTo,
     assignedToNames,
+    ...(await evaluatorFields(b.evaluatorId)),
   });
   if (doc.published) notifyAssigned(doc, batchDoc, req.admin).catch((e) => console.error('[lms] assignment notice failed:', e.message));
   return ok(res, { id: String(doc._id), code: doc.code }, assignedTo ? `Assignment created for ${assignedTo.length} learner${assignedTo.length === 1 ? '' : 's'} — notified by email and in the LMS.` : 'Assignment created — the batch is notified by email and in the LMS.');
+}
+
+// evaluator picked on the form: a Teacher or an LMS manager role
+async function evaluatorFields(id) {
+  if (id === undefined) return {};
+  if (!id) return { evaluator: undefined, evaluatorName: undefined };
+  if (!mongoose.isValidObjectId(id)) return {};
+  const e = await mongoose.model('Admin').findOne({ _id: id, removed: false, enabled: { $ne: false }, role: { $in: [...LMS_TEACHER_ROLES, ...LMS_FULL_ACCESS_ROLES] } }).select('name surname').lean();
+  return e ? { evaluator: e._id, evaluatorName: [e.name, e.surname].filter(Boolean).join(' ') } : {};
+}
+
+// GET /lms/assignments/evaluators — who can be picked as evaluator
+async function evaluators(req, res) {
+  if (!isManager(req.admin) && !isTeacher(req.admin)) return bad(res, 403, 'Not allowed.');
+  const rows = await mongoose.model('Admin').find({ removed: false, enabled: { $ne: false }, role: { $in: [...LMS_TEACHER_ROLES, ...LMS_FULL_ACCESS_ROLES] } }).select('name surname role').sort({ name: 1 }).lean();
+  return ok(res, rows.map((r) => ({ id: String(r._id), name: [r.name, r.surname].filter(Boolean).join(' '), role: r.role })));
+}
+
+// GET /lms/assignments/tracker?batch=&status=&from=&to= (LMS gaps PDF 2026-12-13 #05)
+// One row per learner per assignment: assigned date, due date, submission date,
+// status, marks, evaluator, evaluated date. Managers / Support see all; a
+// teacher sees the assignments they own or evaluate.
+async function tracker(req, res) {
+  if (!isManager(req.admin) && !isTeacher(req.admin)) return bad(res, 403, 'Not allowed.');
+  const Assignment = mongoose.model('Assignment');
+  const q = { removed: false };
+  if (req.query.batch) q.batch = req.query.batch;
+  if (mongoose.isValidObjectId(req.query.assignment)) q._id = req.query.assignment;
+  if (!isManager(req.admin)) {
+    const owned = await ownedCourseIdsForTeacher(req.admin);
+    q.$or = [{ teacherCrmUser: req.admin._id }, { evaluator: req.admin._id }, { course: { $in: owned } }];
+  }
+  const list = await Assignment.find(q).sort({ dueDate: -1, created: -1 }).limit(300).lean();
+  const access = require('../../../../services/lms/growth/access');
+  const batches = [...new Set(list.map((a) => a.batch).filter(Boolean))];
+  const roster = batches.length ? await access.learnersOf(batches) : [];
+  const byBatch = new Map();
+  roster.forEach((l) => {
+    const k = (l.roster && l.roster.batch) || '';
+    if (!byBatch.has(k)) byBatch.set(k, []);
+    byBatch.get(k).push(l);
+  });
+  const subs = await mongoose.model('AssignmentSubmission').find({ assignment: { $in: list.map((a) => a._id) }, removed: { $ne: true } }).lean();
+  const subOf = new Map(subs.map((s) => [`${s.assignment}:${s.student}`, s]));
+  const now = Date.now();
+  const from = req.query.from ? new Date(req.query.from) : null;
+  const to = req.query.to ? new Date(req.query.to) : null;
+  const rows = [];
+  for (const a of list) {
+    let people;
+    if (a.assignedTo && a.assignedTo.length) {
+      const names = a.assignedToNames || [];
+      people = a.assignedTo.map((id, i) => ({ _id: id, name: names[i] || '' }));
+    } else people = byBatch.get(a.batch || '') || [];
+    // learners who submitted but are no longer on the roster still show
+    subs.filter((s) => String(s.assignment) === String(a._id) && !people.some((p) => String(p._id) === String(s.student))).forEach((s) => people.push({ _id: s.student, name: s.studentName, email: s.studentEmail }));
+    for (const p of people) {
+      const s = subOf.get(`${a._id}:${p._id}`);
+      const due = a.dueDate ? new Date(a.dueDate).getTime() : null;
+      let status;
+      if (!s) status = due && due < now ? 'Overdue' : 'Not submitted';
+      else if (s.status === 'evaluated') status = 'Evaluated';
+      else if (s.status === 'resubmit_requested') status = 'Resubmission requested';
+      else status = s.late ? 'Submitted late' : 'Submitted';
+      const assignedAt = a.startDate || a.created;
+      if (from && new Date(assignedAt) < from && !(s && s.submittedAt && new Date(s.submittedAt) >= from)) continue;
+      if (to && new Date(assignedAt) > to) continue;
+      rows.push({
+        assignmentId: String(a._id),
+        code: a.code || '',
+        assignment: a.title,
+        batch: a.batch || '',
+        submissionType: a.submissionType,
+        learnerId: String(p._id),
+        learner: p.name || (s && s.studentName) || '',
+        email: p.email || (s && s.studentEmail) || '',
+        assignedAt,
+        dueDate: a.dueDate || null,
+        submittedAt: s ? s.submittedAt : null,
+        attempt: s ? s.attempt || 1 : 0,
+        status,
+        marks: s && s.marks != null ? s.marks : null,
+        maxMarks: a.maxMarks,
+        grade: s ? s.grade || '' : '',
+        evaluator: a.evaluatorName || a.teacherName || '',
+        evaluatedBy: s ? s.evaluatedByName || '' : '',
+        evaluatedAt: s ? s.evaluatedAt || null : null,
+        files: s ? (s.files || []).length : 0,
+        submissionId: s ? String(s._id) : null,
+      });
+    }
+  }
+  const st = req.query.status;
+  const out = st ? rows.filter((r) => r.status === st) : rows;
+  const count = (k) => rows.filter((r) => r.status === k).length;
+  return ok(res, {
+    rows: out,
+    counts: { total: rows.length, notSubmitted: count('Not submitted'), overdue: count('Overdue'), submitted: count('Submitted') + count('Submitted late'), late: count('Submitted late'), evaluated: count('Evaluated'), resubmit: count('Resubmission requested') },
+    batches: [...new Set(list.map((a) => a.batch).filter(Boolean))].sort(),
+  });
+}
+
+// POST /lms/assignments/:id/files (learner, multipart "file") — direct upload of
+// the file types the assignment's submission type allows (LMS gaps PDF 2026-12-13 #05)
+async function uploadFile(req, res) {
+  const fs = require('fs');
+  const path = require('path');
+  const drop = () => req.file && fs.unlink(req.file.path, () => {});
+  const a = await mongoose.model('Assignment').findOne({ _id: req.params.id, removed: false, published: true }).lean();
+  if (!a) return drop(), bad(res, 404, 'Assignment not found.');
+  if (!isManager(req.admin)) {
+    const ids = await enrolledCourseIdsForStudent(req.admin);
+    if (!ids.includes(String(a.course))) return drop(), bad(res, 403, 'You are not enrolled in this internship.');
+  }
+  const { extsFor } = require('../../../../config/assignmentFiles');
+  const allowed = extsFor(a.submissionType);
+  if (!req.file) return bad(res, 400, allowed.length ? `Choose a file: ${allowed.join(', ')} (max 25 MB).` : 'This assignment takes a written answer or a link, not a file.');
+  const ext = path.extname(req.file.originalname || '').toLowerCase();
+  if (!allowed.includes(ext)) return drop(), bad(res, 400, allowed.length ? `This assignment accepts only ${allowed.join(', ')} files.` : 'This assignment takes a written answer or a link, not a file.');
+  const base = (require('../../../../config/lms').lmsConfig.meeting.crmBaseUrl || '').replace(/\/$/, '');
+  return ok(res, { name: req.file.originalname, url: `${base}/public/uploads/assignments/${path.basename(req.file.path)}`, sizeKb: Math.round(req.file.size / 1024) }, 'Uploaded.');
 }
 
 async function list(req, res) {
@@ -187,6 +311,8 @@ async function list(req, res) {
       passingMarks: r.passingMarks,
       published: r.published,
       assignedToNames: r.assignedToNames || [],
+      evaluatorId: r.evaluator ? String(r.evaluator) : '',
+      evaluatorName: r.evaluatorName || '',
       submissions: byA[String(r._id)] || { submitted: 0, evaluated: 0, resubmit_requested: 0 },
     }))
   );
@@ -205,7 +331,14 @@ async function update(req, res) {
   if (!a) return bad(res, 404, 'Assignment not found.');
   if (!(await assertOwnsAssignmentCourse(req.admin, a))) return bad(res, 403, 'Not your assignment.');
   const F = ['title', 'description', 'instructions', 'startDate', 'dueDate', 'maxMarks', 'passingMarks', 'attachments', 'submissionType', 'allowResubmission', 'published', 'batch', 'maxAttempts', 'retryMinHours', 'retryMaxDays'];
+  const dueBefore = a.dueDate ? new Date(a.dueDate).toISOString() : null;
   for (const f of F) if (req.body[f] !== undefined) a[f] = req.body[f];
+  // a changed due date is kept in the deadline history (LMS gaps PDF 2026-12-13 #08)
+  const dueAfter = a.dueDate ? new Date(a.dueDate).toISOString() : null;
+  if (req.body.dueDate !== undefined && dueBefore !== dueAfter) {
+    require('../../../../services/lms/auditLog').record({ module: 'assignment', action: 'deadline-change', entityType: 'Assignment', entityId: a._id, admin: req.admin, reason: String(req.body.reason || '').slice(0, 300), before: { title: a.title, dueDate: dueBefore }, after: { title: a.title, dueDate: dueAfter } }).catch(() => {});
+  }
+  if (req.body.evaluatorId !== undefined) Object.assign(a, await evaluatorFields(req.body.evaluatorId));
   a.updated = new Date();
   await a.save();
   return ok(res, { id: String(a._id) }, 'Assignment updated.');
@@ -243,6 +376,9 @@ async function submissions(req, res) {
       feedback: r.feedback,
       text: r.text,
       files: r.files || [],
+      late: !!r.late,
+      evaluatedAt: r.evaluatedAt || null,
+      evaluatedByName: r.evaluatedByName || '',
     }))
   );
 }
@@ -399,6 +535,17 @@ async function submit(req, res) {
   const b = req.body || {};
   const files = Array.isArray(b.files) ? b.files.filter((f) => f && f.url) : [];
   if (!b.text && !files.length) return bad(res, 400, 'Attach a file or write your answer.');
+  // what the admin configured is what is accepted (LMS gaps PDF 2026-12-13 #05):
+  // uploaded files must have the type's extensions; links are fine except for text answers
+  {
+    const { extsFor } = require('../../../../config/assignmentFiles');
+    const allowed = extsFor(a.submissionType);
+    if (a.submissionType === 'text' && !String(b.text || '').trim()) return bad(res, 400, 'This assignment needs a written answer.');
+    if (a.submissionType === 'text' && files.length) return bad(res, 400, 'This assignment takes a written answer only.');
+    const uploaded = files.filter((f) => /\/public\/uploads\/assignments\//.test(String(f.url)));
+    const wrong = uploaded.find((f) => !allowed.some((x) => String(f.name || f.url).toLowerCase().endsWith(x)));
+    if (wrong) return bad(res, 400, `${wrong.name || 'A file'}: this assignment accepts only ${allowed.join(', ')} files.`);
+  }
 
   const now = new Date();
   const late = !!(a.dueDate && now > new Date(a.dueDate));
@@ -446,4 +593,5 @@ async function submit(req, res) {
 }
 
 module.exports = {
+  evaluators, tracker, uploadFile,
   batchLearners, create, list, getOne, update, remove, submissions, evaluate, myList, submit };

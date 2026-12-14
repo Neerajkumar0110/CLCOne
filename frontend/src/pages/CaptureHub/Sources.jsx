@@ -33,10 +33,17 @@ function useConnections() {
   const [st, setSt] = useState({});
   useEffect(() => {
     let alive = true;
-    ['facebook', 'google', 'linkedin'].forEach((k) =>
+    const load = () => ['facebook', 'google', 'linkedin'].forEach((k) =>
       request.get({ entity: `${k}/connection` }).then((r) => alive && setSt((o) => ({ ...o, [k]: r?.success ? !!r.result?.connected : false })))
     );
-    return () => { alive = false; };
+    load();
+    // the cards follow a connect / disconnect done in the account panel below
+    // (OAuth popup result) and a return to this tab, without a page reload
+    const onMsg = (e) => { if (/-oauth-success$/.test(String(e.data?.type || ''))) setTimeout(load, 800); };
+    const onFocus = () => { if (document.visibilityState === 'visible') load(); };
+    window.addEventListener('message', onMsg);
+    window.addEventListener('focus', onFocus);
+    return () => { alive = false; window.removeEventListener('message', onMsg); window.removeEventListener('focus', onFocus); };
   }, []);
   return st;
 }

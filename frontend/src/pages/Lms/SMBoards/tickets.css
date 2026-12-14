@@ -225,3 +225,16 @@
 :root[data-theme='dark'] .tq-card small { color: #94a3b8; }
 :root[data-theme='dark'] .tq-card.c-late b { color: #f87171 !important; }
 :root[data-theme='dark'] .tq-card.on { border-color: var(--tq-c, #22d3ee); }
+
+/* LMS gaps PDF 2026-12-13 #01 — My tickets card + period filter + counts */
+.tq-card.c-mine { --tq-c: #2563eb; }
+.tq-cards { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .tq-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tq-period { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tq-period-lbl { font-size: 13px; }
+.tq-period-counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.tq-pc { border: 1px solid var(--ld-line, #e2e8f0); border-radius: 10px; padding: 8px 12px; display: flex; align-items: baseline; gap: 8px; background: var(--ld-card, #fff); }
+.tq-pc b { font-size: 20px; }
+.tq-pc span { font-size: 13px; color: #64748b; }
+@media (max-width: 640px) { .tq-period-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

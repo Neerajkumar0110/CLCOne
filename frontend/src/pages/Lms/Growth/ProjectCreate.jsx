@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { message } from 'antd';
 import api from './api';
-import { C, I, IB, Chip, Btn, Card, Row, Col, Field, Table, Tabs, Check, Toggle, Lbl, Screen, Loading } from './ui';
+import { C, I, IB, Chip, Btn, Card, Row, Col, Field, Table, Tabs, Check, Toggle, Lbl, Screen, Loading, Modal } from './ui';
 import { toLocalInput, kb, fileTone } from './projectsShared';
 import './projectsX.css';
 
@@ -46,6 +46,7 @@ export default function ProjectCreate({ id, onDone, onCancel }) {
   const [newDel, setNewDel] = useState('');
   const [busy, setBusy] = useState(false);
   const [up, setUp] = useState(false);
+  const [preview, setPreview] = useState(null); // resource whose read text is open (LMS gaps PDF 2026-12-13 #15)
   const [link, setLink] = useState('');
   const [time, setTime] = useState('23:59');
   const [date, setDate] = useState('');
@@ -164,10 +165,10 @@ export default function ProjectCreate({ id, onDone, onCancel }) {
             title="Project details"
             i="folder"
             right={
-              <label className="g-btn k-g sm" style={{ cursor: up ? 'wait' : 'pointer' }} title="Upload the project document (.docx / .txt / .md) — title, description and requirements are filled from it">
+              <label className="g-btn k-g sm" style={{ cursor: up ? 'wait' : 'pointer' }} title="Upload the project document (PDF, Word .doc / .docx, CSV, Excel, .txt, .md) — title, description and requirements are filled from it">
                 <I n="upload" s={13} />
                 {up ? 'Reading…' : 'Fill from document'}
-                <input type="file" accept=".docx,.txt,.md,.pdf" hidden disabled={up} onChange={(e) => { fillFromDoc(e.target.files && e.target.files[0]); e.target.value = ''; }} />
+                <input type="file" accept=".pdf,.doc,.docx,.csv,.xlsx,.xls,.txt,.md" hidden disabled={up} onChange={(e) => { fillFromDoc(e.target.files && e.target.files[0]); e.target.value = ''; }} />
               </label>
             }
           >
@@ -377,12 +378,23 @@ export default function ProjectCreate({ id, onDone, onCancel }) {
                   {r.name}
                 </a>
                 <span className="g-s11 g-mut">{kb(r.size)}</span>
+                {/* document read into text (LMS gaps PDF 2026-12-13 #15) */}
+                {r.textStatus && (
+                  <span className="g-s11" title={r.textMessage || ''} style={{ color: r.textStatus === 'ok' ? '#047857' : '#b45309', whiteSpace: 'nowrap' }}>
+                    {r.textStatus === 'ok' ? '✓ text read' : '⚠ text not read'}
+                  </span>
+                )}
+                {r.text && (
+                  <button type="button" className="g-btn k-g sm" onClick={() => setPreview(r)} aria-label={`Read the text of ${r.name}`}>
+                    Read text
+                  </button>
+                )}
                 <button type="button" onClick={() => set('resources', f.resources.filter((_, j) => j !== i))} aria-label={`Remove ${r.name}`} style={{ border: 0, background: 'none', cursor: 'pointer', color: C.fa }}>
                   <I n="x" s={14} />
                 </button>
               </Row>
             ))}
-            <input ref={fileRef} type="file" multiple accept=".pdf,.zip,.csv,.ipynb,.xlsx,.txt,.png,.jpg" style={{ display: 'none' }} onChange={onFile} />
+            <input ref={fileRef} type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.csv,.ipynb,.xlsx,.xls,.txt,.md,.png,.jpg,.jpeg,.dwg,.dxf" style={{ display: 'none' }} onChange={onFile} />
             <button
               type="button"
               onClick={() => fileRef.current && fileRef.current.click()}
@@ -420,6 +432,16 @@ export default function ProjectCreate({ id, onDone, onCancel }) {
           </Card>
         </Col>
       </Row>
+      <Modal open={!!preview} onClose={() => setPreview(null)} width={720} label="Document text">
+        {preview && (
+          <div style={{ padding: 18, display: 'grid', gap: 10 }}>
+            <b>{preview.name}</b>
+            {preview.textMessage && <span className="g-s11 g-mut">{preview.textMessage}</span>}
+            <pre style={{ whiteSpace: 'pre-wrap', maxHeight: 460, overflow: 'auto', fontSize: 12.5, background: C.bg, padding: 12, borderRadius: 8, margin: 0 }}>{preview.text}</pre>
+            <Btn k="s" onClick={() => setPreview(null)}>Close</Btn>
+          </div>
+        )}
+      </Modal>
     </Screen>
   );
 }

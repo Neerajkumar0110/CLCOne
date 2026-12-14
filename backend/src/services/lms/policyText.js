@@ -48,7 +48,10 @@ const failed = new Set(); // don't retry a file that can't be read, until restar
 async function textFor(doc) {
   if (!doc) return '';
   if (doc.fileText) return doc.fileText;
-  if (!/\.pdf(\?.*)?$/i.test(String(doc.fileUrl || ''))) return '';
+  const isPdf = /\.pdf(\?.*)?$/i.test(String(doc.fileUrl || ''));
+  // Word policies are read too (LMS gaps PDF 2026-12-13 #02)
+  const isWord = /\.docx?(\?.*)?$/i.test(String(doc.fileUrl || ''));
+  if (!isPdf && !isWord) return '';
   const key = String(doc._id);
   if (failed.has(key)) return '';
   const file = localPathFor(doc.fileUrl);
@@ -57,7 +60,7 @@ async function textFor(doc) {
     return '';
   }
   try {
-    const text = await textOfFile(file);
+    const text = isWord ? (await require('./docText').extractFile(file)).text : await textOfFile(file);
     if (text) await mongoose.model('PolicyDocument').updateOne({ _id: doc._id }, { $set: { fileText: text } });
     else failed.add(key);
     return text;

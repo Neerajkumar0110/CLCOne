@@ -33,6 +33,8 @@ const schema = new mongoose.Schema({
   suspendType: { type: String },
   suspendReason: { type: String },
   startedAt: { type: Date, default: Date.now },
+  // assessment rule versions in force when the attempt started (LMS gaps PDF 2026-12-13 #06)
+  rules: { type: [{ _id: false, slug: String, title: String, version: Number, acknowledgedAt: Date }], default: undefined },
   submittedAt: { type: Date },
   // set while a submit is being graded — one submit per attempt (testController.submitTest)
   submitLockAt: { type: Date },

@@ -39,6 +39,8 @@ export function confirmDeletePolicy(policy, onDone) {
 const POLICY_EXTS = ['.pdf', '.doc', '.docx'];
 function PolicyFileField({ form }) {
   const url = Form.useWatch('fileUrl', form);
+  const tStatus = Form.useWatch('textStatus', form);
+  const tMsg = Form.useWatch('textMessage', form);
   const [busy, setBusy] = useState(false);
   const inp = useRef(null);
   const pick = async (e) => {
@@ -54,21 +56,22 @@ function PolicyFileField({ form }) {
     const r = await request.post({ entity: 'lms/policies/upload', jsonData: fd });
     setBusy(false);
     if (!(r && r.success)) return;
-    form.setFieldsValue({ fileUrl: r.result.url });
-    // learners read text only: the PDF's text goes into "Policy text" (2026-11-27)
+    // the upload's text-reading result is kept with the policy (LMS gaps PDF 2026-12-13 #02)
+    form.setFieldsValue({ fileUrl: r.result.url, textStatus: r.result.textStatus || '', textMethod: r.result.textMethod || '', textMessage: r.result.textMessage || '' });
+    // learners read text only: the file's text goes into "Policy text" (2026-11-27)
     const text = r.result.text || '';
     if (!text) {
-      if (ext === '.pdf') message.warning('Could not read text from this PDF (a scanned image?) — please type or paste the policy text.', 6);
+      message.warning(`${r.result.textMessage || 'Could not read text from this file.'} Learners read the policy text, so please type or paste it.`, 8);
       return;
     }
     const cur = String(form.getFieldValue('content') || '').trim();
     if (!cur) {
       form.setFieldsValue({ content: text });
-      message.success('Text taken from the PDF — check it in “Policy text”. Learners read this text.');
+      message.success(`${r.result.textMessage || 'Text taken from the file.'} Check it in “Policy text”. Learners read this text.`);
     } else {
       Modal.confirm({
-        title: 'Replace the policy text with the PDF text?',
-        content: 'Learners read the policy text, not the PDF. Replace what is typed now with the text read from the PDF?',
+        title: 'Replace the policy text with the text from the file?',
+        content: 'Learners read the policy text, not the file. Replace what is typed now with the text read from the uploaded file?',
         okText: 'Replace',
         cancelText: 'Keep mine',
         centered: true,
@@ -86,8 +89,13 @@ function PolicyFileField({ form }) {
         <>
           <PaperClipOutlined style={{ color: '#64748b' }} />
           <a href={url} target="_blank" rel="noreferrer" style={{ fontSize: 13, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{decodeURIComponent(String(url).split('/').pop())}</a>
-          <button type="button" onClick={() => form.setFieldsValue({ fileUrl: '' })} style={{ border: 0, background: 'none', color: '#b91c1c', cursor: 'pointer', fontSize: 12 }}>Remove</button>
+          <button type="button" onClick={() => form.setFieldsValue({ fileUrl: '', textStatus: '', textMethod: '', textMessage: '' })} style={{ border: 0, background: 'none', color: '#b91c1c', cursor: 'pointer', fontSize: 12 }}>Remove</button>
         </>
+      ) : null}
+      {url && tStatus ? (
+        <div role="status" style={{ flexBasis: '100%', fontSize: 12, padding: '6px 10px', borderRadius: 8, background: tStatus === 'ok' ? '#ecfdf5' : '#fef2f2', color: tStatus === 'ok' ? '#047857' : '#b91c1c' }}>
+          {tStatus === 'ok' ? '✓ Text read' : tStatus === 'empty' ? '⚠ No text found' : tStatus === 'unsupported' ? '⚠ Cannot read this file' : '✕ Reading failed'} — {tMsg}
+        </div>
       ) : null}
     </div>
   );
@@ -116,8 +124,11 @@ const Lbl = ({ icon, children }) => (
   <span className="crud-lbl"><span className="crud-lbl-icon">{icon}</span>{children}</span>
 );
 
+// LMS gaps PDF 2026-12-13 #06: a policy can be the rules of one activity
+const TEST_TYPES = ['BASIC', 'MICRO', 'MAJOR', 'NLP_MICRO', 'NLP_MAJOR', 'LLM_MAJOR', 'ML_MAJOR'];
 export default function NewPolicyModal({ open, onClose, onCreated }) {
   const [form] = Form.useForm();
+  const activity = Form.useWatch('activity', form);
   // owner / Super Admin / Admin: published at once, no approval (2026-11-27)
   const me = useSelector(selectCurrentAdmin) || {};
   const direct = ['owner', 'Super Admin', 'Admin'].includes(me.role);
@@ -186,6 +197,14 @@ export default function NewPolicyModal({ open, onClose, onCreated }) {
           <Form.Item name="category" label={<Lbl icon={<AppstoreOutlined />}>Category</Lbl>}>
             <Select options={CATEGORIES.map((c) => ({ value: c, label: c }))} showSearch />
           </Form.Item>
+          <Form.Item name="activity" label={<Lbl icon={<CheckSquareOutlined />}>Applies to</Lbl>} initialValue="" tooltip="General = accepted at login. Assessment / Project rules are shown and accepted right before the learner starts a test or submits a project.">
+            <Select options={[{ value: '', label: 'General policy (accepted at login)' }, { value: 'assessment', label: 'Assessment rules (before a test)' }, { value: 'project', label: 'Project rules (before a project submission)' }]} />
+          </Form.Item>
+          {activity === 'assessment' && (
+            <Form.Item name="testTypes" label={<Lbl icon={<CheckSquareOutlined />}>Tests</Lbl>} tooltip="Leave empty for every test">
+              <Select mode="multiple" allowClear placeholder="All tests" options={TEST_TYPES.map((t) => ({ value: t, label: t.replace(/_/g, ' ') }))} />
+            </Form.Item>
+          )}
           <Form.Item name="content" label={<Lbl icon={<FileTextOutlined />}>Policy text</Lbl>} className="crud-form-full" rules={[{ required: true, message: 'Policy text is required' }]}>
             <Input.TextArea rows={6} placeholder="Full policy text learners will read before acknowledging" />
           </Form.Item>
@@ -195,6 +214,9 @@ export default function NewPolicyModal({ open, onClose, onCreated }) {
           <Form.Item name="fileUrl" hidden>
             <Input />
           </Form.Item>
+          <Form.Item name="textStatus" hidden><Input /></Form.Item>
+          <Form.Item name="textMethod" hidden><Input /></Form.Item>
+          <Form.Item name="textMessage" hidden><Input /></Form.Item>
           <Form.Item name="effectiveDate" label={<Lbl icon={<CalendarOutlined />}>Effective date</Lbl>}>
             <DatePicker style={{ width: '100%' }} format="DD MMM YYYY" />
           </Form.Item>

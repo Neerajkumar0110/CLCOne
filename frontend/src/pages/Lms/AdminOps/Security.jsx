@@ -28,12 +28,50 @@ const copy = (text) => {
 };
 const isMobile = (d) => /android|iphone|ipad|mobile/i.test(d || '');
 
+// readable audit record (2026-12-14): field labels, values in words, a sentence
+const labelOf = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_.-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+function valText(v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (Array.isArray(v)) return v.map(valText).join(', ') || '—';
+  if (typeof v === 'object') return Object.entries(v).map(([k, x]) => `${labelOf(k)}: ${valText(x)}`).join(' · ');
+  return String(v);
+}
+function auditFields(r) {
+  const b = r.before && typeof r.before === 'object' ? r.before : {};
+  const a = r.after && typeof r.after === 'object' ? r.after : {};
+  const m = r.meta && typeof r.meta === 'object' ? r.meta : {};
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])];
+  const rows = keys.map((k) => [labelOf(k), valText(b[k]), r.after == null && Object.keys(b).length ? 'deleted' : valText(a[k])]);
+  Object.keys(m).forEach((k) => rows.push([labelOf(k), '', valText(m[k])]));
+  return rows;
+}
+const VERB = { delete: 'deleted', create: 'created', update: 'updated', publish: 'published', archive: 'archived', approve: 'approved', acknowledge: 'accepted', correct: 'corrected', upload: 'uploaded', reject: 'sent back' };
+function auditSentence(r) {
+  const last = String(r.action || '').split(/[._-]/).pop();
+  const verb = VERB[last] || String(r.action || 'changed').replace(/[._-]+/g, ' ');
+  const name = (r.before && (r.before.title || r.before.name)) || (r.after && (r.after.title || r.after.name)) || '';
+  const what = `${r.module}${r.entityType ? ` (${labelOf(r.entityType)})` : ''}`;
+  const extra = r.action === 'delete' || last === 'delete' ? ' It no longer exists, so there is no "after".' : '';
+  return `${r.actor || 'Someone'} ${verb} the ${what}${name ? ` “${name}”` : ''} on ${new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.${extra}`;
+}
+
 export default function Security() {
   const [f, setF] = useState({ from: iso(Date.now() - 7 * 86400000), to: iso(Date.now()), user: '', q: '', module: 'all' });
   const [applied, setApplied] = useState(f);
   const [open, setOpen] = useState(null);
   const [loginF, setLoginF] = useState('all');
-  const { data, loading, err } = useLoad(() => lmsApi.opsSecurity(applied), [JSON.stringify(applied)]);
+  const { data, loading, err, reload } = useLoad(() => lmsApi.opsSecurity(applied), [JSON.stringify(applied)]);
+  const [review, setReview] = useState(null); // alert being reviewed (LMS gaps PDF 2026-12-13 #11)
+  const saveReview = async () => {
+    if (!review.outcome) return message.error('Pick the outcome.');
+    const r = await lmsApi.opsSecurityReview({ key: review.key, kind: review.kind, text: review.text, outcome: review.outcome, note: review.note });
+    if (!r || r.success === false) return message.error((r && r.message) || 'Could not save the review.');
+    message.success(r.message || 'Review saved.');
+    setReview(null);
+    reload();
+  };
   const apply = (e) => {
     if (e) e.preventDefault();
     setApplied(f);
@@ -117,16 +155,30 @@ export default function Security() {
                 <div className="mg-hd">
                   <span className="mg-hd-ic g6"><AlertOutlined /></span>
                   <div><b>Suspicious-pattern alerts</b><small>Concurrent sessions and new devices / IPs</small></div>
-                  <span className={`mg-pill ${data.alerts.length ? 'mid' : 'ok'}`}>{data.alerts.length ? `${data.alerts.length} to review` : 'All clear'}</span>
+                  {(() => {
+                    const left = data.alerts.filter((a) => !a.review).length;
+                    return <span className={`mg-pill ${left ? 'mid' : 'ok'}`}>{left ? `${left} to review` : data.alerts.length ? 'All reviewed' : 'All clear'}</span>;
+                  })()}
                 </div>
                 <div className="mg-card-body">
                   {data.alerts.length === 0 ? (
                     <div className="mg-clear"><SafetyOutlined /><b>No alerts</b><span>No concurrent sessions or new devices in this range.</span></div>
                   ) : data.alerts.map((a) => (
-                    <div className={`sc-alert ${/concurrent/i.test(a.kind) ? 'conc' : ''}`} key={a.text}>
+                    <div className={`sc-alert ${/concurrent/i.test(a.kind) ? 'conc' : ''}`} key={a.key || a.text}>
                       <span className="sc-alert-ic">{/concurrent/i.test(a.kind) ? <WarningOutlined /> : isMobile(a.text) ? <MobileOutlined /> : <DesktopOutlined />}</span>
-                      <span className="sc-alert-t"><small>{a.kind}</small><b>{a.text}</b></span>
-                      <span className="mg-pill mid">Review</span>
+                      <span className="sc-alert-t">
+                        <small>{a.kind}</small>
+                        <b>{a.text}</b>
+                        {a.review && <small style={{ color: '#047857' }}><CheckCircleOutlined /> {a.review.label} · {a.review.by}{a.review.role ? ` (${a.review.role})` : ''} · {when(a.review.at)}{a.review.note ? ` — ${a.review.note}` : ''}</small>}
+                      </span>
+                      {/* LMS gaps PDF 2026-12-13 #11: the Review button opens the review (Management / Support only) */}
+                      {data.canReview ? (
+                        <button type="button" className={`mg-pill ${a.review ? 'ok' : 'mid'}`} style={{ cursor: 'pointer', border: 0 }} onClick={() => setReview({ ...a, outcome: (a.review && a.review.outcome) || '', note: '' })}>
+                          {a.review ? 'Reviewed' : 'Review'}
+                        </button>
+                      ) : (
+                        <Tooltip title="Only Management or Support can review alerts"><span className="mg-pill">{a.review ? 'Reviewed' : 'Not reviewed'}</span></Tooltip>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -194,16 +246,46 @@ export default function Security() {
                 <span><small>Event ID</small><code>{open.eventId}</code></span>
                 <span><small>Source</small><b>{open.source}</b></span>
               </div>
-              <div className="mg-m-cap">Old → New</div>
-              <div className="mg-m-box mono">{open.change || '—'}</div>
+              {/* 2026-12-14: a plain sentence + a field table instead of "text, draft, 1, 0 → —" */}
+              <div className="mg-m-cap">What happened</div>
+              <div className="mg-m-box">{auditSentence(open)}</div>
+              {(() => {
+                const fields = auditFields(open);
+                return fields.length ? (
+                  <>
+                    <div className="mg-m-cap">Details</div>
+                    <table className="sc-diff">
+                      <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                      <tbody>
+                        {fields.map(([k, b, a]) => (
+                          <tr key={k} className={b !== a ? 'chg' : ''}><td>{k}</td><td>{b}</td><td>{a}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
+                ) : null;
+              })()}
               {open.reason && <><div className="mg-m-cap">Reason</div><div className="mg-m-box">{open.reason}</div></>}
-              <div className="mg-m-cap">Full record</div>
-              <pre className="sc-pre">{JSON.stringify({ before: open.before, after: open.after, meta: open.meta }, null, 2)}</pre>
+              <details>
+                <summary className="mg-m-cap" style={{ cursor: 'pointer' }}>Full record (technical)</summary>
+                <pre className="sc-pre">{JSON.stringify({ before: open.before, after: open.after, meta: open.meta }, null, 2)}</pre>
+              </details>
             </div>
             <div className="mg-m-foot" style={{ justifyContent: 'space-between' }}>
               <Button icon={<CopyOutlined />} onClick={() => copy(JSON.stringify(open, null, 2))}>Copy record</Button>
               <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => setOpen(null)}>Close</Button>
             </div>
+          </div>
+        )}
+      </Modal>
+      <Modal open={!!review} title={review ? `Review · ${review.kind}` : ''} okText="Save review" onOk={saveReview} onCancel={() => setReview(null)} destroyOnClose>
+        {review && (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <div style={{ fontSize: 13 }}>{review.text}</div>
+            {review.review && <div style={{ fontSize: 12, color: '#64748b' }}>Last review: {review.review.label} by {review.review.by} · {when(review.review.at)}</div>}
+            <Select value={review.outcome || undefined} placeholder="Outcome" onChange={(v) => setReview({ ...review, outcome: v })} options={[{ value: 'genuine', label: 'Genuine — no action needed' }, { value: 'false_alarm', label: 'False alarm' }, { value: 'action_taken', label: 'Action taken' }]} />
+            <Input.TextArea rows={3} value={review.note} onChange={(e) => setReview({ ...review, note: e.target.value })} placeholder={review.outcome === 'action_taken' ? 'What was done (required)' : 'Note (optional)'} />
+            <div style={{ fontSize: 12, color: '#64748b' }}>Your name, role and the time are saved with the review in the audit log.</div>
           </div>
         )}
       </Modal>

@@ -185,6 +185,9 @@ const PMLearner360 = lazy(() => import('@/pages/Lms/PMBoards/Learner360'));
 const GrReport = lazy(() => import('@/pages/Lms/Growth/Learner360Report'));
 const GrMyProjects = lazy(() => import('@/pages/Lms/Growth/MyProjects'));
 const GrPractice = lazy(() => import('@/pages/Lms/Growth/PracticeTracker'));
+// coding practice + practice tracker report (LMS gaps PDF 2026-12-13 #07)
+const CodingPractice = lazy(() => import('@/pages/Lms/CodingPractice'));
+const PracticeAdmin = lazy(() => import('@/pages/Lms/CodingPractice/Admin'));
 const GrContent = lazy(() => import('@/pages/Lms/Growth/ContentProgress'));
 const GrMentorLearners = lazy(() => import('@/pages/Lms/Growth/MentorLearners'));
 const GrProjectsHub = lazy(() => import('@/pages/Lms/Growth/ProjectsHub'));
@@ -238,7 +241,7 @@ const LD_THEME = {
 };
 // Learner routes already rebuilt to their board (they render their own
 // .ld-page); every other learner route gets the board shell around it.
-const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress'];
+const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress', '/learn/coding-practice'];
 const isBoardBuilt = (path) => BOARD_BUILT.some((p) => path === p || (p !== '/learn' && path.startsWith(`${p}/`)));
 
 const ComingSoon = ({ title }) => (
@@ -540,6 +543,8 @@ const TEACHER_NAV = [
       ['/teacher/project-requests', 'Project requests', <ProjectOutlined />, <GrProjectRequests />],
       ['/teacher/project-automation', 'Project status flow', <ApartmentOutlined />, <GrStatusFlow />],
       ['/teacher/growth/engagement-rules', 'Engagement rules', <ControlOutlined />, <GrRules />],
+      ['/teacher/practice-report', 'Practice tracker report', <FireOutlined />, <PracticeAdmin view="report" />],
+      ['/teacher/coding-exercises', 'Coding exercises', <CodeOutlined />, <PracticeAdmin view="exercises" />],
     ],
   ],
   ['#CONTENT'],
@@ -575,6 +580,7 @@ const STUDENT_NAV = [
   ['/learn/projects', 'My Project', <ProjectOutlined />, <Projects />],
   ['/learn/project-tasks', 'Allocated projects', <FieldTimeOutlined />, <GrMyProjects />],
   ['/learn/practice', 'Practice Tracker', <FireOutlined />, <GrPractice />],
+  ['/learn/coding-practice', 'Coding practice', <CodeOutlined />, <CodingPractice />],
   // PDF 2026-12-05 #17 — AI coding help (shows "not on yet" until Management turns it on)
   ['/learn/ai-assistant', 'AI coding help', <RobotOutlined />, <AiAssistant />],
   ['/learn/content-progress', 'Content Progress', <ReadOutlined />, <GrContent />],

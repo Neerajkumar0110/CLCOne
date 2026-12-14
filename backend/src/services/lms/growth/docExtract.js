@@ -27,11 +27,44 @@ const BULLET = /^\s*(?:[•\-*–▪●◦]|\d{1,2}[.)]|[a-z][.)])\s+/i;
 const LIST_HEAD = /^(requirements?|deliverables?|workflow|steps?|tasks?|features?|scope|what to (build|submit)|milestones?|objectives?)\b[:\s-]*$/i;
 const STACK_HEAD = /^(tech(nology)?\s*stack|tools?|technologies)\b[:\s-]*(.*)$/i;
 
+// PDF text comes line by line as printed (2026-12-14 fix): a bullet glyph on its
+// own line, a word broken at a hyphen ("scikit-" / "learn"), a stack list going
+// on to the next line — glue those back before parsing.
+function mend(lines) {
+  const out = [];
+  for (const l of lines) {
+    const i = out.length - 1;
+    const prev = i >= 0 ? out[i] : null;
+    // "scikit" / "-" / "learn": a hyphen printed on its own line inside a word
+    if (prev === '-' && i >= 1 && /[A-Za-z]$/.test(out[i - 1]) && /^[a-z]/.test(l)) {
+      out.pop();
+      out[i - 1] = `${out[i - 1]}-${l}`;
+      continue;
+    }
+    if (prev !== null && /^[•●▪◦*–-]$/.test(prev)) {
+      out[i] = `• ${l}`;
+      continue;
+    }
+    if (prev !== null && /[A-Za-z]-$/.test(prev) && /^[a-z]/.test(l)) {
+      out[i] = prev + l;
+      continue;
+    }
+    if (prev !== null && STACK_HEAD.test(prev) && /,$/.test(prev)) {
+      out[i] = `${prev} ${l}`;
+      continue;
+    }
+    out.push(l);
+  }
+  return out;
+}
+
 function parse(text) {
-  const lines = String(text || '')
-    .split(/\r?\n/)
-    .map((l) => l.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
+  const lines = mend(
+    String(text || '')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+  );
   if (!lines.length) return null;
   const title = lines[0].replace(BULLET, '').replace(/^(project( title)?|title)\s*[:-]\s*/i, '').slice(0, 120);
   const deliverables = [];
@@ -49,6 +82,11 @@ function parse(text) {
       inList = true;
       continue;
     }
+    // a list item wrapped onto the next printed line (starts in lower case)
+    if (inList && !BULLET.test(l) && deliverables.length && /^[a-z(]/.test(l)) {
+      deliverables[deliverables.length - 1] = `${deliverables[deliverables.length - 1]} ${l}`.slice(0, 200);
+      continue;
+    }
     if (inList && (BULLET.test(l) || (l.length < 160 && !/^[A-Za-z][A-Za-z ]{1,24}:/.test(l)))) {
       deliverables.push(l.replace(BULLET, '').slice(0, 200));
       continue;
@@ -58,7 +96,9 @@ function parse(text) {
       continue;
     }
     inList = false;
-    desc.push(l);
+    // a sentence wrapped onto the next printed line joins the line before it
+    if (desc.length && /^[a-z(]/.test(l) && !/[.!?:;]$/.test(desc[desc.length - 1])) desc[desc.length - 1] = `${desc[desc.length - 1]} ${l}`;
+    else desc.push(l);
   }
   return {
     title,
@@ -66,6 +106,15 @@ function parse(text) {
     deliverables: [...new Set(deliverables)].slice(0, 25),
     stack: [...new Set(stack)].slice(0, 15),
   };
+}
+
+// LMS gaps PDF 2026-12-13 #15: every readable type (PDF incl. scanned / OCR,
+// DOC, DOCX, CSV, Excel, TXT, MD) through services/lms/docText. Returns the
+// parsed details + the full text and its read status.
+async function extractAll(diskPath, name) {
+  const x = await require('../docText').extractFile(diskPath, name);
+  const parsed = x.status === 'ok' ? parse(x.text) : null;
+  return { parsed, text: x.text, status: x.status, method: x.method, message: x.message };
 }
 
 // diskPath of an uploaded file → { title, description, deliverables, stack } | { unsupported }
@@ -80,4 +129,4 @@ function extract(diskPath, name) {
   return { unsupported: true, reason: 'Details can be read from a Word (.docx), .txt or .md file — a PDF is kept as a resource only.' };
 }
 
-module.exports = { extract, parse };
+module.exports = { extract, extractAll, parse };

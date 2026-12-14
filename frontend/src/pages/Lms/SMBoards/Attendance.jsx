@@ -90,13 +90,14 @@ function Escalations() {
     <section className="mg-card smx-esc" aria-label="Absence escalation queue">
       <div className="mg-hd">
         <span className="mg-hd-ic g6"><AlertOutlined /></span>
-        <div><b>Absence escalation queue</b><small>10+ days absent is also emailed daily at 10:30 · 0–10% = Level 3</small></div>
+        <div><b>Absence escalation queue</b><small>By attendance of the classes held since joining: below 45% = Level 3 · 45–69% = Level 2 · 70–100% = Level 1</small></div>
       </div>
       <div className="smx-esc-tools">
         <Select value={eb} onChange={setEb} style={{ width: '100%' }} options={[{ value: '', label: 'All batches' }, ...ebs.map((b) => ({ value: b, label: b }))]} />
+        <div style={{ fontSize: 12.5, color: '#475569' }}>{allRows.length} learner{allRows.length === 1 ? '' : 's'}{eb ? ` in ${eb}` : ' in all batches'} · Level 1: {count(1)} · Level 2: {count(2)} · Level 3: {count(3)}</div>
         <div className="smx-lv">
           {[1, 2, 3].map((n) => (
-            <button key={n} type="button" className={`smx-lv-b l${n}${lv === n ? ' on' : ''}`} onClick={() => setLv(n)}><b>{count(n)}</b><span>Level {n}</span></button>
+            <button key={n} type="button" className={`smx-lv-b l${n}${lv === n ? ' on' : ''}`} onClick={() => setLv(n)}><b>{count(n)}</b><span>Level {n}</span><small style={{ display: 'block', fontSize: 11, opacity: 0.85 }}>{n === 3 ? 'below 45%' : n === 2 ? '45–69%' : '70–100%'}</small></button>
           ))}
         </div>
       </div>
@@ -105,7 +106,8 @@ function Escalations() {
         {rows.map((r) => (
           <div className="smx-esc-row" key={r.email} role="button" tabIndex={0} onClick={() => setView(r)} onKeyDown={(e) => { if (e.key === 'Enter') setView(r); }}>
             <span className="mg-actor"><i>{String(r.name || '?')[0]}</i></span>
-            <span className="smx-esc-t"><b>{r.name}</b><small>{r.batch} · {r.stat}</small></span>
+            <span className="smx-esc-t"><b>{r.name}</b><small>{r.batch} · {r.stat}</small>{r.pct != null && <span style={{ display: 'block', height: 5, borderRadius: 99, background: '#e2e8f0', marginTop: 4, maxWidth: 220 }}><i style={{ display: 'block', height: 5, borderRadius: 99, width: `${r.pct}%`, background: r.level === 3 ? '#dc2626' : r.level === 2 ? '#d97706' : '#16a34a' }} /></span>}</span>
+            {r.pct != null && <b style={{ minWidth: 44, textAlign: 'right', color: r.level === 3 ? '#dc2626' : r.level === 2 ? '#d97706' : '#16a34a' }}>{r.pct}%</b>}
             {r.lastSent && <Tooltip title={`Last sent ${fmtDay(r.lastSent.at)} (L${r.lastSent.level})`}><span className="mg-pill none"><MailOutlined /> sent</span></Tooltip>}
             <Button size="small" type="primary" ghost icon={<MailOutlined />} onClick={(e) => { e.stopPropagation(); setView(r); }}>Preview</Button>
           </div>

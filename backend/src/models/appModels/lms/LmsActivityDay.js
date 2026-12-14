@@ -41,6 +41,11 @@ const schema = new mongoose.Schema({
   score: Number, // engagement score as of this day (alerts tick) — "Low N days in a row"
   firstAt: Date,
   lastAt: Date,
+  // LMS gaps PDF 2026-12-13 #14: study-time accuracy
+  coveredUntil: Date, // wall-clock time already credited (2 tabs / devices at once count once)
+  dupSec: { type: Number, default: 0 }, // seconds NOT credited because another tab / device covered them
+  liveBeatSec: { type: Number, default: 0 }, // live-class page heartbeats (not counted — the class's attendance minutes are)
+  liveBySession: { type: mongoose.Schema.Types.Mixed, default: undefined }, // { sessionId: seconds credited from attendance }
 });
 
 schema.index({ crmUser: 1, date: 1 }, { unique: true });

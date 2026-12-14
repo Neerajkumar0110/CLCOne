@@ -75,6 +75,10 @@ const P = {
     const vars = { name: NAME, testType: 'Major', reason: 'More than one person was seen on your camera during the test.', when: '17 Nov 2026, 03:42 pm' };
     return { ...L('./inlineEmails').assessmentSuspended(vars), vars };
   },
+  'lms-project-assigned': () => {
+    const vars = { name: NAME, projectTitle: 'AWS cloud deployment', course: COURSE, mentor: 'Project Manager', dueDate: '30 Dec 2026', problemStatement: 'Deploy the app on AWS with a load balancer and monitoring.' };
+    return { ...L('./inlineEmails').projectAssigned(vars), vars };
+  },
   'lms-project-review': () => {
     const vars = { projectTitle: 'Sales forecasting model', decision: 'revision requested', feedback: 'Add a validation split and explain the metrics.' };
     return { ...L('./inlineEmails').projectReview(vars), vars };

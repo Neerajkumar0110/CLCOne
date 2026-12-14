@@ -60,6 +60,9 @@ const DB_MAP = {
   LmsApproval: 'lmsDb',
   LmsAdminConfig: 'lmsDb',
   LmsCbtQuestion: 'lmsDb', // Computer Basic Test (IXAI-COMP-03) question bank
+  LmsProjectDoc: 'lmsDb', // project documents on Project assigning (2026-12-14)
+  LmsPracticeExercise: 'lmsDb', // coding practice exercises (LMS gaps PDF 2026-12-13 #07)
+  LmsPracticeAttempt: 'lmsDb', // coding practice submissions
   LmsCbtAttempt: 'lmsDb', // CBT attempts + practical checklist + final flag
   LmsLearnerNote: 'lmsDb',
   LmsProblem: 'lmsDb',
@@ -246,6 +249,7 @@ const DB_MAP = {
 
   // ---- CLC corporate website (clc-ecosystem-website) ----
   WebsiteEnquiry: 'operationDb', // Contact Us form enquiries
+  WebsiteBuild: 'operationDb', // "Build Your Website" requests + drag-and-drop sites (admin review before live)
   FranchiseXSetting: 'FranchiseX', // fees / EMI / incentive settings + counters
 
   // ---- coreDb (shared / auth) ----

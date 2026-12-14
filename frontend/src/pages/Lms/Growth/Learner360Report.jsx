@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { message } from 'antd';
 import { getSocket } from '@/socket';
 import api from './api';
+import { Support360, export360 } from './Support360';
 import {
   C, TONE, I, IB, Chip, Btn, Av, Bar, Card, Row, Col, Gauge, Donut, Line, Radar, Heat, Leg, Tabs, Note, Lbl, ScoreCard, Screen,
   Modal, Field, Toggle, Loading, ErrorBox, useData, fmtDay, fmtHM, ago,
@@ -434,7 +435,9 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
     return (
       <>
         <MobileReport r={r} self={self && canShare} onPdf={onPdf} onShare={() => setShareOpen(true)} />
-        <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} />
+        <Support360 r={r} />
+
+      <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} />
       </>
     );
 
@@ -473,6 +476,13 @@ export default function Learner360Report({ learnerId, crumbBase = 'LMS / 360° R
           <Btn k="s" i="download" className="pdf-btn" onClick={onPdf} disabled={busyPdf}>
             {busyPdf ? 'Preparing PDF…' : 'Download PDF'}
           </Btn>
+          {/* the full 360° incl. policies + tickets as Excel / Word (LMS gaps PDF 2026-12-13 #10 / #17) */}
+          {!self && (
+            <>
+              <Btn k="s" i="download" onClick={() => export360(r, 'xlsx')}>Excel</Btn>
+              <Btn k="s" i="download" onClick={() => export360(r, 'docx')}>Word</Btn>
+            </>
+          )}
         </>
       }
     >

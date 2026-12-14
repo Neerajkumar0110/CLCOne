@@ -97,14 +97,18 @@ export default function ProjectDashboard({ go }) {
   return (
     <Screen
       className="pjx"
-      crumb="LMS / Projects"
-      title="Projects · all learners"
+      crumb="LMS / Project allocation"
+      title="Project allocation · briefs & timers"
       actions={
         <Btn k="p" i="plus" onClick={() => go('create')}>
           New project
         </Btn>
       }
     >
+      {/* LMS gaps PDF 2026-12-13 #15: what this screen is vs Project assigning */}
+      <div style={{ fontSize: 12.5, color: '#475569', background: '#f1f5f9', borderRadius: 10, padding: '8px 12px' }}>
+        <b>Project allocation</b> = one project brief (with its documents) given to many learners or groups at once, with a live deadline timer, reminders and auto-disqualify. Learners see it under <b>Allocated projects</b>. For a single learner's own long project with milestones and versioned reviews, use <b>LMS › Project assigning</b> (learner: <b>My Project</b>).
+      </div>
       <Row className="g-rs">
         <KPI i="folder" label="Active projects" val={k.activeProjects} sub={`${k.allocations} allocations`} tone="ind" style={{ flex: 1 }} />
         <KPI i="edit" label="Awaiting review" val={k.awaitingReview} sub={k.oldestDays != null ? `oldest ${k.oldestDays} day${k.oldestDays === 1 ? '' : 's'}` : 'none waiting'} tone="pu" style={{ flex: 1 }} />

@@ -20,8 +20,11 @@ function kindFromPath(p) {
   if (/\/learn\/(recordings)/.test(p)) return 'video';
   if (/\/learn\/(material|curriculum|courses|learning)/.test(p)) return 'lesson';
   if (/\/learn\/(tests|quizzes|assessment|test)/.test(p)) return 'assessment';
-  if (/\/learn\/classes|\/live\//.test(p)) return 'live';
-  if (/code-editor/.test(p)) return 'editor';
+  // only the live room itself is 'live' — its time comes from the class's
+  // attendance minutes, not this heartbeat (LMS gaps PDF 2026-12-13 #14);
+  // the class list page is ordinary activity
+  if (/\/live\//.test(p)) return 'live';
+  if (/code-editor|coding-practice/.test(p)) return 'editor';
   return 'other';
 }
 

@@ -142,6 +142,14 @@ router.route('/lessons/:id/complete').post(catchErrors(lms.learnMarkComplete));
 router.route('/assignments').get(catchErrors(lms.assignmentList)).post(catchErrors(lms.assignmentCreate));
 router.route('/my/assignments').get(catchErrors(lms.assignmentMyList));
 router.route('/assignments/batch-learners').get(catchErrors(lms.assignmentBatchLearners));
+// LMS gaps PDF 2026-12-13 #05: tracker, evaluator list, direct file upload
+router.route('/assignments/tracker').get(catchErrors(lms.assignmentTracker));
+router.route('/assignments/evaluators').get(catchErrors(lms.assignmentEvaluators));
+router.post(
+  '/assignments/:id/files',
+  learnerUpload({ dir: 'assignments', prefix: (req) => String(req.admin._id), exts: require('../../../config/assignmentFiles').ALL_EXTS, maxMB: 25 }),
+  catchErrors(lms.assignmentUploadFile)
+);
 router.route('/assignments/:id').get(catchErrors(lms.assignmentGet)).patch(catchErrors(lms.assignmentUpdate)).delete(catchErrors(lms.assignmentDelete));
 router.route('/assignments/:id/submissions').get(catchErrors(lms.assignmentSubmissions));
 router.route('/assignments/:id/submit').post(catchErrors(lms.assignmentSubmit));
@@ -401,12 +409,29 @@ router.route('/admin/communication/delivery-summary').get(requireManager, catchE
 // ── Support Manager boards (design S1–S7, S9) ───────────────────────
 router.route('/admin/sm/dashboard').get(requireManager, catchErrors(lms.smDashboard));
 // ── Computer Basic Test (CBT, IXAI-COMP-03) — learner + Support / Admin ──
+// coding practice + practice tracker report (LMS gaps PDF 2026-12-13 #07)
+router.route('/practice/exercises').get(catchErrors(lms.practiceMyExercises));
+router.route('/practice/exercises/:id').get(catchErrors(lms.practiceMyExercise));
+router.route('/practice/exercises/:id/run').post(catchErrors(lms.practiceRun));
+router.route('/practice/exercises/:id/submit').post(catchErrors(lms.practiceSubmit));
+router.route('/admin/practice/exercises').get(catchErrors(lms.practiceAdminList)).post(catchErrors(lms.practiceAdminCreate));
+router.route('/admin/practice/exercises/:id').patch(catchErrors(lms.practiceAdminUpdate)).delete(catchErrors(lms.practiceAdminRemove));
+router.route('/admin/practice/report').get(catchErrors(lms.practiceReport));
+router.route('/admin/practice/attempts').get(catchErrors(lms.practiceAdminAttempts));
+// Project assigning › Project documents: PDF / Word → text, accordion for staff + learners (2026-12-14)
+{
+  const PD = require('../../../controllers/appControllers/lms/lmsController/projectDocs');
+  router.route('/project-docs').get(catchErrors(PD.list));
+  router.post('/project-docs/upload', learnerUpload({ dir: 'project-docs', prefix: () => 'pdoc', exts: ['.pdf', '.doc', '.docx'], maxMB: 25 }), catchErrors(PD.upload));
+  router.route('/project-docs/:id').patch(catchErrors(PD.update)).delete(catchErrors(PD.remove));
+}
 router.route('/cbt/me').get(catchErrors(lms.cbtMe));
 router.route('/cbt/start').post(catchErrors(lms.cbtStart));
 router.route('/cbt/answer').post(catchErrors(lms.cbtAnswer));
 router.route('/cbt/submit').post(catchErrors(lms.cbtSubmit));
 router.route('/cbt/proctor').post(catchErrors(lms.cbtProctor));
 router.route('/admin/cbt/results').get(requireManager, catchErrors(lms.cbtAdminResults));
+router.route('/admin/cbt/history').get(requireManager, catchErrors(lms.cbtAdminHistory)); // LMS gaps PDF 2026-12-13 #19
 router.route('/admin/cbt/attempts/:id').get(requireManager, catchErrors(lms.cbtAdminAttempt));
 router.route('/admin/cbt/attempts/:id/practical').post(requireManager, catchErrors(lms.cbtAdminPractical));
 router.route('/admin/cbt/remind').post(requireManager, catchErrors(lms.cbtAdminRemind));
@@ -421,6 +446,10 @@ router.route('/admin/sm/tickets').get(requireManager, catchErrors(lms.smTickets)
   router.route('/admin/study-hours/settings').post(requireManager, catchErrors(pdf.studyHoursSettings));
   // PDF #9/#10 — assessment first-attempt deadlines + re-attempt windows
   router.route('/admin/assessment-deadlines').get(requireManager, catchErrors(pdf.deadlines));
+  // LMS gaps PDF 2026-12-13 #08: every deadline, change history, learner's own
+  router.route('/admin/deadlines/all').get(catchErrors(require('../../../controllers/appControllers/lms/lmsController/deadlinesAll').all));
+  router.route('/admin/deadlines/history').get(catchErrors(require('../../../controllers/appControllers/lms/lmsController/deadlinesAll').history));
+  router.route('/my/deadlines').get(catchErrors(require('../../../controllers/appControllers/lms/lmsController/deadlinesAll').mine));
   router.route('/admin/assessment-deadlines/settings').post(requireManager, catchErrors(pdf.deadlineSettings));
   router.route('/admin/assessment-deadlines/:id/waive').post(requireManager, catchErrors(pdf.deadlineWaive));
   // PDF #7/#8 — topic kits (prep, topic test, revision, assignment) + per-batch topic flow
@@ -487,6 +516,9 @@ router.route('/admin/sm/recordings/:sessionId/rename').post(requireManager, catc
 router.route('/admin/sm/learners').get(requireManager, catchErrors(lms.smLearners));
 router.route('/admin/sm/learners/:id/status').post(requireManager, catchErrors(lms.smLearnerStatus));
 router.route('/admin/sm/learners/:id/credentials').post(requireManager, catchErrors(lms.smLearnerCredentials));
+// welcome email resend + bulk onboarding with learner-wise status (LMS gaps PDF 2026-12-13 #18)
+router.route('/admin/sm/learners/welcome-bulk').post(requireManager, catchErrors(lms.smLearnerWelcomeBulk));
+router.route('/admin/sm/learners/:id/welcome').post(requireManager, catchErrors(lms.smLearnerWelcome));
 router.route('/admin/sm/certificates').get(requireManager, catchErrors(lms.smCertificates));
 router.route('/admin/sm/certificates/:id/revoke').post(requireManager, catchErrors(lms.smCertificateRevoke));
 router.route('/admin/sm/comms').get(requireManager, catchErrors(lms.smComms));
@@ -500,6 +532,7 @@ router.route('/admin/sm/ops-status').get(requireManager, catchErrors(lms.smOpsSt
 // ── learner 360 report ───────────────────────────────────────────────
 router.route('/admin/learner-360-courses').get(catchErrors(lms.learner360Courses));
 router.route('/admin/learner-360/:courseId').get(catchErrors(lms.learner360Report));
+router.route('/admin/learner-360/:courseId/learner/:id').get(catchErrors(lms.learner360Detail)); // 360 modal (2026-12-14)
 router.route('/admin/learner-360/:courseId/export').get(catchErrors(lms.learner360Export));
 router.route('/admin/learner-timeline/:crmUserId').get(catchErrors(lms.learnerTimeline));
 
@@ -572,11 +605,14 @@ router.post(
     const base = (require('../../../config/lms').lmsConfig.meeting.crmBaseUrl || '').replace(/\/$/, '');
     // a PDF comes back as text too, so the form fills "Policy text" — learners
     // only ever read text, never the PDF (2026-11-27)
-    let text = '';
-    if (/.pdf$/i.test(req.file.filename)) {
-      try { text = await require('../../../services/lms/policyText').textOfFile(req.file.path); } catch (e) { text = ''; }
-    }
-    return res.status(200).json({ success: true, result: { url: `${base}/public/uploads/policies/${req.file.filename}`, name: req.file.originalname, text }, message: text ? 'Uploaded — text taken from the PDF.' : 'Uploaded.' });
+    // PDF (text layer, else OCR of scanned pages), DOCX and DOC all come back as
+    // text with a clear status — LMS gaps PDF 2026-12-13 #02
+    const x = await require('../../../services/lms/docText').extractFile(req.file.path, req.file.originalname);
+    return res.status(200).json({
+      success: true,
+      result: { url: `${base}/public/uploads/policies/${req.file.filename}`, name: req.file.originalname, text: x.text, textStatus: x.status, textMethod: x.method, textMessage: x.message },
+      message: x.status === 'ok' ? `Uploaded — ${x.message}` : `Uploaded. ${x.message}`,
+    });
   }
 );
 router.route('/policies/:id').get(catchErrors(lms.policyGet)).delete(requireManager, catchErrors(lms.policyDelete));
@@ -623,6 +659,10 @@ router.route('/admin/ops/automation').get(requireManager, catchErrors(lms.opsAut
 router.route('/admin/ops/automation/:key').post(requireManager, catchErrors(lms.opsAutomationToggle));
 router.route('/admin/ops/automation/:key/run').post(requireManager, catchErrors(lms.opsAutomationRunNow));
 router.route('/admin/ops/security').get(requireManager, catchErrors(lms.opsSecurity));
+// WhatsApp class notices: number, connection, delivery, test (LMS gaps PDF 2026-12-13 #16)
+router.route('/admin/whatsapp-status').get(requireManager, catchErrors(require('../../../controllers/appControllers/lms/lmsController/whatsappStatus').status));
+router.route('/admin/whatsapp-status/test').post(requireManager, catchErrors(require('../../../controllers/appControllers/lms/lmsController/whatsappStatus').test));
+router.route('/admin/ops/security/alerts/review').post(requireManager, catchErrors(lms.opsSecurityReview));
 router.route('/admin/ops/feedback-lock').get(requireManager, catchErrors(lms.feedbackLockGet)).post(requireManager, catchErrors(lms.feedbackLockSet));
 router.route('/admin/ops/evidence').get(requireManager, catchErrors(lms.opsEvidence)).post(requireManager, catchErrors(lms.opsEvidenceAdd));
 router.post(
@@ -637,6 +677,30 @@ router.route('/admin/ops/rules/approve').post(requireManager, catchErrors(lms.op
 router.route('/admin/ops/rules/discard').post(requireManager, catchErrors(lms.opsRulesDiscard));
 
 router.route('/my/policies').get(catchErrors(lms.myPolicies));
+// any LMS table → Excel / PDF / Word with title + filters (LMS gaps PDF 2026-12-13 #09 / #10 / #17)
+router.post(
+  '/reports/export',
+  catchErrors(async (req, res) => {
+    const { LMS_FULL_ACCESS_ROLES: FULL, LMS_TEACHER_ROLES: TEACH } = require('../../../config/roles');
+    if (!req.admin || ![...FULL, ...TEACH].includes(req.admin.role)) return res.status(403).json({ success: false, result: null, message: 'Staff only.' });
+    const b = req.body || {};
+    const spec = b.spec || {};
+    const okCols = (c) => Array.isArray(c) && c.length && c.length <= 40;
+    if (!spec.title || !okCols(spec.columns) || !Array.isArray(spec.rows) || spec.rows.length > 20000) return res.status(400).json({ success: false, result: null, message: 'Nothing to export.' });
+    const sections = (Array.isArray(spec.sections) ? spec.sections : []).filter((s) => s && okCols(s.columns) && Array.isArray(s.rows)).slice(0, 12);
+    const clean = { title: String(spec.title).slice(0, 120), subtitle: String(spec.subtitle || 'Career Lab Consulting · LMS').slice(0, 160), filters: (Array.isArray(spec.filters) ? spec.filters : []).slice(0, 20).map((f) => [String(f[0]).slice(0, 40), String(f[1]).slice(0, 200)]), columns: spec.columns, rows: spec.rows, sections, sheetName: spec.sheetName };
+    return require('../../../services/reports/tableExport').send(res, clean, ['xlsx', 'pdf', 'docx'].includes(b.format) ? b.format : 'xlsx', b.fileName || spec.title);
+  })
+);
+// rules for one activity, shown before it starts (LMS gaps PDF 2026-12-13 #06)
+router.get(
+  '/my/activity-rules',
+  catchErrors(async (req, res) => {
+    const kind = req.query.kind === 'project' ? 'project' : 'assessment';
+    const rows = await require('../../../services/lms/activityRules').rulesFor(req.admin, kind, req.query.testType ? String(req.query.testType) : undefined);
+    return res.status(200).json({ success: true, result: rows });
+  })
+);
 router.route('/my/policies/:id/open').post(catchErrors(lms.policyMarkOpened));
 
 // ── eligibility / placement readiness engine ────────────────────────
@@ -654,7 +718,7 @@ router.route('/projects/:id/submit').post(requirePoliciesAccepted, catchErrors(l
 // in the handler (a rejected file is deleted there).
 router.route('/projects/:id/files').post(
   requirePoliciesAccepted,
-  learnerUpload({ dir: 'projects', prefix: (req) => String(req.params.id).replace(/[^a-f0-9]/gi, ''), exts: ['.zip', '.pdf', '.ipynb'], maxMB: 50 }),
+  learnerUpload({ dir: 'projects', prefix: (req) => String(req.params.id).replace(/[^a-f0-9]/gi, ''), exts: require('../../../config/projectFiles').PROJECT_EXTS, maxMB: 50 }),
   catchErrors(lms.projectUploadFile)
 );
 router.route('/projects/:id/blocker').post(requirePoliciesAccepted, catchErrors(lms.projectSetBlocker));

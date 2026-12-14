@@ -2868,3 +2868,18 @@
 /* the ongoing curriculum topic (LMS testing report #18) */
 .lms-row-current > td { background: #ecfeff !important; }
 .lms-row-current > td:first-child { box-shadow: inset 3px 0 0 #0e7490; }
+
+/* proctoring log card v2 (2026-12-14): header row, then camera + screen full width */
+.ar-plog { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+.ar-pev.v2 { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
+.ar-pev-hd { display: flex; align-items: center; gap: 10px; }
+.ar-pev-no { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--hub-yellow); background: var(--hub-yellow-soft); }
+.ar-pev.severe .ar-pev-no { color: var(--hub-red); background: var(--hub-surface); }
+.ar-pev.v2 .ar-ptag { align-self: center; margin-left: auto; }
+.ar-pev-detail { font-size: 12.5px; color: var(--hub-text-soft); }
+.ar-pev-shots { display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; }
+.ar-pev-shots figure { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ar-pev-shots .ant-image { width: 100%; display: block; }
+.ar-pev-shots figcaption { font-size: 11px; font-weight: 700; color: var(--hub-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.ar-pev.v2 .ar-pnoimg { width: 100%; height: 70px; }
+@media (max-width: 520px) { .ar-plog { grid-template-columns: 1fr; } .ar-pev-shots { grid-template-columns: 1fr; } }

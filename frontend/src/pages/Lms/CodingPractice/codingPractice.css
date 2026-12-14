@@ -1,0 +1,65 @@
+/* Coding practice (LMS gaps PDF 2026-12-13 #07) */
+.cp { padding: 24px 28px; display: grid; gap: 16px; }
+.cp-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.cp-hero h1 { margin: 0; font-size: 22px; }
+.cp-hero p { margin: 4px 0 0; color: #64748b; }
+.cp-kpis { display: flex; gap: 14px; font-size: 13px; color: #475569; }
+.cp-kpis b { font-size: 18px; color: #0f172a; margin-right: 4px; }
+.cp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.cp-item { text-align: left; display: grid; gap: 8px; padding: 14px; border: 1px solid #e2e8f0; border-radius: 12px; background: var(--ld-card, #fff); cursor: pointer; font: inherit; }
+.cp-item:hover, .cp-item:focus-visible { border-color: #0e7490; box-shadow: 0 0 0 3px rgba(14, 116, 144, 0.12); }
+.cp-item-t { font-weight: 700; }
+.cp-item-s { display: flex; align-items: center; gap: 8px; }
+.cp-item-s small { color: #64748b; }
+.cp-back { border: 0; background: none; color: #0e7490; cursor: pointer; padding: 0; font: inherit; font-weight: 600; margin-bottom: 8px; }
+.cp-ex-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .cp-ex-grid { grid-template-columns: 1fr; } }
+.cp-card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background: var(--ld-card, #fff); display: grid; gap: 10px; }
+.cp-ex-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cp-ex-head h2 { margin: 0; font-size: 18px; }
+.cp-prompt { white-space: pre-wrap; font-size: 14px; color: #1e293b; }
+.cp-sub { font-size: 13px; font-weight: 700; }
+.cp-test { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cp-test small, .cp-out small { color: #64748b; font-size: 12px; }
+.cp-test pre, .cp-out pre { margin: 2px 0 0; padding: 8px; background: #0f172a; color: #e2e8f0; border-radius: 8px; font-size: 12.5px; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+.cp-out pre.err { color: #fecaca; }
+.cp-note { margin: 0; font-size: 12.5px; color: #64748b; }
+.cp-code { width: 100%; min-height: 320px; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 12px; border-radius: 10px; border: 1px solid #1e293b; background: #0f172a; color: #e2e8f0; tab-size: 4; resize: vertical; }
+.cp-code:focus { outline: 2px solid #0e7490; outline-offset: 1px; }
+.cp-actions { display: flex; gap: 8px; }
+.cp-results { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+.cp-results li.ok { color: #15803d; }
+.cp-results li.bad { color: #b91c1c; }
+.cp-atts { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.cp-link { border: 0; background: none; color: #0e7490; cursor: pointer; font: inherit; font-size: 12.5px; padding: 0 0 0 6px; }
+
+/* staff: practice report + exercise form (2026-12-14 redesign) */
+.cpa { display: grid; gap: 14px; }
+.cpa-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.cpa-kpis > div { background: var(--ld-card, #fff); border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.cpa-kpis b { font-size: 24px; line-height: 1.1; color: #0f172a; }
+.cpa-kpis span { font-size: 12.5px; color: #64748b; }
+@media (max-width: 800px) { .cpa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cpa-note { font-size: 12.5px; line-height: 1.55; color: #334155; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 10px 14px; }
+.cpa-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cpa-legend { display: inline-flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #475569; }
+.cpa-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.cpa-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+.cpa-modal .ant-modal-content { padding: 22px 26px !important; border-radius: 16px !important; }
+.cpa-modal .ant-modal-header { margin-bottom: 14px !important; padding: 0 28px 0 0 !important; }
+.cpa-modal .ant-modal-title { font-size: 18px !important; font-weight: 700 !important; }
+.cpa-modal .ant-modal-body { max-height: calc(100vh - 220px); overflow-y: auto; padding: 0 2px !important; }
+.cpa-modal .ant-modal-footer { margin-top: 16px !important; }
+.cpa-form .ant-form-item { margin-bottom: 14px; }
+.cpa-grid4 { display: grid; grid-template-columns: 1.3fr 1fr 1.3fr auto; gap: 12px; align-items: start; }
+@media (max-width: 700px) { .cpa-grid4 { grid-template-columns: 1fr 1fr; } }
+.cpa-sub { font-size: 13.5px; font-weight: 700; color: #0f172a; margin: 4px 0 6px; }
+.cpa-sub small { font-weight: 400; color: #64748b; }
+.cpa-code .cp-code { min-height: 140px; height: 160px; }
+.cpa-code { margin-bottom: 14px; }
+.cpa-tests { display: grid; gap: 6px; }
+.cpa-test { display: grid; grid-template-columns: 28px 1fr 1fr 60px 32px; gap: 8px; align-items: center; }
+.cpa-test-hd { font-size: 12px; font-weight: 600; color: #64748b; }
+.cpa-test-no { font-size: 12px; font-weight: 700; color: #64748b; text-align: center; }
+.cpa-tests > .ant-btn { justify-self: start; margin-top: 4px; }

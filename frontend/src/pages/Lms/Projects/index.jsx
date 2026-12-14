@@ -23,8 +23,49 @@ import lmsApi from '../api';
 import '../components/LearnerDesign.css';
 import '../Policies/policyDesign.css';
 import { tablePagination } from '../components/ui';
+import { PROJECT_ACCEPT, PROJECT_FILES_LABEL } from '../projectFiles';
+import ActivityRules from '../components/ActivityRules';
+import ProjectDocs from './ProjectDocs';
 
 const { Text, Paragraph } = Typography;
+
+// Key project events with date + time (LMS gaps PDF 2026-12-13 #04). Uses the
+// saved events; older projects fall back to the dates they already have.
+const EV_LABEL = { assigned: 'Assigned', started: 'Started', submitted: 'Submitted', reviewed: 'Reviewed' };
+function projectEvents(p) {
+  if (p.events && p.events.length) return p.events;
+  const out = [];
+  if (p.created) out.push({ at: p.created, kind: 'assigned' });
+  if (p.startedAt) out.push({ at: p.startedAt, kind: 'started' });
+  (p.submissions || []).forEach((s, i) => out.push({ at: s.submittedAt, kind: 'submitted', note: `Version ${s.version || i + 1}` }));
+  if (!(p.submissions || []).length && p.submittedAt) out.push({ at: p.submittedAt, kind: 'submitted' });
+  if (p.reviewedAt || p.approvedAt) out.push({ at: p.reviewedAt || p.approvedAt, kind: 'reviewed', by: p.reviewedByName });
+  return out.filter((e) => e.at).sort((a, b) => new Date(a.at) - new Date(b.at));
+}
+function ProjectTimeline({ p, showEmail }) {
+  const ev = projectEvents(p);
+  return (
+    <div className="pj-timeline" aria-label="Project timeline">
+      <div className="pol-cap"><HistoryOutlined /> Timeline</div>
+      {ev.length ? (
+        <ol style={{ listStyle: 'none', margin: '6px 0 0', padding: 0, display: 'grid', gap: 6 }}>
+          {ev.map((e, i) => (
+            <li key={i} style={{ display: 'flex', gap: 10, alignItems: 'baseline', fontSize: 13 }}>
+              <b style={{ minWidth: 86 }}>{EV_LABEL[e.kind] || e.kind}</b>
+              <span>{dayjs(e.at).format('D MMM YYYY, h:mm A')}</span>
+              <span className="pol-note">{[e.note, e.by && `by ${e.by}`].filter(Boolean).join(' · ')}</span>
+            </li>
+          ))}
+        </ol>
+      ) : <div className="pol-note">No events yet.</div>}
+      {showEmail && p.assignEmail && (
+        <div className="pol-note" style={{ marginTop: 6, color: p.assignEmail.status === 'sent' ? '#047857' : '#b91c1c' }}>
+          Assignment email: {p.assignEmail.status === 'sent' ? `sent ${dayjs(p.assignEmail.at).format('D MMM, h:mm A')}` : `not delivered — ${p.assignEmail.error || 'unknown error'}`}
+        </div>
+      )}
+    </div>
+  );
+}
 const MGR = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Support'];
 
 // Same label-with-icon treatment as the CRM's generic Add/Edit modal
@@ -87,6 +128,7 @@ function ManageProjects() {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [pTab, setPTab] = useState('projects'); // Projects | Project documents (2026-12-14)
   const [form] = Form.useForm();
   const [detail, setDetail] = useState(null); // full project doc
   // Plain state (not an antd Form) — the review panel is styled with the raw
@@ -163,11 +205,22 @@ function ManageProjects() {
   return (
     <div className="lms-portal" style={{ padding: 4 }}>
       <div className="lms-portal-head">
-        <div><h2><ProjectOutlined /> Project Management</h2><p>Assign individual projects, track milestones, review submissions.</p></div>
+        <div>
+          <h2><ProjectOutlined /> Project assigning</h2>
+          <p>One project per learner: milestones, versioned submissions and the review / revision cycle (learner: <b>My Project</b>).</p>
+          {/* LMS gaps PDF 2026-12-13 #15: what this screen is vs Project allocation */}
+          <p style={{ fontSize: 12.5, color: '#64748b', margin: 0 }}>Giving one brief to many learners with a deadline timer is <b>Project allocation</b> (Learner Growth) — learners see that under <b>Allocated projects</b>.</p>
+        </div>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Assign project</Button>
       </div>
 
-      {rows.length === 0 ? <Card><Empty description="No projects yet." /></Card> : (
+      <div className="pjl-tabs" role="tablist" aria-label="Project assigning" style={{ marginBottom: 12 }}>
+        {[['projects', 'Projects'], ['docs', 'Project documents']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={pTab === k} className={`pjl-tab${pTab === k ? ' on' : ''}`} onClick={() => setPTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {pTab === 'docs' ? <ProjectDocs /> : rows.length === 0 ? <Card><Empty description="No projects yet." /></Card> : (
         <Table
           rowKey="id" dataSource={rows} pagination={tablePagination({ defaultPageSize: 12 })} onRow={(r) => ({ onClick: () => openDetail(r), style: { cursor: 'pointer' } })}
           columns={[
@@ -377,6 +430,7 @@ function ManageProjects() {
               </div>
 
               <div className="pol-m-body">
+                <ProjectTimeline p={d} showEmail />
                 {d.blocker && d.blocker.text && (
                   <div className="pol-alert bad"><FlagOutlined /><span><b>Blocker:</b> {d.blocker.text}{d.blocker.at ? ` · flagged ${dayjs(d.blocker.at).format('D MMM')}` : ''}</span></div>
                 )}
@@ -530,8 +584,8 @@ function ProjectBlock({ p, onChanged }) {
     if (!picked.length) return;
     setUploading(true);
     for (const file of picked) {
-      if (!/\.(zip|pdf|ipynb)$/i.test(file.name)) {
-        message.error(`${file.name}: only zip / pdf / ipynb`);
+      if (!PROJECT_ACCEPT.split(',').some((x) => file.name.toLowerCase().endsWith(x))) {
+        message.error(`${file.name}: this file type is not allowed. Allowed: ${PROJECT_FILES_LABEL}`);
         continue;
       }
       if (file.size > 50 * 1024 * 1024) {
@@ -601,6 +655,8 @@ function ProjectBlock({ p, onChanged }) {
     request.get({ entity: 'code-editor/access' }).then((r) => setCeOk(!!(r && r.success && r.result && r.result.view))).catch(() => {});
   }, []);
   const [subOpen, setSubOpen] = useState(false);
+  const [rulesOk, setRulesOk] = useState(true); // project rules accepted (LMS gaps PDF 2026-12-13 #06)
+  const openSubmit = () => (rulesOk ? setSubOpen(true) : message.warning('Read and accept the project rules first (above).'));
   const locked = p.status === 'approved';
   const daysLeft = p.dueDate ? dayjs(p.dueDate).endOf('day').diff(dayjs(), 'day') : null;
   const dueTone = daysLeft == null ? '' : daysLeft < 0 ? 'bad' : daysLeft <= 2 ? 'warn' : 'ok';
@@ -633,7 +689,7 @@ function ProjectBlock({ p, onChanged }) {
           {daysLeft != null && !locked && <span className={`pjl-due ${dueTone}`}>{daysLeft < 0 ? `${-daysLeft} day${daysLeft === -1 ? '' : 's'} overdue` : daysLeft === 0 ? 'Due today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</span>}
           <div className="pjl-hero-btns">
             <button type="button" className="pjl-hbtn ghost" onClick={() => setBriefOpen(true)}><ReadOutlined /> Read brief</button>
-            {!locked && <button type="button" className="pjl-hbtn" onClick={() => setSubOpen(true)}><CloudUploadOutlined /> Submit v{nextVersion}</button>}
+            {!locked && <button type="button" className="pjl-hbtn" onClick={openSubmit}><CloudUploadOutlined /> Submit v{nextVersion}</button>}
           </div>
         </div>
       </div>
@@ -694,6 +750,9 @@ function ProjectBlock({ p, onChanged }) {
           )}
         </section>
 
+        <ActivityRules kind="project" onReady={setRulesOk} compact />
+        <section className="pjl-card" aria-label="Timeline"><ProjectTimeline p={p} /></section>
+
         {/* 2 · submission summary */}
         <section className="pjl-card" aria-label="Submission">
           <div className="pjl-hd"><span className="pjl-hd-ic"><CloudUploadOutlined /></span><b>Submission</b><span className="pjl-count">v{Math.max(1, (p.submissions || []).length)}</span></div>
@@ -722,7 +781,7 @@ function ProjectBlock({ p, onChanged }) {
               ))}
             </div>
           )}
-          {!locked && <button type="button" className="pjl-main" onClick={() => setSubOpen(true)}><CloudUploadOutlined /> {(p.submissions || []).length ? `Submit new version (v${nextVersion})` : 'Start submission'}</button>}
+          {!locked && <button type="button" className="pjl-main" onClick={openSubmit}><CloudUploadOutlined /> {(p.submissions || []).length ? `Submit new version (v${nextVersion})` : 'Start submission'}</button>}
         </section>
 
         {/* 3 · review */}
@@ -811,10 +870,10 @@ function ProjectBlock({ p, onChanged }) {
             onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); upload(e.dataTransfer.files); }}
           >
-            <input type="file" accept=".zip,.pdf,.ipynb" multiple style={{ display: 'none' }} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
+            <input type="file" accept={PROJECT_ACCEPT} multiple style={{ display: 'none' }} onChange={(e) => { upload(e.target.files); e.target.value = ''; }} />
             <span className="pjl-drop-ic"><CloudUploadOutlined /></span>
             <b>{uploading ? 'Uploading…' : 'Drop files here or browse'}</b>
-            <small>zip / pdf / ipynb · max 50 MB each</small>
+            <small>{PROJECT_FILES_LABEL} · max 50 MB each</small>
           </label>
           {files.map((x, i) => (
             <div className="pjl-file" key={x.url}>
@@ -938,6 +997,11 @@ function MyProjects() {
           {current && <ProjectBlock key={current.id} p={current} onChanged={load} />}
         </>
       )}
+      {/* project documents as an accordion — text only (2026-12-14) */}
+      <section className="pjl-card" aria-label="Project documents" style={{ marginTop: 16 }}>
+        <div className="pjl-hd"><b>Project documents</b></div>
+        <ProjectDocs learner />
+      </section>
     </div>
   );
 }

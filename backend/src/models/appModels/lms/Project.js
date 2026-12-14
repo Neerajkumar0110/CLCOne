@@ -45,6 +45,8 @@ const submissionSchema = new mongoose.Schema(
     deploymentUrl: String,
     demoUrl: String, // demo video (Loom / Drive) — design L6
     files: [{ name: String, url: String, _id: false }],
+    // project rule versions in force at this submission (LMS gaps PDF 2026-12-13 #06)
+    rules: { type: [{ _id: false, slug: String, title: String, version: Number, acknowledgedAt: Date }], default: undefined },
     review: reviewSchema,
   },
   { _id: false }
@@ -99,6 +101,16 @@ const schema = new mongoose.Schema({
   finalScore: Number, // % of rubric max, from the approving review
   finalGrade: String,
   approvedAt: Date,
+  // LMS gaps PDF 2026-12-13 #04: key events with time + who, and the
+  // assignment email's delivery (learner sees the timeline on My Project)
+  startedAt: Date,
+  reviewedAt: Date,
+  reviewedByName: String,
+  events: {
+    type: [{ _id: false, at: { type: Date, default: Date.now }, kind: String, by: String, note: String }],
+    default: undefined,
+  },
+  assignEmail: { status: String, at: Date, error: String },
 
   createdBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   created: { type: Date, default: Date.now },

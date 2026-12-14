@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { request } from '@/request';
+import { AllDeadlines, DeadlineHistory } from './AllDeadlines';
 
 // Assessment deadlines (LMS Pending Implementation PDF 2026-12-05 #9 / #10):
 // the rules (first attempt within N h, due reminder, re-attempt window,
@@ -16,9 +17,10 @@ const ST = { due: ['blue', 'Due'], attempted: ['green', 'Attempted'], missed: ['
 const RT = { open: ['orange', 'Re-attempt open'], taken: ['green', 'Re-attempted'], missed: ['volcano', 'Re-attempt missed'], disqualified: ['red', 'Disqualified'], waived: ['default', 'Waived'] };
 const fmt = (d) => (d ? dayjs(d).format('D MMM, h:mm A') : '—');
 
-export default function AssessmentDeadlines() {
+function TestDeadlines() {
   const me = useSelector(selectCurrentAdmin);
-  const isMgmt = !!me && ['owner', 'Super Admin', 'Admin'].includes(me.role);
+  // Management + the Support Manager change the rules (LMS gaps PDF 2026-12-13 #08)
+  const isMgmt = !!me && ['owner', 'Super Admin', 'Admin', 'Support'].includes(me.role);
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [status, setStatus] = useState('');
@@ -69,7 +71,7 @@ export default function AssessmentDeadlines() {
           <label>Re-attempt within <InputNumber min={1} max={60} value={s.retakeMaxDays} disabled={!isMgmt} onChange={(v) => setS({ ...s, retakeMaxDays: v })} style={{ width: 70 }} /> days</label>
           <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><Switch size="small" checked={s.autoDisqualify} disabled={!isMgmt} onChange={(v) => setS({ ...s, autoDisqualify: v })} /> Auto-disqualify on a missed deadline</label>
           {isMgmt && changed && <button type="button" className="ld-btn" onClick={saveRules}>Save rules</button>}
-          {!isMgmt && <span className="ld-muted">Only Management can change these.</span>}
+          {!isMgmt && <span className="ld-muted">Only Management or the Support Manager can change these.</span>}
         </div>
         {data.settings.activeSince && <div className="ld-muted" style={{ fontSize: 12, marginTop: 6 }}>Deadlines apply to tests opened after {fmt(data.settings.activeSince)}.</div>}
       </section>
@@ -107,6 +109,23 @@ export default function AssessmentDeadlines() {
           </>
         )}
       </Modal>
+    </div>
+  );
+}
+
+// LMS gaps PDF 2026-12-13 #08: one Deadlines screen — test rules + learner test
+// deadlines, every deadline across tests / assignments / projects, and the
+// change history (who changed which rule or due date, when)
+export default function AssessmentDeadlines() {
+  const [tab, setTab] = useState('all');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label="Deadlines">
+        {[['all', 'All deadlines'], ['tests', 'Test deadlines & rules'], ['history', 'Change history']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`ld-pill${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+      {tab === 'tests' ? <TestDeadlines /> : tab === 'history' ? <DeadlineHistory /> : <AllDeadlines />}
     </div>
   );
 }

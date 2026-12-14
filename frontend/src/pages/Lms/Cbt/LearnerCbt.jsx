@@ -63,6 +63,15 @@ function CbtHome({ data, onStart, onResult, starting }) {
             <div className="cbt-tile"><small>Time</small><b>{s.minutes} min</b></div>
             <div className="cbt-tile"><small>Marks</small><b>{s.marks}</b></div>
             <div className="cbt-tile"><small>Attempts</small><b>{s.attempts}</b></div>
+            {/* the learner's own CBT deadline (LMS gaps PDF 2026-12-13 #19) */}
+            {data.deadlineAt && !(done && !data.canStart) && (() => {
+              const ms = new Date(data.deadlineAt).getTime() - Date.now();
+              const abs = Math.abs(ms);
+              const d = Math.floor(abs / 86400000);
+              const h = Math.floor((abs % 86400000) / 3600000);
+              const t = d ? `${d}d ${h}h` : `${h}h`;
+              return <div className="cbt-tile"><small>Take it by</small><b style={ms < 0 ? { color: '#b91c1c', '--cbt-fg': '#b91c1c' } : undefined}>{dayjs(data.deadlineAt).format('D MMM')}</b><small>{ms >= 0 ? `${t} left` : `overdue by ${t}`}</small></div>;
+            })()}
           </div>
         </div>
       </div>

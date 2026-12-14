@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Skeleton, message } from 'antd';
+import { Modal, Skeleton, message, Dropdown } from 'antd';
+import { exportTable } from '../exportTable';
 import dayjs from 'dayjs';
 import cbtApi, { BAND_TONE, BAND_SHORT, FLAG_TONE, PRACTICAL_TONE, PRACTICAL_SHORT, LEVEL_TONE } from './api';
 import './cbt.css';
@@ -131,6 +132,10 @@ function Results() {
   const [flag, setFlag] = useState('');
   const [card, setCard] = useState('all');
   const [open, setOpen] = useState(null);
+  // tracker filters + attempt history (LMS gaps PDF 2026-12-13 #19)
+  const [stateF, setStateF] = useState('');
+  const [dl, setDl] = useState('');
+  const [hist, setHist] = useState(null); // { row, rows }
   const load = useCallback(async () => {
     const r = await cbtApi.results();
     if (r && r.success) setData(r.result);
@@ -149,9 +154,11 @@ function Results() {
       if (f === 'not_started' && r.status !== 'not_started') return false;
       if (f === 'pending' && !(r.status === 'submitted' && !r.practical)) return false;
       if (['Ready', 'Ready with Support', 'Support Required'].includes(f) && r.flag !== f) return false;
+      if (stateF === 'Attempted' ? !r.attempted : stateF && r.state !== stateF) return false;
+      if (dl && r.deadlineStatus !== dl) return false;
       return true;
     });
-  }, [data, q, batch, plan, flag, card]);
+  }, [data, q, batch, plan, flag, card, stateF, dl]);
 
   if (open) return <Practical id={open} onBack={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />;
   if (!data) return <Skeleton active paragraph={{ rows: 10 }} />;
@@ -162,8 +169,32 @@ function Results() {
     if (x && x.success) message.success(`Reminder sent to ${r.name}`);
     else message.error(errMsg(x, 'Could not send the reminder.'));
   };
+  const left = (ms) => {
+    const abs = Math.abs(ms);
+    const d = Math.floor(abs / 86400000);
+    const h = Math.floor((abs % 86400000) / 3600000);
+    return d ? `${d}d ${h}h` : `${h}h`;
+  };
+  const openHistory = async (r) => {
+    setHist({ row: r, rows: null });
+    const x = await cbtApi.history(r.email);
+    setHist({ row: r, rows: (x && x.result) || [] });
+  };
+  const COLS = [
+    { key: 'name', label: 'Learner', width: 18 }, { key: 'email', label: 'Email', width: 22 }, { key: 'batch', label: 'Batch', width: 12 }, { key: 'plan', label: 'Plan', width: 9 },
+    { key: 'state', label: 'State', width: 11 }, { key: 'deadlineAt', label: 'Deadline', width: 16, type: 'date' }, { key: 'deadlineStatus', label: 'Deadline status', width: 13 },
+    { key: 'startedAt', label: 'Started', width: 16, type: 'date' }, { key: 'submittedAt', label: 'Submitted', width: 16, type: 'date' }, { key: 'timeSpentMin', label: 'Time (min)', width: 8, type: 'number' },
+    { key: 'marksTxt', label: 'Marks', width: 8 }, { key: 'pct', label: '%', width: 6, type: 'number' }, { key: 'result', label: 'Result', width: 7 }, { key: 'band', label: 'Band', width: 14 },
+    { key: 'practicalTxt', label: 'Practical / 20', width: 9 }, { key: 'flag', label: 'Flag', width: 14 }, { key: 'attemptsTxt', label: 'Attempts', width: 8 },
+  ];
+  const exportRows = () => rows.map((r) => ({ ...r, marksTxt: r.marks != null ? `${r.marks}/${r.maxMarks}` : '', result: r.passed == null ? '' : r.passed ? 'Pass' : 'Fail', practicalTxt: r.practical ? r.practical.total : '', attemptsTxt: `${r.attemptsUsed}/${r.attemptsAllowed}` }));
+  const doExport = (format) => {
+    if (format === 'csv') return exportCsv();
+    const filters = [['Batch', batch || 'All'], ['Plan', plan || 'All'], ['State', stateF || 'All'], ['Deadline', dl || 'All'], ['Flag', flag || (card !== 'all' ? card : 'All')], ['Search', q || '—'], ['Learners', String(rows.length)]];
+    return exportTable(format, { title: 'CBT tracking report', sheetName: 'CBT', filters, columns: COLS, rows: exportRows() }, `cbt-tracking-${dayjs().format('YYYY-MM-DD')}`);
+  };
   const exportCsv = () => {
-    const cols = [['Learner', (r) => r.name], ['Email', (r) => r.email], ['Batch', (r) => r.batch], ['Plan', (r) => r.plan], ['Status', (r) => r.status.replace('_', ' ')], ['Submitted', (r) => day(r.submittedAt)], ['MCQ / 100', (r) => (r.score ?? '')], ['Band', (r) => r.band || ''], ['Beginner', (r) => (r.split ? r.split[0] : '')], ['Intermediate', (r) => (r.split ? r.split[1] : '')], ['Advanced', (r) => (r.split ? r.split[2] : '')], ['Practical / 20', (r) => (r.practical ? r.practical.total : '')], ['Practical status', (r) => (r.practical ? r.practical.status : '')], ['Flag', (r) => r.flag || '']];
+    const cols = [['Learner', (r) => r.name], ['Email', (r) => r.email], ['Batch', (r) => r.batch], ['Plan', (r) => r.plan], ['State', (r) => r.state], ['Deadline', (r) => day(r.deadlineAt)], ['Deadline status', (r) => r.deadlineStatus], ['Started', (r) => day(r.startedAt)], ['Submitted', (r) => day(r.submittedAt)], ['Time (min)', (r) => (r.timeSpentMin ?? '')], ['Marks', (r) => (r.marks != null ? `${r.marks}/${r.maxMarks}` : '')], ['Result', (r) => (r.passed == null ? '' : r.passed ? 'Pass' : 'Fail')], ['Attempts', (r) => `${r.attemptsUsed}/${r.attemptsAllowed}`], ['MCQ / 100', (r) => (r.score ?? '')], ['Band', (r) => r.band || ''], ['Beginner', (r) => (r.split ? r.split[0] : '')], ['Intermediate', (r) => (r.split ? r.split[1] : '')], ['Advanced', (r) => (r.split ? r.split[2] : '')], ['Practical / 20', (r) => (r.practical ? r.practical.total : '')], ['Practical status', (r) => (r.practical ? r.practical.status : '')], ['Flag', (r) => r.flag || '']];
     const e = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const csv = [cols.map((c) => e(c[0])).join(','), ...rows.map((r) => cols.map((c) => e(c[1](r))).join(','))].join('\n');
     const aEl = document.createElement('a');
@@ -188,7 +219,9 @@ function Results() {
           <h1 className="cbt-h1">CBT results</h1>
           <span className="cbt-sub">Every newly onboarded learner&apos;s knowledge score, practical check and final flag.</span>
         </div>
-        <button type="button" className="cbt-btn line" style={{ height: 42, padding: '0 16px', fontSize: 14 }} onClick={exportCsv} disabled={!rows.length}>⬇ Export CSV</button>
+        <Dropdown disabled={!rows.length} menu={{ items: [{ key: 'xlsx', label: 'Excel (.xlsx)' }, { key: 'pdf', label: 'PDF' }, { key: 'docx', label: 'Word (.docx)' }, { key: 'csv', label: 'CSV' }], onClick: ({ key }) => doExport(key) }}>
+          <button type="button" className="cbt-btn line" style={{ height: 42, padding: '0 16px', fontSize: 14 }} disabled={!rows.length}>⬇ Export ▾</button>
+        </Dropdown>
       </div>
 
       <div className="cbt-kpis">
@@ -199,7 +232,22 @@ function Results() {
         ))}
       </div>
 
+      <div className="cbt-kpis" aria-label="Attempt states">
+        {[['', k.total, 'All'], ['Attempted', k.attempted, 'Attempted'], ['Not attempted', k.notAttempted, 'Not attempted'], ['In progress', k.inProgress, 'In progress'], ['Completed', k.completed, 'Completed'], ['Overdue', k.overdue, 'Overdue']].map(([key, n, label]) => (
+          <button key={label} type="button" className={`cbt-kpi${stateF === key ? ' on' : ''}`} onClick={() => setStateF(key)}>
+            <b style={key === 'Overdue' && n ? { color: '#b91c1c', '--cbt-fg': '#b91c1c' } : undefined}>{n ?? 0}</b><span>{label}</span>{key === 'Completed' && <small>{k.passed || 0} pass · {k.failed || 0} fail</small>}
+          </button>
+        ))}
+      </div>
+
       <div className="cbt-filters">
+        <select className="cbt-in" aria-label="Deadline status" value={dl} onChange={(e) => setDl(e.target.value)}>
+          <option value="">Any deadline status</option>
+          <option value="Due">Due</option>
+          <option value="Overdue">Overdue</option>
+          <option value="Completed on time">Completed on time</option>
+          <option value="Completed late">Completed late</option>
+        </select>
         <input type="search" className="cbt-in search" aria-label="Search learners" placeholder="Search name, email or batch…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="cbt-in" aria-label="Batch" value={batch} onChange={(e) => setBatch(e.target.value)}>
           <option value="">All batches</option>
@@ -222,18 +270,30 @@ function Results() {
       <div className="cbt-tablebox">
         <table className="cbt-table">
           <thead>
-            <tr><th>Learner</th><th>Batch · plan</th><th>MCQ</th><th>B · I · A</th><th>Practical</th><th>Flag</th><th style={{ textAlign: 'right' }}>Action</th></tr>
+            <tr><th>Learner</th><th>Batch · plan</th><th>Deadline</th><th>MCQ</th><th>Time · result</th><th>B · I · A</th><th>Practical</th><th>Flag</th><th style={{ textAlign: 'right' }}>Action</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
                 <td><b>{r.name}</b><br /><small>{r.status === 'submitted' ? `Submitted ${day(r.submittedAt)}` : r.status === 'in_progress' ? `Started ${day(r.startedAt)}` : `Enrolled ${day(r.enrolledOn, 'D MMM')}`}</small></td>
                 <td>{r.batch || '—'}<br /><small>{r.plan}</small></td>
+                <td>
+                  {r.deadlineAt ? day(r.deadlineAt, 'D MMM') : '—'}
+                  <br />
+                  <small style={r.deadlineStatus === 'Overdue' || r.deadlineStatus === 'Completed late' ? { color: '#b91c1c', '--cbt-fg': '#b91c1c', fontWeight: 700 } : undefined}>
+                    {r.deadlineStatus === 'Due' && r.remainingMs != null ? `${left(r.remainingMs)} left` : r.deadlineStatus === 'Overdue' && r.remainingMs != null ? `overdue ${left(r.remainingMs)}` : r.deadlineStatus}
+                  </small>
+                </td>
                 {r.status === 'submitted' ? (
                   <td><b>{r.score}</b> / 100<br /><small style={{ color: BAND_TONE[r.band], '--cbt-fg': BAND_TONE[r.band], fontWeight: 700 }}>{BAND_SHORT[r.band] || r.band}</small></td>
                 ) : (
                   <td className="mut">{r.status === 'in_progress' ? 'In progress' : 'Not started'}</td>
                 )}
+                <td>
+                  {r.timeSpentMin != null ? `${r.timeSpentMin} min` : r.status === 'in_progress' ? `started ${day(r.startedAt, 'h:mm a')}` : '—'}
+                  {r.passed != null && <><br /><small style={{ color: r.passed ? '#166534' : '#b91c1c', '--cbt-fg': r.passed ? '#166534' : '#b91c1c', fontWeight: 700 }}>{r.marks}/{r.maxMarks} · {r.passed ? 'Pass' : 'Fail'}</small></>}
+                  {r.attemptsUsed > 0 && <><br /><button type="button" className="cbt-btn sm line" style={{ marginTop: 4 }} onClick={() => openHistory(r)}>Attempts {r.attemptsUsed}/{r.attemptsAllowed}</button></>}
+                </td>
                 <td className={r.split ? 'num' : 'dash'}>{r.split ? r.split.join(' · ') : '—'}</td>
                 <td>
                   {r.practical ? (
@@ -263,10 +323,31 @@ function Results() {
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={7} className="cbt-empty">{data.rows.length ? 'No learner matches these filters.' : 'No newly onboarded learner yet — change "Learners enrolled on / after" in Setup to include earlier batches.'}</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className="cbt-empty">{data.rows.length ? 'No learner matches these filters.' : 'No newly onboarded learner yet — change "Learners enrolled on / after" in Setup to include earlier batches.'}</td></tr>}
           </tbody>
         </table>
       </div>
+
+      <Modal open={!!hist} onCancel={() => setHist(null)} footer={null} width={720} title={hist ? `Attempt history · ${hist.row.name}` : ''} destroyOnClose>
+        {!hist || !hist.rows ? <Skeleton active /> : (
+          <table className="cbt-table">
+            <thead><tr><th>#</th><th>Started</th><th>Submitted</th><th>Time</th><th>Marks · %</th><th>Result</th><th>Band / flag</th></tr></thead>
+            <tbody>
+              {hist.rows.map((a) => (
+                <tr key={a.id}>
+                  <td>{a.no}</td>
+                  <td>{day(a.startedAt)}</td>
+                  <td>{a.submittedAt ? day(a.submittedAt) : a.status.replace('_', ' ')}</td>
+                  <td>{a.timeSpentMin != null ? `${a.timeSpentMin} min` : '—'}</td>
+                  <td>{a.marks != null ? `${a.marks}/${a.maxMarks} · ${a.score}%` : '—'}</td>
+                  <td>{a.passed == null ? '—' : a.passed ? 'Pass' : 'Fail'}</td>
+                  <td>{[a.band, a.flag].filter(Boolean).join(' · ') || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Modal>
     </div>
   );
 }
@@ -352,6 +433,8 @@ function Setup() {
           </div>
           <div className="cbt-grid2">
             <label className="cbt-field">Time (minutes)<input type="number" min={10} max={240} value={cfg.minutes} onChange={set('minutes')} /></label>
+            <label className="cbt-field">Deadline (days after enrolment)<input type="number" min={1} max={60} value={cfg.deadlineDays ?? 7} onChange={set('deadlineDays')} /></label>
+            <label className="cbt-field">Pass mark (%)<input type="number" min={1} max={100} value={cfg.passPct ?? 50} onChange={set('passPct')} /></label>
             <label className="cbt-field">Attempts<input type="number" min={1} max={5} value={cfg.attempts} onChange={set('attempts')} /></label>
             <label className="cbt-field">Marks per question<input type="number" min={1} max={10} value={cfg.marks} onChange={set('marks')} /></label>
             <label className="cbt-field">Negative marking<select value="none" disabled><option value="none">None</option></select></label>

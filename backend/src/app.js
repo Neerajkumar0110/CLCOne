@@ -55,6 +55,10 @@ app.use(
 );
 
 app.use(cookieParser());
+// report exports send the whole table (LMS gaps PDF 2026-12-13 #09/#10) — larger body for that route only
+app.use('/api/lms/reports/export', express.json({ limit: '20mb' }));
+// Build Your Website (2026-12-14): the client's site is saved with its photos and logo — larger body
+app.use('/api/website-build', express.json({ limit: '12mb' }));
 // verify: stash the exact bytes so the cloud-call webhook can HMAC-check
 // the raw body. Harmless for every other route.
 app.use(
@@ -142,6 +146,8 @@ app.use('/api/franchisex-public', franchisexApi.publicRouter);
 // CLC corporate website: the public Contact Us form (no login)
 const websiteApi = require('./routes/appRoutes/websiteApi');
 app.use('/api/website', websiteApi.publicRouter);
+// CLC corporate website: Build Your Website (requirements → generated site → drag-and-drop editor → admin review)
+app.use('/api/website-build', require('./routes/appRoutes/websiteBuildApi').publicRouter);
 
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);

@@ -126,8 +126,29 @@ studentSchema.pre('save', async function (next) {
 
   next();
 });
+// welcome / onboarding email delivery for this learner (LMS gaps PDF 2026-12-13 #18):
+// status sent | failed | not-configured, when, error, how many sent, the batch
+// the schedule email went out for (no duplicate for the same batch), by whom
+studentSchema.add({
+  welcomeEmail: {
+    status: String,
+    at: Date,
+    error: String,
+    count: Number,
+    batchSent: String,
+    kind: String,
+    by: String,
+  },
+});
+
 studentSchema.post('save', function (doc) {
   if (!this.$locals) return;
+  // a batch given / changed after enrolment → the batch & schedule welcome (once per batch)
+  if (this.$locals.batchTouched && !this.$locals.wasNew && doc.batch && doc.status === 'Active' && !doc.removed) {
+    Promise.resolve()
+      .then(() => require('../../../services/lms/welcome').sendBatchWelcome(doc, { by: this.$locals.actorName || '' }))
+      .catch((e) => console.error('[lms] batch welcome failed:', e && e.message));
+  }
   if (this.$locals.wasNew) {
     Promise.resolve()
       .then(() => require('../../../services/lms/studentAccountService').onStudentCreated(doc))

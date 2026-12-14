@@ -45,9 +45,12 @@ async function deadlines(req, res) {
 }
 // POST /api/lms/admin/assessment-deadlines/settings
 async function deadlineSettings(req, res) {
-  if (!['owner', 'Super Admin', 'Admin'].includes(req.admin.role)) return bad(res, 403, 'Only Management can change the assessment deadline rules.');
-  const v = await require('../../../../services/lms/assessmentDeadlines').saveSettings(req.body || {}, req.admin);
-  await audit.record({ module: 'assessment', action: 'deadline-settings', entityType: 'Setting', admin: req.admin, after: v }).catch(() => {});
+  // Management and the Support Manager (LMS gaps PDF 2026-12-13 #08)
+  if (!require('./deadlinesAll').canChangeRules(req.admin)) return bad(res, 403, 'Only Management or the Support Manager can change the assessment deadline rules.');
+  const ad = require('../../../../services/lms/assessmentDeadlines');
+  const before = await ad.getSettings().catch(() => null);
+  const v = await ad.saveSettings(req.body || {}, req.admin);
+  await audit.record({ module: 'assessment', action: 'deadline-settings', entityType: 'Setting', admin: req.admin, before, after: v }).catch(() => {});
   return ok(res, v, `First attempt within ${v.firstAttemptHours} h · re-attempt within ${v.retakeMaxDays} days · auto-disqualify ${v.autoDisqualify ? 'ON' : 'OFF'}.`);
 }
 // POST /api/lms/admin/assessment-deadlines/:id/waive { hours, reason }
@@ -266,7 +269,7 @@ async function decideProjectRequest(req, res) {
 }
 // POST /api/lms/admin/project-eligibility { outOf, minMarks, levels }
 async function projectEligibilityRules(req, res) {
-  if (!['owner', 'Super Admin', 'Admin'].includes(req.admin.role)) return bad(res, 403, 'Only Management can change the project rules.');
+  if (!require('./deadlinesAll').canChangeRules(req.admin)) return bad(res, 403, 'Only Management or the Support Manager can change the project rules.');
   try {
     const v = await require('../../../../services/lms/projectRequests').saveRules(req.body || {}, req.admin);
     await audit.record({ module: 'project', action: 'eligibility-rules', entityType: 'Setting', admin: req.admin, after: v }).catch(() => {});

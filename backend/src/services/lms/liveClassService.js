@@ -220,7 +220,39 @@ function recompute(p, session, s) {
 // the student's batch, excluding EXCUSED (same rule as the student-facing
 // summary in liveScope.js#studentAttendance). Best-effort, fire-and-forget —
 // never blocks endSession/correctAttendance.
+// Study time from a live class = the learner's real attended minutes (LMS gaps
+// PDF 2026-12-13 #14) — the live page heartbeat is not counted (activity in
+// the meeting iframe is invisible to it). Credited on the class's IST date;
+// a later correction only adds / removes the difference.
+async function creditLiveTime(session) {
+  try {
+    if (!session || !session._id) return;
+    const D = mongoose.model('LmsActivityDay');
+    const at = session.actualStart || session.scheduledStart;
+    if (!at) return;
+    const date = new Date(new Date(at).getTime() + 330 * 60000).toISOString().slice(0, 10);
+    const sid = String(session._id);
+    for (const p of (session.participants || []).filter((x) => x.role === 'student' && x.crmUser)) {
+      const sec = Math.max(0, Math.round((p.totalDurationMin || 0) * 60));
+      // eslint-disable-next-line no-await-in-loop
+      const cur = await D.findOne({ crmUser: p.crmUser, date }).select('liveBySession').lean();
+      const before = (cur && cur.liveBySession && cur.liveBySession[sid]) || 0;
+      const diff = sec - before;
+      if (!diff) continue;
+      // eslint-disable-next-line no-await-in-loop
+      await D.updateOne(
+        { crmUser: p.crmUser, date },
+        { $inc: { activeSec: diff, 'byKind.live': diff }, $set: { [`liveBySession.${sid}`]: sec, email: p.email }, $setOnInsert: { firstAt: new Date() } },
+        { upsert: true }
+      );
+    }
+  } catch (e) {
+    console.error('[lms] creditLiveTime failed:', e.message);
+  }
+}
+
 async function syncStudentAttendancePct(session) {
+  creditLiveTime(session).catch(() => {});
   try {
     if (!session.batchName) return;
     const students = (session.participants || []).filter((p) => p.role === 'student' && p.crmUser && p.email);
@@ -236,18 +268,15 @@ async function syncStudentAttendancePct(session) {
       .select('participants')
       .lean();
 
+    void sessions; // (kept for the query shape; the summary service reads the sessions itself)
     for (const stu of students) {
-      const uid = String(stu.crmUser);
-      let sumPct = 0;
-      let counted = 0;
-      for (const sn of sessions) {
-        const p = (sn.participants || []).find((x) => x.crmUser && String(x.crmUser) === uid);
-        if (!p || p.attendanceStatus === 'EXCUSED') continue;
-        sumPct += p.attendancePct || 0;
-        counted += 1;
-      }
-      if (!counted) continue;
-      const pct = Math.round(sumPct / counted);
+      // LMS gaps PDF 2026-12-13 #13: the same calculation as My Attendance —
+      // classes attended (≥ threshold of that class) ÷ classes of the batch
+      // since enrolment, a class never joined counting as absent
+      // eslint-disable-next-line no-await-in-loop
+      const { summary } = await require('./attendanceSummary').forLearner({ crmUser: stu.crmUser, email: stu.email, batchName: session.batchName });
+      if (!summary.countedClasses) continue;
+      const pct = summary.attendancePct;
       const emailRx = new RegExp(`^${String(stu.email).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
       // eslint-disable-next-line no-await-in-loop
       await Student.updateOne({ removed: false, batch: session.batchName, email: emailRx }, { $set: { attendancePct: pct } });

@@ -40,6 +40,9 @@ const schema = new mongoose.Schema({
   retryMaxDays: { type: Number, default: 7 },
   published: { type: Boolean, default: true },
   // empty = the whole batch; else only these learners (LMS testing report #9)
+  // who evaluates the submissions (LMS gaps PDF 2026-12-13 #05); empty = the teacher / any manager
+  evaluator: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
+  evaluatorName: { type: String },
   assignedTo: { type: [{ type: mongoose.Schema.ObjectId, ref: 'Admin' }], default: undefined },
   assignedToNames: { type: [String], default: undefined },
 

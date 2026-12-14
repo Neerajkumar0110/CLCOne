@@ -269,6 +269,7 @@ async function getAttemptReport(req, res) {
         batch: attempt.candidateBatch,
         suspendType: attempt.suspendType,
         suspendReason: attempt.suspendReason,
+        rules: attempt.rules || [], // rule versions in force at start (LMS gaps PDF 2026-12-13 #06)
         proctorEvents,
         breakdown,
         questions: attemptQuestions

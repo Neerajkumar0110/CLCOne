@@ -96,6 +96,9 @@ publicRouter.post('/contact', async (req, res) => {
 const adminRouter = express.Router();
 adminRouter.use((req, res, next) => (req.admin && !req.admin.demoAccount && ADMIN_ROLES.includes(req.admin.role) ? next() : bad(res, 403, 'Website enquiries are for owner, Super Admin and Admin.')));
 
+// Build Your Website requests (websiteBuildApi.js) — same owner / Super Admin / Admin gate
+adminRouter.use('/builds', require('./websiteBuildApi').adminRouter);
+
 // GET /api/website-admin/enquiries?status=&interest=&q=&page=&items=
 adminRouter.get('/enquiries', async (req, res) => {
   const q = { removed: false };

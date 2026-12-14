@@ -162,7 +162,12 @@ function enrollmentEmailHtml(studentDoc, { crmLink, rawPassword, plan, brand = '
 // mail in this codebase.
 async function sendEnrollmentEmail(studentDoc, { rawPassword } = {}) {
   const email = String((studentDoc && studentDoc.email) || '').trim().toLowerCase();
-  if (!email || !mailer.ready()) return { sent: 0 };
+  if (!email || !mailer.ready()) {
+    if (studentDoc && studentDoc._id) {
+      await require('./welcome').record(studentDoc._id, { status: email ? 'not-configured' : 'failed', error: email ? 'email is not configured on the server' : 'no email address on the learner', at: new Date(), kind: 'enrolment' }).catch(() => {});
+    }
+    return { sent: 0 };
+  }
 
   const crmLink = `${crmBase()}/#/learn`;
 
@@ -187,13 +192,35 @@ async function sendEnrollmentEmail(studentDoc, { rawPassword } = {}) {
     // Still send the email without the attachment rather than not at all.
   }
 
-  return mailer.sendMail([email], {
-    subject: `Welcome to ${studentDoc.course || 'your internship'} — enrollment confirmed`,
-    html: enrollmentEmailHtml(studentDoc, { crmLink, rawPassword, plan }),
-    attachments,
-    templateKey: 'lms-enrolment-welcome',
-    vars: { name: studentDoc.name, course: studentDoc.course || '', batch: studentDoc.batch || '', loginEmail: email, password: rawPassword || '', portalLink: crmLink },
-  });
+  // batch, class schedule, how to start, guidelines, support (LMS gaps PDF 2026-12-13 #18)
+  const W = require('./welcome');
+  let html = enrollmentEmailHtml(studentDoc, { crmLink, rawPassword, plan });
+  try {
+    const details = W.detailsHtml(await W.batchInfo(studentDoc.batch));
+    const cta = '<p style="text-align:center;margin:0 0 8px">';
+    html = html.includes(cta) ? html.split(cta).join(`${details}${cta}`) : `${html}${details}`;
+  } catch (e) {
+    /* the email still goes without the block */
+  }
+  let r = null;
+  let error = '';
+  try {
+    r = await mailer.sendMail([email], {
+      subject: `Welcome to ${studentDoc.course || 'your internship'} — enrollment confirmed`,
+      html,
+      attachments,
+      templateKey: 'lms-enrolment-welcome',
+      vars: { name: studentDoc.name, course: studentDoc.course || '', batch: studentDoc.batch || '', loginEmail: email, password: rawPassword || '', portalLink: crmLink },
+    });
+  } catch (e) {
+    error = String(e.message || e).slice(0, 200);
+  }
+  // learner-wise delivery status, visible to Support (LMS gaps PDF 2026-12-13 #18)
+  const status = error ? 'failed' : W.statusOf(r);
+  if (studentDoc && studentDoc._id) {
+    await W.record(studentDoc._id, { status, error: error || (status === 'failed' ? 'not delivered — mail server refused or bad address' : status === 'not-configured' ? 'email is not configured on the server' : ''), at: new Date(), kind: 'enrolment', ...(status === 'sent' && studentDoc.batch ? { batchSent: studentDoc.batch } : {}) }).catch(() => {});
+  }
+  return r || { sent: 0 };
 }
 
 // Fired once, right after a new Student roster row is saved (see

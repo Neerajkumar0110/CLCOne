@@ -33,7 +33,21 @@ function KPI({ label, value, suffix, tone }) {
 function Dashboard({ role }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [f, setF] = useState({ courseTitle: '', batchName: '', teacherName: '', student: '', status: undefined, from: null, to: null });
+  // f = what is typed / picked; applied = what the list shows. Dropdowns and dates
+  // apply at once, text boxes on Enter / Apply (they reloaded on every key before) — 2026-12-14
+  const EMPTY_F = { courseTitle: '', batchName: '', teacherName: '', student: '', status: undefined, from: null, to: null };
+  const [f, setF] = useState(EMPTY_F);
+  const [applied, setApplied] = useState(EMPTY_F);
+  const pickNow = (patch) => { setF((x) => ({ ...x, ...patch })); setApplied((x) => ({ ...x, ...patch })); };
+  const query = (a) => ({
+    courseTitle: a.courseTitle || undefined,
+    batchName: a.batchName || undefined,
+    teacherName: a.teacherName.trim() || undefined,
+    student: a.student.trim() || undefined,
+    status: a.status,
+    from: a.from ? a.from.startOf('day').toISOString() : undefined,
+    to: a.to ? a.to.endOf('day').toISOString() : undefined,
+  });
   const [correcting, setCorrecting] = useState(null); // row being corrected
   const [correctForm] = Form.useForm();
   const [correctBusy, setCorrectBusy] = useState(false);
@@ -44,20 +58,12 @@ function Dashboard({ role }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetcher({
-        courseTitle: f.courseTitle || undefined,
-        batchName: f.batchName || undefined,
-        teacherName: f.teacherName || undefined,
-        student: f.student || undefined,
-        status: f.status,
-        from: f.from ? f.from.toISOString() : undefined,
-        to: f.to ? f.to.toISOString() : undefined,
-      });
+      const res = await fetcher(query(applied));
       setData((res && res.result) || null);
     } finally {
       setLoading(false);
     }
-  }, [f, fetcher]);
+  }, [applied, fetcher]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();
@@ -76,8 +82,13 @@ function Dashboard({ role }) {
 
   const rows = useMemo(() => (data && data.rows) || [], [data]);
   const k = (data && data.kpis) || {};
-  const courses = useMemo(() => [...new Set(rows.map((r) => r.course).filter(Boolean))], [rows]);
-  const batches = useMemo(() => [...new Set(rows.map((r) => r.batch).filter(Boolean))], [rows]);
+  // full option lists from the server — they no longer shrink to the filtered rows
+  const opts = (data && data.options) || {};
+  const courses = opts.courses || [...new Set(rows.map((r) => r.course).filter(Boolean))];
+  const batches = opts.batches || [...new Set(rows.map((r) => r.batch).filter(Boolean))];
+  const teachers = opts.teachers || [];
+  const dirty = JSON.stringify(f) !== JSON.stringify(applied);
+  const anyFilter = JSON.stringify(applied) !== JSON.stringify(EMPTY_F);
 
   const avg = k.avgAttendancePct || 0;
   const tiles = [
@@ -103,29 +114,30 @@ function Dashboard({ role }) {
 
       <Space wrap className="rp-filters attx-filters">
         <span className="mg-hd-ic g3"><FilterOutlined /></span>
-        <Select allowClear placeholder="Internship" style={{ width: 190 }} value={f.courseTitle || undefined}
-          onChange={(v) => setF((x) => ({ ...x, courseTitle: v || '' }))} options={courses.map((c) => ({ value: c, label: c }))} />
-        <Select allowClear placeholder="Batch" style={{ width: 170 }} value={f.batchName || undefined}
-          onChange={(v) => setF((x) => ({ ...x, batchName: v || '' }))} options={batches.map((c) => ({ value: c, label: c }))} />
+        <Select allowClear showSearch placeholder="Internship" style={{ width: 210 }} value={f.courseTitle || undefined}
+          onChange={(v) => pickNow({ courseTitle: v || '' })} options={courses.map((c) => ({ value: c, label: c }))} />
+        <Select allowClear showSearch placeholder="Batch" style={{ width: 170 }} value={f.batchName || undefined}
+          onChange={(v) => pickNow({ batchName: v || '' })} options={batches.map((c) => ({ value: c, label: c }))} />
         {role === 'admin' && (
-          <Input placeholder="Project Manager" style={{ width: 150 }} value={f.teacherName}
-            onChange={(e) => setF((x) => ({ ...x, teacherName: e.target.value }))} onPressEnter={load} />
+          <Select allowClear showSearch placeholder="Project Manager" style={{ width: 170 }} value={f.teacherName || undefined}
+            onChange={(v) => pickNow({ teacherName: v || '' })} options={teachers.map((c) => ({ value: c, label: c }))} />
         )}
-        <Input placeholder="Candidate name / email" style={{ width: 190 }} value={f.student}
-          onChange={(e) => setF((x) => ({ ...x, student: e.target.value }))} onPressEnter={load} />
+        <Input allowClear placeholder="Candidate name / email" style={{ width: 200 }} value={f.student}
+          onChange={(e) => { const v = e.target.value; setF((x) => ({ ...x, student: v })); if (!v) setApplied((x) => ({ ...x, student: '' })); }} onPressEnter={() => setApplied(f)} />
         <Select allowClear placeholder="Status" style={{ width: 130 }} value={f.status}
-          onChange={(v) => setF((x) => ({ ...x, status: v }))}
+          onChange={(v) => pickNow({ status: v })}
           options={['PRESENT', 'LATE', 'PARTIAL', 'ABSENT', 'EXCUSED'].map((s) => ({ value: s, label: s }))} />
-        <DatePicker.RangePicker onChange={(v) => setF((x) => ({ ...x, from: v && v[0], to: v && v[1] }))} />
-        <Button type="primary" icon={<ReloadOutlined />} onClick={load}>Apply</Button>
-        <Button icon={<DownloadOutlined />} onClick={() => lmsApi.attendanceExport(role, { ...f, from: f.from?.toISOString(), to: f.to?.toISOString(), format: 'csv' })}>CSV</Button>
-        <Button icon={<DownloadOutlined />} onClick={() => lmsApi.attendanceExport(role, { ...f, from: f.from?.toISOString(), to: f.to?.toISOString(), format: 'xlsx' })}>Excel</Button>
+        <DatePicker.RangePicker value={f.from && f.to ? [f.from, f.to] : null} format="D MMM YYYY" onChange={(v) => pickNow({ from: v ? v[0] : null, to: v ? v[1] : null })} />
+        <Button type="primary" icon={<ReloadOutlined />} onClick={() => (dirty ? setApplied(f) : load())}>{dirty ? 'Apply' : 'Refresh'}</Button>
+        {anyFilter && <Button onClick={() => { setF(EMPTY_F); setApplied(EMPTY_F); }}>Reset</Button>}
+        <Button icon={<DownloadOutlined />} onClick={() => lmsApi.attendanceExport(role, { ...query(applied), format: 'csv' })}>CSV</Button>
+        <Button icon={<DownloadOutlined />} onClick={() => lmsApi.attendanceExport(role, { ...query(applied), format: 'xlsx' })}>Excel</Button>
       </Space>
 
       <section className="mg-card attx-card">
       <div className="mg-hd">
         <span className="mg-hd-ic g2"><CheckSquareOutlined /></span>
-        <div><b>Attendance records · {rows.length}</b><small>Auto-captured from join/leave events · click a row for the candidate&apos;s full report</small></div>
+        <div><b>Attendance records · {data && data.total != null && data.total > rows.length ? `${rows.length} of ${data.total}` : rows.length}</b><small>Auto-captured from join/leave events · click a row for the candidate&apos;s full report</small></div>
       </div>
       <Table
         className="attx-table"
@@ -155,7 +167,7 @@ function Dashboard({ role }) {
           { title: 'Join', dataIndex: 'joinTime', width: 80, render: (v) => (v ? new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—') },
           { title: 'Leave', dataIndex: 'leaveTime', width: 80, render: (v) => (v ? new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—') },
           { title: 'Attended', dataIndex: 'totalDurationMin', width: 90, render: (v) => `${v} min` },
-          { title: '%', dataIndex: 'attendancePct', width: 110, render: (v) => <Progress percent={v} size="small" /> },
+          { title: <Tooltip title="Share of THIS class the learner attended — Present at 90% or more, Absent below"><span>This class %</span></Tooltip>, dataIndex: 'attendancePct', width: 120, render: (v) => <Progress percent={v} size="small" /> },
           { title: 'Joins', dataIndex: 'joins', width: 60 },
           { title: 'Leaves', dataIndex: 'leaves', width: 70 },
           {
@@ -348,7 +360,8 @@ function MyAttendance() {
   // (Support / Ops correct it with reason + audit on their attendance screen)
   // Gap to the attendance requirement in the learner's eligibility rule
   // (spec D-01 — proposed 90%), and roughly how many more full classes close it.
-  const counted = Math.max(0, (s.totalClasses || 0) - (s.excused || 0));
+  // classes counted = every class of the batch since enrolment minus excused (LMS gaps PDF 2026-12-13 #13)
+  const counted = s.countedClasses != null ? s.countedClasses : Math.max(0, (s.totalClasses || 0) - (s.excused || 0));
   const gap = required && s.attendancePct < required ? required - s.attendancePct : 0;
   const moreClasses = gap && required < 100 ? Math.ceil((required * counted - (s.attendancePct || 0) * counted) / (100 - required)) : 0;
 
@@ -376,14 +389,14 @@ function MyAttendance() {
       <div className="ld-head">
         <div>
           <h1>My attendance</h1>
-          <div className="ld-muted ld-sub">Calculated from join/leave events · grace 10 min{required ? ` · threshold ${required}%` : ''}</div>
+          <div className="ld-muted ld-sub">Each class: you are Present when you attend {required || 90}% or more of that class, Absent below it · Overall = classes attended ÷ classes held · grace 10 min</div>
         </div>
       </div>
 
       <div className="ld-grid" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14 }}>
-        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Overall</span><b style={{ fontSize: 26, color: gap ? '#9a3412' : '#166534' }}>{s.attendancePct || 0}%</b></div>
+        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Overall (classes attended)</span><b style={{ fontSize: 26, color: gap ? '#9a3412' : '#166534' }}>{s.attendancePct || 0}%</b>{s.avgClassPct != null && <span className="ld-muted" style={{ fontSize: 13 }}>avg. time per class {s.avgClassPct}%</span>}</div>
         <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Attended / eligible</span><b style={{ fontSize: 26 }}>{(s.present || 0) + (s.late || 0)} / {counted}</b></div>
-        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Excluded</span><b style={{ fontSize: 26 }}>{s.excused || 0}</b><span className="ld-muted" style={{ fontSize: 13 }}>excused sessions</span></div>
+        <div className="ld-card" style={{ gap: 4, padding: 16 }}><span>Absent</span><b style={{ fontSize: 26 }}>{s.absent || 0}</b><span className="ld-muted" style={{ fontSize: 13 }}>{s.notJoined ? `${s.notJoined} not joined · ` : ''}{s.excused || 0} excused (not counted)</span></div>
         <div className="ld-card" style={{ gap: 4, padding: 16 }}>
           <span>{required ? `Gap to ${required}%` : 'Requirement'}</span>
           <b style={{ fontSize: 26 }}>{required ? (gap ? `${gap} pts` : 'Met') : '—'}</b>
@@ -422,24 +435,27 @@ function MyAttendance() {
           </div>
           <div className="ld-tablewrap">
             <table className="ld-table attendance-table">
-              <thead><tr><th>Date</th><th>Session</th><th>Join</th><th>Leave</th><th>Minutes</th><th>Status</th></tr></thead>
+              <thead><tr><th>Date</th><th>Session</th><th>Join</th><th>Leave</th><th>Minutes</th><th>This class %</th><th>Status</th></tr></thead>
               <tbody>
-                {!loading && pagedClasses.length === 0 && <tr><td colSpan={6} className="ld-empty">No classes found</td></tr>}
+                {!loading && pagedClasses.length === 0 && <tr><td colSpan={7} className="ld-empty">No classes found</td></tr>}
                 {pagedClasses.map((c, i) => (
                   <tr key={`${c.id || c.className}-${i}`}>
                     <td>{fmtDate(c.date)}</td>
                     <td>{c.className}</td>
                     {c.status === 'EXCUSED' ? (
-                      <td colSpan={3} className="ld-muted">Excused — not counted</td>
+                      <td colSpan={4} className="ld-muted">Excused — not counted</td>
+                    ) : c.notJoined ? (
+                      <td colSpan={4} className="ld-muted">Did not join this class</td>
                     ) : (
                       <>
                         <td>{clock(c.firstJoinAt)}</td>
                         <td>{c.online ? 'live' : clock(c.lastLeftAt)}</td>
-                        <td>{c.attendedMin || 0}{c.online ? '+' : ''}</td>
+                        <td>{c.attendedMin || 0}{c.online ? '+' : ''}{c.classMin ? ` of ${c.classMin}` : ''}</td>
+                        <td>{c.attendancePct || 0}%</td>
                       </>
                     )}
                     <td>
-                      <span className={`ld-chip ${c.online ? 'naya' : STATUS_CHIP[c.status] || 'gray'}`}>{c.online ? 'In class' : c.status}</span>
+                      <span className={`ld-chip ${c.online ? 'naya' : STATUS_CHIP[c.status] || 'gray'}`}>{c.online ? 'In class' : c.status}</span>{c.corrected ? <span className="ld-muted" style={{ fontSize: 11, display: 'block' }}>corrected{c.correctedBy ? ` by ${c.correctedBy}` : ''}</span> : null}
                     </td>
                   </tr>
                 ))}

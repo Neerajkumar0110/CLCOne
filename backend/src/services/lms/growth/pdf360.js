@@ -108,7 +108,53 @@ async function footer(doc, verifyUrl, page, pages) {
   doc.font('Helvetica-Bold').fontSize(8).fillColor(C.pri).text('CareerLab Consulting', doc.page.width - 160, y + 8, { width: 136, align: 'right' });
 }
 
+// page 3 (staff downloads only): eligibility, policy acknowledgements, tickets &
+// concerns with weekly / monthly counts (LMS gaps PDF 2026-12-13 #10 / #17)
+function supportPage(doc, rep, W) {
+  const s = rep.support;
+  const L = rep.learner;
+  doc.addPage({ size: 'A4', margin: 0 });
+  doc.rect(0, 0, W, 40).fill(C.pri);
+  doc.font('Helvetica-Bold').fontSize(11).fillColor(C.w).text(`${L.name} · Support & compliance`, 24, 14);
+  let y = 58;
+  const table = (cols, rows, emptyText) => {
+    const tw = W - 48;
+    const sum = cols.reduce((a, c) => a + c[2], 0);
+    const ws = cols.map((c) => (c[2] / sum) * tw);
+    doc.rect(24, y, tw, 16).fill(C.bg);
+    let x = 24;
+    cols.forEach((c, i) => { doc.font('Helvetica-Bold').fontSize(7.5).fillColor(C.mut).text(c[0], x + 4, y + 4, { width: ws[i] - 8, lineBreak: false, ellipsis: true }); x += ws[i]; });
+    y += 18;
+    if (!rows.length) { doc.font('Helvetica').fontSize(8.5).fillColor(C.mut).text(emptyText, 28, y); y += 16; return; }
+    rows.forEach((r) => {
+      x = 24;
+      cols.forEach((c, i) => { doc.font('Helvetica').fontSize(7.5).fillColor(C.ink).text(String(r[c[1]] == null ? '' : r[c[1]]), x + 4, y, { width: ws[i] - 8, height: 20, lineBreak: true, ellipsis: true }); x += ws[i]; });
+      y += 20;
+    });
+    y += 6;
+  };
+  (rep.eligibility || []).slice(0, 1).forEach((e) => {
+    label(doc, `Eligibility · ${e.course} · ${e.score}% of ${e.threshold}% · ${e.state}`, 24, y);
+    y += 16;
+    table([['Criterion', 'label', 3], ['Achieved', 'a', 1], ['Required', 'r', 1], ['Note', 'detail', 3]], e.items.map((i) => ({ ...i, a: i.status === 'ok' ? `${i.achieved}%` : i.status === 'na' ? 'Not applicable' : i.status === 'pending' ? 'Not yet' : 'Could not load', r: `${i.required}%` })), 'No eligibility data.');
+  });
+  label(doc, `Policy acknowledgements · ${s.policyCounts.acknowledged} of ${s.policyCounts.total} acknowledged`, 24, y);
+  y += 16;
+  table([['Policy', 'title', 4], ['Version', 'v', 1], ['Status', 'status', 1.4], ['Acknowledged', 'at', 2]], s.policies.slice(0, 8).map((p) => ({ ...p, v: `v${p.version}`, at: p.acknowledgedAt ? fmt(p.acknowledgedAt, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '—' })), 'No policy assigned.');
+  const tc = s.ticketCounts;
+  label(doc, `Tickets · total ${tc.total} · open ${tc.open} · resolved ${tc.resolved} · concerns raised ${s.concernCounts.total}`, 24, y);
+  y += 14;
+  doc.font('Helvetica').fontSize(7.5).fillColor(C.mut).text(`Per week (from Monday): ${tc.weekly.map((w, i) => `${fmt(w.key, { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' })} ${w.n}${s.concernCounts.weekly[i] && s.concernCounts.weekly[i].n ? `+${s.concernCounts.weekly[i].n}c` : ''}`).join('  ·  ')}`, 24, y, { width: W - 48 });
+  y += 12;
+  doc.text(`Per month: ${tc.monthly.map((m, i) => `${m.key} ${m.n}${s.concernCounts.monthly[i] && s.concernCounts.monthly[i].n ? `+${s.concernCounts.monthly[i].n}c` : ''}`).join('  ·  ')}   (c = concerns)`, 24, y, { width: W - 48 });
+  y += 16;
+  const room = Math.max(3, Math.floor((doc.page.height - 60 - y) / 20) - 1);
+  table([['Ticket', 'code', 1.3], ['Raised', 'd', 1.4], ['Category', 'category', 1.4], ['Concern', 'subject', 3], ['Status', 'status', 1.1], ['Owner', 'owner', 1.3], ['Closed', 'c', 1.4]], s.tickets.slice(0, room).map((t) => ({ ...t, d: fmt(t.created), c: t.resolvedAt ? fmt(t.resolvedAt) : '—' })), 'No tickets raised.');
+  if (s.tickets.length > room) doc.font('Helvetica').fontSize(7.5).fillColor(C.mut).text(`+ ${s.tickets.length - room} older tickets — download Excel / Word from the 360° page for the full history.`, 24, y);
+}
+
 async function render(rep, { at = new Date(), verifyUrl }) {
+  const PAGES = rep.support ? 3 : 2;
   const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: `Learner 360° Report — ${rep.learner.name}`, Author: 'CareerLab LMS' } });
   const chunks = [];
   doc.on('data', (c) => chunks.push(c));
@@ -194,7 +240,7 @@ async function render(rep, { at = new Date(), verifyUrl }) {
     doc.font('Helvetica').fontSize(9).fillColor(C.sub).text(`"${r.text}" — ${r.by || 'Mentor'}, ${fmt(r.at)}`, 24, yy, { width: W - 48, lineGap: 2 });
     yy = doc.y + 8;
   });
-  await footer(doc, verifyUrl, 1, 2);
+  await footer(doc, verifyUrl, 1, PAGES);
 
   // ── page 2: projects, engagement, badges ──
   doc.addPage({ size: 'A4', margin: 0 });
@@ -235,7 +281,11 @@ async function render(rep, { at = new Date(), verifyUrl }) {
   y += 16;
   if (!rep.badges.length) doc.font('Helvetica').fontSize(9).fillColor(C.mut).text('None yet.', 24, y);
   rep.badges.slice(0, 12).forEach((b, i) => doc.font('Helvetica').fontSize(9).fillColor(C.ink).text(`•  ${b.label}`, 24 + (i % 2) * 270, y + Math.floor(i / 2) * 15, { width: 260 }));
-  await footer(doc, verifyUrl, 2, 2);
+  await footer(doc, verifyUrl, 2, PAGES);
+  if (PAGES === 3) {
+    supportPage(doc, rep, W);
+    await footer(doc, verifyUrl, 3, PAGES);
+  }
   doc.end();
   return done;
 }

@@ -60,12 +60,23 @@ async function weekReport(weekKey = addDays(mondayKey(), -7), { batch } = {}) {
   const admins = await M('Admin').find({ removed: { $ne: true }, email: { $in: emails }, role: 'Student' }).select('_id email name surname').lean();
   const adminByEmail = new Map(admins.map((a) => [String(a.email).toLowerCase(), a]));
   const acts = await M('LmsActivityDay').find({ crmUser: { $in: admins.map((a) => a._id) }, date: { $in: days } }).select('crmUser date activeSec byKind').lean();
+  // heartbeat time without its live part; live classes = attendance minutes (2026-12-14 —
+  // the live-page heartbeat can't see activity inside the meeting and was far too low)
   const byUser = new Map();
   for (const a of acts) {
     const k = String(a.crmUser);
     if (!byUser.has(k)) byUser.set(k, {});
-    const sec = (a.activeSec || 0) - (S.includeLive ? 0 : (a.byKind && a.byKind.live) || 0);
-    byUser.get(k)[a.date] = Math.max(0, sec);
+    byUser.get(k)[a.date] = Math.max(0, (a.activeSec || 0) - ((a.byKind && a.byKind.live) || 0));
+  }
+  if (S.includeLive) {
+    const from = new Date(Date.parse(`${days[0]}T00:00:00Z`) - IST);
+    const to = new Date(Date.parse(`${days[6]}T00:00:00Z`) - IST + DAY);
+    const live = await require('./liveMinutes').liveSecondsByDay(admins.map((x) => x._id), from, to);
+    for (const [uid, m] of live) {
+      if (!byUser.has(uid)) byUser.set(uid, {});
+      const per = byUser.get(uid);
+      for (const [date, sec] of m) if (days.includes(date)) per[date] = (per[date] || 0) + sec;
+    }
   }
   const weekStartUtc = new Date(Date.parse(`${weekKey}T00:00:00Z`) - IST);
   const rows = students

@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { request } from '@/request';
 import { SMPage, useLoad, Loading, res, downloadCsv, errText } from './shared';
+import './studyHours.css';
 
 // Weekly study hours (LMS Pending Implementation PDF 2026-12-05 #21): every
 // active learner's ACTIVE learning time per day for a week (heartbeat with
@@ -13,6 +14,12 @@ import { SMPage, useLoad, Loading, res, downloadCsv, errText } from './shared';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const addDays = (key, n) => new Date(Date.parse(`${key}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// hours (decimal) → "1h 20m" / "35m"
+const hm = (h) => {
+  const m = Math.round((Number(h) || 0) * 60);
+  if (!m) return '0m';
+  return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`;
+};
 const label = (key) => new Date(`${key}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export default function StudyHours() {
@@ -55,11 +62,19 @@ export default function StudyHours() {
     })));
   const maxDay = Math.max(1, ...data.rows.flatMap((r) => r.daily));
   return (
-    <SMPage title={`Weekly study hours · ${label(data.weekKey)} – ${label(addDays(data.weekKey, 6))}`} sub={`Active learning time only (idle time and open tabs are not counted) · target ${data.targetHours} h a week${data.includeLive ? ' · live classes count' : ''}`}>
+    <SMPage title={`Weekly study hours · ${label(data.weekKey)} – ${label(addDays(data.weekKey, 6))}`} sub={`Active learning time only · target ${data.targetHours} h a week${data.includeLive ? ' · live classes count (attended minutes)' : ''}`}>
+      <details style={{ fontSize: 13, margin: '0 0 10px' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>What counts as study time?</summary>
+        <ul style={{ margin: '6px 0 0', paddingLeft: 18, color: '#475569' }}>
+          <li>Counted: reading lessons / material, a video that is playing, coding (editor, coding practice), tests, and live classes — a live class counts the minutes the attendance shows for you.</li>
+          <li>Not counted: no mouse / keyboard / touch for longer than the idle timeout, a tab in the background, the live class page itself (the attendance minutes are used instead), and a second tab or device open at the same time (the same minute counts once).</li>
+          <li>Same numbers everywhere: this board, the learner's Practice Tracker, the Practice tracker report and the exports all read the same daily records.</li>
+        </ul>
+      </details>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
         <div className="sm-st"><b>{data.rows.length}</b><span>Active learners</span></div>
         <div className="sm-st"><b style={{ color: '#991b1b' }}>{data.below}</b><span>Below {data.targetHours} h</span></div>
-        <div className="sm-st"><b>{data.rows.length ? (data.rows.reduce((s, r) => s + r.hours, 0) / data.rows.length).toFixed(1) : 0} h</b><span>Average</span></div>
+        <div className="sm-st"><b>{hm(data.rows.length ? data.rows.reduce((x, r) => x + r.hours, 0) / data.rows.length : 0)}</b><span>Average per learner</span></div>
         <div className="sm-st"><b style={{ color: '#166534' }}>{data.rows.filter((r) => !r.below).length}</b><span>On target</span></div>
       </div>
       <section className="ld-card" aria-label="Study hours">
@@ -74,26 +89,32 @@ export default function StudyHours() {
           <button type="button" className="ld-btn2" onClick={exportCsv} style={{ marginLeft: 'auto' }}>⬇ Export CSV</button>
         </div>
         <div style={{ overflowX: 'auto' }}>
-          <table className="ld-table" style={{ fontSize: 12 }}>
-            <thead><tr><th>Learner</th><th>Batch</th>{DAYS.map((d) => <th key={d} style={{ textAlign: 'center' }}>{d}</th>)}<th>Total</th><th>Status</th></tr></thead>
+          {/* 2026-12-14 redesign: each day is a coloured chip with "1h 20m", total vs target as a bar */}
+          <table className="ld-table sh-table">
+            <thead><tr><th>Learner</th>{DAYS.map((d, i) => <th key={d} className="sh-day">{d}<small>{label(addDays(data.weekKey, i))}</small></th>)}<th>This week</th><th>Status</th></tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={11} className="ld-muted">{onlyLow ? 'Nobody below target this week.' : 'No active learner.'}</td></tr>}
-              {rows.map((r) => (
-                <tr key={r.crmUser}>
-                  <td><b>{r.name}</b><div className="ld-muted">{r.email}</div></td>
-                  <td>{r.batch}</td>
-                  {r.daily.map((h, i) => (
-                    <td key={i} style={{ textAlign: 'center' }} title={`${h} h`}>
-                      <div style={{ height: 22, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-                        <span style={{ width: 10, height: `${Math.max(2, (h / maxDay) * 22)}px`, background: h ? '#2f5fd0' : '#e2e8f0', borderRadius: 3, display: 'inline-block' }} />
-                      </div>
-                      <small>{h ? h.toFixed(1) : '—'}</small>
+              {rows.length === 0 && <tr><td colSpan={10} className="ld-muted">{onlyLow ? 'Nobody below target this week.' : 'No active learner.'}</td></tr>}
+              {rows.map((r) => {
+                const pct = Math.min(100, Math.round((r.hours / data.targetHours) * 100));
+                return (
+                  <tr key={r.crmUser}>
+                    <td><b>{r.name}</b><div className="ld-muted">{r.batch}</div></td>
+                    {r.daily.map((h, i) => {
+                      const a = h ? Math.max(0.18, Math.min(1, h / maxDay)) : 0;
+                      return (
+                        <td key={i} className="sh-day">
+                          <span className={`sh-chip${h ? '' : ' none'}`} style={h ? { background: `rgba(14, 116, 144, ${a})`, color: a > 0.5 ? '#fff' : '#0f172a' } : undefined} title={h ? hm(h) : 'no study time'}>{h ? hm(h) : '·'}</span>
+                        </td>
+                      );
+                    })}
+                    <td className="sh-total">
+                      <b>{hm(r.hours)}</b><small> / {data.targetHours}h</small>
+                      <span className="sh-bar"><i style={{ width: `${pct}%`, background: r.below ? '#dc2626' : '#16a34a' }} /></span>
                     </td>
-                  ))}
-                  <td><b>{r.hours} h</b></td>
-                  <td>{r.below ? <span className="ld-chip red">Below</span> : <span className="ld-chip hai">On target</span>}{!r.fullWeek && <div className="ld-muted">joined mid-week</div>}</td>
-                </tr>
-              ))}
+                    <td>{r.below ? <span className="ld-chip red">Below</span> : <span className="ld-chip hai">On target</span>}{!r.fullWeek && <div className="ld-muted">joined mid-week</div>}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

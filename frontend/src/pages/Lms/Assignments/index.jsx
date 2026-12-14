@@ -15,6 +15,27 @@ import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { request } from '@/request';
 import lmsApi from '../api';
 import { LearnerListControls, useLearnerList } from '../components/LearnerListControls';
+import { extsFor, TYPE_HELP } from '../assignmentFiles';
+import AssignmentTracker from './Tracker';
+
+// live "due in 2d 4h" / "overdue by 3h" (LMS gaps PDF 2026-12-13 #05)
+function useTick(ms = 30000) {
+  const [, set] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => set((x) => x + 1), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+}
+function dueLeft(due) {
+  if (!due) return null;
+  const diff = new Date(due).getTime() - Date.now();
+  const abs = Math.abs(diff);
+  const d = Math.floor(abs / 86400000);
+  const h = Math.floor((abs % 86400000) / 3600000);
+  const m = Math.floor((abs % 3600000) / 60000);
+  const txt = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+  return diff >= 0 ? { over: false, soon: diff < 86400000, text: `Due in ${txt}` } : { over: true, text: `Overdue by ${txt}` };
+}
 
 const MGR = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Support'];
 
@@ -63,6 +84,11 @@ function TeacherAssignments({ isManagerRole }) {
   const [loading, setLoading] = useState(true);
   const [form] = Form.useForm();
   const [editing, setEditing] = useState(null); // null | {} (new) | row
+  const [showTracker, setShowTracker] = useState(false); // LMS gaps PDF 2026-12-13 #05
+  const [evaluators, setEvaluators] = useState([]);
+  useEffect(() => {
+    lmsApi.assignmentEvaluators().then((r) => setEvaluators((r && r.result) || [])).catch(() => {});
+  }, []);
   const [subFor, setSubFor] = useState(null);
   const [subs, setSubs] = useState([]);
   const [evalRow, setEvalRow] = useState(null);
@@ -136,7 +162,7 @@ function TeacherAssignments({ isManagerRole }) {
     let v;
     try { v = await form.validateFields(); } catch (e) { return; }
     const { audience, ...rest } = v;
-    const body = { ...rest, learnerIds: audience === 'some' ? v.learnerIds : undefined, dueDate: v.dueDate ? v.dueDate.toISOString() : undefined };
+    const body = { ...rest, evaluatorId: v.evaluatorId || '', learnerIds: audience === 'some' ? v.learnerIds : undefined, dueDate: v.dueDate ? v.dueDate.toISOString() : undefined };
     const res = editing && editing.id ? await lmsApi.updateAssignment(editing.id, body) : await lmsApi.createAssignment(body);
     if (!res || res.success === false) return; // errorHandler already showed the real reason
     setEditing(null);
@@ -188,6 +214,9 @@ function TeacherAssignments({ isManagerRole }) {
               <div className="subtitle">Create, collect and evaluate.</div>
             </div>
           </div>
+          <button type="button" className="create-btn" style={{ background: '#fff', color: '#0e7490', border: '1px solid #0e7490', marginLeft: 'auto', marginRight: 8 }} onClick={() => setShowTracker((v) => !v)}>
+            <CheckSquareOutlined /> {showTracker ? 'Back to assignments' : 'Assignment tracker'}
+          </button>
           <button
             type="button"
             className="create-btn"
@@ -199,7 +228,9 @@ function TeacherAssignments({ isManagerRole }) {
           </button>
         </div>
 
-        {rows.length === 0 ? (
+        {showTracker ? (
+          <AssignmentTracker />
+        ) : rows.length === 0 ? (
           <Card><Empty description={batches.length ? 'No assignments yet.' : isManagerRole ? 'No batches exist yet.' : 'You have no batches assigned.'} /></Card>
         ) : (
           <>
@@ -330,7 +361,10 @@ function TeacherAssignments({ isManagerRole }) {
               <DatePicker showTime format="D MMM YYYY HH:mm" style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item name="submissionType" label={<Lbl icon={<UploadOutlined />}>Submission type</Lbl>}>
-              <Select options={['pdf', 'doc', 'image', 'text', 'file', 'link'].map((v) => ({ value: v, label: v.toUpperCase() }))} />
+              <Select options={[['pdf', 'PDF upload'], ['doc', 'Word upload (.doc / .docx)'], ['image', 'Image upload'], ['file', 'Any file (PDF, Word, PPT, Excel, ZIP …)'], ['link', 'Link only (Drive / GitHub)'], ['text', 'Written answer']].map(([value, label]) => ({ value, label }))} />
+            </Form.Item>
+            <Form.Item name="evaluatorId" label={<Lbl icon={<UserOutlined />}>Evaluator</Lbl>} tooltip="Who checks and grades the submissions. Empty = the assignment's teacher / any admin.">
+              <Select allowClear showSearch optionFilterProp="label" placeholder="Teacher of the assignment" options={evaluators.map((e) => ({ value: e.id, label: `${e.name} (${e.role})` }))} />
             </Form.Item>
             <Form.Item name="maxMarks" label={<Lbl icon={<NumberOutlined />}>Max marks</Lbl>}>
               <InputNumber min={1} style={{ width: '100%' }} />
@@ -490,7 +524,10 @@ function TeacherAssignments({ isManagerRole }) {
 
 /* ───────────────────────── student ───────────────────────── */
 function StudentAssignments() {
+  useTick();
   const [rows, setRows] = useState([]);
+  const [upFiles, setUpFiles] = useState([]); // uploaded this time: { name, url }
+  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [subFor, setSubFor] = useState(null);
   const [form] = Form.useForm();
@@ -515,10 +552,14 @@ function StudentAssignments() {
   const submit = async () => {
     let v;
     try { v = await form.validateFields(); } catch (e) { return; }
-    const files = (v.fileUrl || '').split(/\s+/).filter(Boolean).map((u) => ({ name: u.split('/').pop(), url: u }));
+    const links = (v.fileUrl || '').split(/\s+/).filter(Boolean).map((u) => ({ name: u.split('/').pop(), url: u }));
+    const files = [...upFiles, ...links.filter((l) => !upFiles.some((u) => u.url === l.url))];
+    if (subFor.submissionType === 'text' && !String(v.text || '').trim()) return message.error('Write your answer first.');
+    if (subFor.submissionType !== 'text' && !files.length && !String(v.text || '').trim()) return message.error('Upload a file or paste a link.');
     const res = await lmsApi.submitAssignment(subFor.id, { text: v.text || '', files });
     if (!res || res.success === false) return; // errorHandler already showed the real reason
     setSubFor(null);
+    setUpFiles([]);
     form.resetFields();
     load();
     message.success('Submitted');
@@ -557,7 +598,15 @@ function StudentAssignments() {
           const canSubmit = !s || s.status === 'resubmit_requested' || (s.status === 'submitted' && r.allowResubmission);
           return (
             <Card key={r.id} size="small" style={{ marginBottom: 12 }} title={<Space>{r.code && <Tag color="purple">{r.code}</Tag>}<b>{r.title}</b><Tag>{r.course}</Tag></Space>}
-              extra={<Text type="secondary">Due {fmt(r.dueDate)}</Text>}>
+              extra={(() => {
+                const left = !s || s.status === 'resubmit_requested' ? dueLeft(r.dueDate) : null;
+                return (
+                  <Space size={6}>
+                    <Text type="secondary">Due {fmt(r.dueDate)}</Text>
+                    {left && <Tag color={left.over ? 'red' : left.soon ? 'orange' : 'blue'}>{left.text}</Tag>}
+                  </Space>
+                );
+              })()}>
               {r.description && <Paragraph type="secondary" style={{ marginBottom: 8 }}>{r.description}</Paragraph>}
               {r.instructions && <Paragraph style={{ whiteSpace: 'pre-wrap' }}>{r.instructions}</Paragraph>}
               {(r.attachments || []).map((a, i) => <div key={i}><a href={a.url} target="_blank" rel="noopener">{a.name || a.url}</a></div>)}
@@ -590,7 +639,7 @@ function StudentAssignments() {
                 </details>
               )}
               <Button type="primary" size="small" icon={<UploadOutlined />} style={{ marginTop: 8 }} disabled={!canSubmit}
-                onClick={() => { setSubFor(r); setTimeout(() => form.setFieldsValue({ text: s?.text, fileUrl: (s?.files || []).map((f) => f.url).join(' ') }), 0); }}>
+                onClick={() => { setSubFor(r); setUpFiles([]); setTimeout(() => form.setFieldsValue({ text: s?.text, fileUrl: (s?.files || []).filter((f) => !/\/public\/uploads\/assignments\//.test(f.url)).map((f) => f.url).join(' ') }), 0); }}>
                 {s ? 'Resubmit' : 'Submit'}
               </Button>
             </Card>
@@ -619,17 +668,58 @@ function StudentAssignments() {
       >
         <Form form={form} layout="vertical" className="crud-form" preserve={false}>
           <div className="crud-form-grid">
-            <Form.Item name="text" label={<Lbl icon={<FileTextOutlined />}>Your answer / notes</Lbl>} className="crud-form-full">
+            {subFor && <div className="crud-form-full" style={{ fontSize: 13, color: '#475569' }}>{TYPE_HELP[subFor.submissionType] || TYPE_HELP.file}{subFor.dueDate ? ` · due ${fmt(subFor.dueDate)}` : ''}</div>}
+            <Form.Item name="text" label={<Lbl icon={<FileTextOutlined />}>{subFor && subFor.submissionType === 'text' ? 'Your answer' : 'Your answer / notes'}</Lbl>} className="crud-form-full">
               <Input.TextArea rows={4} />
             </Form.Item>
-            <Form.Item
-              name="fileUrl"
-              label={<Lbl icon={<LinkOutlined />}>File link(s)</Lbl>}
-              tooltip="Paste one or more URLs (Drive / Dropbox / etc.), space-separated"
-              className="crud-form-full"
-            >
-              <Input.TextArea rows={2} placeholder="https://drive.google.com/…" />
-            </Form.Item>
+            {subFor && extsFor(subFor.submissionType).length > 0 && (
+              <div className="crud-form-full">
+                <label className="ant-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: uploading ? 'wait' : 'pointer' }}>
+                  <UploadOutlined /> {uploading ? 'Uploading…' : `Upload file (${extsFor(subFor.submissionType).join(', ')})`}
+                  <input
+                    type="file"
+                    multiple
+                    accept={extsFor(subFor.submissionType).join(',')}
+                    disabled={uploading}
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const picked = Array.from(e.target.files || []);
+                      e.target.value = '';
+                      const ok = extsFor(subFor.submissionType);
+                      setUploading(true);
+                      for (const file of picked) {
+                        if (!ok.some((x) => file.name.toLowerCase().endsWith(x))) { message.error(`${file.name}: only ${ok.join(', ')}`); continue; }
+                        if (file.size > 25 * 1024 * 1024) { message.error(`${file.name}: larger than 25 MB`); continue; }
+                        // eslint-disable-next-line no-await-in-loop
+                        const r = await lmsApi.uploadAssignmentFile(subFor.id, file).catch(() => null);
+                        if (r && r.success) setUpFiles((xs) => [...xs, { name: r.result.name, url: r.result.url, sizeKb: r.result.sizeKb }]);
+                      }
+                      setUploading(false);
+                    }}
+                  />
+                </label>
+                {upFiles.length > 0 && (
+                  <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 13 }}>
+                    {upFiles.map((f) => (
+                      <li key={f.url}>
+                        <a href={f.url} target="_blank" rel="noreferrer">{f.name}</a> · {f.sizeKb} KB{' '}
+                        <button type="button" onClick={() => setUpFiles((xs) => xs.filter((x) => x.url !== f.url))} style={{ border: 0, background: 'none', color: '#b91c1c', cursor: 'pointer' }}>Remove</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            {subFor && subFor.submissionType !== 'text' && (
+              <Form.Item
+                name="fileUrl"
+                label={<Lbl icon={<LinkOutlined />}>Link(s)</Lbl>}
+                tooltip="Paste one or more URLs (Google Drive / GitHub / Dropbox …), space-separated"
+                className="crud-form-full"
+              >
+                <Input.TextArea rows={2} placeholder="https://drive.google.com/…" />
+              </Form.Item>
+            )}
           </div>
         </Form>
       </Modal>

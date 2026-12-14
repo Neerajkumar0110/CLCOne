@@ -18,8 +18,18 @@ const schema = new mongoose.Schema({
   // text pulled out of the uploaded PDF so learners read it in the consent
   // modal (services/lms/policyText.js) — filled on first read, '' = not yet
   fileText: { type: String, default: '' },
+  // how the uploaded file's text was read (LMS gaps PDF 2026-12-13 #02):
+  // ok / empty / unsupported / error, method text|ocr|docx|doc, plain message
+  textStatus: { type: String, default: '' },
+  textMethod: { type: String, default: '' },
+  textMessage: { type: String, default: '' },
 
   mandatory: { type: Boolean, default: true },
+  // rules for one kind of activity (LMS gaps PDF 2026-12-13 #06): '' = general
+  // policy (login consent), 'assessment' / 'project' = shown and accepted right
+  // before that activity starts; testTypes narrows assessment rules (empty = all tests)
+  activity: { type: String, enum: ['', 'assessment', 'project'], default: '' },
+  testTypes: { type: [String], default: undefined },
   audience: { type: String, enum: ['all', 'course', 'batch'], default: 'all' },
   course: { type: mongoose.Schema.ObjectId, ref: 'Course' },
   courseTitle: String,

@@ -6,6 +6,8 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_STUDENT_ROLES } from '@/config/roles';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
+import { eligShort, eligNote, statusOf } from '../components/eligStatus';
+import MyDeadlines from '../components/MyDeadlines';
 
 // Learner Home — design board L3, same layout and order. Everything here is read from endpoints that
 // already exist — /student/dashboard (classes, recordings, certificates),
@@ -37,7 +39,7 @@ const fmtClock = (v) => (v ? new Date(v).toLocaleTimeString('en-IN', { hour: 'nu
 const asList = (v) => (Array.isArray(v) ? v : (v && v.result) || []);
 
 function gateChip(item) {
-  if (!item.applicable) return <span className="ld-chip gray">N/A</span>;
+  if (!item.applicable || statusOf(item) !== 'ok') return <span className={`ld-chip ${statusOf(item) === 'pending' ? 'red' : 'gray'}`} title={eligNote(item)}>{eligShort(item) || 'Gap'}</span>;
   if (item.passed) return <span className="ld-chip hai">Done</span>;
   return <span className="ld-chip red">Gap</span>;
 }
@@ -184,6 +186,8 @@ export default function StudentDashboard() {
           <button type="button" className="ld-btn md" onClick={go('/learn/classes')}>Join live class</button>
         )}
       </div>
+
+      <MyDeadlines />
 
       <div className="ld-dashboard-overview">
         <section className="ld-profile-card" aria-label="Student summary">

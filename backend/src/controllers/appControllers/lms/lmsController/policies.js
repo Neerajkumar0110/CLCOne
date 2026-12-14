@@ -70,7 +70,13 @@ async function create(req, res) {
     version,
     content: b.content || '',
     fileUrl: b.fileUrl || '',
+    // upload result kept with the policy (LMS gaps PDF 2026-12-13 #02)
+    textStatus: b.fileUrl ? String(b.textStatus || '').slice(0, 20) : '',
+    textMethod: b.fileUrl ? String(b.textMethod || '').slice(0, 20) : '',
+    textMessage: b.fileUrl ? String(b.textMessage || '').slice(0, 300) : '',
     mandatory: b.mandatory !== false,
+    activity: ['assessment', 'project'].includes(b.activity) ? b.activity : '',
+    testTypes: b.activity === 'assessment' && Array.isArray(b.testTypes) && b.testTypes.length ? b.testTypes.map(String).slice(0, 10) : undefined,
     audience,
     course: course ? course._id : undefined,
     courseTitle: course ? course.title : undefined,
@@ -326,7 +332,7 @@ async function myPolicies(req, res) {
     .sort({ status: 1, created: -1 })
     .lean();
   const docs = await PolicyDocument.find({ _id: { $in: rows.map((r) => r.policy) } })
-    .select('title category content fileUrl fileText mandatory version effectiveDate status')
+    .select('title category content fileUrl fileText mandatory version effectiveDate status activity testTypes')
     .lean();
   // PDF → readable text for the consent modal (best-effort, cached on the doc)
   const policyText = require('../../../../services/lms/policyText');
@@ -346,6 +352,8 @@ async function myPolicies(req, res) {
         fileUrl: isStudent(req.admin) ? '' : d.fileUrl,
         fileText: d.content && String(d.content).trim() ? '' : d.fileText || '',
         mandatory: d.mandatory,
+        activity: d.activity || '',
+        testTypes: d.testTypes || [],
         version: r.policyVersion,
         effectiveDate: d.effectiveDate,
         status: r.status,
@@ -417,6 +425,8 @@ async function pendingMandatoryCount(admin) {
     removed: { $ne: true },
     status: 'published',
     mandatory: true,
+    // activity rules are asked for right before that activity, not at login (#06)
+    activity: { $in: [null, ''] },
     $or: [{ effectiveDate: null }, { effectiveDate: { $lte: now } }],
   });
 }
@@ -450,7 +460,19 @@ async function acknowledge(req, res) {
   if (!isStudent(req.admin)) return bad(res, 403, 'Candidates only.');
   const PolicyAcknowledgement = mongoose.model('PolicyAcknowledgement');
   const PolicyDocument = mongoose.model('PolicyDocument');
-  const row = await PolicyAcknowledgement.findOne({ policy: req.params.id, student: req.admin._id, removed: { $ne: true } });
+  let row = await PolicyAcknowledgement.findOne({ policy: req.params.id, student: req.admin._id, removed: { $ne: true } });
+  // an activity rule (assessment / project, LMS gaps PDF 2026-12-13 #06) that
+  // applies to this learner may be accepted even when it is not mandatory —
+  // its row is created now, with the exact version read
+  if (!row && mongoose.isValidObjectId(req.params.id)) {
+    const d = await PolicyDocument.findOne({ _id: req.params.id, removed: { $ne: true }, status: 'published', activity: { $in: ['assessment', 'project'] } }).lean();
+    if (d) {
+      const mine = await require('../../../../services/lms/activityRules').rulesFor(req.admin, d.activity).catch(() => []);
+      if (mine.some((r) => r.policyId === String(d._id))) {
+        row = await PolicyAcknowledgement.create({ policy: d._id, policySlug: d.slug, policyTitle: d.title, policyVersion: d.version, student: req.admin._id, studentName: req.admin.name, studentEmail: req.admin.email, status: 'pending' });
+      }
+    }
+  }
   if (!row) return bad(res, 404, 'No acknowledgement pending for you on this policy.');
   if (row.status === 'acknowledged') return ok(res, { id: String(row._id) }, 'Already acknowledged.');
 

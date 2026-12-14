@@ -19,6 +19,7 @@ const cbtApi = {
   attempt: (id) => request.get({ entity: `lms/admin/cbt/attempts/${id}` }),
   savePractical: (id, body) => request.post({ entity: `lms/admin/cbt/attempts/${id}/practical`, jsonData: body }),
   remind: (email) => request.post({ entity: 'lms/admin/cbt/remind', jsonData: { email } }),
+  history: (email) => request.get({ entity: `lms/admin/cbt/history${qs({ email })}` }), // LMS gaps PDF 2026-12-13 #19
   settings: () => request.get({ entity: 'lms/admin/cbt/settings' }),
   saveSettings: (body) => request.post({ entity: 'lms/admin/cbt/settings', jsonData: body }),
   questions: () => request.get({ entity: 'lms/admin/cbt/questions' }),

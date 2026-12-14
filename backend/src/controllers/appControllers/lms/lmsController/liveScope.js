@@ -72,7 +72,21 @@ async function studentLiveClasses(req, res) {
 // class), so every aggregate now defensively filters on status too.
 const ATTENDANCE_COUNTABLE_STATUSES = ['ended', 'recording_processing', 'recording_available'];
 
+// LMS gaps PDF 2026-12-13 #13: per-class % + status, classes never joined
+// counted as absent, overall % = classes attended ÷ classes counted
+// (services/lms/attendanceSummary.js). The old body is kept below, unused.
 async function studentAttendance(req, res) {
+  const out = await require('../../../../services/lms/attendanceSummary').forLearner({
+    crmUser: req.admin._id,
+    email: req.admin.email,
+    batchName: req.query.batchName ? String(req.query.batchName) : undefined,
+    courseTitle: req.query.courseTitle ? String(req.query.courseTitle) : undefined,
+  });
+  return res.status(200).json({ success: true, result: out });
+}
+
+// eslint-disable-next-line no-unused-vars
+async function studentAttendanceOld(req, res) {
   const LmsLiveSession = mongoose.model('LmsLiveSession');
   const me = String(req.admin._id);
   const q = { removed: false, 'participants.crmUser': req.admin._id, status: { $in: ATTENDANCE_COUNTABLE_STATUSES } };
@@ -728,7 +742,8 @@ async function attendanceDashboard(req, res) {
   const q = { removed: false, status: { $ne: 'cancelled' } };
   if (req.query.courseTitle) q.courseTitle = req.query.courseTitle;
   if (req.query.batchName) q.batchName = req.query.batchName;
-  if (req.query.teacherName) q.teacherName = req.query.teacherName;
+  // part of the PM's name, any case (was an exact match — typing a first name found nothing; 2026-12-14)
+  if (req.query.teacherName) q.teacherName = new RegExp(String(req.query.teacherName).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
   if (req.query.classId) q._id = req.query.classId;
   if (req.query.from || req.query.to) {
     q.scheduledStart = {
@@ -821,6 +836,14 @@ async function attendanceDashboard(req, res) {
         completedClasses,
       },
       rows: rows.slice(0, Number(req.query.limit) || 500),
+      total: rows.length,
+      // every option for the filter dropdowns, whatever is filtered now (2026-12-14)
+      options: await (async () => {
+        const base = { removed: false, status: { $ne: 'cancelled' }, ...(mgr ? {} : { $or: [{ teacherCrmUser: admin._id }, { teacherName: admin.name }] }) };
+        const [courses, batches, teachers] = await Promise.all([LmsLiveSession.distinct('courseTitle', base), LmsLiveSession.distinct('batchName', base), LmsLiveSession.distinct('teacherName', base)]);
+        const clean = (a) => a.filter(Boolean).map(String).sort();
+        return { courses: clean(courses), batches: clean(batches), teachers: clean(teachers) };
+      })(),
     },
   });
 }
@@ -838,6 +861,7 @@ async function attendanceExport(req, res) {
       return this;
     },
   };
+  req.query.limit = '100000'; // the file has every row, not the first 500
   await attendanceDashboard(req, fakeRes);
   const rows = (fakeRes._json && fakeRes._json.result && fakeRes._json.result.rows) || [];
   const format = (req.query.format || 'csv').toLowerCase();

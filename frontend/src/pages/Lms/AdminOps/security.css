@@ -59,3 +59,10 @@
 .sc-ret-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .sc-ret-t small { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mg-muted); }
 .sc-ret-t b { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.35; }
+
+/* readable audit details (2026-12-14) */
+.sc-diff { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+.sc-diff th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; padding: 6px 10px; background: #f8fafc; }
+.sc-diff td { padding: 7px 10px; border-top: 1px solid #e2e8f0; vertical-align: top; word-break: break-word; }
+.sc-diff td:first-child { font-weight: 600; width: 30%; color: #334155; }
+.sc-diff tr.chg td:last-child { color: #0e7490; font-weight: 600; }

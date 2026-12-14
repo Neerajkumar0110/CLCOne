@@ -58,6 +58,14 @@ function summarize(p) {
     githubUrl: p.githubUrl,
     deploymentUrl: p.deploymentUrl,
     updated: p.updated,
+    // key events with time (LMS gaps PDF 2026-12-13 #04)
+    created: p.created,
+    startedAt: p.startedAt || null,
+    submittedAt: (p.submissions || []).length ? p.submissions[p.submissions.length - 1].submittedAt : null,
+    reviewedAt: p.reviewedAt || null,
+    approvedAt: p.approvedAt || null,
+    events: p.events || [],
+    assignEmail: p.assignEmail || null,
   };
 }
 
@@ -147,6 +155,7 @@ async function assign(req, res) {
         milestones,
         rubric,
         status: 'assigned',
+        events: [{ at: new Date(), kind: 'assigned', by: req.admin.name, note: mentor ? `Project Manager: ${mentor.name}` : '' }],
         createdBy: req.admin._id,
       });
       created.push(project);
@@ -167,13 +176,32 @@ async function assign(req, res) {
       actorName: req.admin.name,
     });
   }
+  // email every learner too, and keep the delivery result on the project (LMS gaps PDF 2026-12-13 #04)
+  const emailed = { sent: 0, failed: [] };
+  const mailer = require('../../../../services/lms/mailer');
+  const { projectAssigned } = require('../../../../services/mail/inlineEmails');
+  for (const project of created) {
+    const vars = { name: project.studentName, projectTitle: title, course: course.title, mentor: mentor ? mentor.name : '', dueDate: project.dueDate ? new Date(project.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '', problemStatement: b.problemStatement || '' };
+    let st = { status: 'sent', at: new Date() };
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const r = await mailer.sendMail([project.studentEmail], { ...projectAssigned(vars), templateKey: 'lms-project-assigned', vars });
+      if (!r || !r.sent) st = { status: 'failed', at: new Date(), error: String((r && r.skipped) || 'not sent — invalid email address or mail server error').slice(0, 200) };
+    } catch (e) {
+      st = { status: 'failed', at: new Date(), error: String((e && e.message) || e).slice(0, 200) };
+    }
+    if (st.status === 'sent') emailed.sent += 1;
+    else emailed.failed.push(project.studentEmail);
+    // eslint-disable-next-line no-await-in-loop
+    await Project.updateOne({ _id: project._id }, { $set: { assignEmail: st } });
+  }
   await auditLog.record({
     module: 'project',
     action: 'assign',
     entityType: 'Project',
     entityId: created[0]._id,
     admin: req.admin,
-    after: { batch: batchDoc.name, count: created.length, skipped },
+    after: { batch: batchDoc.name, count: created.length, skipped, emailed: emailed.sent, emailFailed: emailed.failed },
   });
   const skippedNote = skipped.length ? ` (${skipped.length} already had one)` : '';
   return ok(
@@ -224,7 +252,16 @@ async function update(req, res) {
   if (b.title !== undefined) p.title = String(b.title).trim() || p.title;
   if (b.problemStatement !== undefined) p.problemStatement = b.problemStatement;
   if (b.scope !== undefined) p.scope = b.scope;
-  if (b.dueDate !== undefined) p.dueDate = b.dueDate ? new Date(b.dueDate) : undefined;
+  if (b.dueDate !== undefined) {
+    const before = p.dueDate ? new Date(p.dueDate).toISOString() : null;
+    p.dueDate = b.dueDate ? new Date(b.dueDate) : undefined;
+    const after = p.dueDate ? p.dueDate.toISOString() : null;
+    // kept in the deadline history (LMS gaps PDF 2026-12-13 #08)
+    if (before !== after) {
+      auditLog.record({ module: 'project', action: 'deadline-change', entityType: 'Project', entityId: p._id, admin: req.admin, reason: String(b.reason || '').slice(0, 300), before: { title: p.title, learner: p.studentName, dueDate: before }, after: { title: p.title, learner: p.studentName, dueDate: after } }).catch(() => {});
+      p.events = [...(p.events || []), { at: new Date(), kind: 'deadline', by: req.admin.name, note: `Due date ${after ? new Date(after).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'removed'}` }];
+    }
+  }
   if (Array.isArray(b.milestones)) {
     p.milestones = b.milestones.map((m) => ({
       title: m.title,
@@ -262,7 +299,13 @@ async function updateMilestone(req, res) {
   if (!['pending', 'in_progress', 'done'].includes(b.status)) return bad(res, 400, 'Invalid status.');
   p.milestones[idx].status = b.status;
   p.milestones[idx].completedAt = b.status === 'done' ? new Date() : undefined;
-  if (p.status === 'assigned' && b.status !== 'pending') p.status = 'in_progress';
+  if (p.status === 'assigned' && b.status !== 'pending') {
+    p.status = 'in_progress';
+    if (!p.startedAt) {
+      p.startedAt = new Date();
+      p.events = [...(p.events || []), { at: p.startedAt, kind: 'started', by: req.admin.name, note: 'First milestone updated' }];
+    }
+  }
   p.updated = new Date();
   await p.save();
   return ok(res, { id: String(p._id) }, 'Milestone updated.');
@@ -275,9 +318,15 @@ async function submit(req, res) {
   if (String(p.student) !== String(req.admin._id)) return bad(res, 403, 'Only the project owner can submit.');
   if (p.status === 'approved') return bad(res, 400, 'Project already approved.');
   const b = req.body || {};
+  // project rules accepted first + kept with the submission (LMS gaps PDF 2026-12-13 #06)
+  const activityRules = require('../../../../services/lms/activityRules');
+  const rulesPending = await activityRules.pendingRequired(req.admin, 'project').catch(() => []);
+  if (rulesPending.length) return bad(res, 403, `Read and accept the project rules first: ${rulesPending.map((r) => r.title).join(', ')}.`);
+  const rulesNow = await activityRules.snapshot(req.admin, 'project');
 
   const version = (p.currentVersion || 0) + 1;
   p.submissions.push({
+    rules: rulesNow.length ? rulesNow : undefined,
     version,
     submittedAt: new Date(),
     note: b.note || '',
@@ -294,6 +343,7 @@ async function submit(req, res) {
   p.githubUrl = b.githubUrl || p.githubUrl;
   p.deploymentUrl = b.deploymentUrl || p.deploymentUrl;
   p.status = 'submitted';
+  p.events = [...(p.events || []), { at: new Date(), kind: 'submitted', by: req.admin.name, note: `Version ${(p.submissions || []).length}` }];
   p.updated = new Date();
   await p.save();
 
@@ -347,6 +397,9 @@ async function review(req, res) {
   };
 
   p.status = b.decision === 'approved' ? 'approved' : b.decision === 'rejected' ? 'rejected' : 'revision_requested';
+  p.reviewedAt = new Date();
+  p.reviewedByName = req.admin.name;
+  p.events = [...(p.events || []), { at: p.reviewedAt, kind: 'reviewed', by: req.admin.name, note: b.decision === 'approved' ? 'Qualified' : b.decision === 'rejected' ? 'Not qualified' : 'Revision requested' }];
   if (b.decision === 'approved') {
     p.finalScore = totalScore;
     p.finalGrade = totalScore != null ? gradeFor(totalScore) : undefined;
@@ -385,7 +438,7 @@ async function uploadFile(req, res) {
   if (!p) return drop(), bad(res, 404, 'Not found.');
   if (String(p.student) !== String(req.admin._id)) return drop(), bad(res, 403, 'Only the project owner can upload.');
   if (p.status === 'approved') return drop(), bad(res, 400, 'Project already approved.');
-  if (!req.file) return bad(res, 400, 'Choose a .zip, .pdf or .ipynb file (max 50 MB).');
+  if (!req.file) return bad(res, 400, `Choose a file of these types: ${require('../../../../config/projectFiles').PROJECT_EXTS.join(', ')} (max 50 MB).`);
   return ok(res, { name: req.file.originalname, url: `public/uploads/projects/${path.basename(req.file.path)}`, size: req.file.size }, 'Uploaded.');
 }
 

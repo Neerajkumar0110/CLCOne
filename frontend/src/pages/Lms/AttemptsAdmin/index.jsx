@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Card, Row, Table, Select, Input, DatePicker, InputNumber, Space, Button, Typography } from 'antd';
+import { Card, Row, Table, Select, Input, DatePicker, InputNumber, Space, Button, Typography, Dropdown } from 'antd';
+import { exportTable } from '../exportTable';
 import { AuditOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import lmsApi from '@/pages/Lms/api';
 import KpiTile from '../components/KpiTile';
@@ -90,15 +91,17 @@ export default function AttemptsAdmin() {
     const r = (res && res.result) || {};
     setReports((prev) => ({
       ...prev,
-      [attemptId]: { loading: false, breakdown: r.breakdown || [], questions: r.questions || [], proctorEvents: r.proctorEvents || [], suspendReason: r.suspendReason || null },
+      [attemptId]: { loading: false, breakdown: r.breakdown || [], questions: r.questions || [], proctorEvents: r.proctorEvents || [], suspendReason: r.suspendReason || null, rules: r.rules || [] },
     }));
   };
 
   const applyFilters = () => { setPage(1); setApplied(filters); };
   const resetFilters = () => { setFilters(DEFAULT_FILTERS); setApplied(DEFAULT_FILTERS); setPage(1); };
 
-  // exports EVERY attempt matching the applied filters (all pages), not just the visible page
-  const exportCsv = async () => {
+  // exports EVERY attempt matching the applied filters (all pages), not just the
+  // visible page — as Excel / PDF / Word (laid out, with the filters) or CSV
+  // (LMS gaps PDF 2026-12-13 #09)
+  const fetchAll = async () => {
     const all = [];
     for (let p = 1; p <= 50; p += 1) {
       const res = await lmsApi.adminAssessmentAttempts({ ...query, page: p, pageSize: 100 });
@@ -106,22 +109,69 @@ export default function AttemptsAdmin() {
       all.push(...(data.results || []));
       if (!data.results || data.results.length < 100) break;
     }
-    const header = ['Name', 'Email', 'Batch', 'Test Type', 'Attempt', 'Status', 'Score', 'Total', 'Qualified', 'Warnings', 'Started At', 'Submitted At'];
-    const lines = [header.map(toCsvValue).join(',')];
-    all.forEach((a) => {
-      lines.push([
-        toCsvValue(a.studentName), toCsvValue(a.studentEmail), toCsvValue(a.studentBatch), toCsvValue(TEST_TYPE_LABELS[a.testType] || a.testType),
-        toCsvValue(a.attemptNumber), toCsvValue(a.status),
-        toCsvValue(a.score), toCsvValue(a.totalCount), toCsvValue(a.qualified === null ? '' : a.qualified ? 'Yes' : 'No'),
-        toCsvValue(a.warningCount), toCsvValue(new Date(a.startedAt).toLocaleString()),
-        toCsvValue(a.submittedAt ? new Date(a.submittedAt).toLocaleString() : ''),
-      ].join(','));
-    });
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `admin-attempts-${Date.now()}.csv`; a.click();
-    URL.revokeObjectURL(url);
+    return all;
+  };
+  const filterLabels = () => {
+    const f = applied;
+    const out = [];
+    if (f.testType) out.push(['Test', TEST_TYPE_LABELS[f.testType] || f.testType]);
+    if (f.status) out.push(['Status', f.status]);
+    if (f.qualified) out.push(['Qualified', f.qualified === 'true' ? 'Yes' : f.qualified === 'false' ? 'No' : f.qualified]);
+    if (f.attemptNumber) out.push(['Attempt', f.attemptNumber]);
+    if (f.batch) out.push(['Batch', f.batch]);
+    if (f.minScore != null) out.push(['Min score', f.minScore]);
+    if (f.maxScore != null) out.push(['Max score', f.maxScore]);
+    if (f.search) out.push(['Search', f.search]);
+    if (f.range && f.range[0] && f.range[1]) out.push(['Started', `${f.range[0].format('D MMM YYYY')} – ${f.range[1].format('D MMM YYYY')}`]);
+    out.push(['Sorted by', `${f.sortBy} (${f.sortOrder})`]);
+    return out.length ? out : [['Filters', 'None (all attempts)']];
+  };
+  const rowsFor = (all) => all.map((a) => ({
+    name: a.studentName,
+    email: a.studentEmail,
+    batch: a.studentBatch,
+    test: TEST_TYPE_LABELS[a.testType] || a.testType,
+    attempt: a.attemptNumber,
+    status: a.status === 'SUBMITTED' ? 'Submitted' : a.status === 'SUSPENDED' ? 'Ended (proctoring)' : a.status === 'IN_PROGRESS' ? 'In progress' : a.status,
+    score: a.score,
+    total: a.totalCount,
+    pct: a.totalCount ? Math.round(((a.score || 0) / a.totalCount) * 100) : '',
+    qualified: a.qualified === null || a.qualified === undefined ? '—' : a.qualified ? 'Yes' : 'No',
+    warnings: a.warningCount || 0,
+    started: a.startedAt,
+    submitted: a.submittedAt || '',
+    minutes: a.startedAt && a.submittedAt ? Math.round((new Date(a.submittedAt) - new Date(a.startedAt)) / 60000) : '',
+  }));
+  const COLS = [
+    { key: 'name', label: 'Learner', width: 20 },
+    { key: 'email', label: 'Email', width: 24 },
+    { key: 'batch', label: 'Batch', width: 13 },
+    { key: 'test', label: 'Test', width: 9 },
+    { key: 'attempt', label: 'Attempt #', width: 8, type: 'number' },
+    { key: 'status', label: 'Status', width: 12 },
+    { key: 'score', label: 'Score', width: 7, type: 'number' },
+    { key: 'total', label: 'Out of', width: 7, type: 'number' },
+    { key: 'pct', label: '%', width: 6, type: 'number' },
+    { key: 'qualified', label: 'Qualified', width: 8 },
+    { key: 'warnings', label: 'Warnings', width: 8, type: 'number' },
+    { key: 'started', label: 'Started', width: 17, type: 'date' },
+    { key: 'submitted', label: 'Submitted', width: 17, type: 'date' },
+    { key: 'minutes', label: 'Time (min)', width: 8, type: 'number' },
+  ];
+  const doExport = async (format) => {
+    const all = await fetchAll();
+    const rows = rowsFor(all);
+    if (format === 'csv') {
+      const lines = [COLS.map((c) => toCsvValue(c.label)).join(',')];
+      rows.forEach((r) => lines.push(COLS.map((c) => toCsvValue(c.type === 'date' ? (r[c.key] ? new Date(r[c.key]).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '') : r[c.key])).join(',')));
+      const blob = new Blob(['﻿', lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `test-attempts-${Date.now()}.csv`; a.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    await exportTable(format, { title: 'Test attempt report', sheetName: 'Attempts', filters: [...filterLabels(), ['Attempts', String(rows.length)]], columns: COLS, rows }, `test-attempts-${new Date().toISOString().slice(0, 10)}`);
   };
 
   return (
@@ -130,7 +180,11 @@ export default function AttemptsAdmin() {
         icon={<AuditOutlined />}
         title="Test Attempts"
         description="Review every assessment attempt across all candidates, with a topic-wise breakdown for each."
-        actions={<Button icon={<DownloadOutlined />} onClick={exportCsv} disabled={!rows.length}>Export CSV</Button>}
+        actions={(
+          <Dropdown disabled={!rows.length} menu={{ items: [{ key: 'xlsx', label: 'Excel (.xlsx)' }, { key: 'pdf', label: 'PDF' }, { key: 'docx', label: 'Word (.docx)' }, { key: 'csv', label: 'CSV' }], onClick: ({ key }) => doExport(key) }}>
+            <Button icon={<DownloadOutlined />} disabled={!rows.length}>Export ▾</Button>
+          </Dropdown>
+        )}
       />
 
       <Row gutter={[14, 14]}>

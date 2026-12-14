@@ -1,0 +1,10 @@
+/* weekly study hours table (2026-12-14) */
+.sh-table { font-size: 13px; }
+.sh-table th.sh-day, .sh-table td.sh-day { text-align: center; padding-left: 4px; padding-right: 4px; }
+.sh-table th.sh-day small { display: block; font-weight: 400; color: #94a3b8; font-size: 11px; }
+.sh-chip { display: inline-block; min-width: 58px; padding: 5px 6px; border-radius: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.sh-chip.none { background: #f1f5f9; color: #cbd5e1; font-weight: 400; }
+.sh-total { min-width: 140px; white-space: nowrap; }
+.sh-total small { color: #94a3b8; }
+.sh-bar { display: block; height: 6px; border-radius: 99px; background: #e2e8f0; margin-top: 5px; overflow: hidden; }
+.sh-bar i { display: block; height: 100%; border-radius: 99px; }

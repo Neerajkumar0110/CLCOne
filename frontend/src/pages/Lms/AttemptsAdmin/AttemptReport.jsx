@@ -206,6 +206,23 @@ export default function AttemptReport({ attempt: a, report, testLabel, onNeedQue
         )}
       </div>
 
+      {report && !report.loading && (report.rules || []).length > 0 && (
+        <div className="ar-sec">
+          <div className="ar-sechead">
+            <span className="ar-sicon" aria-hidden="true"><SafetyCertificateOutlined /></span>
+            <div className="ar-stext">
+              <b>Rules in force at the start</b>
+              <span>Assessment rule versions the learner had accepted when this attempt began</span>
+            </div>
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+            {report.rules.map((r) => (
+              <li key={r.slug}>{r.title} · v{r.version}{r.acknowledgedAt ? ` · accepted ${new Date(r.acknowledgedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {report && !report.loading && (report.proctorEvents || []).length > 0 && (
         <div className="ar-sec">
           <div className="ar-sechead">
@@ -217,21 +234,36 @@ export default function AttemptReport({ attempt: a, report, testLabel, onNeedQue
           </div>
           <div className="ar-plog">
             {report.proctorEvents.map((e, i) => (
-              <div key={i} className={`ar-pev${e.severe ? ' severe' : ''}`}>
+              // 2026-12-14 redesign: header (event · time · tag) on top, the
+              // camera photo + screenshot side by side below, full card width
+              <div key={i} className={`ar-pev v2${e.severe ? ' severe' : ''}`}>
+                <div className="ar-pev-hd">
+                  <span className="ar-pev-no">{i + 1}</span>
+                  <div className="ar-ptext">
+                    <b>{PROCTOR_LABEL[e.type] || e.type}</b>
+                    <em>{new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</em>
+                  </div>
+                  <span className={`ar-ptag${e.severe ? ' severe' : ''}`}>{e.severe ? 'Ended the test' : 'Warning'}</span>
+                </div>
+                {e.detail && <div className="ar-pev-detail">{e.detail}</div>}
                 {e.snapshot || e.screen ? (
-                  <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
-                    {e.snapshot ? <Image src={e.snapshot} width={120} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Camera at ${PROCTOR_LABEL[e.type] || e.type}`} /> : null}
-                    {e.screen ? <Image src={e.screen} width={160} height={90} style={{ objectFit: 'cover', borderRadius: 10 }} alt={`Screenshot at ${PROCTOR_LABEL[e.type] || e.type}`} /> : null}
-                  </span>
+                  <div className="ar-pev-shots">
+                    {e.snapshot ? (
+                      <figure>
+                        <Image src={e.snapshot} width="100%" style={{ aspectRatio: '4 / 3', objectFit: 'cover', borderRadius: 10 }} alt={`Camera at ${PROCTOR_LABEL[e.type] || e.type}`} />
+                        <figcaption>Camera</figcaption>
+                      </figure>
+                    ) : null}
+                    {e.screen ? (
+                      <figure>
+                        <Image src={e.screen} width="100%" style={{ aspectRatio: '16 / 10', objectFit: 'cover', borderRadius: 10 }} alt={`Screenshot at ${PROCTOR_LABEL[e.type] || e.type}`} />
+                        <figcaption>Screen</figcaption>
+                      </figure>
+                    ) : null}
+                  </div>
                 ) : (
                   <span className="ar-pnoimg" aria-hidden="true">{e.severe ? <StopOutlined /> : <WarningOutlined />}</span>
                 )}
-                <div className="ar-ptext">
-                  <b>{PROCTOR_LABEL[e.type] || e.type}</b>
-                  {e.detail && <span>{e.detail}</span>}
-                  <em>{new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</em>
-                </div>
-                <span className={`ar-ptag${e.severe ? ' severe' : ''}`}>{e.severe ? 'Ended the test' : 'Warning'}</span>
               </div>
             ))}
           </div>

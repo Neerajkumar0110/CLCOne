@@ -148,7 +148,8 @@ function briefFromBody(b) {
     },
   };
   if (rubric) out.rubric = rubric;
-  if (Array.isArray(b.resources)) out.resources = b.resources.filter((r) => r && r.url).map((r) => ({ name: str(r.name, 160), url: url(r.url), size: Number(r.size) || 0, kind: str(r.kind, 20) }));
+  // the text read from each document is kept with it (LMS gaps PDF 2026-12-13 #15)
+  if (Array.isArray(b.resources)) out.resources = b.resources.filter((r) => r && r.url).map((r) => ({ name: str(r.name, 160), url: url(r.url), size: Number(r.size) || 0, kind: str(r.kind, 20), ...(r.textStatus ? { text: str(r.text, 20000), textStatus: str(r.textStatus, 20), textMessage: str(r.textMessage, 300) } : {}) }));
   return out;
 }
 
@@ -222,9 +223,17 @@ async function uploadFile(req, res) {
   }
   if (size > 50 * 1024 * 1024) return bad(res, 400, 'Max 50 MB per file.');
   const name = (f && f.name) || String(req.body.file).split('/').pop();
-  // "Fill from document": read title / description / requirements out of it
-  const extracted = String(req.body.extract || '') === '1' ? require('../../../../../services/lms/growth/docExtract').extract(require('path').join(process.cwd(), 'src', req.body.file), name) : undefined;
-  return ok(res, { name, url: `${crmBase()}/${req.body.file}`, size, kind: (name.split('.').pop() || '').toLowerCase(), ...(extracted ? { extracted } : {}) });
+  const kind = (name.split('.').pop() || '').toLowerCase();
+  // every document is read into text (PDF incl. scanned, DOC, DOCX, CSV, Excel,
+  // TXT, MD — LMS gaps PDF 2026-12-13 #15); the original file is kept as is.
+  // "Fill from document" also gets title / description / requirements.
+  const READABLE = ['pdf', 'doc', 'docx', 'csv', 'txt', 'md', 'xlsx', 'xls'];
+  let read = null;
+  if (READABLE.includes(kind)) read = await require('../../../../../services/lms/growth/docExtract').extractAll(require('path').join(process.cwd(), 'src', req.body.file), name).catch(() => null);
+  const wantFill = String(req.body.extract || '') === '1';
+  const extracted = wantFill ? (read && read.parsed) || { unsupported: true, reason: read ? read.message : 'Details can be read from PDF, Word (.doc / .docx), CSV, Excel, .txt or .md files.' } : undefined;
+  const textPart = read ? { text: String(read.text || '').slice(0, 20000), textStatus: read.status, textMessage: read.message } : {};
+  return ok(res, { name, url: `${crmBase()}/${req.body.file}`, size, kind, ...textPart, ...(extracted ? { extracted } : {}) });
 }
 
 // ── 2B allocate ──
@@ -441,8 +450,13 @@ async function submit(req, res) {
     }
   }
   if (!sub.githubUrl && !sub.demoUrl && !sub.files.length) return bad(res, 400, 'Add your GitHub link, demo URL or a file.');
+  // project rules accepted first + kept with the submission (LMS gaps PDF 2026-12-13 #06)
+  const activityRules = require('../../../../../services/lms/activityRules');
+  const rulesPending = await activityRules.pendingRequired(req.admin, 'project').catch(() => []);
+  if (rulesPending.length) return bad(res, 403, `Read and accept the project rules first: ${rulesPending.map((r) => r.title).join(', ')}.`);
+  const rulesNow = await activityRules.snapshot(req.admin, 'project');
   const version = (a.submissions || []).length + 1;
-  a.submissions.push({ version, ...sub, at: now, by: req.admin._id, byName: req.admin.name });
+  a.submissions.push({ version, ...sub, at: now, by: req.admin._id, byName: req.admin.name, rules: rulesNow.length ? rulesNow : undefined });
   a.submission = { version, githubUrl: sub.githubUrl, demoUrl: sub.demoUrl, files: sub.files, at: now, github: sub.github };
   a.submittedAt = now;
   a.timeTakenMs = now - new Date(a.startAt || a.allocatedAt);

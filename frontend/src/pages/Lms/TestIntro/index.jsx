@@ -6,6 +6,7 @@ import {
 } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AssessmentRunner, { TIME_LIMITS } from './AssessmentRunner';
+import ActivityRules from '../components/ActivityRules';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
 import './testIntro.css';
@@ -35,6 +36,7 @@ function statusChip(a) {
 // eslint-disable-next-line no-unused-vars
 export default function TestIntro({ icon, eyebrow, title, description, testType }) {
   const [started, setStarted] = useState(false);
+  const [rulesOk, setRulesOk] = useState(true); // assessment rules accepted (LMS gaps PDF 2026-12-13 #06)
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
@@ -72,6 +74,7 @@ export default function TestIntro({ icon, eyebrow, title, description, testType 
   else if (t && !t.unlocked) blockReason = `Unlocks when your batch reaches ${t.requiredPercent}% of the curriculum (now ${data.curriculumPercent || 0}%).`;
   else if (t && t.remaining === 0) blockReason = `You have used all ${t.max} attempts for this test.`;
   else if (coolingDown) blockReason = `Next attempt from ${fmtDay(t.nextEligibleAt)}.`;
+  else if (!rulesOk && base === '/learn') blockReason = 'Read and accept the assessment rules below to start this test.';
 
   const mix = t && t.mix ? Object.entries(t.mix).filter(([, n]) => n > 0) : [];
   const totalQ = mix.reduce((s, [, n]) => s + n, 0);
@@ -100,6 +103,7 @@ export default function TestIntro({ icon, eyebrow, title, description, testType 
         </div>
       </div>
       {blockReason && <div className="tix-block"><LockOutlined /> {blockReason}</div>}
+      {base === '/learn' && <ActivityRules kind="assessment" testType={testType} onReady={setRulesOk} />}
 
       <div className="tix-grid">
         <div className="tix-col">

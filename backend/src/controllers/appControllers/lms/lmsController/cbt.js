@@ -22,6 +22,10 @@ const DEFAULTS = {
   shuffle: true, // the paper's key is "A" for 48 of 50 questions
   showKey: false,
   proctor: false,
+  // LMS gaps PDF 2026-12-13 #19: every eligible learner must take the CBT
+  // within N days of enrolment (end of that IST day); pass mark for pass / fail
+  deadlineDays: 7,
+  passPct: 50,
 };
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 const PLAN_LABEL = { FOUNDATION: 'Foundation', ELITE: 'Elite' };
@@ -106,6 +110,43 @@ async function planOfStudent(st) {
   return planOfCourse(st.course);
 }
 const enrolledAt = (st) => (st && (st.enrolledOn || st.created)) || null;
+// the learner's CBT deadline: enrolment day + deadlineDays, 23:59 IST (LMS gaps PDF 2026-12-13 #19)
+function deadlineOf(st, cfg) {
+  const at = enrolledAt(st);
+  if (!at) return null;
+  const ist = new Date(new Date(at).getTime() + 330 * 60000);
+  const day = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate() + (Number(cfg.deadlineDays) || 7));
+  return new Date(day + 86400000 - 1 - 330 * 60000);
+}
+// tracker state + deadline status + time spent + result for one row
+function trackOf(row, cfg, attemptsUsed) {
+  const now = Date.now();
+  const due = row.deadlineAt ? new Date(row.deadlineAt).getTime() : null;
+  const done = row.status === 'submitted';
+  let state = 'Not attempted';
+  if (done) state = 'Completed';
+  else if (row.status === 'in_progress') state = 'In progress';
+  if (!done && due && now > due) state = 'Overdue';
+  let deadlineStatus = '—';
+  if (due) {
+    if (done) deadlineStatus = row.submittedAt && new Date(row.submittedAt).getTime() > due ? 'Completed late' : 'Completed on time';
+    else deadlineStatus = now > due ? 'Overdue' : 'Due';
+  }
+  const perQ = Number(cfg.marks) || 2;
+  return {
+    state,
+    attempted: row.status !== 'not_started',
+    deadlineStatus,
+    remainingMs: due && !done ? due - now : null,
+    timeSpentMin: row.startedAt && row.submittedAt ? Math.max(0, Math.round((new Date(row.submittedAt) - new Date(row.startedAt)) / 60000)) : null,
+    pct: done ? row.score : null,
+    marks: done && row.correct != null ? row.correct * perQ : null,
+    maxMarks: done && row.total ? row.total * perQ : null,
+    passed: done ? row.score >= (Number(cfg.passPct) || 50) : null,
+    attemptsUsed: attemptsUsed || 0,
+    attemptsAllowed: Number(cfg.attempts || 1),
+  };
+}
 async function isEligible(st, cfg) {
   if (!st || st.status !== 'Active') return false;
   const at = enrolledAt(st);
@@ -228,6 +269,9 @@ async function me(req, res) {
     settings: { minutes: cfg.minutes, questions: total, marks: total * (Number(cfg.marks) || 2), attempts: Number(cfg.attempts || 1), proctor: !!cfg.proctor },
     batch: st ? st.batch : '',
     plan: st ? PLAN_LABEL[await planOfStudent(st)] : '',
+    // the learner's own CBT deadline (LMS gaps PDF 2026-12-13 #19)
+    deadlineAt: st ? deadlineOf(st, cfg) : null,
+    passPct: Number(cfg.passPct) || 50,
     attempt: att ? { id: String(att._id), status: att.status, deadlineAt: att.deadlineAt, answered: att.items.filter((i) => i.pick !== null && i.pick !== undefined).length } : null,
     result: att && att.status === 'submitted' ? resultView(att, cfg, bank) : null,
   });
@@ -328,6 +372,8 @@ function rowOf(st, att, plan) {
     startedAt: att ? att.startedAt : null,
     submittedAt: att ? att.submittedAt : null,
     score: att ? att.score : null,
+    correct: att ? att.correct : null,
+    total: att && att.items ? att.items.length : null,
     band: att ? att.band : null,
     split: att && att.status === 'submitted' ? LEVELS.map((l) => (lv[l] ? lv[l].correct : 0)) : null,
     practical: att && att.practical && att.practical.at ? { total: att.practical.total, status: att.practical.status } : null,
@@ -373,14 +419,41 @@ async function adminResults(req, res) {
     rows.push(rowOf(st, a, a.plan));
   }
   rows.sort((x, y) => String(y.submittedAt || y.startedAt || y.enrolledOn || '').localeCompare(String(x.submittedAt || x.startedAt || x.enrolledOn || '')));
+  // tracker columns: state, deadline, remaining time, time spent, marks / % /
+  // pass, attempts used (LMS gaps PDF 2026-12-13 #19)
+  const used = new Map();
+  attempts.forEach((a) => used.set(a.email, (used.get(a.email) || 0) + 1));
+  rows.forEach((r) => {
+    r.deadlineAt = r.enrolledOn ? deadlineOf({ enrolledOn: r.enrolledOn }, cfg) : null;
+    Object.assign(r, trackOf(r, cfg, used.get(String(r.email || '').toLowerCase())));
+  });
   const kpis = {
     total: rows.length,
     notStarted: rows.filter((r) => r.status === 'not_started').length,
     practicalPending: rows.filter((r) => r.status === 'submitted' && !r.practical).length,
     supportRequired: rows.filter((r) => r.flag === 'Support Required').length,
     ready: rows.filter((r) => r.flag === 'Ready').length,
+    attempted: rows.filter((r) => r.attempted).length,
+    notAttempted: rows.filter((r) => !r.attempted).length,
+    inProgress: rows.filter((r) => r.state === 'In progress').length,
+    completed: rows.filter((r) => r.state === 'Completed').length,
+    overdue: rows.filter((r) => r.state === 'Overdue').length,
+    passed: rows.filter((r) => r.passed === true).length,
+    failed: rows.filter((r) => r.passed === false).length,
   };
   return ok(res, { rows, kpis, batches: [...new Set(rows.map((r) => r.batch).filter(Boolean))].sort() });
+}
+
+// GET /api/lms/admin/cbt/history?email= — every attempt of one learner, oldest
+// first; earlier attempts are kept, never overwritten (LMS gaps PDF 2026-12-13 #19)
+async function adminHistory(req, res) {
+  if (!isStaff(req)) return bad(res, 403, 'Support / Admin only.');
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email) return bad(res, 400, 'Learner email is required.');
+  const cfg = await getSettings();
+  const perQ = Number(cfg.marks) || 2;
+  const rows = await Att().find({ removed: false, email }).sort({ created: 1 }).lean();
+  return ok(res, rows.map((a, i) => ({ id: String(a._id), no: i + 1, status: a.status, startedAt: a.startedAt, submittedAt: a.submittedAt || null, timeSpentMin: a.startedAt && a.submittedAt ? Math.max(0, Math.round((new Date(a.submittedAt) - new Date(a.startedAt)) / 60000)) : null, score: a.score ?? null, marks: a.correct != null ? a.correct * perQ : null, maxMarks: (a.items || []).length * perQ, passed: a.status === 'submitted' ? a.score >= (Number(cfg.passPct) || 50) : null, band: a.band || null, flag: a.flag || null, tabSwitches: a.tabSwitches || 0 })));
 }
 
 async function adminAttempt(req, res) {
@@ -483,6 +556,8 @@ async function adminSettingsSave(req, res) {
     shuffle: b.shuffle !== undefined ? !!b.shuffle : cur.shuffle,
     showKey: b.showKey !== undefined ? !!b.showKey : cur.showKey,
     proctor: b.proctor !== undefined ? !!b.proctor : cur.proctor,
+    deadlineDays: b.deadlineDays !== undefined ? Math.min(60, Math.max(1, Number(b.deadlineDays) || cur.deadlineDays || 7)) : cur.deadlineDays || 7,
+    passPct: b.passPct !== undefined ? Math.min(100, Math.max(1, Number(b.passPct) || cur.passPct || 50)) : cur.passPct || 50,
   };
   await Cfg().updateOne(
     { key: CFG_KEY },
@@ -526,6 +601,7 @@ async function adminQuestionSave(req, res) {
 }
 
 module.exports = {
+  cbtAdminHistory: adminHistory, // LMS gaps PDF 2026-12-13 #19
   cbtMe: me,
   cbtStart: start,
   cbtAnswer: answer,

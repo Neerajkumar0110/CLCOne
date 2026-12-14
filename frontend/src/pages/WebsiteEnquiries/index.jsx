@@ -3,10 +3,12 @@
 // (/api/website-admin, routes/appRoutes/websiteApi.js) enforces the same.
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { Button, Drawer, Input, Select, Table, Tag } from 'antd';
+import { useSearchParams } from 'react-router-dom';
+import { Button, Drawer, Input, Segmented, Select, Table, Tag } from 'antd';
 import { MailOutlined, PhoneOutlined, WhatsAppOutlined, ReloadOutlined, GlobalOutlined } from '@ant-design/icons';
 import request from '@/request/request';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
+import WebsiteBuilds from './WebsiteBuilds';
 
 const STATUSES = ['New', 'Contacted', 'Closed'];
 const INTERESTS = ['CLC One', 'FranchiseX', 'Both', 'General Enquiry'];
@@ -18,6 +20,8 @@ const waNumber = (p) => String(p || '').replace(/\D/g, '').replace(/^(\d{10})$/,
 
 export default function WebsiteEnquiries() {
   const me = useSelector(selectCurrentAdmin);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'builds' ? 'builds' : 'messages';
   const [status, setStatus] = useState('');
   const [interest, setInterest] = useState('');
   const [q, setQ] = useState('');
@@ -37,8 +41,8 @@ export default function WebsiteEnquiries() {
   }, [page, status, interest, q]);
 
   useEffect(() => {
-    if (ALLOWED.includes(me?.role)) load();
-  }, [load, me?.role]);
+    if (ALLOWED.includes(me?.role) && tab === 'messages') load();
+  }, [load, me?.role, tab]);
 
   const openRow = (row) => {
     setOpen(row);
@@ -87,10 +91,27 @@ export default function WebsiteEnquiries() {
           <h1 style={{ margin: 0, fontSize: 24, display: 'flex', alignItems: 'center', gap: 10 }}>
             <GlobalOutlined /> Website Enquiries
           </h1>
-          <p style={{ margin: '4px 0 0', opacity: 0.75 }}>Contact Us messages from the CLC One + FranchiseX website.</p>
+          <p style={{ margin: '4px 0 0', opacity: 0.75 }}>
+            {tab === 'builds' ? '“Build Your Website” requests — check what the client entered and approve before it goes live.' : 'Contact Us messages from the CLC One + FranchiseX website.'}
+          </p>
         </div>
-        <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>Refresh</Button>
+        {tab === 'messages' && <Button icon={<ReloadOutlined />} onClick={load} loading={loading}>Refresh</Button>}
       </div>
+
+      <Segmented
+        value={tab}
+        onChange={(v) => setParams(v === 'builds' ? { tab: 'builds' } : {}, { replace: true })}
+        options={[
+          { value: 'messages', label: 'Contact messages' },
+          { value: 'builds', label: 'Website builds' },
+        ]}
+        style={{ alignSelf: 'flex-start' }}
+      />
+
+      {tab === 'builds' ? (
+        <WebsiteBuilds />
+      ) : (
+      <>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Status">
         {[['', `All ${total}`], ...STATUSES.map((s) => [s, `${s} ${data.counts?.[s] || 0}`])].map(([v, l]) => (
@@ -117,6 +138,8 @@ export default function WebsiteEnquiries() {
         pagination={{ current: page, pageSize: 20, total: data.total, onChange: setPage, showSizeChanger: false }}
         locale={{ emptyText: 'No website enquiries yet.' }}
       />
+      </>
+      )}
 
       <Drawer open={!!open} onClose={() => setOpen(null)} width={Math.min(560, window.innerWidth)} title={open ? open.subject : ''} destroyOnClose>
         {open && (

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, message, Button, Input } from 'antd';
+import { Modal, message, Button, Input, DatePicker } from 'antd';
+import dayjs from 'dayjs';
 import {
   FolderOpenOutlined, SearchOutlined, UploadOutlined, CloudServerOutlined, DatabaseOutlined, DashboardOutlined,
   FileProtectOutlined, TeamOutlined, TrophyOutlined, MessageOutlined, ProjectOutlined, CustomerServiceOutlined, MailOutlined,
@@ -45,7 +46,12 @@ export default function Evidence() {
   const [adding, setAdding] = useState(false);
   const [runs, setRuns] = useState(null);
   const [up, setUp] = useState({ title: '', learner: '', note: '', url: '', name: '', busy: false });
-  const { data, loading, err, reload } = useLoad(() => lmsApi.opsEvidence(type, q || undefined), [type, q]);
+  // date / date-range filter (LMS gaps PDF 2026-12-13 #12)
+  const [range, setRange] = useState(null);
+  const [shownN, setShownN] = useState(100);
+  const from = range && range[0] ? range[0].format('YYYY-MM-DD') : undefined;
+  const to = range && range[1] ? range[1].format('YYYY-MM-DD') : undefined;
+  const { data, loading, err, reload } = useLoad(() => lmsApi.opsEvidence(type, q || undefined, from, to), [type, q, from, to]);
   const pickFile = async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
@@ -127,21 +133,29 @@ export default function Evidence() {
         {((data && data.types) || ['All']).map((t) => {
           const [Ic] = t === 'All' ? [FolderOpenOutlined] : lookOf(t);
           return (
-            <button key={t} type="button" className={`ev-type${t === type ? ' on' : ''}`} onClick={() => { setType(t); setSel(null); }}><Ic /> {t}</button>
+            <button key={t} type="button" className={`ev-type${t === type ? ' on' : ''}`} onClick={() => { setType(t); setSel(null); setShownN(100); }}><Ic /> {t}</button>
           );
         })}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 10px' }} aria-label="Date filter">
+        <span style={{ fontSize: 13, fontWeight: 600 }}>Date</span>
+        {[['Today', 0], ['Last 7 days', 6], ['Last 30 days', 29]].map(([l, n]) => (
+          <button key={l} type="button" className="ev-type" onClick={() => { setRange([dayjs().subtract(n, 'day'), dayjs()]); setShownN(100); }}>{l}</button>
+        ))}
+        <DatePicker.RangePicker value={range} onChange={(v) => { setRange(v); setShownN(100); }} format="D MMM YYYY" allowClear placeholder={['From date', 'To date']} />
+        {range && <Button size="small" onClick={() => setRange(null)}>Clear date</Button>}
       </div>
 
       <Loading loading={loading} err={err} data={data}>
         <section className="mg-card ev-list">
           <div className="mg-hd">
             <span className="mg-hd-ic g2"><FileTextOutlined /></span>
-            <div><b>{type === 'All' ? 'All evidence' : type} · {rows.length}</b><small>Click a record to see everything it proves</small></div>
+            <div><b>{type === 'All' ? 'All evidence' : type} · {(data && data.total) || rows.length}{range ? ` · ${range[0].format('D MMM')} – ${range[1].format('D MMM YYYY')}` : ''}</b><small>Click a record to see everything it proves · only records your role may see</small></div>
           </div>
           <div className="mg-tbl">
             <div className="mg-tr ev-tr mg-th"><span>Evidence</span><span>Learner</span><span>Linked to</span><span>Ver</span><span>Source</span><span>Time</span><span>Scope · retention</span></div>
-            {rows.length === 0 && <div className="mg-empty">No evidence of this type yet.</div>}
-            {rows.map((r) => {
+            {rows.length === 0 && <div className="mg-empty">{range ? 'No evidence in this date range.' : 'No evidence of this type yet.'}</div>}
+            {rows.slice(0, shownN).map((r) => {
               const [Ic, g] = lookOf(r.type);
               return (
                 <div className="mg-tr ev-tr" key={r.id} role="button" tabIndex={0} onClick={() => setSel(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setSel(r.id); }}>
@@ -155,6 +169,11 @@ export default function Evidence() {
                 </div>
               );
             })}
+            {rows.length > shownN && (
+              <div style={{ padding: 10, textAlign: 'center' }}>
+                <Button onClick={() => setShownN((n) => n + 200)}>Show more ({rows.length - shownN} left)</Button>
+              </div>
+            )}
           </div>
         </section>
       </Loading>

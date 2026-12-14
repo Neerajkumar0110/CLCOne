@@ -1,4 +1,6 @@
 import GithubPicker from './GithubPicker';
+import { PROJECT_ACCEPT, PROJECT_FILES_LABEL } from '../projectFiles';
+import ActivityRules from '../components/ActivityRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { message } from 'antd';
 import { getSocket } from '@/socket';
@@ -197,6 +199,7 @@ function ProjectView({ id, others, onPick, reloadList }) {
         </Col>
 
         <Col style={{ width: 420, flexShrink: 0 }}>
+          {canSubmit && <ActivityRules kind="project" compact />}
           <Card title={a.submission && !resubmitting ? `Submitted · v${a.submission.version}` : 'Submit your work'} i="upload" sub={canSubmit ? `Locks automatically at ${fmtDT(resubmitting ? a.resubmit.deadline : a.deadline)}` : a.submittedAt ? `Submitted ${fmtDT(a.submittedAt)}` : 'Locked'}>
             <Field label="GitHub repository" htmlFor="s-gh">
               <div className="g-input">
@@ -236,10 +239,10 @@ function ProjectView({ id, others, onPick, reloadList }) {
               ))}
               {canSubmit && (
                 <>
-                  <input ref={fileRef} type="file" multiple accept=".zip,.pdf,.ipynb,.rar,.csv,.py,.txt" style={{ display: 'none' }} onChange={onFiles} />
+                  <input ref={fileRef} type="file" multiple accept={PROJECT_ACCEPT} style={{ display: 'none' }} onChange={onFiles} />
                   <button type="button" onClick={() => fileRef.current && fileRef.current.click()} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 8, border: '1px dashed #cbd5e1', background: 'none', cursor: 'pointer', color: C.pri, fontWeight: 600, fontSize: 12.5 }}>
                     <I n="upload" s={16} />
-                    {up ? 'Uploading…' : 'Add files (ZIP, PDF, IPYNB)'}
+                    {up ? 'Uploading…' : `Add files (${PROJECT_FILES_LABEL})`}
                   </button>
                 </>
               )}

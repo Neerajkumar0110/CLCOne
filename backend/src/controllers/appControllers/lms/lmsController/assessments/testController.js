@@ -155,6 +155,14 @@ async function startTest(req, res) {
       return res.status(403).json({ success: false, message: gate.reason, readinessGate: true, readiness: gate.readiness });
     }
 
+    // the assessment rules for this test must be read + accepted first (LMS gaps PDF 2026-12-13 #06)
+    const activityRules = require('../../../../../services/lms/activityRules');
+    const rulesPending = await activityRules.pendingRequired(admin, 'assessment', testType).catch(() => []);
+    if (rulesPending.length) {
+      return res.status(403).json({ success: false, code: 'RULES_PENDING', message: `Read and accept the assessment rules first: ${rulesPending.map((r) => r.title).join(', ')}.` });
+    }
+    const rulesAtStart = await activityRules.snapshot(admin, 'assessment', testType);
+
     const questions = await assignQuestions(testType);
 
     let attempt;
@@ -166,6 +174,7 @@ async function startTest(req, res) {
         candidateName: `${admin.name || ''} ${admin.surname || ''}`.trim(),
         candidateEmail: admin.email,
         candidateBatch: (student && student.batch) || null,
+        rules: rulesAtStart.length ? rulesAtStart : undefined,
       });
     } catch (e) {
       // Lost the race against another concurrent startTest for the same

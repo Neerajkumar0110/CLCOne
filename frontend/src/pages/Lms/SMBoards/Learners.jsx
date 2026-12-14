@@ -85,6 +85,27 @@ export default function SMLearners() {
     }
     return null;
   };
+  // welcome email: resend one / send to a whole batch with learner-wise results (LMS gaps PDF 2026-12-13 #18)
+  const [bulk, setBulk] = useState(null); // { batch, onlyUnsent, results }
+  const welcome = async () => {
+    setBusy('welcome');
+    const r = await request.post({ entity: `lms/admin/sm/learners/${cur.id}/welcome`, jsonData: {} }).catch(() => null);
+    setBusy('');
+    if (r && r.success) message.success(r.message);
+    reload();
+  };
+  const runBulk = async () => {
+    if (!bulk.batch) return message.error('Pick a batch.');
+    setBusy('bulk');
+    const r = await request.post({ entity: 'lms/admin/sm/learners/welcome-bulk', jsonData: { batch: bulk.batch, onlyUnsent: bulk.onlyUnsent } }).catch(() => null);
+    setBusy('');
+    if (r && r.success) {
+      message.success(r.message);
+      setBulk({ ...bulk, results: r.result.results });
+      reload();
+    }
+    return null;
+  };
   const creds = async () => {
     setBusy('creds');
     try {
@@ -134,7 +155,7 @@ export default function SMLearners() {
     setImp(failed.length ? { file: imp.file, rows: failed } : null);
     reload();
   };
-  const exportRows = () => downloadCsv('learners.csv', rows.map((r) => ({ Name: r.name, 'Learner ID': r.enrollmentId, Email: r.email, Batch: r.batch, Status: r.status, Onboarding: `${r.onboarding.done}/${r.onboarding.total}`, Consent: r.consent, 'Open tickets': r.openTickets })));
+  const exportRows = () => downloadCsv('learners.csv', rows.map((r) => ({ Name: r.name, 'Learner ID': r.enrollmentId, Email: r.email, Batch: r.batch, Status: r.status, Onboarding: `${r.onboarding.done}/${r.onboarding.total}`, Consent: r.consent, 'Open tickets': r.openTickets, 'Welcome email': r.welcome ? `${r.welcome.status}${r.welcome.error ? ` — ${r.welcome.error}` : ''}` : 'not sent' })));
   const valid = imp ? imp.rows.filter((r) => !r.err).length : 0;
 
   return (
@@ -151,6 +172,7 @@ export default function SMLearners() {
         <div className="op-hero-r">
           <Button icon={<UploadOutlined />} onClick={() => fileRef.current && fileRef.current.click()}>Bulk import CSV</Button>
           <Button icon={<DownloadOutlined />} onClick={exportRows}>Export</Button>
+          <Button icon={<MailOutlined />} onClick={() => setBulk({ batch: '', onlyUnsent: true, results: null })}>Send welcome to a batch</Button>
           <input ref={fileRef} type="file" accept=".csv,text/csv" hidden aria-label="CSV file" onChange={(e) => { onFile(e.target.files[0]); e.target.value = ''; }} />
         </div>
       </div>
@@ -183,7 +205,7 @@ export default function SMLearners() {
                 </span>
                 <span>{r.batch ? <span className="attx-batch">{r.batch}</span> : <span className="lrx-un"><WarningOutlined /> unassigned</span>}</span>
                 <span><span className={`smx-st ${tone}`}><Ic /> {r.status}</span>{r.pendingChange && <small className="lrx-pend">pending: {r.pendingChange}</small>}</span>
-                <span className="lrx-ob"><i><span style={{ width: `${pct}%` }} /></i><small>{r.onboarding.done}/{r.onboarding.total}</small></span>
+                <span className="lrx-ob"><i><span style={{ width: `${pct}%` }} /></i><small>{r.onboarding.done}/{r.onboarding.total}{r.welcome && r.welcome.status !== 'sent' ? ' · ✉ not delivered' : ''}</small></span>
                 <span><span className={`smx-st ${r.consent === 'pending' ? 'mid' : r.consent === 'accepted' || r.consent === 'done' ? 'ok' : ''}`}>{r.consent}</span></span>
                 <span>{r.openTickets ? <span className="smx-st bad">{r.openTickets} open</span> : <span className="lrx-zero">0</span>}</span>
                 <span className="lrx-go"><RightOutlined /></span>
@@ -209,6 +231,7 @@ export default function SMLearners() {
                   <div><small>Onboarding</small><b>{cur.onboarding.done}/{cur.onboarding.total}</b></div>
                   <div><small>Consent</small><b>{cur.consent}</b></div>
                   <div><small>Open tickets</small><b>{cur.openTickets}</b></div>
+                  <div><small>Welcome email</small><b title={cur.welcome && cur.welcome.error ? cur.welcome.error : ''}>{cur.welcome ? `${cur.welcome.status}${cur.welcome.at ? ` · ${new Date(cur.welcome.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : ''}` : 'not sent'}</b>{cur.welcome && cur.welcome.error ? <small style={{ color: '#b91c1c' }}>{cur.welcome.error}</small> : null}</div>
                   <div><small>Status</small><b className={`lrx-kv-st ${tone}`}>{cur.status}</b></div>
                 </div>
                 <div className="mg-m-cap">Change status to</div>
@@ -229,6 +252,7 @@ export default function SMLearners() {
                 <div className="op-chips">
                   <Button icon={<SwapOutlined />} onClick={() => navigate('/lms/students')}>Transfer batch</Button>
                   <Tooltip title="Sends a secure reset link — the password is never shown"><Button icon={<MailOutlined />} loading={busy === 'creds'} onClick={creds}>{cur.hasAccount ? 'Resend login details' : 'Send invite'}</Button></Tooltip>
+                  <Tooltip title={cur.batch ? 'Batch, class schedule, how to start, guidelines and support contact' : 'Give the learner a batch first'}><Button icon={<MailOutlined />} loading={busy === 'welcome'} disabled={!cur.batch} onClick={welcome}>Send welcome again</Button></Tooltip>
                 </div>
               </div>
               <div className="mg-m-foot" style={{ gap: 8 }}>
@@ -265,6 +289,30 @@ export default function SMLearners() {
               <Button onClick={() => setImp(null)}>Cancel</Button>
               <Button type="primary" icon={<UploadOutlined />} loading={busy === 'import'} disabled={!valid} onClick={runImport}>Import {valid} valid row{valid === 1 ? '' : 's'}</Button>
             </div>
+          </div>
+        )}
+      </Modal>
+      <Modal open={!!bulk} title="Send the welcome email to a batch" onCancel={() => setBulk(null)} footer={bulk && bulk.results ? [<Button key="c" onClick={() => setBulk(null)}>Close</Button>] : [<Button key="c" onClick={() => setBulk(null)}>Cancel</Button>, <Button key="s" type="primary" loading={busy === 'bulk'} onClick={runBulk}>Send</Button>]} destroyOnClose>
+        {bulk && !bulk.results && (
+          <div style={{ display: 'grid', gap: 10 }}>
+            <select className="ao-inp full" value={bulk.batch} onChange={(e) => setBulk({ ...bulk, batch: e.target.value })} aria-label="Batch">
+              <option value="">Pick a batch…</option>
+              {((data && data.batches) || []).map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <label style={{ fontSize: 13 }}><input type="checkbox" checked={bulk.onlyUnsent} onChange={(e) => setBulk({ ...bulk, onlyUnsent: e.target.checked })} /> Only learners who have not received it for this batch</label>
+            <small style={{ color: '#64748b' }}>Each active learner gets the batch, class schedule, how to start, guidelines and the support contact, plus an in-app welcome. The result is shown per learner.</small>
+          </div>
+        )}
+        {bulk && bulk.results && (
+          <div style={{ maxHeight: 360, overflow: 'auto' }}>
+            <table className="ld-table" style={{ fontSize: 12 }}>
+              <thead><tr><th>Learner</th><th>Email</th><th>Result</th></tr></thead>
+              <tbody>
+                {bulk.results.map((r, i) => (
+                  <tr key={i}><td>{r.name}</td><td>{r.email}</td><td style={{ color: r.status === 'sent' ? '#047857' : r.status === 'already sent' ? '#64748b' : '#b91c1c' }}>{r.status}{r.error ? ` — ${r.error}` : ''}</td></tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </Modal>

@@ -3,7 +3,8 @@ const mongoose = require('mongoose');
 // Project definition (Figma 2A "Create project"). Allocations (2B) copy what
 // they need into LmsProjectAllocation, so editing a brief later never moves
 // a running learner's deadline.
-const fileSchema = new mongoose.Schema({ name: String, url: String, size: Number, kind: String }, { _id: false });
+// text / textStatus: the document read into text (LMS gaps PDF 2026-12-13 #15)
+const fileSchema = new mongoose.Schema({ name: String, url: String, size: Number, kind: String, text: String, textStatus: String, textMessage: String }, { _id: false });
 
 const schema = new mongoose.Schema({
   removed: { type: Boolean, default: false },

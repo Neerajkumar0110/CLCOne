@@ -36,7 +36,8 @@ export default function PolicyConsentModal({ open, onDone, onLogout, learnerName
       .then((r) => {
         const all = (r && r.result) || [];
         // mandatory first, then optional ones still pending
-        const pend = all.filter((x) => x.status === 'pending').sort((a, b) => (b.mandatory !== false) - (a.mandatory !== false));
+        // activity rules (assessment / project) are accepted right before that activity, not here (#06)
+        const pend = all.filter((x) => x.status === 'pending' && !x.activity).sort((a, b) => (b.mandatory !== false) - (a.mandatory !== false));
         setRows(pend);
         setIdx(0);
         setAgree(false);

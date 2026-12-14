@@ -3,6 +3,7 @@ import { Empty, Skeleton, Alert } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
+import { eligShort, eligNote, statusOf } from '../components/eligStatus';
 
 // My progress — design board L14: explainable scorecard + curriculum progress |
 // quizzes & documents | my timeline. Read-only, from endpoints that already
@@ -113,7 +114,7 @@ export default function LearnerOverview() {
               (elig.items || []).map((i) => (
                 <div className="ld-li" key={i.key}>
                   <span>{i.label}{i.applicable && i.required ? ` ≥ ${i.required}${i.key === 'attendance' || i.key === 'curriculum' ? '%' : ''}` : ''}</span>
-                  {!i.applicable ? <span className="ld-muted">n/a</span> : i.passed ? <b style={{ color: '#166534' }}>Pass{i.achieved != null && i.achieved !== '' && typeof i.achieved !== 'boolean' ? ` · ${i.achieved}` : ''}</b> : <b style={{ color: '#991b1b' }}>{i.achieved} · missing</b>}
+                  {!i.applicable || statusOf(i) !== 'ok' ? <span className="ld-muted" title={eligNote(i)}>{eligShort(i) || 'Not yet'}</span> : i.passed ? <b style={{ color: '#166534' }}>Pass{i.achieved != null && i.achieved !== '' && typeof i.achieved !== 'boolean' ? ` · ${i.achieved}` : ''}</b> : <b style={{ color: '#991b1b' }}>{i.achieved} · missing</b>}
                 </div>
               ))}
             {elig && (

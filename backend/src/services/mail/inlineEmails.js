@@ -65,6 +65,16 @@ const projectReview = ({ projectTitle, decision, feedback, score }) => ({
   ),
 });
 
+// a project given to a learner (lmsController/projects.js#assign, LMS gaps PDF 2026-12-13 #04)
+const projectAssigned = ({ name, projectTitle, course, mentor, dueDate, problemStatement }) => ({
+  subject: `New project assigned: ${projectTitle}`,
+  html: card(
+    `<p>Hi ${esc(name || 'there')},</p><p>A new project has been assigned to you${course ? ` in <b>${esc(course)}</b>` : ''}.</p>${box(
+      `<div style="font-size:18px;font-weight:700">${esc(projectTitle)}</div>${mentor ? `<div>Project Manager: ${esc(mentor)}</div>` : ''}${dueDate ? `<div>Due: <b>${esc(dueDate)}</b></div>` : ''}`
+    )}${problemStatement ? `<p style="white-space:pre-wrap;color:#334155">${esc(String(problemStatement).slice(0, 600))}</p>` : ''}<p>Open <b>My Project</b> to read the brief, track milestones and upload your submission.</p>${btn(`${PORTAL()}/learn/projects`, 'Open My Project')}`
+  ),
+});
+
 // body = the queue's level text (plain text with new lines)
 const attendanceEscalation = ({ subject, body }) => ({
   subject,
@@ -133,6 +143,7 @@ module.exports = {
   policyPublished,
   policyReminder,
   projectReview,
+  projectAssigned,
   attendanceEscalation,
   certificateIssued,
   certificateSent,

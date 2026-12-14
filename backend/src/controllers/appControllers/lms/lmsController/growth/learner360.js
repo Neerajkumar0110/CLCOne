@@ -129,6 +129,21 @@ async function buildReport(crmUserId, viewer, { forPublic = false } = {}) {
     live: snap && snap.lastChange && snap.lastChange.at ? snap.lastChange : null,
     computedAt: new Date(),
     realtime: c.realtime,
+    // policy acknowledgements, tickets, concerns, support timeline, eligibility
+    // (LMS gaps PDF 2026-12-13 #10 / #17) — never on the public share link
+    ...(forPublic ? {} : await extras360(crmUserId, id, viewer)),
+  };
+}
+
+async function extras360(crmUserId, id, viewer) {
+  const staff = !!viewer && String(viewer._id) !== String(crmUserId) && (A.isManager(viewer) || A.isTeacher(viewer));
+  const [support, elig] = await Promise.all([
+    require('../../../../../services/lms/growth/support360').build(crmUserId, { email: id.admin.email, staff }).catch(() => null),
+    require('../../../../../services/lms/eligibilityEngine').myEligibility(id.admin).catch(() => []),
+  ]);
+  return {
+    support,
+    eligibility: (elig || []).map((e) => ({ course: e.course.title, score: e.score, threshold: e.threshold, state: e.state, items: e.items.map((i) => ({ label: i.label, status: i.status, achieved: i.achieved, required: i.required, passed: i.passed, detail: i.detail || '' })) })),
   };
 }
 

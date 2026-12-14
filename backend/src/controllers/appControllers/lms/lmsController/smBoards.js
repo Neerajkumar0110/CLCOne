@@ -246,6 +246,9 @@ async function ticketUpdate(req, res) {
       hist('assigned', t.status, t.toManagement ? `Transferred to ${t.ownerName}` : `Owner: ${t.ownerName}`);
       if (moved && String(o._id) !== String(req.admin._id)) {
         require('../../../../notify').notifyUser({ recipient: o._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.transferred', title: `Support request transferred to you: ${t.subject}`, body: `${by} transferred it · ${t.category}${t.area ? ` › ${t.area}` : ''}`, link: '/support-mgr/tickets' });
+      } else if (changed && !moved && String(o._id) !== String(req.admin._id)) {
+        // LMS gaps PDF 2026-12-13 #01: every new owner hears about it (My tickets)
+        Promise.resolve(require('../../../../notify').notifyUser({ recipient: o._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.assigned', title: `Ticket assigned to you: ${t.subject}`, body: `${by} assigned it · ${t.category}`, link: '/support-mgr/tickets' })).catch(() => {});
       }
     } else {
       t.owner = undefined;
@@ -460,7 +463,7 @@ const dmy = (d) => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', mon
 
 async function buildEscalations() {
   const S = M('LmsLiveSession');
-  const roster = await M('Student').find({ removed: false, status: { $nin: ['Dropped', 'Completed', 'Deferred'] }, batch: { $nin: [null, ''] } }).select('name email batch status attendancePct').lean();
+  const roster = await M('Student').find({ removed: false, status: { $nin: ['Dropped', 'Completed', 'Deferred'] }, batch: { $nin: [null, ''] } }).select('name email batch status attendancePct enrolledOn created').lean();
   const batches = [...new Set(roster.map((r) => r.batch))];
   const sessions = await S.find({ removed: false, batchName: { $in: batches }, status: { $in: ENDED } }).select('batchName actualStart scheduledStart participants.crmUser participants.attendanceStatus').sort({ scheduledStart: 1 }).lean();
   const byBatch = new Map();
@@ -477,44 +480,57 @@ async function buildEscalations() {
   const lastSent = new Map();
   sent.forEach((a) => a.after && a.after.email && lastSent.set(lc(a.after.email), { at: a.created, level: a.after.level }));
   const out = [];
+  // Level by attendance % of the classes held since the learner joined the
+  // batch (user rule 2026-12-14): below 45 % (incl. never joined) = Level 3,
+  // 45 – <70 % = Level 2, 70 – 100 % = Level 1. Every learner gets a level so
+  // the board shows how many are in each.
   roster.forEach((r) => {
     const uid = accBy.get(lc(r.email));
-    const list = byBatch.get(r.batch) || [];
-    if (!uid || !list.length) return;
-    const first = list.findIndex((s) => (s.participants || []).some((p) => p.crmUser && String(p.crmUser) === uid));
-    if (first < 0) return; // never joined anything — onboarding issue, not an escalation
-    const mine = list.slice(first).map((s) => {
-      const p = (s.participants || []).find((x) => x.crmUser && String(x.crmUser) === uid);
-      return { at: s.actualStart || s.scheduledStart, st: (p && p.attendanceStatus) || 'ABSENT' };
+    const all = byBatch.get(r.batch) || [];
+    const since = r.enrolledOn || r.created;
+    const dayStart = since ? new Date(new Date(since).setHours(0, 0, 0, 0)) : null;
+    const list = dayStart ? all.filter((x) => new Date(x.actualStart || x.scheduledStart) >= dayStart) : all;
+    if (!list.length) return; // no class held for this learner yet
+    const mine = list.map((x) => {
+      const p = uid ? (x.participants || []).find((y) => y.crmUser && String(y.crmUser) === uid) : null;
+      return { at: x.actualStart || x.scheduledStart, st: (p && p.attendanceStatus) || 'ABSENT', joined: !!p };
     });
     const counted = mine.filter((m) => m.st !== 'EXCUSED');
-    const attended = counted.filter((m) => ['PRESENT', 'LATE', 'PARTIAL'].includes(m.st)).length;
+    if (!counted.length) return;
+    const attended = counted.filter((m) => ['PRESENT', 'LATE'].includes(m.st)).length;
+    const pct = Math.round((attended / counted.length) * 100);
     let streak = 0;
     for (let i = mine.length - 1; i >= 0 && mine[i].st === 'ABSENT'; i -= 1) streak += 1;
     const streakFrom = streak ? mine[mine.length - streak].at : null;
     const streakTo = streak ? mine[mine.length - 1].at : null;
     const days = streak ? Math.round((new Date(streakTo) - new Date(streakFrom)) / DAY) + 1 : 0;
-    const pct = r.attendancePct || 0;
-    let level = 0;
-    const band = pct <= 10 && counted.length >= 3; // 0–10 % attendance → Level 3 matrix (LMS testing report #32)
-    if ((streak && days >= 10) || band) level = 3;
-    else if (pct < 80 && counted.length >= 5) level = 2;
-    else if (mine.length && mine[mine.length - 1].st === 'ABSENT') level = 1;
-    if (!level) return;
+    let level = 1;
+    if (pct < 45) level = 3;
+    else if (pct < 70) level = 2;
+    const neverJoined = !mine.some((m) => m.joined);
     const v = { first: String(r.name).split(/\s+/)[0], total: counted.length, attended, pct, threshold, days, from: streakFrom && dmy(streakFrom), to: streakTo && dmy(streakTo), today: dmy(new Date()), lastMissed: mine.length ? dmy(mine[mine.length - 1].at) : '' };
     const T = LEVEL_TEXT[level];
+    const streakTxt = streak ? ` · ${streak} missed in a row` : '';
     out.push({
       level,
       name: r.name,
       email: r.email,
       batch: r.batch,
-      stat: level === 3 ? (streak && days >= 10 ? `${days} days continuous · ${pct}%` : `${pct}% attendance (0–10% band)`) : level === 2 ? `irregular · ${pct}%` : `missed 1 · ${pct}%`,
+      pct,
+      attended,
+      held: counted.length,
+      streak,
+      neverJoined,
+      lastClass: mine.length ? mine[mine.length - 1].at : null,
+      lastStatus: mine.length ? mine[mine.length - 1].st : '',
+      stat: neverJoined ? `never joined · 0 of ${counted.length} classes` : `${attended} of ${counted.length} classes · ${pct}%${streakTxt}`,
       subject: T.subject,
       body: T.body(v),
       lastSent: lastSent.get(lc(r.email)) || null,
       continuous10: !!(streak && days >= 10),
     });
   });
+  out.sort((x, y) => y.level - x.level || x.pct - y.pct);
   return out;
 }
 
@@ -838,7 +854,7 @@ const maskEmail = (e) => {
 
 // GET /api/lms/admin/sm/learners
 async function learnerList(req, res) {
-  const roster = await M('Student').find({ removed: false }).select('name email phone batch course status enrollmentId created').sort({ created: -1 }).limit(2000).lean();
+  const roster = await M('Student').find({ removed: false }).select('name email phone batch course status enrollmentId created welcomeEmail').sort({ created: -1 }).limit(2000).lean();
   const emails = roster.map((r) => lc(r.email)).filter(Boolean);
   const accounts = await M('Admin').find({ removed: false, role: 'Student', email: { $in: emails.map((e) => rxEq(e)) } }).select('_id email').lean();
   const accBy = new Map(accounts.map((a) => [lc(a.email), String(a._id)]));
@@ -879,6 +895,8 @@ async function learnerList(req, res) {
       consent: !policies.length ? 'n/a' : consented ? `${ver ? `v${ver} ` : ''}✓` : 'pending',
       openTickets: tBy.get(lc(r.email)) || 0,
       pendingChange: (pending.find((p) => p.learnerName === r.name) || {}).detail || null,
+      // welcome / onboarding email delivery (LMS gaps PDF 2026-12-13 #18)
+      welcome: r.welcomeEmail && r.welcomeEmail.status ? { status: r.welcomeEmail.status, at: r.welcomeEmail.at || null, error: r.welcomeEmail.error || '', count: r.welcomeEmail.count || 0, batchSent: r.welcomeEmail.batchSent || '' } : null,
     };
   });
   const counts = {};
@@ -924,6 +942,43 @@ async function learnerStatus(req, res) {
   });
   await audit.record({ module: 'approval', action: 'request', entityType: 'LmsApproval', entityId: doc._id, admin: req.admin, reason, after: { type, learner: s.name, to: b.status } });
   return ok(res, { applied: false, approvalId: String(doc._id) }, 'Sent for approval — status changes once approved.');
+}
+
+// POST /api/lms/admin/sm/learners/:id/welcome — send the batch & schedule welcome
+// again on purpose (LMS gaps PDF 2026-12-13 #18)
+async function learnerWelcome(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Learner not found.');
+  const s = await M('Student').findOne({ _id: req.params.id, removed: false }).lean();
+  if (!s) return bad(res, 404, 'Learner not found.');
+  if (!s.batch) return bad(res, 400, 'Give the learner a batch first — the welcome carries the batch and class schedule.');
+  const r = await require('../../../../services/lms/welcome').sendBatchWelcome(s, { force: true, by: nameOf(req.admin) });
+  await audit.record({ module: 'student', action: 'welcome.send', entityType: 'Student', entityId: s._id, admin: req.admin, after: r });
+  if (r.status !== 'sent') return bad(res, 502, `Not sent: ${r.error || r.status}`);
+  return ok(res, r, `Welcome email sent to ${maskEmail(s.email)}.`);
+}
+
+// POST /api/lms/admin/sm/learners/welcome-bulk { batch, onlyUnsent=true } — bulk onboarding:
+// learner-wise result (sent / failed + reason / skipped)
+async function learnerWelcomeBulk(req, res) {
+  const b = req.body || {};
+  if (!b.batch) return bad(res, 400, 'Pick a batch.');
+  const rows = await M('Student').find({ removed: false, status: 'Active', batch: String(b.batch) }).lean();
+  const onlyUnsent = b.onlyUnsent !== false;
+  const W = require('../../../../services/lms/welcome');
+  const results = [];
+  for (const s of rows.slice(0, 500)) {
+    if (onlyUnsent && s.welcomeEmail && s.welcomeEmail.status === 'sent' && s.welcomeEmail.batchSent === s.batch) {
+      results.push({ name: s.name, email: maskEmail(s.email), status: 'already sent' });
+      continue;
+    }
+    // eslint-disable-next-line no-await-in-loop
+    const r = await W.sendBatchWelcome(s, { force: true, by: nameOf(req.admin) });
+    results.push({ name: s.name, email: maskEmail(s.email), status: r.status, error: r.error || '' });
+  }
+  const sent = results.filter((r) => r.status === 'sent').length;
+  const failed = results.filter((r) => r.status === 'failed' || r.status === 'not-configured').length;
+  await audit.record({ module: 'student', action: 'welcome.bulk', entityType: 'Batch', admin: req.admin, after: { batch: b.batch, sent, failed, total: results.length } });
+  return ok(res, { results, sent, failed, total: results.length }, `${sent} sent · ${failed} failed · ${results.length - sent - failed} skipped`);
 }
 
 // POST /api/lms/admin/sm/learners/:id/credentials — reset + resend login
@@ -1269,7 +1324,7 @@ module.exports = {
   recordingRename,
   learnerList,
   learnerStatus,
-  learnerCredentials,
+  learnerCredentials, learnerWelcome, learnerWelcomeBulk,
   certificateBoard,
   certificateRevoke,
   commsBoard,
