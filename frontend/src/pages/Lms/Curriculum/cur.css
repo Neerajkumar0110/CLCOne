@@ -72,7 +72,7 @@
 .cur-card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid var(--pol-border); background: var(--pol-surface); cursor: pointer; overflow: hidden; transition: transform .15s, box-shadow .15s, border-color .15s; }
 .cur-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: #cbd5e1; }
 .cur-card.ok::before { background: #16a34a; } .cur-card.mid::before { background: #d97706; } .cur-card.bad::before { background: #dc2626; }
-.cur-card:hover, .cur-card:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,23,42,.08); border-color: #cbd5e1; outline: none; color: #000; }
+.cur-card:hover, .cur-card:focus-visible { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15,23,42,.08); border-color: #cbd5e1; outline: none; }
 .cur-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .cur-card-name { display: block; font-size: 16px; color: var(--pol-accent); }
 .cur-card-course { display: block; font-size: 12px; color: var(--pol-muted); line-height: 1.4; }
@@ -515,18 +515,93 @@
   .cur-spf-qp-stat > div > span { font-size: 9px; }
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-spf-header-stats,
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-spf-qp-stats {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-spf-header-stats,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-spf-qp-stats {
   background: transparent !important;
   background-image: none !important;
+}
+
+/* The admin batch overview has its own cards, outside the student progress
+   panel. Keep every surface and label legible under the shared dark text rules. */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card.ok,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card.mid,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card.bad,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card.none {
+  background: #151e2a !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card:hover,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card:focus-visible {
+  background: #1b2735 !important;
+  border-color: #4b6176 !important;
+  color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-top,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-kv,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-held,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-foot {
+  background: transparent !important;
+  color: #cbd5e1 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-name,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-held b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-foot b {
+  color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-course,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-kv,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-held small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-now small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-held b span,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-foot {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-held i {
+  background: #344252 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-now {
+  background: #202c3a !important;
+  box-shadow: inset 0 0 0 1px #344252 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-now > span {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card .ant-progress-circle {
+  background: #202c3a !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,.25) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-grid .cur-card-foot {
+  border-color: #344252 !important;
+}
+
+/* Keep the selected/delivered rows legible when shared hover styles run later. */
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row:not(.cur-row-h) {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row:not(.cur-row-h):hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.cur {
+  background: #17313a !important;
+  box-shadow: inset 3px 0 0 #22d3ee !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.behind {
+  background: #2a1b1f !important;
+  box-shadow: inset 3px 0 0 #c97373 !important;
+}
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-row.dlv .cur-title b {
+  color: #d3dce7 !important;
 }
 
 /* retry button on data-load error */
 .pol-empty-btn {
   margin-top: 12px;
   padding: 8px 18px;
-  border: 1px solid var(--pol-border);
-  background: #fff;
+  border: 1px solid var(--pol-border);  background: #fff;
   color: var(--pol-accent);
   border-radius: 8px;
   font-size: 13px;
@@ -534,3 +609,46 @@
   cursor: pointer;
 }
 .pol-empty-btn:hover { background: var(--pol-soft); border-color: var(--pol-accent); }
+
+/* Dark mode — segmented control in the batch bar */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur-bar .ant-segmented {
+  background: #141c26 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur-bar .ant-segmented-item:not(.ant-segmented-item-selected) {
+  color: #cbd5e1;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-empty-btn {
+  background: #111922 !important;
+  border-color: #303b49 !important;
+  color: #67e8f9 !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-hd {
+  background-color: var(--app-surface, #414641) !important;
+  color: var(--app-text, #ffffff) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-hd:hover,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-hd:focus-visible,
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-hd:active {
+  background-color: var(--app-surface-raised, #4a504a) !important;
+  color: var(--app-text, #ffffff) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-hd .cur-unit-t b {
+  color: var(--app-text, #ffffff) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-hd :is(.cur-unit-t small, .cur-caret) {
+  color: var(--app-text-muted, #d1d6d1) !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit .cur-unit-n {
+  background: rgba(167, 139, 250, 0.18) !important;
+  color: #ddd6fe !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout .ld-root .cur.spf-cur .cur-unit.done .cur-unit-n {
+  background: rgba(34, 197, 94, 0.18) !important;
+  color: #86efac !important;
+}

@@ -17,6 +17,7 @@ export const THEMES = {
     mode: 'light',
     tokens: {
       cardBg: '#FFFFFF',
+      pageBg: '#FFFFFF',
       textPrimary: '#0F172A',
       textSecondary: '#64748B',
       accent: '#3B82F6',
@@ -30,11 +31,12 @@ export const THEMES = {
     emoji: '🌑',
     mode: 'dark',
     tokens: {
-      cardBg: '#111111',
+      cardBg: '#414641',
+      pageBg: '#353935',
       textPrimary: '#FFFFFF',
-      textSecondary: '#B3B3B3',
-      accent: '#8B5CF6',
-      border: '#383838',
+      textSecondary: '#E1E5E1',
+      accent: '#A78BFA',
+      border: '#626A62',
     },
   },
 
@@ -45,6 +47,7 @@ export const THEMES = {
     mode: 'light',
     tokens: {
       cardBg: '#F0FDF4',
+      pageBg: '#ECFDF3',
       textPrimary: '#0F172A',
       textSecondary: '#475569',
       accent: '#22C55E',
@@ -58,11 +61,12 @@ export const THEMES = {
     emoji: '🟣',
     mode: 'light',
     tokens: {
-      cardBg: '#F3E8FF',
-      textPrimary: '#1E1B4B',
-      textSecondary: '#6B7280',
+      cardBg: '#FFFFFF',
+      pageBg: '#F6F2FF',
+      textPrimary: '#21143F',
+      textSecondary: '#625774',
       accent: '#7C3AED',
-      border: '#C4B5FD',
+      border: '#DDD1F5',
     },
   },
 
@@ -73,6 +77,7 @@ export const THEMES = {
     mode: 'light',
     tokens: {
       cardBg: '#FFF7ED',
+      pageBg: '#FFF9F0',
       textPrimary: '#1F2937',
       textSecondary: '#6B7280',
       accent: '#F97316',
@@ -84,10 +89,8 @@ export const THEMES = {
 // Ordered list for pickers / previews.
 export const THEME_LIST = [
   THEMES.blueLight,
-  THEMES.dark,
-  THEMES.greenFresh,
   THEMES.purpleGradient,
-  THEMES.orangeWarm,
+  THEMES.dark,
 ];
 
 // Default to the clean light palette so the app opens in plain, neutral light mode.

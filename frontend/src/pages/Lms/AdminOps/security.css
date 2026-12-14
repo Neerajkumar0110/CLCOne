@@ -59,3 +59,61 @@
 .sc-ret-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .sc-ret-t small { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mg-muted); }
 .sc-ret-t b { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.35; }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-seg {
+  background: #202b39 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-seg button:not(.on) {
+  color: #cbd5e1 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login:hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login.new {
+  background: linear-gradient(100deg, #342a19, #25252a 70%) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login-u :is(b, small),
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-dev,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login-r small {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login-u small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login-r small:not(.live) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-login-d code,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-ev {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-alert {
+  background: linear-gradient(100deg, #20253a, #1d2734) !important;
+  border-color: #3a4560 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-alert.conc {
+  background: linear-gradient(100deg, #342a19, #2b261f) !important;
+  border-color: #6b5122 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-alert-t :is(small, b) {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-alert-t small {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-ret-i {
+  background: linear-gradient(150deg, #1b2531, #171f2a) !important;
+  border-color: var(--mg-border) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-ret-i span,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-ret-i b {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sc .sc-ret-t small {
+  color: #aab7c6 !important;
+}

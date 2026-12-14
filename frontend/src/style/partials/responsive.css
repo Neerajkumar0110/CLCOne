@@ -218,3 +218,101 @@
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* ---------- Tablet (portrait iPad / small laptops) ---------- */
+@media (min-width: 768px) and (max-width: 1024px) {
+  .hub-page {
+    padding: 22px 20px 40px !important;
+  }
+  .hub-card {
+    padding: 20px 20px !important;
+  }
+  .hub-header {
+    margin-bottom: 18px;
+  }
+  .hub-header h2 {
+    font-size: 20px;
+  }
+  .hub-table th,
+  .hub-table td {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+/* ---------- Large desktop / TV ---------- */
+@media (min-width: 1600px) {
+  .hub-page {
+    padding: 36px 48px 56px !important;
+  }
+  .hub-header h2 {
+    font-size: 24px;
+  }
+  .hub-header p {
+    font-size: 14px;
+  }
+  .hub-card {
+    padding: 26px 30px !important;
+    border-radius: 18px;
+  }
+  .hub-kpi-row {
+    gap: 22px;
+  }
+  .hub-kpi {
+    min-height: 136px;
+    padding: 24px 26px;
+  }
+  .hub-kpi-value {
+    font-size: 29px;
+  }
+  .hub-table th,
+  .hub-table td {
+    padding: 16px;
+    font-size: 13.5px;
+  }
+}
+
+/* ---------- 4K / very large TVs ---------- */
+@media (min-width: 2200px) {
+  .hub-page {
+    padding: 48px 64px 72px !important;
+  }
+  .hub-header h2 {
+    font-size: 30px;
+  }
+  .hub-header p {
+    font-size: 15px;
+  }
+  .hub-kpi {
+    min-height: 168px;
+    padding: 28px 30px;
+  }
+  .hub-kpi-value {
+    font-size: 36px;
+  }
+  .hub-kpi-label {
+    font-size: 13px;
+  }
+  .hub-card {
+    padding: 32px 36px !important;
+    border-radius: 20px;
+  }
+  .hub-table {
+    min-width: 1000px;
+  }
+  .hub-table th,
+  .hub-table td {
+    padding: 18px;
+    font-size: 15px;
+  }
+}
+
+/* ---------- Landscape phones ---------- */
+@media (max-width: 767px) and (orientation: landscape) {
+  .hub-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hub-modal {
+    max-height: 96vh;
+  }
+}

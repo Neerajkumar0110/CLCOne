@@ -458,7 +458,7 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 .ld-page.sm .ld-btn2 { height: 36px; font-size: 13px; }
 
 /* ══ 2026 student-panel glass theme ═══════════════════════════════════════
-   Ultra-thin black canvas for DARK MODE only — restrained transparent surfaces
+   Charcoal canvas for DARK MODE only — restrained transparent surfaces
    and crisp 1px borders. Applied only to learner routes in dark theme.
    Light mode uses standard white surfaces (defined in the light-theme block
    at the bottom of this file, ~line 1219+).
@@ -667,8 +667,7 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 
 .ld-root:not(.ld-certificates-route) .ld-me-route .ld-page,
 .ld-root:not(.ld-certificates-route).ld-me-route.ld-page {
-  /* Inherits solid #080808 background from base .ld-page rule — no override needed */
-  background: #080808;
+  background: #f4f6f8;
 }
 
 .ld-root:not(.ld-certificates-route).ld-me-route .ld-card,
@@ -699,7 +698,7 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 @media (max-width: 760px) {
   .ld-root:not(.ld-certificates-route) .ld-page,
   .ld-root:not(.ld-certificates-route).ld-page {
-    background: #080808;
+    background: #f4f6f8;
   }
   .ld-root:not(.ld-certificates-route) .ld-card,
   .ld-root:not(.ld-certificates-route).ld-card {
@@ -1069,14 +1068,9 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 .tk-shot .ant-image-img { width: 100%; height: 120px; object-fit: cover; display: block; cursor: zoom-in; }
 .tk-shot figcaption { font-size: 12px; color: #475569; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top: 1px solid #e2e8f0; background: #fff; }
 
-/* ══ DARK MODE (teacher panel + any ld page) ══════════════════════════════
-   Learners are forced to light (LmsPanelApp), so these rules only surface for
-   Project Managers who switch dark on. Same palette discipline as light:
-   #0b1220 page, #151e31 cards, indigo accents for the pm board, and
-   white bold headings/KPI text. All key properties use !important so they
-   override inline styles and competing theme CSS. */
-:root[data-theme='dark'] .ld-page { background: #0b1220 !important; color: #e2e8f0 !important; }
-:root[data-theme='dark'] .ld-page.pm { background: #0b1020 !important; }
+/* ══ DARK MODE (teacher panel + any ld page) ══════════════════════════════ */
+:root[data-theme='dark'] .ld-page { background: var(--app-page-bg, #353935) !important; color: var(--app-text, #fff) !important; }
+:root[data-theme='dark'] .ld-page.pm { background: var(--app-page-bg, #353935) !important; }
 :root[data-theme='dark'] .ld-page h1 { color: #fff !important; font-weight: 700 !important; }
 :root[data-theme='dark'] .ld-eyebrow { color: #67e8f9 !important; }
 :root[data-theme='dark'] .ld-page b { color: #fff !important; font-weight: 700 !important; }
@@ -1090,7 +1084,7 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 :root[data-theme='dark'] .ld-card,
 :root[data-theme='dark'] .ld-k,
 :root[data-theme='dark'] .pm-cls,
-:root[data-theme='dark'] .pm-k { background: #151e31 !important; border-color: #263350 !important; color: #e2e8f0 !important; }
+:root[data-theme='dark'] .pm-k { background: var(--app-surface, #414641) !important; border-color: var(--app-border, #626a62) !important; color: var(--app-text, #fff) !important; }
 :root[data-theme='dark'] .ld-k b,
 :root[data-theme='dark'] .pm-k b { color: #fff !important; font-weight: 700 !important; }
 :root[data-theme='dark'] .ld-k span,
@@ -1102,7 +1096,7 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 
 /* soft surfaces, list rows, dividers */
 :root[data-theme='dark'] .ld-kv,
-:root[data-theme='dark'] .ld-soft { background: #0f172a !important; color: #e2e8f0 !important; }
+:root[data-theme='dark'] .ld-soft { background: var(--app-surface-raised, #4a504a) !important; color: var(--app-text, #fff) !important; }
 :root[data-theme='dark'] .ld-chip { background: #1e293b !important; border: 1px solid #334155 !important; color: #c7d2fe !important; }
 :root[data-theme='dark'] .ld-chip.hai { background: rgba(22, 101, 52, 0.18) !important; color: #4ade80 !important; }
 :root[data-theme='dark'] .ld-chip.adh { background: rgba(194, 65, 12, 0.18) !important; color: #fdba74 !important; }
@@ -1119,16 +1113,16 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 /* 2026 Student Dashboard — theme-aware glass cards */
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route).ld-page {
-  background: #080808 !important;
-  color: #f4f4f5 !important;
+  background: var(--app-page-bg, #353935) !important;
+  color: var(--app-text, #fff) !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-card,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route).ld-card,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-dashboard-overview,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-insight-banner {
-  background: rgba(18, 18, 18, 0.88) !important;
-  border: 1px solid rgba(255, 255, 255, 0.09) !important;
-  color: #f4f4f5 !important;
+  background: var(--app-surface, #414641) !important;
+  border: 1px solid var(--app-border, #626a62) !important;
+  color: var(--app-text, #fff) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025), 0 18px 45px rgba(0, 0, 0, 0.25) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -1147,9 +1141,9 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-dashboard-head,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-profile-card,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-summary-card {
-  background: rgba(18, 18, 18, 0.72) !important;
-  border-color: rgba(255, 255, 255, 0.09) !important;
-  color: #f4f4f5 !important;
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #fff) !important;
 }
 
 :root[data-theme='light'] .ld-root:not(.ld-certificates-route) .ld-page,
@@ -1494,39 +1488,39 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 :root[data-theme='dark'] .lms-panel-layout.student .ant-layout-content,
 :root[data-theme='dark'] .lms-panel-layout.student .ld-root:not(.ld-certificates-route),
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) {
-  --hub-text: #f4f4f5;
-  --hub-text-soft: #d4d4d8;
-  --hub-muted: #a1a1aa;
-  --hub-border: rgba(255,255,255,.12);
-  --hub-border-strong: rgba(255,255,255,.2);
-  --hub-bg-soft: #1a1a1a;
-  --hub-page-bg: #080808;
-  --hub-surface: #151515;
-  --hub-surface-2: #1b1b1b;
-  --hub-blue: #e4e4e7;
-  --hub-blue-dark: #fafafa;
-  --hub-blue-soft: #252525;
-  color: #f4f4f5 !important;
-  background-color: #080808 !important;
+  --hub-text: var(--app-text, #ffffff);
+  --hub-text-soft: var(--app-text-soft, #f1f3f1);
+  --hub-muted: var(--app-text-muted, #d1d6d1);
+  --hub-border: var(--app-border, #626a62);
+  --hub-border-strong: #818a81;
+  --hub-bg-soft: var(--app-surface-raised, #4a504a);
+  --hub-page-bg: var(--app-page-bg, #353935);
+  --hub-surface: var(--app-surface, #414641);
+  --hub-surface-2: var(--app-surface-raised, #4a504a);
+  --hub-blue: var(--app-accent, #a78bfa);
+  --hub-blue-dark: #8b5cf6;
+  --hub-blue-soft: rgba(167, 139, 250, 0.18);
+  color: var(--app-text, #ffffff) !important;
+  background-color: var(--app-page-bg, #353935) !important;
 }
 
 :root[data-theme='dark'] .lms-panel-layout.student {
-  background: #080808 !important;
+  background: var(--app-page-bg, #353935) !important;
 }
 
 :root[data-theme='dark'] .lms-panel-layout.student .ld-topbar.app-header {
-  background: rgba(8,8,8,.92) !important;
-  border-bottom-color: rgba(255,255,255,.09) !important;
-  color: #f4f4f5 !important;
+  background: var(--app-surface, #414641) !important;
+  border-bottom-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 :root[data-theme='dark'] .lms-panel-layout.student .ld-topbar.app-header :where(span, button, .ant-btn, .anticon) {
-  color: #f4f4f5 !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 :root[data-theme='dark'] .lms-panel-layout.student .ld-root:not(.ld-certificates-route) .ld-page,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route).ld-page {
-  background: #080808 !important;
-  color: #f4f4f5 !important;
+  background: var(--app-page-bg, #353935) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(
@@ -1571,39 +1565,40 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-card, .ant-card, .ant-card-head, .ant-card-body, .ant-table, .ant-table-container, .ant-table-tbody > tr > td, .ant-table-thead > tr > th) {
-  background-color: rgba(20,20,20,.96) !important;
-  border-color: rgba(255,255,255,.1) !important;
+  background-color: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(
-  [class*='card'], [class*='Card'], [class*='panel'], [class*='Panel'],
+  [class*='card']:not(.spf-hero-card), [class*='Card']:not(.spf-hero-card),
+  [class*='panel'], [class*='Panel'],
   [class*='stat'], [class*='Stat'],
   [style*='#fff'], [style*='#ffffff'], [style*='rgb(255, 255, 255)'], [style*='rgb(255,255,255)']
 ) {
-  background-color: #151515 !important;
-  border-color: rgba(255,255,255,.12) !important;
+  background-color: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select-selector, .ant-select-dropdown, .ant-picker-dropdown, .ant-modal-content, .ant-drawer-content, .ant-popover-inner, .ant-dropdown-menu, .ant-collapse, .ant-collapse-content) {
-  background-color: #171717 !important;
-  border-color: rgba(255,255,255,.16) !important;
-  color: #f4f4f5 !important;
+  background-color: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(input, textarea, select, option) {
-  background-color: #171717 !important;
-  border-color: rgba(255,255,255,.16) !important;
-  color: #f4f4f5 !important;
+  background-color: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ant-btn-default, .ld-btn2) {
-  background: #1b1b1b !important;
-  border-color: rgba(255,255,255,.18) !important;
-  color: #f4f4f5 !important;
+  background: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ant-btn-primary, .ld-btn) {
-  background: #f4f4f5 !important;
-  border-color: #f4f4f5 !important;
-  color: #090909 !important;
+  background: var(--app-accent, #a78bfa) !important;
+  border-color: var(--app-accent, #a78bfa) !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ant-btn-primary, .ld-btn, .ant-btn-default, .ld-btn2) :where(span, b, strong) {
@@ -1665,17 +1660,17 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 }
 
 :root[data-theme='dark'] .ld-root.ld-certificates-route {
-  background: #080808 !important;
-  color: #f4f4f5 !important;
+  background: var(--app-page-bg, #353935) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 :root[data-theme='dark'] .ld-root.ld-certificates-route .ld-page {
-  background: #080808 !important;
-  color: #f4f4f5 !important;
+  background: var(--app-page-bg, #353935) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 :root[data-theme='dark'] .ld-root.ld-certificates-route .ld-card:not([aria-label='Certificate preview']) {
-  background: #151515 !important;
-  border-color: rgba(255,255,255,.12) !important;
-  color: #f4f4f5 !important;
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 :root[data-theme='dark'] .ld-root.ld-certificates-route .ld-card:not([aria-label='Certificate preview']) :where(h1, h2, h3, h4, p, span, b, strong, label, th, td, li, small, em, div, section) {
   color: #e4e4e7 !important;
@@ -1687,18 +1682,18 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
   color: #a1a1aa !important;
 }
 :root[data-theme='dark'] .ld-root.ld-certificates-route .ant-card {
-  background: #151515 !important;
-  border-color: rgba(255,255,255,.12) !important;
-  color: #e4e4e7 !important;
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 /* The general learner text rule above also matches button labels. Give every
    learner button an explicit surface and label color so nested Ant spans,
    icons and custom text cannot inherit a low-contrast color. */
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(button, .ant-btn) {
-  background-color: #202020 !important;
-  border-color: rgba(255,255,255,.18) !important;
-  color: #f4f4f5 !important;
+  background-color: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
   box-shadow: none !important;
 }
 
@@ -1707,13 +1702,13 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-btn, .ant-btn-primary) {
-  background-color: #d4d4d8 !important;
-  border-color: #d4d4d8 !important;
-  color: #09090b !important;
+  background-color: var(--app-accent, #a78bfa) !important;
+  border-color: var(--app-accent, #a78bfa) !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-btn, .ant-btn-primary) :where(span, b, strong, .anticon) {
-  color: #09090b !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-link, .ld-tab, .ant-btn-link, .ant-btn-text, .ld-tabbar button) {
@@ -1723,29 +1718,29 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-pill.on, .ld-seg.on, .ld-r.on) {
-  background-color: #d4d4d8 !important;
-  border-color: #d4d4d8 !important;
-  color: #09090b !important;
+  background-color: var(--app-accent, #a78bfa) !important;
+  border-color: var(--app-accent, #a78bfa) !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(button, .ant-btn):disabled,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(button, .ant-btn).ant-btn-disabled {
-  background-color: #292929 !important;
-  border-color: #383838 !important;
-  color: #a1a1aa !important;
+  background-color: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text-muted, #d1d6d1) !important;
   cursor: not-allowed;
 }
 
 :root[data-theme='dark'] .ld-root.ld-certificates-route :where(button, .ant-btn) {
-  background-color: #202020 !important;
-  border-color: rgba(255,255,255,.18) !important;
-  color: #f4f4f5 !important;
+  background-color: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 :root[data-theme='dark'] .ld-root.ld-certificates-route :where(.ld-btn, .ant-btn-primary) {
-  background-color: #d4d4d8 !important;
-  border-color: #d4d4d8 !important;
-  color: #09090b !important;
+  background-color: var(--app-accent, #a78bfa) !important;
+  border-color: var(--app-accent, #a78bfa) !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] .ld-root.ld-certificates-route :where(button, .ant-btn) :where(span, b, strong, .anticon) {
@@ -1774,12 +1769,12 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(.ld-muted, .ant-typography-secondary, .ant-empty-description, .ant-form-item-explain, input::placeholder, textarea::placeholder),
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-muted, .ant-typography-secondary, .ant-empty-description, .ant-form-item-explain, input::placeholder, textarea::placeholder) {
-  color: #cbd5e1 !important;
+  color: var(--app-text-muted, #d1d6d1) !important;
   font-weight: 600 !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(.ld-link, a, .ant-btn-link),
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-link, a, .ant-btn-link) {
-  color: #67e8f9 !important;
+  color: var(--app-accent, #a78bfa) !important;
   font-weight: 700 !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(button, .ant-btn),
@@ -1789,23 +1784,23 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(.ld-btn, .ant-btn-primary),
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-btn, .ant-btn-primary) {
-  background: #d4d4d8 !important;
-  border-color: #d4d4d8 !important;
-  color: #09090b !important;
+  background: var(--app-accent, #a78bfa) !important;
+  border-color: var(--app-accent, #a78bfa) !important;
+  color: #ffffff !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(.ld-btn, .ant-btn-primary) :where(span, b, strong, .anticon),
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(.ld-btn, .ant-btn-primary) :where(span, b, strong, .anticon) {
-  color: #09090b !important;
+  color: #ffffff !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page :where(button, .ant-btn):disabled,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) :where(button, .ant-btn):disabled {
-  background: #292929 !important;
-  border-color: #4b5563 !important;
-  color: #e5e7eb !important;
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text-muted, #d1d6d1) !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page .lms-kpi-tile,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .lms-kpi-tile {
-  background: #151515 !important;
+  background: var(--app-surface, #414641) !important;
   color: #ffffff !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page .lms-kpi-tile .ant-statistic-title,
@@ -1819,7 +1814,7 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
   font-weight: 700 !important;
 }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-page .ld-table tbody tr.on > td {
-  background: #164e63 !important;
+  background: rgba(167, 139, 250, 0.18) !important;
   color: #ffffff !important;
 }
 
@@ -1920,9 +1915,9 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-pill.on,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-seg.on,
 :root[data-theme='dark'] .ld-root:not(.ld-certificates-route) .ld-r.on {
-  background: #d4d4d8 !important;
-  border-color: #d4d4d8 !important;
-  color: #09090b !important;
+  background: var(--app-accent, #a78bfa) !important;
+  border-color: var(--app-accent, #a78bfa) !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='light'] .ld-root:not(.ld-certificates-route) .ld-pill.on,

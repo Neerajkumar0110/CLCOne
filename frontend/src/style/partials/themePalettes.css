@@ -28,36 +28,27 @@
   --hub-card-text: #10251b;
   --hub-card-muted: rgba(16, 37, 27, 0.4);
 }
-:root[data-palette='greenFresh'] body {
-  background: #ffffff !important;
-  color: var(--hub-text);
-}
-
 /* ---- Purple Gradient 🟣 ---- */
 :root[data-palette='purpleGradient'] {
-  --hub-surface: #f6f0ff;
-  --hub-surface-2: #efe7ff;
-  --hub-bg-soft: #efe7ff;
-  --hub-page-bg: #f3e8ff;
-  --hub-text: #1e1b4b;
-  --hub-text-soft: #312e81;
-  --hub-muted: #6b7280;
-  --hub-border: #c4b5fd;
-  --hub-border-strong: #a78bfa;
+  --hub-surface: #ffffff;
+  --hub-surface-2: #f8f5ff;
+  --hub-bg-soft: #f1eaff;
+  --hub-page-bg: #f6f2ff;
+  --hub-text: #21143f;
+  --hub-text-soft: #3c2a61;
+  --hub-muted: #625774;
+  --hub-border: #ddd1f5;
+  --hub-border-strong: #bda7e8;
   --hub-blue: #7c3aed;
   --hub-blue-dark: #6d28d9;
   --hub-blue-soft: #ede9fe;
   --hub-focus-ring: 0 0 0 4px rgba(124, 58, 237, 0.2);
-  --hub-card-blue: #eef7ff;
+  --hub-card-blue: #f1eaff;
   --hub-card-yellow: #fff8dc;
   --hub-card-green: #edfbed;
   --hub-card-hover: #ede9fe;
   --hub-card-text: #211844;
   --hub-card-muted: rgba(33, 24, 68, 0.4);
-}
-:root[data-palette='purpleGradient'] body {
-  background: #ffffff !important;
-  color: var(--hub-text);
 }
 
 /* ---- Orange Warm 🟠 ---- */
@@ -82,39 +73,110 @@
   --hub-card-text: #292018;
   --hub-card-muted: rgba(41, 32, 24, 0.4);
 }
-:root[data-palette='orangeWarm'] body {
-  background: #ffffff !important;
-  color: var(--hub-text);
-}
-
-/* ---- Dark 🌑 (also carries data-theme="dark"; black canvas, raised surfaces,
+/* ---- Dark 🌑 (also carries data-theme="dark"; charcoal canvas, raised surfaces,
         and a violet accent) ---- */
 :root[data-palette='dark'] {
-  --hub-surface: #111111;
-  --hub-surface-2: #1a1a1a;
-  --hub-bg-soft: #1a1a1a;
-  --hub-page-bg: #000000;
-  --hub-text: #f8fafc;
-  --hub-text-soft: #cbd5e1;
-  --hub-muted: #94a3b8;
-  --hub-border: rgba(255, 255, 255, 0.4);
-  --hub-border-strong: rgba(255, 255, 255, 0.55);
-  --hub-blue: #8b5cf6;
-  --hub-blue-dark: #7c3aed;
-  --hub-blue-soft: #2a2140;
-  --hub-focus-ring: 0 0 0 4px rgba(139, 92, 246, 0.28);
-  --hub-card-blue: #111111;
-  --hub-card-yellow: #111111;
-  --hub-card-green: #111111;
-  --hub-card-hover: #2a2a2a;
+  --hub-surface: #414641;
+  --hub-surface-2: #4a504a;
+  --hub-bg-soft: #4a504a;
+  --hub-page-bg: #353935;
+  --hub-text: #ffffff;
+  --hub-text-soft: #f1f3f1;
+  --hub-muted: #d1d6d1;
+  --hub-border: #626a62;
+  --hub-border-strong: #818a81;
+  --hub-blue: #a78bfa;
+  --hub-blue-dark: #8b5cf6;
+  --hub-blue-soft: rgba(167, 139, 250, 0.18);
+  --hub-focus-ring: 0 0 0 4px rgba(167, 139, 250, 0.28);
+  --hub-card-blue: #414641;
+  --hub-card-yellow: #414641;
+  --hub-card-green: #414641;
+  --hub-card-hover: #505750;
   --hub-card-text: #ffffff;
-  --hub-card-muted: rgba(255, 255, 255, 0.4);
+  --hub-card-muted: #d1d6d1;
 }
 
 /* ---- Cross-palette: make sure NO text / placeholder is left on a default
         colour. These consume the (now palette-scoped) --hub-* tokens. ---- */
 :root[data-palette] body {
+  background: var(--hub-page-bg) !important;
   color: var(--hub-text);
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-main-layout, .ld-root, .hub-page, .ld-page),
+:root[data-palette='purpleGradient'] #root .ld-main-layout > .ant-layout-content {
+  background-color: var(--hub-page-bg) !important;
+  color: var(--hub-text);
+}
+
+:root[data-palette] #root :is(.ld-root, .hub-page) .ld-card {
+  background: var(--hub-surface) !important;
+  border-color: var(--hub-border) !important;
+  color: var(--hub-text);
+}
+
+:root[data-palette] #root :is(.ld-root, .hub-page) :is(.ld-btn, .ant-btn-primary):not(:disabled):not([disabled]):not(.danger):not(.ant-btn-dangerous) {
+  background: var(--hub-blue) !important;
+  border-color: var(--hub-blue) !important;
+  color: #ffffff !important;
+}
+
+:root[data-palette] #root :is(.ld-root, .hub-page) :is(.ld-btn, .ant-btn-primary):not(:disabled):not([disabled]):not(.danger):not(.ant-btn-dangerous):hover {
+  background: var(--hub-blue-dark) !important;
+  border-color: var(--hub-blue-dark) !important;
+  color: #ffffff !important;
+}
+
+:root[data-palette] #root :is(.ld-root, .hub-page) :is(.ld-btn2, .ant-btn-default):not(.danger):not(.ant-btn-dangerous) {
+  background: var(--hub-surface) !important;
+  border-color: var(--hub-border) !important;
+  color: var(--hub-text) !important;
+}
+
+:root[data-palette] #root :is(.ld-root, .hub-page) .ld-page a:not(.ld-btn):not(.ld-btn2) {
+  color: var(--hub-blue);
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg {
+  --mg-text: var(--hub-text);
+  --mg-muted: var(--hub-muted);
+  --mg-border: var(--hub-border);
+  --mg-surface: var(--hub-surface);
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg :is(.mg-k, .mg-card) {
+  background: var(--hub-surface) !important;
+  border-color: var(--hub-border) !important;
+  color: var(--hub-text) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg-hero,
+:root[data-palette='purpleGradient'] #root .mg-modal .mg-m-head {
+  background: linear-gradient(120deg, #4c1d95, #7c3aed 52%, #a855f7) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg .mg-hd,
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg .mg-m-body {
+  background: linear-gradient(110deg, #faf8ff, #f0e9ff 60%, #f8f5ff) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg :is(.mg-k-ic, .mg-hd-ic) {
+  background: linear-gradient(135deg, #6d28d9, #a855f7) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg .mg-k:not(.ok):not(.mid):not(.bad) .mg-k-bar span {
+  background: linear-gradient(90deg, #7c3aed, #c084fc);
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg .mg-k:not(.ok):not(.mid):not(.bad)::before {
+  background: linear-gradient(90deg, #7c3aed, #c084fc) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ld-root, .hub-page) .mg .mg-modal .mg-m-box {
+  background: var(--hub-surface) !important;
+  border-color: var(--hub-border) !important;
+  color: var(--hub-text) !important;
 }
 :root[data-palette] .hub-input::placeholder,
 :root[data-palette] .hub-select::placeholder,

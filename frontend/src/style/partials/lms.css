@@ -2393,6 +2393,71 @@
   }
 }
 
+:root[data-theme='dark'] #root .lms-section-live .live-class-card {
+  background: #141d27 !important;
+  border-color: #3a4b5e !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card:hover {
+  border-color: #60758b !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card :is(.provider, .card-title, .info-value, .recording-title) {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card :is(.card-subtitle, .info-label, .recording-description) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .info-box {
+  border: 1px solid #354354 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .info-box.teacher {
+  background: #1a2a3a !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .info-box.date {
+  background: #18302a !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .info-box.time {
+  background: #24263d !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .card-divider {
+  background: #3a4b5e !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .recording-section {
+  border: 1px solid #354354 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .recording-section[data-tone='red'] {
+  background: #342126 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .recording-section[data-tone='orange'] {
+  background: #342919 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .recording-section[data-tone='blue'] {
+  background: #1c2b42 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .recording-section[data-tone='green'] {
+  background: #193329 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .live-class-card .recording-section[data-tone='default'] {
+  background: #202a37 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .lms-live-hero {
+  border-bottom-color: #3a4b5e !important;
+}
+:root[data-theme='dark'] #root .lms-section-live :is(.lms-paused, .lms-livenow2) {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .lms-paused-row + .lms-paused-row,
+:root[data-theme='dark'] #root .lms-section-live .lms-paused-head {
+  border-color: #5b4926 !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .lms-livenow2-row {
+  background: #1b222d !important;
+  border-color: #5b343c !important;
+}
+:root[data-theme='dark'] #root .lms-section-live .ant-card {
+  border-color: #3a4b5e !important;
+}
+
 /* ==========================================
    RECORDING PLAYER MODAL (Lms/Recordings) — a near-fullscreen, edge-to-edge
    dark player shell around either a BigBlueButton recording iframe or a

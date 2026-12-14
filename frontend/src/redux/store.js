@@ -1,12 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit';
 
-import lang from '@/locale/translation/en_us';
-
 import rootReducer from './rootReducer';
 import storePersist from './storePersist';
 import { swapAuthForPath } from '@/auth/portalAuth';
 
-// localStorageHealthCheck();
+const LARGE_LIST_PATHS = [
+  'crud.list.result.items',
+  'erp.list.result.items',
+  'adavancedCrud.list.result.items',
+];
 
 const AUTH_INITIAL_STATE = {
   current: {},
@@ -26,10 +28,14 @@ const store = configureStore({
   reducer: rootReducer,
   preloadedState: initialState,
   devTools: import.meta.env.PROD === false, // Enable Redux DevTools in development mode
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      immutableCheck: { ignoredPaths: LARGE_LIST_PATHS },
+      serializableCheck: {
+        ignoredActionPaths: ['meta.arg', 'meta.baseQueryMeta', 'payload.items'],
+        ignoredPaths: LARGE_LIST_PATHS,
+      },
+    }),
 });
-
-console.log(
-  '🚀 Welcome to IDURAR ERP CRM! Did you know that we also offer commercial customization services? Contact us at hello@idurarapp.com for more information.'
-);
 
 export default store;

@@ -111,7 +111,13 @@
 .tq-help { font-size: 12px; color: #64748b; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
 @media (max-width: 1200px) { .tq-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .tq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tq-count { margin-left: 0; } }
+@media (max-width: 640px) {
+  .tq-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tq-count { margin-left: 0; }
+  .tq-pager { justify-content: center; }
+  .tq-pager > span { flex: 1 0 100%; text-align: center; }
+  .tq-pages { justify-content: center; }
+}
 
 /* Support → management requests (2026-12-04) */
 .tq-tag.req { background: #fef3c7; color: #92400e; }
@@ -175,3 +181,179 @@
 [data-theme='dark'] .tk-kv { border-color: #334155; }
 [data-theme='dark'] .tk-kv span { color: #94a3b8; }
 [data-theme='dark'] .tk-waitlog li { background: #1e293b; }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq :is(.tq-card, .tq-seg, .tq-back) {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-card.on {
+  background: linear-gradient(135deg, #155e75, #4338ca) !important;
+  border-color: transparent !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-card small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq :is(.tq-count, .tq-intro, .tq-help, .tq-area, .tq-prb-help) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-table th {
+  background: #202a37 !important;
+  border-color: #303b49 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-table td {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-table tbody tr:hover td {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq :is(.tq-subj b, .tq-who b, .tq-empty b, .tq-sent-hd h3, .tq-ans-txt) {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq :is(.tq-subj .tq-desc, .tq-who small, .tq-empty, .tq-sent-hd p, .tq-ans small, .tq-st small) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq :is(.tq-cat, .tq-st > span) {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-st > span.new {
+  background: #1d3048 !important;
+  color: #93c5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-st > span.tri,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-tag.staff {
+  background: #30264a !important;
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-st > span.prog,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-tag.req,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-ans-st.wait {
+  background: #3a2b16 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-st > span.done,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-ans-st.done {
+  background: #123528 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-ans-st.rep {
+  background: #30264a !important;
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq :is(.tq-pager, .tq-pages button, .tq-seg button.on, .tq-pager select.ld-inp) {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-pages button.on,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-sentbtn.on {
+  background: #0e7490 !important;
+  border-color: #0e7490 !important;
+  color: #fff !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-sentbtn:not(.on) {
+  background: #152c35 !important;
+  border-color: #1e7181 !important;
+  color: #67e8f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-seg button i {
+  background: #303d4b !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-tag {
+  background: #1d3048 !important;
+  color: #93c5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-card.c-late b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-pri.Urgent {
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-table tbody tr.done,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-table tbody tr.done td {
+  color: #9aa8b8 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-steps i {
+  background: #344252 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-hist li {
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-hist li span {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-prb-new {
+  color: #67e8f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .tq .tq-prb-new:hover {
+  background: #10232e !important;
+}
+:root[data-theme='dark'] #root .tk-modal-root .ant-modal-content {
+  background: #121922 !important;
+}
+:root[data-theme='dark'] #root .tk-modal {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-head {
+  background: linear-gradient(110deg, #17313a, #202a3c 60%, #29234a) !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-title,
+:root[data-theme='dark'] #root .tk-modal .tk-step.done,
+:root[data-theme='dark'] #root .tk-modal .tk-step.on {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-meta,
+:root[data-theme='dark'] #root .tk-modal .tk-cap {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .tk-modal :is(.tk-grid, .tk-foot, .tk-box) {
+  background: #121922 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-box {
+  background: #19232f !important;
+}
+:root[data-theme='dark'] #root .tk-modal :is(.tk-code, .tk-ref, .tk-waitlog li, .tk-shot) {
+  background: #263445 !important;
+  border-color: #3a4b5e !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-note {
+  background: #342a19 !important;
+  color: #f8e6bb !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-files .tk-file {
+  background: #152c35 !important;
+  border-color: #1e7181 !important;
+  color: #67e8f9 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-steps {
+  background: #121922 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-step {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-dot {
+  background: #19232f !important;
+  border-color: #3a4b5e !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-step.done .tk-dot {
+  background: #123528 !important;
+  border-color: #16834a !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-kv {
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-kv span {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .tk-modal .tk-esc {
+  background: #342a19 !important;
+  border-color: #6b5122 !important;
+  color: #fcd34d !important;
+}

@@ -124,64 +124,65 @@ function Dashboard({ role }) {
       </Space>
 
       <section className="mg-card attx-card">
-      <div className="mg-hd">
-        <span className="mg-hd-ic g2"><CheckSquareOutlined /></span>
-        <div><b>Attendance records · {rows.length}</b><small>Auto-captured from join/leave events · click a row for the candidate&apos;s full report</small></div>
-      </div>
-      <Table
-        className="attx-table"
-        rowKey={(r, i) => `${r.email || r.studentName}-${r.className}-${i}`}
-        size="small"
-        loading={loading}
-        dataSource={rows}
-        pagination={tablePagination({ defaultPageSize: 25 })}
-        scroll={{ x: 1500 }}
-        rowClassName={() => 'att-row-click'}
-        onRow={(r) => ({ onClick: () => setReport(r), title: 'Open full attendance report' })}
-        columns={[
-          {
-            title: 'Candidate', dataIndex: 'studentName', fixed: 'left', width: 220,
-            render: (v, r) => <span className="attx-cand"><i>{String(v || '?')[0]}</i><span><b>{v}</b><small>{r.email}</small></span></span>,
-          },
-          { title: 'Batch', dataIndex: 'batch', width: 130, render: (v) => <span className="attx-batch">{v}</span> },
-          { title: 'Internship', dataIndex: 'course', width: 200, ellipsis: { showTitle: true } },
-          { title: 'Class', dataIndex: 'className', width: 240, ellipsis: { showTitle: true } },
-          { title: 'Date', dataIndex: 'date', width: 110, render: (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—') },
-          {
-            title: <Tooltip title="How long this class was scheduled to run"><span>Scheduled</span></Tooltip>,
-            dataIndex: 'scheduledDurationMin',
-            width: 90,
-            render: (v) => `${v} min`,
-          },
-          { title: 'Join', dataIndex: 'joinTime', width: 80, render: (v) => (v ? new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—') },
-          { title: 'Leave', dataIndex: 'leaveTime', width: 80, render: (v) => (v ? new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—') },
-          { title: 'Attended', dataIndex: 'totalDurationMin', width: 90, render: (v) => `${v} min` },
-          { title: '%', dataIndex: 'attendancePct', width: 110, render: (v) => <Progress percent={v} size="small" /> },
-          { title: 'Joins', dataIndex: 'joins', width: 60 },
-          { title: 'Leaves', dataIndex: 'leaves', width: 70 },
-          {
-            title: 'Status', dataIndex: 'status', fixed: 'right', width: 130,
-            render: (v, r) => (
-              <Space size={4}>
-                <Tag color={SC[v]}>{v}</Tag>
-                {r.corrected && <Tag color="purple" title={`${r.correctedByName}: ${r.correctedReason}`}>corrected</Tag>}
-              </Space>
-            ),
-          },
-          ...(role === 'admin'
-            ? [{
-                title: '', fixed: 'right', width: 40,
-                render: (_, r) => (
-                  <Button
-                    size="small" type="text" icon={<EditOutlined />} disabled={!r.crmUser}
-                    title={r.crmUser ? 'Correct attendance' : 'No login account for this row'}
-                    onClick={(e) => { e.stopPropagation(); setCorrecting(r); correctForm.setFieldsValue({ status: r.status, reason: '' }); }}
-                  />
-                ),
-              }]
-            : []),
-        ]}
-      />
+        <div className="mg-hd">
+          <span className="mg-hd-ic g2"><CheckSquareOutlined /></span>
+          <div><b>Attendance records</b><small>Auto-captured from join/leave events · click a row for the candidate&apos;s full report</small></div>
+          <span className="attx-count">{rows.length.toLocaleString()} records</span>
+        </div>
+        <Table
+          className="attx-table"
+          rowKey={(r, i) => `${r.email || r.studentName}-${r.className}-${i}`}
+          size="small"
+          loading={loading}
+          dataSource={rows}
+          pagination={tablePagination({ defaultPageSize: 25 })}
+          scroll={{ x: 1500, y: 520 }}
+          rowClassName={() => 'att-row-click'}
+          onRow={(r) => ({ onClick: () => setReport(r), title: 'Open full attendance report' })}
+          columns={[
+            {
+              title: 'Candidate', dataIndex: 'studentName', fixed: 'left', width: 220,
+              render: (v, r) => <span className="attx-cand"><i>{String(v || '?')[0]}</i><span><b>{v}</b><small>{r.email}</small></span></span>,
+            },
+            { title: 'Batch', dataIndex: 'batch', width: 130, render: (v) => <span className="attx-batch">{v}</span> },
+            { title: 'Internship', dataIndex: 'course', width: 200, ellipsis: { showTitle: true } },
+            { title: 'Class', dataIndex: 'className', width: 240, ellipsis: { showTitle: true } },
+            { title: 'Date', dataIndex: 'date', width: 110, render: (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—') },
+            {
+              title: <Tooltip title="How long this class was scheduled to run"><span>Scheduled</span></Tooltip>,
+              dataIndex: 'scheduledDurationMin',
+              width: 90,
+              render: (v) => `${v} min`,
+            },
+            { title: 'Join', dataIndex: 'joinTime', width: 80, render: (v) => (v ? new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—') },
+            { title: 'Leave', dataIndex: 'leaveTime', width: 80, render: (v) => (v ? new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—') },
+            { title: 'Attended', dataIndex: 'totalDurationMin', width: 90, render: (v) => `${v} min` },
+            { title: '%', dataIndex: 'attendancePct', width: 110, render: (v) => <Progress percent={v} size="small" /> },
+            { title: 'Joins', dataIndex: 'joins', width: 60 },
+            { title: 'Leaves', dataIndex: 'leaves', width: 70 },
+            {
+              title: 'Status', dataIndex: 'status', fixed: 'right', width: 130,
+              render: (v, r) => (
+                <Space size={4}>
+                  <Tag color={SC[v]}>{v}</Tag>
+                  {r.corrected && <Tag color="purple" title={`${r.correctedByName}: ${r.correctedReason}`}>corrected</Tag>}
+                </Space>
+              ),
+            },
+            ...(role === 'admin'
+              ? [{
+                  title: '', fixed: 'right', width: 40,
+                  render: (_, r) => (
+                    <Button
+                      size="small" type="text" icon={<EditOutlined />} disabled={!r.crmUser}
+                      title={r.crmUser ? 'Correct attendance' : 'No login account for this row'}
+                      onClick={(e) => { e.stopPropagation(); setCorrecting(r); correctForm.setFieldsValue({ status: r.status, reason: '' }); }}
+                    />
+                  ),
+                }]
+              : []),
+          ]}
+        />
       </section>
 
       {report && <StudentReport role={role} target={report} onClose={() => setReport(null)} />}

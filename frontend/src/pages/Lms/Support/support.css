@@ -29,35 +29,114 @@
 }
 
 :root[data-theme='dark'] #root .ld-root .ld-page .support-upload-zone {
-  background: #111922 !important;
-  border-color: #64748b !important;
-  color: #f8fafc !important;
+  background: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
   font-weight: 700;
 }
 
 :root[data-theme='dark'] #root .ld-root .ld-page .support-upload-zone:hover {
-  background: #17202b !important;
-  border-color: #22d3ee !important;
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-accent) !important;
 }
 
 :root[data-theme='dark'] #root .ld-root .ld-page .support-upload-zone.dragging {
-  background: #10232e !important;
-  border-color: #22d3ee !important;
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-accent) !important;
 }
 
 :root[data-theme='dark'] #root .ld-root .ld-page .support-security-note {
   background: #3b1d24 !important;
-  border: 1px solid #7f1d1d;
-  color: #fecaca !important;
+  border: 1px solid #8b3a45;
+  color: #ffffff !important;
   font-weight: 700;
 }
 
 :root[data-theme='dark'] #root .ld-root .ld-page .support-faq {
-  background: #10232e !important;
-  border: 1px solid #155e75;
-  color: #e2e8f0 !important;
+  background: var(--app-surface-raised) !important;
+  border: 1px solid var(--app-border);
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] #root .ld-root .ld-page .support-faq-title {
-  color: #67e8f9 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .ld-main-layout,
+:root[data-theme='dark'] #root .ld-main-layout > .ant-layout-content,
+:root[data-theme='dark'] #root .ld-root,
+:root[data-theme='dark'] #root .ld-root .support-page {
+  background: var(--app-page-bg) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-card {
+  background: var(--app-surface) !important;
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-card :is(.ld-hd, .ld-label) {
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-inp {
+  background-color: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-inp::placeholder {
+  color: var(--app-text-muted) !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .tk-row {
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .tk-row:hover {
+  background: var(--hub-card-hover) !important;
+  border-color: var(--app-accent) !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-soft {
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-soft[style*='#fffbeb'] {
+  background: #514a3c !important;
+  border-color: #8a744a !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ld-soft :is(b, span, div) {
+  color: inherit !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .support-security-note {
+  background: #3b1d24 !important;
+  border: 1px solid #8b3a45 !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .support-faq {
+  background: var(--app-surface-raised) !important;
+  border: 1px solid var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .support-faq-title {
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .tk-history {
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .tk-history-note {
+  color: var(--app-text-soft) !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ant-descriptions-view,
+:root[data-theme='dark'] #root .ld-root .support-page .ant-descriptions-row > th,
+:root[data-theme='dark'] #root .ld-root .support-page .ant-descriptions-row > td {
+  background: var(--app-surface-raised) !important;
+  border-color: var(--app-border) !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page .ant-descriptions-item-label {
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] #root .ld-root .support-page :is(h1, h2, h3, h4, p, b, strong, label, .ld-hd, .ld-label) {
+  color: #ffffff !important;
 }

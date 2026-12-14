@@ -71,3 +71,42 @@
 
 @media (max-width: 1000px) { .sch-grid { grid-template-columns: 1fr; } .sch-batches .mg-card-body { max-height: 260px; } }
 @media (max-width: 640px) { .sch-cal { grid-template-columns: 44px repeat(6, minmax(0, 1fr)); gap: 4px; padding: 10px; } .sch-ev b { display: none; } .sch-3 { grid-template-columns: 1fr; } }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch :is(.sch-b:not(.on), .sch-info, .sch-chip, .sch-prov-b:not(.on), .sch-opts > span) {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-b-ic {
+  background: #263445 !important;
+  color: #93c5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-cal-h:not(.today),
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-none,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-slot {
+  background: #121b25 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch :is(.sch-cal-h small, .sch-cal-t, .sch-info-t small) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-cal-h b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-info-t > b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-chip {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-opts > span.fixed {
+  background: #123528 !important;
+  border-color: #286448 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-ev.off {
+  background: #344252 !important;
+  color: #cbd5e1 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-in {
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .sch .sch-none button {
+  color: #93c5fd !important;
+}

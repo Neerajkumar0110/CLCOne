@@ -205,7 +205,10 @@ function Sidebar({ collapsible, isMobile = false }) {
     // No permission for the section, but some tabs are open to everyone
     // (Messenger → Team Chat): show just those.
     if (!canView(section.module) && OPEN_TABS[section.key]) tabs = tabs.filter((t) => isOpenTab(section.key, t.key));
-    if (section.key === 'messenger' && !whatsApp.hasAccess) tabs = tabs.filter((t) => t.key !== 'whatsapp');
+    if (section.key === 'messenger') {
+      if (!whatsApp.hasAccess) tabs = tabs.filter((t) => t.key !== 'whatsapp');
+      if (!['owner', 'Super Admin', 'Admin'].includes(role)) tabs = tabs.filter((t) => t.key !== 'email');
+    }
     // Support Manager tabs on the same data as an LMS tab (`dupOf`) are left
     // out for whoever already sees that LMS tab — one tab per data (2026-12-03)
     if (section.key === 'support-mgr') {

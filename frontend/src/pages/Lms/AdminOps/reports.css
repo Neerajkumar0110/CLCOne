@@ -19,8 +19,8 @@
 .mg .mg-k { box-shadow: 0 4px 14px rgba(15,23,42,.05); }
 .mg .mg-hd-ic, .mg .mg-k-ic { box-shadow: 0 6px 14px rgba(79,70,229,.25); }
 
-.rp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: 1fr; gap: 12px; padding: 16px 18px 18px; }
-.rp-tile { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--mg-border);
+.rp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); grid-auto-rows: 1fr; gap: 16px; padding: 16px 18px 18px; }
+.rp-tile { box-sizing: border-box; min-height: 144px; display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--mg-border);
   background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); box-shadow: 0 4px 12px rgba(15,23,42,.05); transition: transform .15s, box-shadow .15s, border-color .15s; }
 .rp-tile:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(79,70,229,.12); border-color: #c7d2fe; }
 .rp-tile.locked { opacity: .75; }
@@ -82,3 +82,199 @@
 .rpv-dash { color: #cbd5e1; }
 .rpv-body th.ant-table-cell { white-space: nowrap; font-size: 12px; }
 .rpv-body td.ant-table-cell { white-space: normal; overflow-wrap: break-word; word-break: normal; min-width: 70px; max-width: 360px; }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-filters,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-bar {
+  background: linear-gradient(110deg, #1a2532, #202a3c 58%, #17313a) !important;
+  border-color: var(--mg-border) !important;
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-tile,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-sch,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-grp {
+  background: #19232f !important;
+  border-color: var(--mg-border) !important;
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-sch.on {
+  background: linear-gradient(100deg, #173329, #192b2e) !important;
+  border-color: #286448 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-log {
+  border-color: var(--mg-border) !important;
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-log:hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-sch-ic {
+  background: #263445 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rp-sch.on .rp-sch-ic {
+  color: #fff !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-grp-hd {
+  background: linear-gradient(100deg, #1d2937, #202a3c 58%, #17313a) !important;
+  border-color: var(--mg-border) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-grp-t b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-grp-t small {
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-grp-t small {
+  color: var(--mg-muted) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-day,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-pill:not(.on) {
+  background: #263445 !important;
+  border-color: #3a4b5e !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-day small {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-st {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-st.ok {
+  background: #123528 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-st.bad {
+  background: #3a2024 !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-st.mid {
+  background: #3a2b16 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-st.info {
+  background: #1d3048 !important;
+  color: #93c5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-body .ant-table,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-body .ant-table-container,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-body .ant-table-thead > tr > th,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-body .ant-table-tbody > tr > td {
+  background: #19232f !important;
+  border-color: var(--mg-border) !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-body .ant-table-thead > tr > th {
+  background: #202a37 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .rpv-body .ant-table-tbody > tr:hover > td {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-bar,
+:root[data-theme='dark'] #root .mg-modal .rpv-grp {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-grp-hd {
+  background: linear-gradient(100deg, #1d2937, #202a3c 58%, #17313a) !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-grp-t b,
+:root[data-theme='dark'] #root .mg-modal .rpv-grp-t small {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-grp-t small {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-body .ant-table,
+:root[data-theme='dark'] #root .mg-modal .rpv-body .ant-table-thead > tr > th,
+:root[data-theme='dark'] #root .mg-modal .rpv-body .ant-table-tbody > tr > td {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-body .ant-table-thead > tr > th {
+  background: #202a37 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .rpv-body .ant-table-tbody > tr:hover > td {
+  background: #202c3a !important;
+}
+
+/* Reports runs inside the legacy learner shell, whose generic dark rules
+   force white text. Pin both the surfaces and muted copy for this page. */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-filters,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-reports .mg-hd,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-grid .rp-tile,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .mg-row > .mg-card {
+  background: #151e2a !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-filters {
+  background: linear-gradient(110deg, #1a2532, #202a3c 58%, #17313a) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-grid .rp-tile:hover {
+  background: #1b2735 !important;
+  border-color: #4b6176 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-grid .rp-tile-top b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .mg-hd b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-sch-t b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-log-t b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-log-n {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-grid .rp-tile-top small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .mg-hd small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-f small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-f-note small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-sch-t small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-log-t small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-log-n small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .mg-foot {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-tile-act {
+  border-color: #344252 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-sch {
+  background: #19232f !important;
+  border-color: #344252 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-sch.on {
+  background: linear-gradient(100deg, #173329, #192b2e) !important;
+  border-color: #286448 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-log {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rp-log:hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-bar,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-grp {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-grp-hd {
+  background: linear-gradient(100deg, #1d2937, #202a3c 58%, #17313a) !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-grp-t b {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-grp-t small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-day small {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-day,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg.rp .rpv-pill:not(.on) {
+  background: #263445 !important;
+  border-color: #3a4b5e !important;
+  color: #d3dce7 !important;
+}

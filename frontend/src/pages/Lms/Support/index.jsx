@@ -60,6 +60,7 @@ function PaymentInfo({ snap }) {
 }
 
 export default function SupportTickets() {
+  const [messageApi, messageContextHolder] = message.useMessage();
   const [loading, setLoading] = useState(true);
   const [tickets, setTickets] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -80,13 +81,13 @@ export default function SupportTickets() {
     setShotBusy(true);
     for (const file of picked) {
       if (!/\.(png|jpe?g|webp)$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
-        message.error(`${file.name}: png / jpg / webp, max 5 MB`);
+        messageApi.error(`${file.name}: png / jpg / webp, max 5 MB`);
         continue;
       }
       // eslint-disable-next-line no-await-in-loop
       const r = await lmsApi.ticketAttachment(file).catch(() => null);
       if (r && r.success !== false && r.result) setShots((xs) => [...xs, r.result]);
-      else message.error((r && r.message) || 'Upload failed.');
+      else messageApi.error((r && r.message) || 'Upload failed.');
     }
     setShotBusy(false);
   };
@@ -103,10 +104,10 @@ export default function SupportTickets() {
     const r = await lmsApi.confirmTicket(viewing._id, resolved, resolved ? undefined : reopenNote);
     setConfirming(null);
     if (!r || r.success === false) {
-      message.error((r && r.message) || 'Could not save your answer.');
+      messageApi.error((r && r.message) || 'Could not save your answer.');
       return;
     }
-    message.success(r.message);
+    messageApi.success(r.message);
     setReopenNote('');
     setTickets((xs) => xs.map((x) => (x._id === r.result._id ? r.result : x)));
   };
@@ -117,10 +118,10 @@ export default function SupportTickets() {
     const r = await lmsApi.replyTicket(viewing._id, replyText.trim()).catch(() => null);
     setReplying(false);
     if (!r || r.success === false) {
-      message.error((r && r.message) || 'Could not send your answer.');
+      messageApi.error((r && r.message) || 'Could not send your answer.');
       return;
     }
-    message.success(r.message);
+    messageApi.success(r.message);
     setReplyText('');
     setTickets((xs) => xs.map((x) => (x._id === r.result._id ? r.result : x)));
   };
@@ -144,13 +145,13 @@ export default function SupportTickets() {
         setCategories(r.result.categories || []);
         setPaymentCategories(r.result.paymentCategories || []);
       } else {
-        message.error(r?.message || 'Could not load your tickets.');
+        messageApi.error(r?.message || 'Could not load your tickets.');
       }
     } catch (e) {
-      message.error('Could not load your tickets. Please try again.');
+      messageApi.error('Could not load your tickets. Please try again.');
     }
     setLoading(false);
-  }, []);
+  }, [messageApi]);
 
   useEffect(() => {
     load();
@@ -174,34 +175,36 @@ export default function SupportTickets() {
   }, [needsPayment, payments]);
 
   const submit = async () => {
-    if (!f.category) return message.error('Pick a category.');
-    if (!f.subject.trim()) return message.error('Add a short subject.');
+    if (!f.category) return messageApi.error('Pick a category.');
+    if (!f.subject.trim()) return messageApi.error('Add a short subject.');
     setSaving(true);
     const r = await lmsApi.createTicket({ ...f, attachments: shots, payment: needsPayment && f.payment ? f.payment : undefined }).catch((e) => {
-      message.error('Something went wrong while raising the ticket. Please try again.');
+      messageApi.error('Something went wrong while raising the ticket. Please try again.');
       return null;
     });
     setSaving(false);
     if (r?.success) {
-      message.success(r.message || 'Ticket raised.');
+      messageApi.success(r.message || 'Ticket raised.');
       setF(EMPTY);
       setShots([]);
       if (r.result && r.result._id) setViewingId(r.result._id);
       load();
     } else if (r) {
-      message.error(r?.message || 'Could not raise the ticket.');
+      messageApi.error(r?.message || 'Could not raise the ticket.');
     }
     return undefined;
   };
 
-  if (loading) return <Skeleton active paragraph={{ rows: 6 }} style={{ padding: 24 }} />;
+  if (loading) return <>{messageContextHolder}<Skeleton active paragraph={{ rows: 6 }} style={{ padding: 24 }} /></>;
 
   const rows = filter === 'all' ? tickets : tickets.filter((t) => (filter === 'open' ? t.status !== 'Resolved' : t.status === 'Resolved'));
   const history = (viewing && viewing.history) || [];
 
   // design board L9 — "Naya ticket" form | my tickets + selected ticket history
   return (
-    <div className="ld-page">
+    <>
+      {messageContextHolder}
+      <div className="ld-page support-page">
       <div className="ld-head">
         <h1>Support</h1>
         <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={() => navigate('/learn/doubts')}>A study doubt? Ask your Project Manager — My doubts →</button>
@@ -267,7 +270,7 @@ export default function SupportTickets() {
           )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 'auto' }}>
             {FAQ[f.category] && (
-              <button type="button" className="ld-btn2" style={{ height: 42 }} onClick={() => { setF(EMPTY); message.success('Glad that helped.'); }}>This solved it</button>
+              <button type="button" className="ld-btn2" style={{ height: 42 }} onClick={() => { setF(EMPTY); messageApi.success('Glad that helped.'); }}>This solved it</button>
             )}
             <button type="button" className="ld-btn" style={{ height: 42 }} disabled={saving} onClick={submit}>{saving ? 'Submitting…' : 'Ticket submit'}</button>
           </div>
@@ -388,6 +391,7 @@ export default function SupportTickets() {
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

@@ -783,8 +783,8 @@ h1, h2, h3, h4, h5, h6,
   min-height: 120px;
   width: 100%;
   box-sizing: border-box;
-  background: #000;
-  color: #fff;
+  background: var(--hub-surface);
+  color: var(--hub-text);
 }
 
 /* Uniform "fly" hover for KPI cards */
@@ -793,5 +793,5 @@ h1, h2, h3, h4, h5, h6,
   transform: translateY(-4px);
   box-shadow: var(--hub-shadow-md);
   border-color: var(--hub-border-strong);
-  color: #000;
+  color: var(--hub-text);
 }

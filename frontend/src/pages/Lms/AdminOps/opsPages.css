@@ -133,3 +133,140 @@
 
 @media (max-width: 1200px) { .rl-grid { grid-template-columns: 220px minmax(0, 1fr); } .rl-side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; } }
 @media (max-width: 900px) { .rl-grid { grid-template-columns: 1fr; } .rl-side { grid-template-columns: 1fr; } .sh-row .mg-card { height: auto; max-height: 520px; } }
+
+/* ── dark mode: Roles, System health, Finance, shared op bits ─────────────── */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op :is(
+  .rl-role:not(.on), .rl-can, .rl-chg, .rl-safe,
+  .sh-svc, .sh-prob, .op-fix
+) {
+  background: #1b2531 !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sc-ev {
+  background: #263445 !important;
+  border-color: #3a4b5e !important;
+  color: #d3dce7 !important;
+}
+
+/* Roles */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-role-ic {
+  background: #30264a !important;
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-role-c {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-tr:not(.rl-th) {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-tr:not(.rl-th):hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-th {
+  background: #202a37 !important;
+  border-color: #303b49 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-mod {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-ck:not(.on) {
+  background: #19232f !important;
+  border-color: #3a4b5e !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-ck:not(.on):hover {
+  border-color: #7c3aed !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-user {
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-safe {
+  background: linear-gradient(180deg, #1b2531, #171f2a) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-safe > .anticon {
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-chg-d {
+  background: #30264a !important;
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .rl-unsaved {
+  color: #fbbf24 !important;
+}
+
+/* System health */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-svc.ok {
+  background: linear-gradient(180deg, #123528 0%, #1b2531 60%) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-svc.warn {
+  background: linear-gradient(180deg, #342a19 0%, #1b2531 60%) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-svc.down {
+  background: linear-gradient(180deg, #3a2024 0%, #1b2531 60%) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-job {
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-prob.mid {
+  background: linear-gradient(90deg, #342a19, #1b2531) !important;
+  border-color: #6b5122 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-prob.bad {
+  background: linear-gradient(90deg, #3a2024, #1b2531) !important;
+  border-color: #71343b !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-prob-n {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-prob.ok .sh-prob-n {
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-prob.mid .sh-prob-n {
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-prob.bad .sh-prob-n {
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-bk {
+  background: #171f2a !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-bk b {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .sh-bk b.warn {
+  color: #fcd34d !important;
+}
+
+/* Finance + shared chain */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .fn-tr.bad {
+  background: linear-gradient(90deg, #3a2024, #171f2a 50%) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .op-node:not(:last-child)::after {
+  background: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .op-node.ok:not(:last-child)::after {
+  background: #16834a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .op-node b {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .op-node.bad b {
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .op .op-err {
+  background: #3a2024 !important;
+  border-color: #71343b !important;
+  color: #fda4af !important;
+}
+
+/* labels inside the scoped modals (scheduler / incident mode) */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg-modal .ao-label,
+:root[data-theme='dark'] #root .mg-modal .ao-label {
+  color: #d3dce7 !important;
+}

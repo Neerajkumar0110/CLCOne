@@ -15,23 +15,15 @@ const MODE_KEY = "theme";
 const PAL_KEY = "palette";
 const ThemeContext = createContext(null);
 
-function readMode() {
-  const saved = storePersist.get(MODE_KEY);
-  if (saved === "dark" || saved === "light") return saved;
-  // Default the app to light mode unless the user explicitly chooses dark.
-  return "light";
-}
 function readPalette() {
   const saved = storePersist.get(PAL_KEY);
-  if (saved && THEMES[saved]) return saved;
-  // fall back from the legacy light/dark mode flag
-  return readMode() === "dark" ? "dark" : DEFAULT_THEME_KEY;
+  if (THEME_LIST.some(({ key }) => key === saved)) return saved;
+  return DEFAULT_THEME_KEY;
 }
 
 export function ThemeProvider({ children }) {
   const [storedPaletteKey, setStoredPaletteKey] = useState(readPalette);
-  const [paletteOverride, setPaletteOverrideState] = useState(null);
-  const paletteKey = paletteOverride || storedPaletteKey;
+  const paletteKey = storedPaletteKey;
   const theme = THEMES[paletteKey] || THEMES[DEFAULT_THEME_KEY];
   const mode = theme.mode; // 'light' | 'dark'
   const isDark = mode === "dark";
@@ -44,14 +36,10 @@ export function ThemeProvider({ children }) {
   }, [mode, paletteKey]);
 
   const setPalette = useCallback((key) => {
-    if (!THEMES[key]) return;
+    if (!THEME_LIST.some((palette) => palette.key === key)) return;
     storePersist.set(PAL_KEY, key);
     storePersist.set(MODE_KEY, THEMES[key].mode);
     setStoredPaletteKey(key);
-  }, []);
-
-  const setPaletteOverride = useCallback((key) => {
-    if (key == null || THEMES[key]) setPaletteOverrideState(key);
   }, []);
 
   // Sun/moon quick toggle — flips between the current palette's light form and
@@ -65,15 +53,17 @@ export function ThemeProvider({ children }) {
     });
   }, []);
 
-  const setTheme = useCallback(
-    (next) => setPalette(next === "dark" ? "dark" : DEFAULT_THEME_KEY),
-    [setPalette]
-  );
+  const setTheme = useCallback((next) => {
+    const key = next === "dark" ? "dark" : DEFAULT_THEME_KEY;
+    storePersist.set(PAL_KEY, key);
+    storePersist.set(MODE_KEY, THEMES[key].mode);
+    setStoredPaletteKey(key);
+  }, []);
 
   const t = theme.tokens;
   const value = useMemo(
-    () => ({ mode, isDark, palette: paletteKey, theme, palettes: THEME_LIST, setPalette, setPaletteOverride, setTheme, toggleTheme }),
-    [mode, isDark, paletteKey, theme, setPalette, setPaletteOverride, setTheme, toggleTheme]
+    () => ({ mode, isDark, palette: paletteKey, theme, palettes: THEME_LIST, setPalette, setTheme, toggleTheme }),
+    [mode, isDark, paletteKey, theme, setPalette, setTheme, toggleTheme]
   );
 
   return (
@@ -92,7 +82,7 @@ export function ThemeProvider({ children }) {
             colorBorderSecondary: t.border,
             colorBgContainer: t.cardBg,
             colorBgElevated: t.cardBg,
-            colorBgLayout: t.cardBg,
+            colorBgLayout: t.pageBg || t.cardBg,
             borderRadius: 6,
           },
         }}
@@ -113,7 +103,6 @@ export function useTheme() {
       theme: THEMES[DEFAULT_THEME_KEY],
       palettes: THEME_LIST,
       setPalette: () => {},
-      setPaletteOverride: () => {},
       setTheme: () => {},
       toggleTheme: () => {},
     };

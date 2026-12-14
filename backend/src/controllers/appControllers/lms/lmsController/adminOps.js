@@ -620,7 +620,7 @@ async function roles(req, res) {
     approvedByName: cfg.approvedByName || null,
     approvedAt: cfg.approvedAt || null,
     users: users.map((u) => ({ id: String(u._id), name: [u.name, u.surname].filter(Boolean).join(' ') || u.email, email: u.email, enabled: u.enabled !== false, lastSeenAt: u.lastSeenAt })),
-    backupAdmins: backup.map((u) => ({ name: u.name || u.email, role: u.role, enabled: u.enabled !== false })),
+    backupAdmins: backup.map((u) => ({ id: String(u._id), name: u.name || u.email, role: u.role, enabled: u.enabled !== false })),
     incidentModeTestedAt: incident && incident.incidentSetAt,
     recentChanges: changes.map((c) => ({ at: c.created, text: `${c.action}${c.meta && c.meta.role ? ` · ${c.meta.role}` : ''}${c.after ? ` → ${summarise(c.after)}` : ''}`, by: c.performedByName || 'system', reason: c.reason || '' })),
     canApprove: isMgmt(req.admin),

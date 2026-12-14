@@ -80,3 +80,90 @@
 
 @media (max-width: 1000px) { .au-phases { grid-template-columns: repeat(2, minmax(0, 1fr)); } .au-ph-arrow { display: none !important; } }
 @media (max-width: 560px) { .au-phases { grid-template-columns: 1fr; } .au-grid { grid-template-columns: 1fr; } .au-flow { grid-template-columns: 1fr; } .au-flow-arrow { transform: rotate(90deg); } }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-ph,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-card {
+  background: #19232f !important;
+  border-color: #303d4b !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-ph.now {
+  background: linear-gradient(#19232f, #19232f) padding-box, linear-gradient(120deg, #14b8a6, #6366f1) border-box !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-ph-ic,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-pill:not(.on) i,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-sw {
+  background: #263445 !important;
+  border-color: #3a4b5e !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-ph :is(small, b, div > span),
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-card-hd > b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-flow span,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-sw b {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-ph small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-flow small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-run {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-flow > div {
+  background: #121b25 !important;
+  box-shadow: inset 0 0 0 1px #2c3947 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-human {
+  background: linear-gradient(90deg, #2b2240, #29243a) !important;
+  color: #d6bcff !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-human span {
+  color: #d6bcff !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-job {
+  background: #222b46 !important;
+  color: #c7d2fe !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-res {
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-res.bad {
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-ph-arrow {
+  background: #263445 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-pill {
+  background: #111922 !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-pill i {
+  background: #263445 !important;
+  color: #cbd5e1 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .au .au-pill.failed:not(.on) {
+  color: #fda4af !important;
+  border-color: #71343b !important;
+}
+:root[data-theme='dark'] #root .mg-modal .au-m-step {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .au-m-step span {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .au-m-step small {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .au-m-res {
+  background: #123528 !important;
+  border-color: #286448 !important;
+  color: #bbf7d0 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .au-m-res.bad {
+  background: #3a2024 !important;
+  border-color: #71343b !important;
+  color: #fda4af !important;
+}

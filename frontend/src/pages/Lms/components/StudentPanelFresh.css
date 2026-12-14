@@ -6,7 +6,7 @@
    - Zero feature changes: purely visual alignment, spacing, and layout.
    ========================================================================== */
 
-/* ── Student Panel Page Backgrounds (Light Mode & #000 Dark Mode) ── */
+/* ── Student Panel Page Backgrounds ── */
 :root[data-theme='light'] .ld-main-layout,
 :root[data-theme='light'] .ld-main-layout > .ant-layout-content,
 :root[data-theme='light'] .ld-root,
@@ -16,24 +16,24 @@
 
 :root[data-theme='dark'] .ld-main-layout,
 :root[data-theme='dark'] .ld-main-layout > .ant-layout-content,
-:root[data-theme='dark'] .ld-root,
-:root[data-theme='dark'] .ld-root .ld-page,
-:root[data-theme='dark'] .ld-root .tix.spf-tix,
-:root[data-theme='dark'] .ld-root .cur.spf-cur,
-:root[data-theme='dark'] .ld-root .g-root.spf-growth,
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .g-content {
-  background: #000000 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page),
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .ld-page,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .cur.spf-cur,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .g-content {
+  background: var(--app-page-bg, #353935) !important;
 }
 
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .g-top,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .g-top,
 :root[data-theme='dark'] .ld-main-layout .ld-topbar.app-header {
-  background: #0a0c10 !important;
-  border-bottom: 1px solid #1f2633 !important;
-  --nav-text: #f8fafc;
-  color: #f8fafc !important;
+  background: var(--app-surface, #414641) !important;
+  border-bottom: 1px solid var(--app-border, #626a62) !important;
+  --nav-text: var(--app-text, #ffffff);
+  color: var(--app-text, #ffffff) !important;
 }
 :root[data-theme='dark'] .ld-main-layout .ld-topbar.app-header :where(span, button, .ant-btn, .anticon) {
-  color: #f8fafc !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
 /* Navbar theme toggle alignment & visibility in student topbar */
@@ -71,8 +71,8 @@
   opacity: 0.7;
 }
 :root[data-theme='dark'] .ld-topbar .ld-nav-toggle .theme-toggle-track {
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--app-surface-raised, #4a504a);
+  border: 1px solid var(--app-border, #626a62);
 }
 :root[data-theme='dark'] .ld-topbar .ld-nav-toggle .tt-moon {
   color: #22d3ee;
@@ -131,89 +131,89 @@
 }
 
 :root[data-theme='dark'] .spf-page {
-  --spf-bg: #000000;
-  --spf-surface: #0c0f14;
-  --spf-surface-soft: #121720;
-  --spf-border: #1e2532;
-  --spf-border-strong: #2d3748;
-  --spf-text: #f8fafc;
-  --spf-text-soft: #e2e8f0;
-  --spf-muted: #94a3b8;
-  --spf-accent: #22d3ee;
-  --spf-accent-hover: #67e8f9;
-  --spf-accent-soft: rgba(34, 211, 238, 0.14);
-  --spf-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  --spf-bg: var(--app-page-bg, #353935);
+  --spf-surface: var(--app-surface, #414641);
+  --spf-surface-soft: var(--app-surface-raised, #4a504a);
+  --spf-border: var(--app-border, #626a62);
+  --spf-border-strong: #818a81;
+  --spf-text: var(--app-text, #ffffff);
+  --spf-text-soft: var(--app-text-soft, #f1f3f1);
+  --spf-muted: var(--app-text-muted, #d1d6d1);
+  --spf-accent: var(--app-accent, #a78bfa);
+  --spf-accent-hover: #c4b5fd;
+  --spf-accent-soft: rgba(167, 139, 250, 0.18);
+  --spf-shadow: 0 4px 18px rgba(0, 0, 0, 0.24);
 }
 
-/* Dark #000 overrides for Growth, Curriculum, TestIntro, and shared LearnerDesign surfaces */
-:root[data-theme='dark'] .ld-root .g-root.spf-growth {
-  --bg: #000000;
-  --bg2: #121720;
-  --w: #0c0f14;
-  --ln: #1e2532;
-  --ink: #f8fafc;
-  --ink2: #e2e8f0;
-  --sub: #cbd5e1;
-  --mut: #94a3b8;
-  --fa: #64748b;
-  --pri: #22d3ee;
-  --priL: rgba(34, 211, 238, 0.14);
+/* Dark palette overrides for Growth, Curriculum, and TestIntro surfaces */
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth {
+  --bg: var(--app-page-bg, #353935);
+  --bg2: var(--app-surface-raised, #4a504a);
+  --w: var(--app-surface, #414641);
+  --ln: var(--app-border, #626a62);
+  --ink: var(--app-text, #ffffff);
+  --ink2: var(--app-text-soft, #f1f3f1);
+  --sub: var(--app-text-muted, #d1d6d1);
+  --mut: var(--app-text-muted, #d1d6d1);
+  --fa: #b7beb7;
+  --pri: var(--app-accent, #a78bfa);
+  --priL: rgba(167, 139, 250, 0.18);
 }
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .g-card {
-  background: #0c0f14 !important;
-  border-color: #1e2532 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .g-card {
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .g-table th {
-  background: #121720 !important;
-  color: #94a3b8 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .g-table th {
+  background: var(--app-surface-raised, #4a504a) !important;
+  color: var(--app-text, #ffffff) !important;
 }
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .g-table td {
-  border-color: #1e2532 !important;
-  color: #e2e8f0 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .g-table td {
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text-soft, #f1f3f1) !important;
 }
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .cpx-stat,
-:root[data-theme='dark'] .ld-root .g-root.spf-growth .g-box {
-  background: #121720 !important;
-  border-color: #1e2532 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .cpx-stat,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .g-root.spf-growth .g-box {
+  background: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
-:root[data-theme='dark'] .ld-root .tix.spf-tix .tix-card,
-:root[data-theme='dark'] .ld-root .cur.spf-cur .cur-unit,
-:root[data-theme='dark'] .ld-root .cur.spf-cur .cur-us,
-:root[data-theme='dark'] .ld-root .cur.spf-cur .ld-card {
-  background: #0c0f14 !important;
-  border-color: #1e2532 !important;
-  color: #f8fafc !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix .tix-card,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .cur.spf-cur .cur-unit,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .cur.spf-cur .cur-us,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .cur.spf-cur .ld-card {
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
-:root[data-theme='dark'] .ld-root .tix.spf-tix .tix-tile,
-:root[data-theme='dark'] .ld-root .tix.spf-tix .tix-th,
-:root[data-theme='dark'] .ld-root .tix.spf-tix .tix-empty,
-:root[data-theme='dark'] .ld-root .cur.spf-cur .cur-row-h {
-  background: #121720 !important;
-  border-color: #1e2532 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix .tix-tile,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix .tix-th,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix .tix-empty,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .cur.spf-cur .cur-row-h {
+  background: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
-:root[data-theme='dark'] .ld-root .tix.spf-tix .tix-tr,
-:root[data-theme='dark'] .ld-root .cur.spf-cur .cur-row {
-  border-color: #1e2532 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix .tix-tr,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .cur.spf-cur .cur-row {
+  border-color: var(--app-border, #626a62) !important;
 }
-:root[data-theme='dark'] .ld-root .tix.spf-tix .tix-links button {
-  background: #121720 !important;
-  border-color: #26303d !important;
-  color: #22d3ee !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .tix.spf-tix .tix-links button {
+  background: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-accent, #a78bfa) !important;
 }
-:root[data-theme='dark'] .ld-root .spf-page .ld-inp,
-:root[data-theme='dark'] .ld-root .spf-page select.ld-inp,
-:root[data-theme='dark'] .ld-root .spf-page textarea.ld-inp {
-  background-color: #121720 !important;
-  border-color: #2d3748 !important;
-  color: #f8fafc !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .spf-page .ld-inp,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .spf-page select.ld-inp,
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .spf-page textarea.ld-inp {
+  background-color: var(--app-surface-raised, #4a504a) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
-:root[data-theme='dark'] .ld-root .spf-page .ld-table th {
-  color: #94a3b8 !important;
-  border-color: #1e2532 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .spf-page .ld-table th {
+  color: var(--app-text, #ffffff) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
-:root[data-theme='dark'] .ld-root .spf-page .ld-table td {
-  border-color: #1e2532 !important;
-  color: #e2e8f0 !important;
+:root[data-theme='dark'] :is(.ld-root, .hub-page) .spf-page .ld-table td {
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text-soft, #f1f3f1) !important;
 }
 
 /* ── Page Header ── */
@@ -416,7 +416,7 @@
 /* LearnerDesign.css has a broad dark-surface rule for ``[class*='stat']`` which
    also matches "status-row" and painted a black bar behind the live pills in
    Night mode. Keep this row transparent so the hero gradient shows through. */
-:root[data-theme='dark'] #root .ld-root .spf-hero-status-row {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .spf-hero-status-row {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -1321,122 +1321,122 @@
   }
 }
 
-:root[data-theme='dark'] #root .ld-root .spf-page .spf-card,
-:root[data-theme='dark'] #root .ld-root .spf-page .spf-card:hover {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .spf-page .spf-card,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .spf-page .spf-card:hover {
   background: var(--spf-surface) !important;
   border-color: var(--spf-border) !important;
   color: var(--spf-text) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .spf-page .spf-card .ld-muted {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .spf-page .spf-card .ld-muted {
   color: var(--spf-muted) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row:not(.cur-row-h) {
-  background: #0c0f14 !important;
-  border-color: #1e2532 !important;
-  color: #e2e8f0 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row:not(.cur-row-h) {
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
+  color: var(--app-text-soft, #f1f3f1) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row:not(.cur-row-h):hover {
-  background: #121720 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row:not(.cur-row-h):hover {
+  background: var(--app-surface-raised, #4a504a) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row.cur {
-  background: #10232e !important;
-  box-shadow: inset 3px 0 0 #22d3ee;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row.cur {
+  background: rgba(167, 139, 250, 0.18) !important;
+  box-shadow: inset 3px 0 0 var(--app-accent, #a78bfa);
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row.behind {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row.behind {
   background: #2a171c !important;
   box-shadow: inset 3px 0 0 #f87171;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .cur-code,
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .cur-title b,
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .cur-hrs,
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .cur-date {
-  color: #e2e8f0 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .cur-code,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .cur-title b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .cur-hrs,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .cur-date {
+  color: var(--app-text-soft, #f1f3f1) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .cur-title small {
-  color: #94a3b8 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .cur-title small {
+  color: var(--app-text-muted, #d1d6d1) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .pol-chip {
-  background: #1e293b !important;
-  border: 1px solid #334155 !important;
-  color: #cbd5e1 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .pol-chip {
+  background: var(--app-surface-raised, #4a504a) !important;
+  border: 1px solid var(--app-border, #626a62) !important;
+  color: var(--app-text, #ffffff) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .pol-chip.green,
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .pol-chip.teal {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .pol-chip.green,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .pol-chip.teal {
   background: rgba(34, 197, 94, 0.16) !important;
   border-color: rgba(74, 222, 128, 0.32) !important;
   color: #86efac !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .pol-chip.blue {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .pol-chip.blue {
   background: rgba(59, 130, 246, 0.16) !important;
   border-color: rgba(96, 165, 250, 0.32) !important;
   color: #93c5fd !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .pol-chip.amber {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .pol-chip.amber {
   background: rgba(245, 158, 11, 0.16) !important;
   border-color: rgba(251, 191, 36, 0.32) !important;
   color: #fcd34d !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-row .pol-chip.red {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-row .pol-chip.red {
   background: rgba(239, 68, 68, 0.16) !important;
   border-color: rgba(248, 113, 113, 0.32) !important;
   color: #fca5a5 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-head-stats .cur-hs.ok {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-head-stats .cur-hs.ok {
   background: rgba(34, 197, 94, 0.16) !important;
   border-color: rgba(74, 222, 128, 0.32) !important;
   color: #86efac !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-ring-wrap .cur-ring b {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-ring-wrap .cur-ring b {
   color: #0f172a !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .cur-ring-wrap .cur-ring small {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .cur-ring-wrap .cur-ring small {
   color: #475569 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat {
-  background: #0c0f14 !important;
-  border-color: #1e2532 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat {
+  background: var(--app-surface, #414641) !important;
+  border-color: var(--app-border, #626a62) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat > div > b {
-  color: #f8fafc !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat > div > b {
+  color: var(--app-text, #ffffff) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat > div > span {
-  color: #94a3b8 !important;
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat > div > span {
+  color: var(--app-text-muted, #d1d6d1) !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat-ic.teal {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat-ic.teal {
   background: rgba(20, 184, 166, 0.16) !important;
   color: #5eead4 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat-ic.blue {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat-ic.blue {
   background: rgba(59, 130, 246, 0.16) !important;
   color: #93c5fd !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat-ic.amber {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat-ic.amber {
   background: rgba(245, 158, 11, 0.16) !important;
   color: #fcd34d !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .cur.spf-cur .pol-stat-ic.violet {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cur.spf-cur .pol-stat-ic.violet {
   background: rgba(139, 92, 246, 0.16) !important;
   color: #c4b5fd !important;
 }
@@ -1444,7 +1444,7 @@
 /* ── Hero phase variants ────────────────────────────────────────────────
    Morning / plain light keeps the cool teal→indigo "aurora" defaults above.
    Afternoon turns it into a warm sunset, Night into a soft navy sky. */
-:root[data-theme='light'][data-circadian='afternoon'] #root .ld-root .spf-hero-card {
+:root[data-theme='light'][data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spf-hero-card {
   --hero-a: #7c2d12;
   --hero-b: #c2410c;
   --hero-c: #9d174d;
@@ -1463,77 +1463,77 @@
   --hero-hole: rgba(46, 16, 10, 0.8);
 }
 
-:root[data-theme='dark'] #root .ld-root .spf-hero-card {
-  --hero-a: #10222f;
-  --hero-b: #16324a;
-  --hero-c: #2a2b52;
-  --hero-glow-1: rgba(127, 179, 193, 0.3);
-  --hero-glow-2: rgba(129, 140, 248, 0.24);
-  --hero-orb: rgba(127, 179, 193, 0.3);
-  --hero-border: rgba(148, 163, 184, 0.24);
-  --hero-shadow: rgba(0, 0, 0, 0.6);
-  --hero-ring: #7fb3c1;
-  --hero-bar: linear-gradient(90deg, #7fb3c1, #5fd0b5);
-  --hero-label: #9fd7c9;
-  --hero-cta-from: #93c8d2;
-  --hero-cta-to: #5fd0b5;
-  --hero-cta-ink: #082229;
-  --hero-av-ring-1: rgba(127, 179, 193, 0.85);
-  --hero-av-ring-2: rgba(129, 140, 248, 0.8);
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .spf-hero-card {
+  --hero-a: #414641;
+  --hero-b: #4a504a;
+  --hero-c: #3c374f;
+  --hero-glow-1: rgba(167, 139, 250, 0.3);
+  --hero-glow-2: rgba(124, 58, 237, 0.24);
+  --hero-orb: rgba(167, 139, 250, 0.3);
+  --hero-border: rgba(167, 139, 250, 0.28);
+  --hero-shadow: rgba(0, 0, 0, 0.35);
+  --hero-ring: #a78bfa;
+  --hero-bar: linear-gradient(90deg, #a78bfa, #7c3aed);
+  --hero-label: #ddd6fe;
+  --hero-cta-from: #ddd6fe;
+  --hero-cta-to: #a78bfa;
+  --hero-cta-ink: #21143f;
+  --hero-av-ring-1: rgba(167, 139, 250, 0.85);
+  --hero-av-ring-2: rgba(124, 58, 237, 0.8);
   --hero-panel-from: rgba(255, 255, 255, 0.07);
   --hero-panel-to: rgba(255, 255, 255, 0.025);
   --hero-panel-line: rgba(148, 163, 184, 0.26);
-  --hero-hole: rgba(13, 28, 40, 0.85);
+  --hero-hole: rgba(53, 57, 53, 0.85);
 }
 
 /* Light + Afternoon: keep hero copy white regardless of the page text rules. */
-:root[data-theme='light'] #root .ld-root .spf-hero-card {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card {
   color: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card :where(
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card :where(
   h1, h2, h3, p, span, b, strong, small, div, .anticon, svg
 ) {
   color: inherit !important;
   -webkit-text-fill-color: inherit !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-email {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-email {
   color: rgba(255, 255, 255, 0.86) !important;
   -webkit-text-fill-color: rgba(255, 255, 255, 0.86) !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-pill:first-child {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-pill:first-child {
   color: #d7fff3 !important;
   -webkit-text-fill-color: #d7fff3 !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-sparkle {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-sparkle {
   color: #fde68a !important;
   -webkit-text-fill-color: #fde68a !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-track {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-track {
   color: #fde68a !important;
   -webkit-text-fill-color: #fde68a !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-progress-head > div > span,
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-progress-label span,
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-progress-scale,
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-meta,
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-meta > span {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-progress-head > div > span,
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-progress-label span,
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-progress-scale,
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-meta,
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-meta > span {
   color: rgba(255, 255, 255, 0.72) !important;
   -webkit-text-fill-color: rgba(255, 255, 255, 0.72) !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-progress-label b {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-progress-label b {
   color: var(--hero-label) !important;
   -webkit-text-fill-color: var(--hero-label) !important;
 }
 
-:root[data-theme='light'] #root .ld-root .spf-hero-card .spf-hero-cta {
+:root[data-theme='light'] #root :is(.ld-root, .hub-page) .spf-hero-card .spf-hero-cta {
   color: var(--hero-cta-ink) !important;
   -webkit-text-fill-color: var(--hero-cta-ink) !important;
 }

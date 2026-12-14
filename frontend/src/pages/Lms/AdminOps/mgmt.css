@@ -28,8 +28,8 @@
 .mg-date { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.4); background: #fff; color: #0f172a; font: inherit; font-size: 13px; }
 
 /* KPI tiles — all the same height */
-.mg-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
-.mg-k { position: relative; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 12px; border-radius: 14px; border: 1px solid var(--mg-border); background: var(--mg-surface); overflow: hidden; transition: transform .15s, box-shadow .15s; }
+.mg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); grid-auto-rows: 1fr; gap: 16px; }
+.mg-k { position: relative; box-sizing: border-box; height: 100%; min-height: 152px; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 12px; border-radius: 14px; border: 1px solid var(--mg-border); background: var(--mg-surface); overflow: hidden; transition: transform .15s, box-shadow .15s; }
 .mg-k:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(15,23,42,.08); }
 .mg-k::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, #cbd5e1, #e2e8f0); }
 .mg-k.ok::before { background: linear-gradient(90deg, #14b8a6, #22c55e); }
@@ -121,3 +121,206 @@
   .mg-row .mg-card { height: auto; max-height: 420px; }
 }
 @media (max-width: 560px) { .mg-att { grid-template-columns: 90px minmax(0, 1fr) 48px; } }
+
+/* Keep shared admin-ops surfaces readable on the LMS night palette. */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .ao-root {
+  background: #0f141b;
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg {
+  --mg-text: var(--hub-text, #f1f5f9);
+  --mg-muted: var(--hub-muted, #aab7c6);
+  --mg-border: var(--hub-border, #303b49);
+  --mg-surface: var(--hub-surface, #171f2a);
+  color: var(--mg-text);
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg :is(.mg-k, .mg-card) {
+  background: var(--mg-surface) !important;
+  border-color: var(--mg-border) !important;
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-hd {
+  background: linear-gradient(110deg, #1d2937, #202a3c 58%, #17313a) !important;
+  border-color: var(--mg-border) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-hd :is(b, small) {
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-hd small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-k-n,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-empty {
+  color: var(--mg-muted) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg :is(.mg-foot, .mg-tr:not(.mg-th)) {
+  background: #171f2a !important;
+  border-color: var(--mg-border) !important;
+  color: var(--mg-text) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-tr:not(.mg-th):hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-th {
+  background: #202a37 !important;
+  border-color: var(--mg-border) !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg :is(.mg-time, .mg-act2, .mg-chg, .mg-obj, .mg-rsn, .mg-k-l) {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg :is(.mg-k-tag, .mg-pill.none) {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-k-tag.ok,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-pill.ok {
+  background: #123528 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-k-tag.mid,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-pill.mid {
+  background: #3a2b16 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-k-tag.bad,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-pill.bad {
+  background: #3a2024 !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-att-trk,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-k-bar {
+  background: #344252 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-pill {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-act {
+  background: #30264a !important;
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-date {
+  background: #19232f !important;
+  border-color: #3a4b5e !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-sig {
+  border-color: #6b5122 !important;
+  background: linear-gradient(100deg, #342a19, #2b261f) !important;
+  color: #f8e6bb !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-modal .mg-m-body {
+  background: #121922 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-modal .mg-m-box,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .mg .mg-modal .sc-m-kv > span {
+  background: #1b2531 !important;
+  border-color: var(--mg-border) !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .ant-modal-content {
+  background: #121922 !important;
+  border: 1px solid #303b49;
+}
+:root[data-theme='dark'] #root .mg-modal .mg-m-body {
+  background: #121922 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .mg-m-box,
+:root[data-theme='dark'] #root .mg-modal .sc-m-kv > span,
+:root[data-theme='dark'] #root .mg-modal .smx-mrow {
+  background: #1b2531 !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .mg-m-cap,
+:root[data-theme='dark'] #root .mg-modal .mg-m-id,
+:root[data-theme='dark'] #root .mg-modal .mg-m-cap + .mg-m-id {
+  color: #aab7c6 !important;
+}
+
+/* Modal children live in a portal outside .ld-root, so the per-screen
+   `.ld-root .<module>` rules above cannot reach them. Restate the dark
+   surfaces these shared modals use (learners, comms, scheduler, escalations). */
+:root[data-theme='dark'] #root .mg-modal :is(
+  .lrx-kv > div, .lrx-next-b:not(.on), .lrx-imp-r,
+  .smx-oldnew, .smx-mail, .cm-tpl, .cm-var, .cm-pv
+) {
+  background: #1b2531 !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .mg-modal :is(
+  .lrx-imp-r, .smx-mail-body, .cm-pv-body
+) {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal :is(.smx-mail-hd, .cm-pv-hd) {
+  background: #202a37 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .lrx-rule.ok,
+:root[data-theme='dark'] #root .mg-modal .smx-checks .ok {
+  background: #123528 !important;
+  border-color: #286448 !important;
+  color: #bbf7d0 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .lrx-rule.mid {
+  background: #3a2b16 !important;
+  border-color: #6b5122 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root .mg-modal :is(.lrx-rule.bad, .lrx-imp-r.bad, .smx-checks .bad) {
+  background: #3a2024 !important;
+  border-color: #71343b !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root .mg-modal .smx-checks .info {
+  background: #3a2b16 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root .mg-modal .smx-st {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .smx-st.ok {
+  background: #123528 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root .mg-modal .smx-st.mid {
+  background: #3a2b16 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root .mg-modal .smx-st.bad {
+  background: #3a2024 !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root .mg-modal .smx-st.info {
+  background: #1d3048 !important;
+  color: #93c5fd !important;
+}
+:root[data-theme='dark'] #root .mg-modal .cm-warn {
+  background: #342a19 !important;
+  border-color: #6b5122 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root .mg-modal .au-sw {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .cm-pv-cap {
+  color: #f0abfc !important;
+}
+:root[data-theme='dark'] #root .mg-modal .cm-pv-empty {
+  color: #94a3b8 !important;
+}
+:root[data-theme='dark'] #root .mg-modal .lrx-kv .ok b,
+:root[data-theme='dark'] #root .mg-modal .lrx-kv-st.ok {
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root .mg-modal .lrx-kv .mid b,
+:root[data-theme='dark'] #root .mg-modal .lrx-kv-st.mid {
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root .mg-modal .lrx-kv .bad b,
+:root[data-theme='dark'] #root .mg-modal .lrx-kv-st.bad {
+  color: #fda4af !important;
+}

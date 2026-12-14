@@ -40,3 +40,48 @@ a.sr-fname { color: #0e7490; }
 
 :root[data-theme='dark'] .sr-head h2, :root[data-theme='dark'] .sr-drop b, :root[data-theme='dark'] .sr-fname { color: #e2e8f0; }
 :root[data-theme='dark'] .sr-drop, :root[data-theme='dark'] .sr-files li { background: #0f172a; border-color: #334155; }
+:root[data-theme='dark'] #root .sr-modal-root .ant-modal-content {
+  background: #121922 !important;
+}
+:root[data-theme='dark'] #root .sr {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .sr-head h2,
+:root[data-theme='dark'] #root .sr-drop b,
+:root[data-theme='dark'] #root .sr-fname {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root .sr-head p,
+:root[data-theme='dark'] #root .sr-cap,
+:root[data-theme='dark'] #root .sr-to {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root .sr .ld-label {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .sr .ld-inp {
+  background: #101923 !important;
+  border-color: #374554 !important;
+  color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] #root .sr .ld-inp::placeholder {
+  color: #94a3b8 !important;
+}
+:root[data-theme='dark'] #root .sr .sr-drop,
+:root[data-theme='dark'] #root .sr .sr-files li {
+  background: #19232f !important;
+  border-color: #374554 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root .sr .sr-drop:hover,
+:root[data-theme='dark'] #root .sr .sr-drop.on {
+  background: #10232e !important;
+  border-color: #22d3ee !important;
+}
+:root[data-theme='dark'] #root .sr .sr-err {
+  background: #3a2024 !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root .sr .sr-foot {
+  border-color: #303b49 !important;
+}

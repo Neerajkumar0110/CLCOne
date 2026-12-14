@@ -936,7 +936,7 @@ textarea.g-input {
   }
 }
 
-:root[data-theme='dark'] #root .ld-root .g-root {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .g-root {
   --pri: #67e8f9;
   --priL: #10232e;
   --priM: #155e75;
@@ -972,9 +972,9 @@ textarea.g-input {
   color: #e2e8f0 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .g-root .g-top,
-:root[data-theme='dark'] #root .ld-root .g-root .g-card,
-:root[data-theme='dark'] #root .ld-root .g-root .g-box,
-:root[data-theme='dark'] #root .ld-root .g-root .g-modal {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .g-root .g-top,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .g-root .g-card,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .g-root .g-box,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .g-root .g-modal {
   border-color: #303a47 !important;
 }

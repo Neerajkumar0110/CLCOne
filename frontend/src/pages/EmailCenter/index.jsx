@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Collapse, Input, Modal, Result, Spin, Tag, message } from 'antd';
 import { MailOutlined, PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { useSelector } from 'react-redux';
+import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import emailApi from './api';
 import EmailDetail from './EmailDetail';
 import ScheduleFields from './ScheduleFields';
@@ -30,7 +32,7 @@ function Stat({ label, value, tone }) {
   );
 }
 
-function NewEmail({ open, onClose, onCreated }) {
+function NewEmail({ open, onClose, onCreated, messageApi }) {
   const [f, setF] = useState(BLANK);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -40,8 +42,8 @@ function NewEmail({ open, onClose, onCreated }) {
     setBusy(true);
     const r = await emailApi.create(f);
     setBusy(false);
-    if (!r.success) return message.error(r.message);
-    message.success('Email created — it goes out on its schedule.');
+    if (!r.success) return messageApi.error(r.message);
+    messageApi.success('Email created — it goes out on its schedule.');
     return onCreated(r.result.key);
   };
   return (
@@ -68,22 +70,25 @@ function NewEmail({ open, onClose, onCreated }) {
 }
 
 export default function EmailCenter() {
+  const [messageApi, messageContextHolder] = message.useMessage();
+  const admin = useSelector(selectCurrentAdmin);
+  const canManage = ['owner', 'Super Admin', 'Admin'].includes(admin?.role);
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState([]);
   const [adding, setAdding] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const r = await emailApi.list();
     if (!r.success) return setErr(r);
     setErr(null);
     setData(r.result);
     return null;
-  };
-  useEffect(() => {
-    load();
   }, []);
+  useEffect(() => {
+    if (canManage) load();
+  }, [canManage, load]);
 
   const groups = useMemo(() => {
     if (!data) return [];
@@ -98,6 +103,10 @@ export default function EmailCenter() {
     return out;
   }, [data, q]);
 
+  if (!canManage) {
+    return <Result status="403" title="Admin access required" subTitle="Only an Admin or Management account can manage email templates." />;
+  }
+
   if (err && err.status === 403) return <Result status="403" title="Admins only" subTitle="Only an admin can see and edit the emails the system sends." />;
   if (err) return <Alert type="error" showIcon message={err.message} />;
   if (!data) return <div className="ec-loading"><Spin /></div>;
@@ -105,6 +114,7 @@ export default function EmailCenter() {
   const t = data.totals;
   return (
     <div className="ec-page">
+      {messageContextHolder}
       <div className="ec-stats">
         <Stat label="Sent today" value={t.today} />
         <Stat label="Last 7 days" value={t.week} />
@@ -173,6 +183,7 @@ export default function EmailCenter() {
       <NewEmail
         open={adding}
         onClose={() => setAdding(false)}
+        messageApi={messageApi}
         onCreated={(key) => {
           setAdding(false);
           setOpen([...open, key]);

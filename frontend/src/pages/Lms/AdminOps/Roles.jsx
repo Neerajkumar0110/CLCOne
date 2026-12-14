@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Button, Tooltip } from 'antd';
+import { Modal, Button, Tooltip, message } from 'antd';
 import {
   KeyOutlined, CheckOutlined, UserOutlined, SafetyOutlined, HistoryOutlined, EyeOutlined, EditOutlined, ExportOutlined,
   TeamOutlined, SendOutlined, CheckCircleOutlined, LockOutlined, AlertOutlined, ExperimentOutlined,
@@ -18,6 +18,7 @@ const COLS = ['View', 'Edit', 'Export', '2nd approval'];
 const COL_IC = [EyeOutlined, EditOutlined, ExportOutlined, SafetyOutlined];
 
 export default function Roles() {
+  const [messageApi, messageContextHolder] = message.useMessage();
   const [role, setRole] = useState('Support Manager');
   const { data, loading, err, reload } = useLoad(() => lmsApi.opsRoles(role), [role]);
   const [m, setM] = useState(null);
@@ -38,15 +39,16 @@ export default function Roles() {
     setN(n + 1);
   };
   const submit = async () => {
-    if (await act(lmsApi.opsRoleDraft(role, m), 'Sent to Management for approval')) reload();
+    if (await act(lmsApi.opsRoleDraft(role, m), 'Sent to Management for approval', messageApi)) reload();
   };
   const approve = async () => {
-    if (await act(lmsApi.opsRoleApprove(role), 'Approved')) reload();
+    if (await act(lmsApi.opsRoleApprove(role), 'Approved', messageApi)) reload();
   };
   const granted = m ? Object.values(m).reduce((s, v) => s + v.filter(Boolean).length, 0) : 0;
 
   return (
     <div className="mg op">
+      {messageContextHolder}
       <div className="mg-hero rl-hero">
         <div className="mg-hero-l">
           <span className="mg-hero-ic"><KeyOutlined /></span>
@@ -127,7 +129,7 @@ export default function Roles() {
                 <div className="mg-hd"><span className="mg-hd-ic g6"><SafetyOutlined /></span><div><b>Backup admin &amp; safety</b><small>Who can recover access</small></div></div>
                 <div className="mg-card-body" style={{ gap: 8 }}>
                   {data.backupAdmins.map((b) => (
-                    <div className="rl-safe" key={b.name}><LockOutlined /><span>{b.name} <small>({b.role})</small></span><span className={`mg-pill ${b.enabled ? 'ok' : 'bad'}`}>{b.enabled ? 'OK' : 'Disabled'}</span></div>
+                    <div className="rl-safe" key={b.id}><LockOutlined /><span>{b.name} <small>({b.role})</small></span><span className={`mg-pill ${b.enabled ? 'ok' : 'bad'}`}>{b.enabled ? 'OK' : 'Disabled'}</span></div>
                   ))}
                   <div className="rl-safe"><AlertOutlined /><span>Incident mode</span><small>{data.incidentModeTestedAt ? `last used ${fmtDate(data.incidentModeTestedAt)}` : 'never used'}</small></div>
                   <button type="button" className="rl-hist-btn" onClick={() => setHistory(true)}><HistoryOutlined /> Recent role changes ({data.recentChanges.length})</button>

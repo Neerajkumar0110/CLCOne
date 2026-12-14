@@ -6,11 +6,22 @@ import './growth.css';
 // Requirements design (yKjb2ncoVnPG9Eqql6zwhI). Same names, same sizes, same
 // colours — a board here is built exactly the way it was drawn there.
 
+// Colours resolve through the .g-root CSS tokens so the same inline styles that
+// the Figma board used stay correct in dark mode (growth.css swaps the tokens).
+// The light hex stays as the fallback for portals rendered outside .g-root.
 export const C = {
-  pri: '#0e7490', priL: '#ecfeff', priM: '#a5f3fc', ind: '#4f46e5', indL: '#eef2ff', ink: '#0f172a', ink2: '#1e293b',
-  sub: '#475569', mut: '#64748b', fa: '#94a3b8', ln: '#e2e8f0', bg: '#f8fafc', bg2: '#f1f5f9', w: '#ffffff',
-  ok: '#16a34a', okL: '#dcfce7', okD: '#166534', wa: '#d97706', waL: '#fef3c7', waD: '#92400e', er: '#dc2626', erL: '#fee2e2',
-  erD: '#991b1b', pu: '#7c3aed', puL: '#ede9fe', sky: '#0284c7', skyL: '#e0f2fe', pk: '#db2777', pkL: '#fce7f3', or: '#c2410c', orL: '#ffedd5',
+  pri: 'var(--pri, #0e7490)', priL: 'var(--priL, #ecfeff)', priM: 'var(--priM, #a5f3fc)',
+  ind: 'var(--ind, #4f46e5)', indL: 'var(--indL, #eef2ff)',
+  ink: 'var(--ink, #0f172a)', ink2: 'var(--ink2, #1e293b)',
+  sub: 'var(--sub, #475569)', mut: 'var(--mut, #64748b)', fa: 'var(--fa, #94a3b8)',
+  ln: 'var(--ln, #e2e8f0)', bg: 'var(--bg, #f8fafc)', bg2: 'var(--bg2, #f1f5f9)', w: 'var(--w, #ffffff)',
+  ok: 'var(--ok, #16a34a)', okL: 'var(--okL, #dcfce7)', okD: 'var(--okD, #166534)',
+  wa: 'var(--wa, #d97706)', waL: 'var(--waL, #fef3c7)', waD: 'var(--waD, #92400e)',
+  er: 'var(--er, #dc2626)', erL: 'var(--erL, #fee2e2)', erD: 'var(--erD, #991b1b)',
+  pu: 'var(--pu, #7c3aed)', puL: 'var(--puL, #ede9fe)',
+  sky: 'var(--sky, #0284c7)', skyL: 'var(--skyL, #e0f2fe)',
+  pk: 'var(--pk, #db2777)', pkL: 'var(--pkL, #fce7f3)',
+  or: 'var(--or, #c2410c)', orL: 'var(--orL, #ffedd5)',
 };
 export const TONE = {
   ok: [C.okL, C.okD], wa: [C.waL, C.waD], er: [C.erL, C.erD], pri: [C.priL, C.pri], ind: [C.indL, C.ind], pu: [C.puL, C.pu],

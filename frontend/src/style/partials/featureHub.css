@@ -84,23 +84,23 @@
   --hub-cyan: #96dff7;
   --hub-cyan-soft: #102d3c;
 
-  --hub-text: #edf4ff;
-  --hub-text-soft: #d7e6ff;
-  --hub-muted: #a7b9d6;
-  --hub-border: rgba(255, 255, 255, 0.4);
-  --hub-border-strong: rgba(255, 255, 255, 0.55);
-  --hub-bg-soft: #222222;
-  --hub-page-bg: #0b1220;
+  --hub-text: #ffffff;
+  --hub-text-soft: #f1f3f1;
+  --hub-muted: #d1d6d1;
+  --hub-border: #626a62;
+  --hub-border-strong: #818a81;
+  --hub-bg-soft: #4a504a;
+  --hub-page-bg: #353935;
 
-  --hub-surface: #171717;
-  --hub-surface-2: #222222;
+  --hub-surface: #414641;
+  --hub-surface-2: #4a504a;
 
-  --hub-card-blue: #111111;
-  --hub-card-yellow: #111111;
-  --hub-card-green: #111111;
-  --hub-card-hover: #2a2a2a;
+  --hub-card-blue: #414641;
+  --hub-card-yellow: #414641;
+  --hub-card-green: #414641;
+  --hub-card-hover: #505750;
   --hub-card-text: #ffffff;
-  --hub-card-muted: rgba(255, 255, 255, 0.4);
+  --hub-card-muted: #d1d6d1;
 
   --hub-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
   --hub-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -423,11 +423,11 @@
 }
 
 :root[data-palette='purpleGradient'] .hub-page[data-section='sales'] {
-  --sales-page-bg: linear-gradient(135deg, #fff8d8 0%, #eefbea 48%, #f0e7ff 100%);
-  --sales-card-bg: rgba(252, 249, 255, 0.94);
+  --sales-page-bg: linear-gradient(135deg, #faf7ff 0%, #f3e8ff 48%, #ede9fe 100%);
+  --sales-card-bg: rgba(255, 255, 255, 0.96);
   --sales-card-hover: #ede9fe;
-  --sales-text-primary: #211844;
-  --sales-text-secondary: #5d5478;
+  --sales-text-primary: #21143f;
+  --sales-text-secondary: #625774;
   --sales-border: rgba(124, 58, 237, 0.25);
 }
 

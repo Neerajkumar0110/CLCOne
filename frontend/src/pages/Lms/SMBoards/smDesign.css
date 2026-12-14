@@ -86,7 +86,9 @@
 /* attendance dashboard (admin) */
 .attx-filters { padding: 12px 16px !important; }
 .attx-filters .ant-space-item:first-child { display: flex; }
-.attx-card { overflow: hidden; }
+.attx-card { overflow: hidden; border-color: var(--hub-border); box-shadow: var(--hub-shadow-sm); }
+.attx-card .mg-hd { min-height: 76px; }
+.attx-count { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 4px 11px; border: 1px solid var(--hub-border-strong); border-radius: 999px; background: var(--hub-blue-soft); color: var(--hub-blue-dark); font-size: 12px; font-weight: 800; white-space: nowrap; }
 .attx-table .ant-table { border-radius: 0; }
 .attx-table .ant-table-thead > tr > th { background: #f8fafc; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mg-muted); white-space: nowrap; }
 .attx-table .ant-table-tbody > tr > td { vertical-align: middle; }
@@ -115,3 +117,97 @@
 .smx-pct { font-size: 12px; }
 .smx-tr .ant-btn-sm { width: 26px; height: 26px; padding: 0; }
 .smx-corr-i { margin-left: 4px; color: #7c3aed; font-size: 11px; }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-li {
+  background: #202a37 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-li span {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-li b {
+  background: #263445 !important;
+  box-shadow: inset 0 0 0 1px #3a4b5e;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-li.bad {
+  background: linear-gradient(90deg, #3a2024, #25232a) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-li.mid {
+  background: linear-gradient(90deg, #3a2b16, #25242a) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-li.ok b {
+  background: #123528 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-tr:not(.smx-th),
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-esc-row {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-tr:not(.smx-th):hover,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-esc-row:hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-th {
+  background: #202a37 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-st {
+  background: #263445 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-st.ok,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-checks .ok {
+  background: #123528 !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-st.mid,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-checks .info {
+  background: #3a2b16 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-st.bad,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-checks .bad {
+  background: #3a2024 !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx :is(.smx-lv-b:not(.on), .smx-mrow, .smx-mail, .smx-oldnew) {
+  background: #1b2531 !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-mail-hd {
+  background: #202a37 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-mail-body {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-oldnew :is(small, em) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-sub.bad {
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-sub.ok {
+  color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .attx-table .ant-table,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .attx-table .ant-table-thead > tr > th,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .attx-table .ant-table-tbody > tr > td {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .attx-table .ant-table-thead > tr > th {
+  background: #202a37 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .attx-batch {
+  background: #30264a !important;
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .smx .smx-clear b {
+  color: #e2e8f0 !important;
+}

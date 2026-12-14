@@ -607,3 +607,127 @@
   .elg-head-row { flex-direction: column-reverse; align-items: flex-start; }
   .elg-c-top { flex-direction: column; gap: 2px; }
 }
+
+/* ═══════════ DARK MODE ═══════════ */
+/* Student "My Eligibility" page */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-page {
+  background: #000 !important;
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elig-card, .elig-empty) {
+  background: #111 !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-hero {
+  background: linear-gradient(135deg, #101a2b, #0f2230 55%, #0d2a2a) !important;
+  border-color: #253449 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-hero-icon {
+  background: #1b2a3d !important;
+  color: #7dd3fc !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elig-hero-content h1, .elig-card-head h3, .elig-score-info > p b, .elig-missing-card strong) {
+  color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elig-hero-content p, .elig-score-info, .elig-score-info > p, .elig-missing-card p) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-req-row {
+  background: #141c26 !important;
+  border-color: #263243 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elig-req-label, .elig-req-score) {
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-missing-card {
+  background: #2b2114 !important;
+  border-color: #6b5122 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-course-icon {
+  background: #16243a !important;
+  color: #93c5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-status-badge {
+  background: #263445 !important;
+  border-color: #3a4b5e !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-status-badge.eligible {
+  background: #123528 !important; border-color: #286448 !important; color: #86efac !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-status-badge.not-yet {
+  background: #3a2b16 !important; border-color: #6b5122 !important; color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elig-status-badge.action {
+  background: #3a2024 !important; border-color: #71343b !important; color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elig-req-icon.blue, .elig-req-icon.purple, .elig-req-icon.green, .elig-req-icon.orange, .elig-req-icon.red) {
+  background: #1b2532 !important;
+}
+
+/* Manage Eligibility (Admin/Support) */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-stat {
+  background: #111 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-stat b { color: #f1f5f9 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-stat span { color: #aab7c6 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-stat.on {
+  background: #102d2b !important;
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, .45) !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elg-c, .elg-c.fail) {
+  background: #111 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c.pass { border-color: #286448 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c.fail { border-color: #71343b !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c > * ,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c-top > b {
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) :is(.elg-c-ic, .elg-trk) { background: #263445 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c-ic { color: #cbd5e1 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c-val { color: #aab7c6 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-c-val b { color: #f1f5f9 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-trk > i { background: #e2e8f0 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-pill { background: #263445 !important; color: #d3dce7 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-pill.pass { background: #123528 !important; color: #86efac !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-pill.fail { background: #3a2024 !important; color: #fda4af !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-pill.warn { background: #3a2b16 !important; color: #fcd34d !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-badge {
+  background: #102d3c !important;
+  color: #67e8f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-miss {
+  background: #3a2024 !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .elg-ok { color: #94a3b8 !important; }
+
+/* Eligibility result modal (portal) */
+:root[data-theme='dark'] #root .pol-modal .elg-ring b { color: #f1f5f9; }
+:root[data-theme='dark'] #root .pol-modal .elg-ring small { color: #aab7c6; }
+:root[data-theme='dark'] #root .pol-modal .elg-head.ok {
+  background: linear-gradient(135deg, #123528, #102a24) !important;
+  border-color: #286448 !important;
+}
+:root[data-theme='dark'] #root .pol-modal .elg-head.bad {
+  background: linear-gradient(135deg, #3a2024, #2b1a1f) !important;
+  border-color: #71343b !important;
+}
+:root[data-theme='dark'] #root .pol-modal .elg-head.mid {
+  background: linear-gradient(135deg, #3a2b16, #2b2114) !important;
+  border-color: #6b5122 !important;
+}
+:root[data-theme='dark'] #root .pol-modal .elg-c,
+:root[data-theme='dark'] #root .pol-modal .elg-c.fail {
+  background: #111 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .pol-modal .elg-c-ic,
+:root[data-theme='dark'] #root .pol-modal .elg-trk { background: #263445 !important; }
+:root[data-theme='dark'] #root .pol-modal .elg-c-val b,
+:root[data-theme='dark'] #root .pol-modal .elg-c-top > b { color: #f1f5f9 !important; }
+:root[data-theme='dark'] #root .pol-modal .elg-c-val { color: #aab7c6 !important; }

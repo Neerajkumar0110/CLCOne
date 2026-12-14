@@ -154,3 +154,146 @@
 /* Admin / Super Admin policy — published directly, no approval */
 .pol-chip.violet { background: #ede9fe; color: #5b21b6; }
 .pol-alert.admin { border-color: #ddd6fe; background: #f5f3ff; color: #4c1d95; }
+
+/* ═══════════ DARK MODE ═══════════ */
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol, .pol-modal .pol-m) {
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-box, .pol-modal .pol-box) {
+  background: #111922 !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-cap, .pol-modal .pol-cap) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-note, .pol-modal .pol-note) {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-meta,
+:root[data-theme='dark'] #root .pol-modal .pol-m-meta {
+  color: #aab7c6;
+}
+
+/* steps */
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-steps, .pol-modal .pol-steps) {
+  background: #0f141b !important;
+  border-bottom-color: #263243 !important;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-step, .pol-modal .pol-step) {
+  color: #7e8b9e;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-step, .pol-modal .pol-step)::before {
+  background: #303b49;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-step i, .pol-modal .pol-step i) {
+  background: #141c26;
+  border-color: #303b49;
+  color: #94a3b8;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-step.done i, .pol-modal .pol-step.done i) {
+  background: #123528;
+  border-color: #14b8a6;
+  color: #86efac;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-step.done, .pol-modal .pol-step.done),
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-step.on, .pol-modal .pol-step.on) {
+  color: #f1f5f9;
+}
+
+/* alerts */
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-alert, .pol-modal .pol-alert) {
+  background: #141c26;
+  border-color: #303b49;
+  color: #cbd5e1;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-alert.info, .pol-modal .pol-alert.info) {
+  border-color: #2f4c7a; background: #172a44; color: #bfdbfe;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-alert.ok, .pol-modal .pol-alert.ok) {
+  border-color: #286448; background: #123528; color: #bbf7d0;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-alert.bad, .pol-modal .pol-alert.bad) {
+  border-color: #71343b; background: #3a2024; color: #fecaca;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-alert.admin, .pol-modal .pol-alert.admin) {
+  border-color: #4c3a7a; background: #24214a; color: #ddd6fe;
+}
+
+/* forms */
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-lbl, .pol-modal .pol-lbl) input,
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-lbl, .pol-modal .pol-lbl) textarea,
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-lbl, .pol-modal .pol-lbl) select {
+  background: #0c1118 !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+
+/* misc surfaces */
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-ring-c > span, .pol-modal .pol-ring-c > span) {
+  background: #111922 !important;
+  color: #f1f5f9;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-doc {
+  background: #0d2a33 !important;
+  border-color: #155e75 !important;
+  color: #67e8f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-doc:hover { background: #123a47 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-doc-ic { background: #0c1118 !important; }
+
+/* policy modals (portal) */
+:root[data-theme='dark'] #root .pol-modal .ant-modal-content { background: #0f141b; }
+:root[data-theme='dark'] #root .pol-modal .pol-m { color: #e2e8f0; }
+:root[data-theme='dark'] #root .pol-modal .pol-m-head {
+  background: linear-gradient(135deg, #0d2a33 0%, #0f2320 50%, #0f141b 100%);
+  border-bottom-color: #263243;
+}
+:root[data-theme='dark'] #root .pol-modal .pol-m-body { background: #0b0f14; }
+:root[data-theme='dark'] #root .pol-modal .pol-m-text {
+  background: #111922;
+  border-color: #303b49;
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root .pol-modal .pol-m-foot {
+  background: #0f141b;
+  border-top-color: #263243;
+}
+:root[data-theme='dark'] #root .pol-modal .pol-m-meta { color: #aab7c6; }
+
+/* KPI icon tints */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-stat-ic.teal { background: #102d2b; color: #5eead4; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-stat-ic.blue { background: #172a44; color: #93c5fd; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-stat-ic.amber { background: #3a2b16; color: #fcd34d; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-stat-ic.violet { background: #24214a; color: #c4b5fd; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pol-stat-ic.opx-red { background: #3a2024; color: #fda4af; }
+
+/* switches, progress tracks, disabled fields */
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-switch, .pol-modal .pol-switch) {
+  background: #141c26;
+  border-color: #303b49;
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-switch.on, .pol-modal .pol-switch.on) {
+  background: #2b2114;
+  border-color: #6b5122;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-switch span, .pol-modal .pol-switch span) {
+  color: #aab7c6;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-switch .knob, .pol-modal .pol-switch .knob) {
+  background: #3f4b5c;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-trk, .pol-modal .pol-trk) {
+  background: #1e293b;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-lbl :disabled, .pol-modal .pol-lbl :disabled) {
+  background: #141c26;
+  color: #94a3b8;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-lbl, .pol-modal .pol-lbl) {
+  color: #cbd5e1;
+}
+:root[data-theme='dark'] #root :is(:is(.ld-root, .hub-page) .pol-bar, .pol-modal .pol-bar) {
+  color: #cbd5e1;
+}

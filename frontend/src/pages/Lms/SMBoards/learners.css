@@ -95,3 +95,74 @@
 .stx-del-name small { font-size: 11px; color: #64748b; }
 .stx-restore { color: #fff !important; border: 0 !important; background: linear-gradient(120deg, #14b8a6, #22c55e) !important; box-shadow: 0 4px 10px rgba(34,197,94,.3); }
 .stx-restore:disabled { opacity: .6; }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-st-b:not(.on),
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-kv > div,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-next-b:not(.on),
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-imp-r {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-tr:not(.lrx-th) {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-tr:not(.lrx-th):hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-th {
+  background: #202a37 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-rule.ok {
+  background: #123528 !important;
+  border-color: #286448 !important;
+  color: #bbf7d0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-rule.mid {
+  background: #3a2b16 !important;
+  border-color: #6b5122 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-rule.bad,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-imp-r.bad {
+  background: #3a2024 !important;
+  border-color: #71343b !important;
+  color: #fda4af !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx-bar,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx-del-hd {
+  background: linear-gradient(110deg, #1a2532, #202a3c 58%, #17313a) !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx .ant-table-thead > tr > th {
+  background: #202a37 !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx .ant-table-tbody > tr > td {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx .ant-table-tbody > tr:hover > td {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-ob i {
+  background: #344252 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-un {
+  color: #fdba74 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .lrx .lrx-pend {
+  color: #c4b5fd !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx .stx-del-name small {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .stx .stx-del-btn.on {
+  background: #263445 !important;
+  border-color: #64748b !important;
+  color: #d3dce7 !important;
+}

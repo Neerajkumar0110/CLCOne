@@ -59,3 +59,48 @@
 .cm-en .ant-switch-checked { background: linear-gradient(90deg, #14b8a6, #22c55e) !important; }
 
 @media (max-width: 900px) { .cm-ed { grid-template-columns: 1fr; max-height: none; } .cm-row .mg-card { height: auto; max-height: 460px; } }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm :is(.cm-tpl, .cm-pv, .cm-var) {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+  color: #e2e8f0 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-tpl.draft,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-tpl.add {
+  background: #202a37 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-tpl :is(b, .cm-tpl-sub, .cm-tpl-foot) {
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-rule,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-log {
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-log:hover {
+  background: #292239 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-log-time {
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm :is(.cm-pv-hd, .cm-pv-body) {
+  background: #171f2a !important;
+  border-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-vars small,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-pv-cap {
+  color: #f0abfc !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-warn {
+  background: #342a19 !important;
+  border-color: #6b5122 !important;
+  color: #fcd34d !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .au-sw {
+  background: #19232f !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .cm .cm-tpl.add {
+  border-color: #5b2f52 !important;
+}

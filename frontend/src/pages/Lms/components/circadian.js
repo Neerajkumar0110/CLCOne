@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 // Circadian (time-of-day) theme for the whole Student Panel.
 // Three phases: morning 06:00–11:59, afternoon 12:00–17:59, night 18:00–05:59.
@@ -62,9 +62,9 @@ export function useCircadianTheme(enabled = true) {
     }
   };
 
-  // Stamp the phase on <html> so every student tab (page tint, top bar, cards,
-  // tables, inputs) can follow it. Removed when the learner shell unmounts.
-  useEffect(() => {
+  // Stamp the phase before paint so every student tab can follow it without a
+  // flash when entering or leaving a page that opts out.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (!enabled) {
       root.removeAttribute('data-circadian');

@@ -26,17 +26,17 @@ export function useLoad(fn, deps = []) {
 }
 
 // Runs an API write, shows the server's message on failure, returns the result.
-export async function act(promise, okText) {
+export async function act(promise, okText, messageApi = message) {
   try {
     const r = await promise;
     if (r && r.success === false) {
-      message.error(r.message || 'Action failed');
+      messageApi.error(r.message || 'Action failed');
       return null;
     }
-    if (okText) message.success((r && r.result && r.result.message) || okText);
+    if (okText) messageApi.success((r && r.result && r.result.message) || okText);
     return (r && r.result) || {};
   } catch (e) {
-    message.error((e && e.message) || 'Action failed');
+    messageApi.error((e && e.message) || 'Action failed');
     return null;
   }
 }

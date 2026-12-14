@@ -79,7 +79,7 @@
 .asx-card-ic .anticon, .asx-hero-ic .anticon { color: #fff; }
 .asx-reach { margin-top: 2px; }
 
-:root[data-theme='dark'] #root .ld-root .asx {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx {
   --asx-text: #f8fafc;
   --asx-muted: #aab8ca;
   --asx-border: #303a47;
@@ -87,81 +87,81 @@
   color: #e2e8f0 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-hero {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-hero {
   background: linear-gradient(135deg, #10202b 0%, #141b2e 55%, #0f2931 100%) !important;
   border-color: #303a47 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-hero h1,
-:root[data-theme='dark'] #root .ld-root .asx-hero h1 span,
-:root[data-theme='dark'] #root .ld-root .asx-hero p {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-hero h1,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-hero h1 span,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-hero p {
   color: #f8fafc !important;
   -webkit-text-fill-color: #f8fafc !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-kicker {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-kicker {
   background: #1e293b !important;
   color: #c7d2fe !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-batch {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-batch {
   background: #111922 !important;
   border-color: #303a47 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-track,
-:root[data-theme='dark'] #root .ld-root .asx-card {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-track,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-card {
   background: #111922 !important;
   border-color: #303a47 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-ts,
-:root[data-theme='dark'] #root .ld-root .asx-meta span {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-ts,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-meta span {
   background: #0c0f14 !important;
   border-color: #303a47 !important;
   color: #e2e8f0 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-ts.ok,
-:root[data-theme='dark'] #root .ld-root .asx-state.open {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-ts.ok,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-state.open {
   background: #10251f !important;
   border-color: #1d5b48 !important;
   color: #86efac !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-ts.ok b {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-ts.ok b {
   color: #86efac !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-state.lock {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-state.lock {
   background: #1e293b !important;
   color: #cbd5e1 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-eyebrow {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-eyebrow {
   background: #1e293b !important;
   color: #c7d2fe !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-bar,
-:root[data-theme='dark'] #root .ld-root .asx-reach-bar {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-bar,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-reach-bar {
   background: #26303d !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-mark:not(.open) {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-mark:not(.open) {
   background: #111922 !important;
   color: #e2e8f0 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-foot-lock {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-foot-lock {
   color: #aab8ca !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-card.locked h3 {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-card.locked h3 {
   color: #cbd5e1 !important;
 }
 
-:root[data-theme='dark'] #root .ld-root .asx-go {
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .asx-go {
   background: #1e293b !important;
   color: #67e8f9 !important;
 }

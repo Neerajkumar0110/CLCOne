@@ -17,8 +17,8 @@
 .pjx-f-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #14b8a6, #6366f1); box-shadow: 0 4px 10px rgba(99,102,241,.3); }
 
 /* allocation rows */
-.pjx-list { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
-.pjx-tr { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 50px 96px; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; cursor: pointer; }
+.pjx-list { border: 1px solid #e2e8f0; border-radius: 12px; overflow-x: auto; overflow-y: hidden; }
+.pjx-tr { display: grid; grid-template-columns: minmax(140px, 1.4fr) minmax(150px, 1.6fr) minmax(108px, 1fr) minmax(126px, 1fr) minmax(120px, 1fr) 50px 96px; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; cursor: pointer; min-width: 900px; }
 .pjx-tr:last-child { border-bottom: 0; }
 .pjx-tr > span { min-width: 0; }
 .pjx-tr:not(.pjx-th):hover { background: #f5f7ff; }
@@ -61,8 +61,70 @@
 .pjx-create .g-card-h .g-ib, .pjx .g-card-h > span:first-child { box-shadow: 0 4px 10px rgba(79,70,229,.2); }
 
 @media (max-width: 900px) {
-  .pjx-tr { grid-template-columns: minmax(0, 1fr) auto; }
-  .pjx-tr > span:nth-child(n+3):not(:last-child) { display: none; }
-  .pjx-th { display: none; }
   .pjx-kv { grid-template-columns: 1fr; }
+}
+
+/* ═══════════ DARK MODE ═══════════ */
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-filters {
+  background: linear-gradient(90deg, #111922, #0d2321 50%, #171a2e) !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-list { border-color: #303b49 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-tr { border-bottom-color: #263243 !important; color: #cbd5e1; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-tr:not(.pjx-th):hover { background: #1b2735 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-th {
+  background: linear-gradient(90deg, #1b2430, #202a3c) !important;
+  color: #aab7c6 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-l small { color: #94a3b8 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-p { color: #f1f5f9 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-sub { color: #aab7c6 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-empty { color: #aab7c6 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-empty b { color: #f1f5f9 !important; }
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx .g-card-h { border-bottom-color: #263243 !important; }
+
+/* project modal (portal) */
+:root[data-theme='dark'] #root .pjx-modal .ant-modal-content { background: #0f141b; }
+:root[data-theme='dark'] #root .pjx-modal .pjx-m-body { background: #0b0f14 !important; }
+:root[data-theme='dark'] #root .pjx-modal .pjx-kv > div {
+  background: #111922 !important;
+  border-color: #303b49 !important;
+}
+:root[data-theme='dark'] #root .pjx-modal .pjx-kv small { color: #aab7c6 !important; }
+:root[data-theme='dark'] #root .pjx-modal .pjx-kv b { color: #f1f5f9 !important; }
+:root[data-theme='dark'] #root .pjx-modal .pjx-links { color: #aab7c6 !important; }
+:root[data-theme='dark'] #root .pjx-modal .pjx-ext {
+  background: #2a1a24 !important;
+  border-color: #71344f !important;
+  color: #f9a8d4 !important;
+}
+:root[data-theme='dark'] #root .pjx-modal .pjx-ext small { color: #f0abce !important; }
+:root[data-theme='dark'] #root .pjx-modal .pjx-m-foot {
+  background: #0f141b !important;
+  border-top-color: #263243 !important;
+}
+:root[data-theme='dark'] #root .pjx-modal .pjx-m-tag { background: transparent !important; }
+
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-list {
+  border-color: #3a4b5e !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-tr {
+  border-bottom-color: #303b49 !important;
+  color: #d3dce7 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-tr:not(.pjx-th) {
+  background: #141d27 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-tr:not(.pjx-th):hover {
+  background: #202c3a !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-tr.pjx-th {
+  background: #202a37 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-l b,
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-score {
+  color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] #root :is(.ld-root, .hub-page) .pjx-l small {
+  color: #aab7c6 !important;
 }

@@ -1,0 +1,695 @@
+/* =========================================================
+   SUPPORT PANEL
+   Scoped to .support-module-shell (pages/Support). Keeps the
+   support desk on one tidy design system: consistent card /
+   KPI sizing, radii, borders and a full light + dark theme.
+   Imported last in app.css so it can safely out-rank the
+   generic .hub-* rules where needed.
+========================================================= */
+
+.support-module-shell {
+  /* Local tokens — every rule below reads these instead of hard-coded
+     colours, so light/dark stay perfectly in sync. */
+  --sp-bg: var(--hub-page-bg, #ffffff);
+  --sp-surface: var(--hub-surface, #ffffff);
+  --sp-surface-2: var(--hub-surface-2, #f8fafc);
+  --sp-border: var(--hub-border, #e5e7eb);
+  --sp-border-strong: var(--hub-border-strong, #cbd5e1);
+  --sp-text: var(--hub-text, #0f172a);
+  --sp-text-soft: var(--hub-text-soft, #334155);
+  --sp-muted: var(--hub-muted, #64748b);
+  --sp-accent: var(--hub-blue, #2563eb);
+  --sp-accent-soft: var(--hub-blue-soft, #eff6ff);
+  --sp-radius: 20px;
+  --sp-radius-card: 16px;
+  --sp-radius-kpi: 14px;
+  --sp-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --sp-shadow-hover: 0 10px 26px rgba(15, 23, 42, 0.09);
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 26px 28px 32px;
+  background: var(--sp-bg);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius);
+  color: var(--sp-text);
+}
+
+/* ---------- Header ---------- */
+
+.support-module-shell .hub-header {
+  margin-bottom: 0;
+}
+
+.support-module-shell .hub-header h2 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.35px;
+  color: var(--sp-text);
+}
+
+.support-module-shell .hub-header p {
+  max-width: 620px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--sp-muted);
+}
+
+/* ---------- Tabs ---------- */
+
+.support-module-shell .hub-tabbar {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 0;
+  padding: 6px;
+  gap: 4px;
+  background: var(--sp-surface-2);
+  border: 1px solid var(--sp-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.support-module-shell .hub-tab {
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sp-muted);
+  background: transparent;
+}
+
+.support-module-shell .hub-tab:hover {
+  color: var(--sp-accent);
+  background: var(--sp-accent-soft);
+}
+
+.support-module-shell .hub-tab.active {
+  color: #ffffff !important;
+  background: var(--sp-accent);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  animation: none;
+}
+
+.support-module-shell .hub-tab-count {
+  font-weight: 800;
+}
+
+/* ---------- KPI cards ---------- */
+
+.support-module-shell .hub-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 0;
+}
+
+.support-module-shell .hub-kpi {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 132px;
+  padding: 22px 24px 22px 28px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-kpi);
+  box-shadow: var(--sp-shadow);
+  animation: none;
+  overflow: hidden;
+}
+
+/* Coloured rail: Open / In Progress / Resolved */
+.support-module-shell .hub-kpi::before {
+  width: 5px;
+  border-radius: 0 4px 4px 0;
+  opacity: 1;
+  background: var(--sp-accent);
+}
+
+.support-module-shell .hub-kpi:nth-child(1)::before {
+  background: #ef4444;
+}
+
+.support-module-shell .hub-kpi:nth-child(2)::before {
+  background: #f59e0b;
+}
+
+.support-module-shell .hub-kpi:nth-child(3)::before {
+  background: #22c55e;
+}
+
+.support-module-shell .hub-kpi:hover {
+  transform: translateY(-2px);
+  border-color: var(--sp-border-strong);
+  box-shadow: var(--sp-shadow-hover);
+}
+
+.support-module-shell .hub-kpi-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--sp-muted) !important;
+}
+
+.support-module-shell .hub-kpi-value {
+  margin-top: 8px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.6px;
+  color: var(--sp-text) !important;
+}
+
+/* ---------- Main card ---------- */
+
+.support-module-shell .hub-card {
+  padding: 22px 24px 24px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: var(--sp-radius-card);
+  box-shadow: var(--sp-shadow);
+  animation: none;
+}
+
+.support-module-shell .hub-card:hover {
+  border-color: var(--sp-border-strong);
+  box-shadow: var(--sp-shadow);
+}
+
+.support-module-shell .hub-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.support-module-shell .hub-card-header h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+  color: var(--sp-text) !important;
+}
+
+/* ---------- Filter pills ---------- */
+
+.support-module-shell .hub-pill-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background: var(--sp-surface-2);
+  border: 1px solid var(--sp-border);
+  border-radius: 999px;
+}
+
+.support-module-shell .hub-pill-btn {
+  padding: 7px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sp-muted);
+}
+
+.support-module-shell .hub-pill-btn:hover {
+  color: var(--sp-accent);
+}
+
+.support-module-shell .hub-pill-btn.active {
+  color: #ffffff !important;
+  background: var(--sp-accent);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+  animation: none;
+}
+
+/* ---------- Table ---------- */
+
+.support-module-shell .hub-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border);
+  border-radius: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.support-module-shell .hub-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  background: var(--sp-surface);
+}
+
+.support-module-shell .hub-table thead tr {
+  border-bottom: 1px solid var(--sp-border);
+}
+
+.support-module-shell .hub-table thead th {
+  padding: 12px 14px;
+  background: var(--sp-surface-2);
+  color: var(--sp-text) !important;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.support-module-shell .hub-table tbody td {
+  padding: 14px;
+  background: var(--sp-surface);
+  border-bottom: 1px solid var(--sp-border);
+  color: var(--sp-text-soft);
+  font-size: 13px;
+}
+
+.support-module-shell .hub-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.support-module-shell .hub-table tbody tr:hover td {
+  background: var(--sp-surface-2) !important;
+}
+
+.support-module-shell .hub-table tbody td:first-child {
+  color: var(--sp-text);
+  font-weight: 600;
+}
+
+.support-module-shell .hub-link-btn {
+  padding: 0;
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  color: var(--sp-accent);
+}
+
+.support-module-shell .hub-link-btn:hover {
+  color: var(--sp-accent);
+  text-decoration: underline;
+}
+
+.support-module-shell .hub-empty {
+  padding: 22px 12px;
+  color: var(--sp-muted) !important;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- Inputs / buttons ---------- */
+
+.support-module-shell .hub-select {
+  min-height: 34px;
+  padding: 5px 10px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border-strong);
+  border-radius: 9px;
+  color: var(--sp-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.support-module-shell .hub-select option {
+  background: var(--sp-surface);
+  color: var(--sp-text);
+}
+
+.support-module-shell .hub-btn {
+  min-height: 36px;
+  padding: 8px 16px;
+  background: var(--sp-surface);
+  border: 1px solid var(--sp-border-strong);
+  border-radius: 10px;
+  color: var(--sp-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.support-module-shell .hub-btn:hover {
+  background: var(--sp-surface-2);
+  border-color: var(--sp-border-strong);
+  color: var(--sp-text);
+}
+
+.support-module-shell .hub-btn-primary {
+  background: var(--sp-accent);
+  border-color: transparent;
+  color: #ffffff !important;
+}
+
+.support-module-shell .hub-btn-primary:hover {
+  filter: brightness(1.06);
+  background: var(--sp-accent);
+  color: #ffffff !important;
+}
+
+/* ---------- Badges ---------- */
+
+.support-module-shell .hub-badge {
+  font-weight: 700;
+}
+
+.support-module-shell .hub-badge-gray {
+  background: var(--sp-surface-2);
+  color: var(--sp-muted);
+}
+
+/* ---------- Modal content opened from this page ---------- */
+
+.support-module-shell .hub-form-row label {
+  color: var(--sp-muted);
+  font-weight: 700;
+}
+
+.support-module-shell .hub-form-row div {
+  color: var(--sp-text-soft);
+}
+
+/* =========================================================
+   DARK MODE
+   Scoped tokens keep support surfaces aligned with the shared
+   charcoal palette while preserving the panel's white copy.
+========================================================= */
+
+:root[data-theme='dark'] #root .support-module-shell {
+  --sp-bg: var(--app-page-bg, #353935);
+  --sp-surface: var(--app-surface, #414641);
+  --sp-surface-2: var(--app-surface-raised, #4a504a);
+  --sp-border: var(--app-border, #626a62);
+  --sp-border-strong: #818a81;
+  --sp-text: var(--app-text, #ffffff);
+  --sp-text-soft: var(--app-text-soft, #f1f3f1);
+  --sp-muted: var(--app-text-muted, #d1d6d1);
+  --sp-accent: var(--app-accent, #a78bfa);
+  --sp-accent-soft: rgba(167, 139, 250, 0.18);
+  --sp-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --sp-shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.32);
+
+  background: var(--sp-bg) !important;
+  border-color: var(--sp-border) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  color: var(--sp-text) !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-card,
+:root[data-theme='dark'] #root .support-module-shell .hub-kpi,
+:root[data-theme='dark'] #root .support-module-shell .hub-tabbar,
+:root[data-theme='dark'] #root .support-module-shell .hub-pill-filter,
+:root[data-theme='dark'] #root .support-module-shell .hub-table-wrapper,
+:root[data-theme='dark'] #root .support-module-shell .hub-table,
+:root[data-theme='dark'] #root .support-module-shell .hub-btn,
+:root[data-theme='dark'] #root .support-module-shell .hub-select {
+  background-color: var(--sp-surface) !important;
+  border-color: var(--sp-border) !important;
+  color: var(--sp-text) !important;
+  box-shadow: var(--sp-shadow);
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-tabbar,
+:root[data-theme='dark'] #root .support-module-shell .hub-pill-filter {
+  background-color: var(--sp-surface-2) !important;
+  box-shadow: none;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-card:hover,
+:root[data-theme='dark'] #root .support-module-shell .hub-kpi:hover {
+  background-color: var(--sp-surface) !important;
+  border-color: var(--sp-border-strong) !important;
+  box-shadow: var(--sp-shadow-hover);
+}
+
+/* White text everywhere on dark */
+:root[data-theme='dark'] #root .support-module-shell .hub-header h2,
+:root[data-theme='dark'] #root .support-module-shell .hub-card-header h3,
+:root[data-theme='dark'] #root .support-module-shell .hub-kpi-value,
+:root[data-theme='dark'] #root .support-module-shell .hub-table thead th,
+:root[data-theme='dark'] #root .support-module-shell .hub-table tbody td,
+:root[data-theme='dark'] #root .support-module-shell .hub-form-row div,
+:root[data-theme='dark'] #root .support-module-shell .hub-btn,
+:root[data-theme='dark'] #root .support-module-shell .hub-select,
+:root[data-theme='dark'] #root .support-module-shell .hub-tab,
+:root[data-theme='dark'] #root .support-module-shell .hub-pill-btn,
+:root[data-theme='dark'] #root .support-module-shell .hub-empty,
+:root[data-theme='dark'] #root .support-module-shell .hub-link-btn {
+  color: #ffffff !important;
+}
+
+/* Secondary copy stays readable but a touch softer */
+:root[data-theme='dark'] #root .support-module-shell .hub-header p,
+:root[data-theme='dark'] #root .support-module-shell .hub-kpi-label,
+:root[data-theme='dark'] #root .support-module-shell .hub-form-row label {
+  color: var(--sp-muted) !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-table thead th {
+  background-color: var(--sp-surface-2) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-table tbody td {
+  background-color: var(--sp-surface) !important;
+  border-bottom-color: var(--sp-border) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-table tbody td:first-child {
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-table tbody tr:hover td {
+  background-color: var(--sp-surface-2) !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-tab:hover,
+:root[data-theme='dark'] #root .support-module-shell .hub-pill-btn:hover {
+  background-color: var(--sp-accent-soft) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-tab.active,
+:root[data-theme='dark'] #root .support-module-shell .hub-pill-btn.active {
+  background-color: var(--sp-accent) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-btn:hover {
+  background-color: var(--sp-surface-2) !important;
+  border-color: var(--sp-border-strong) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-btn-primary,
+:root[data-theme='dark'] #root .support-module-shell .hub-btn-primary:hover {
+  background-color: var(--sp-accent) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-select option {
+  background-color: var(--sp-surface);
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] #root .support-module-shell .hub-badge-gray {
+  background: rgba(148, 163, 184, 0.18) !important;
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   RESPONSIVE — phone → tablet → desktop → TV
+========================================================= */
+
+/* Tablet / small laptop */
+@media (max-width: 1024px) {
+  .support-module-shell {
+    padding: 22px 20px 28px;
+    border-radius: 18px;
+    gap: 18px;
+  }
+
+  .support-module-shell .hub-kpi-row {
+    gap: 14px;
+  }
+
+  .support-module-shell .hub-kpi {
+    min-height: 118px;
+    padding: 18px 20px 18px 24px;
+  }
+
+  .support-module-shell .hub-kpi-value {
+    font-size: 27px;
+  }
+}
+
+/* Large phones / small tablets */
+@media (max-width: 820px) {
+  .support-module-shell .hub-kpi-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .support-module-shell .hub-kpi {
+    min-height: 104px;
+    padding: 14px 14px 14px 18px;
+    border-radius: 12px;
+  }
+
+  .support-module-shell .hub-kpi-value {
+    font-size: 23px;
+  }
+
+  .support-module-shell .hub-kpi-label {
+    font-size: 10.5px;
+  }
+
+  .support-module-shell .hub-card {
+    padding: 16px 14px 18px;
+    border-radius: 14px;
+  }
+
+  .support-module-shell .hub-tabbar {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .support-module-shell .hub-tabbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .support-module-shell .hub-tab {
+    flex-shrink: 0;
+  }
+}
+
+/* Phone */
+@media (max-width: 600px) {
+  .support-module-shell {
+    padding: 16px 12px 22px;
+    border-radius: 16px;
+    gap: 14px;
+  }
+
+  .support-module-shell .hub-header h2 {
+    font-size: 19px;
+  }
+
+  .support-module-shell .hub-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .support-module-shell .hub-kpi {
+    min-height: 96px;
+  }
+
+  .support-module-shell .hub-kpi-value {
+    font-size: 21px;
+  }
+
+  .support-module-shell .hub-card-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .support-module-shell .hub-pill-filter {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .support-module-shell .hub-pill-btn {
+    flex-shrink: 0;
+  }
+
+  .support-module-shell .hub-table {
+    min-width: 680px;
+  }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+  .support-module-shell .hub-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .support-module-shell .hub-kpi {
+    min-height: 84px;
+  }
+}
+
+/* Large desktop / TV */
+@media (min-width: 1600px) {
+  .support-module-shell {
+    padding: 32px 38px 40px;
+    border-radius: 22px;
+    gap: 24px;
+  }
+
+  .support-module-shell .hub-header h2 {
+    font-size: 26px;
+  }
+
+  .support-module-shell .hub-kpi {
+    min-height: 150px;
+    padding: 26px 28px 26px 32px;
+  }
+
+  .support-module-shell .hub-kpi-value {
+    font-size: 34px;
+  }
+
+  .support-module-shell .hub-kpi-row {
+    gap: 22px;
+  }
+
+  .support-module-shell .hub-card {
+    padding: 26px 30px 28px;
+  }
+
+  .support-module-shell .hub-table thead th,
+  .support-module-shell .hub-table tbody td {
+    padding: 16px 18px;
+    font-size: 14px;
+  }
+}
+
+/* 4K / large TVs */
+@media (min-width: 2200px) {
+  .support-module-shell {
+    padding: 44px 56px 56px;
+  }
+
+  .support-module-shell .hub-header h2 {
+    font-size: 30px;
+  }
+
+  .support-module-shell .hub-header p {
+    font-size: 15px;
+  }
+
+  .support-module-shell .hub-kpi {
+    min-height: 172px;
+  }
+
+  .support-module-shell .hub-kpi-value {
+    font-size: 42px;
+  }
+
+  .support-module-shell .hub-kpi-label {
+    font-size: 13px;
+  }
+
+  .support-module-shell .hub-table {
+    min-width: 1000px;
+  }
+}

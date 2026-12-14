@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import request from '@/request/request';
 import { Layout, Menu, Button, Grid, Drawer, Empty, message, ConfigProvider, theme as antdTheme } from 'antd';
 import axios from 'axios';
@@ -64,9 +64,7 @@ import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { useAppContext } from '@/context/appContext';
 import { useTheme } from '@/context/themeContext';
 import '@/pages/Lms/components/LearnerDesign.css';
-import '@/pages/Lms/components/CircadianTheme.css';
 import '@/pages/Lms/components/LmsResponsive.css';
-import { useCircadianTheme } from '@/pages/Lms/components/circadian';
 import useSidebarLogo from '@/hooks/useSidebarLogo';
 // one LMS design system (radius / type / tables / modals / tooltip) — look only
 import LmsUi from '@/components/LmsUi';
@@ -648,23 +646,9 @@ export default function LmsPanelApp() {
   const { state: stateApp, appContextAction } = useAppContext();
   const { isNavMenuClose } = stateApp;
   const { navMenu } = appContextAction;
-  const { isDark, toggleTheme, palette, setPalette, setPaletteOverride, palettes } = useTheme();
+  const { isDark, toggleTheme, palette, setPalette, palettes } = useTheme();
 
   const isTeacher = LMS_TEACHER_ROLES.includes(admin.role);
-  // Time-of-day theme for the whole learner panel (every /learn/* tab):
-  // morning / afternoon / night, with a manual override in the header bar.
-  const circadian = useCircadianTheme(!isTeacher);
-  // Keep the learner's existing time-based theme in sync with the app palette.
-  useLayoutEffect(() => {
-    const paletteForPhase = {
-      morning: 'blueLight',
-      afternoon: 'orangeWarm',
-      night: 'dark',
-    };
-    setPaletteOverride(isTeacher ? null : paletteForPhase[circadian.phase]);
-  }, [isTeacher, circadian.phase, setPaletteOverride]);
-  useLayoutEffect(() => () => setPaletteOverride(null), [setPaletteOverride]);
-
   const base = isTeacher ? '/teacher' : '/learn';
   // Code Editor in the learner menu: the test emails, or anyone with a real
   // Code Editor grant (Roles & Permissions) — checked on the server (2026-11-30)
@@ -1072,17 +1056,19 @@ export default function LmsPanelApp() {
             </div>
           ) : (
             <div className="ld-hdr-actions" style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 6 : 10, minWidth: 0, flexShrink: isMobile ? 1 : 0, overflowX: isMobile ? 'auto' : 'visible' }}>
-              <label className="circ-nav-filter" title="Time-based theme">
+              <label className="circ-nav-filter" title="Colour theme">
                 <span className="circ-nav-filter-label">{isMobile ? null : 'Theme'}</span>
                 <select
-                  value={circadian.override}
-                  onChange={(e) => circadian.setOverride(e.target.value)}
-                  aria-label="Choose time-based theme"
+                  className="theme-picker"
+                  value={palette}
+                  onChange={(e) => setPalette(e.target.value)}
+                  aria-label="Choose colour theme"
                 >
-                  <option value="auto">Auto Time</option>
-                  <option value="morning">Morning</option>
-                  <option value="afternoon">Afternoon</option>
-                  <option value="night">Night</option>
+                  {(palettes || []).map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.emoji} {p.label}
+                    </option>
+                  ))}
                 </select>
               </label>
               <LmsNotificationBell

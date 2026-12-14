@@ -108,7 +108,6 @@ export default function BatchStudentsPanel({ open, onClose, batchId, batchName }
         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, color: 'var(--hub-muted)' }}>Add a candidate</div>
         <Select
           showSearch
-          value={null}
           placeholder="Search by name or email…"
           filterOption={false}
           notFoundContent={searching ? <Spin size="small" /> : null}

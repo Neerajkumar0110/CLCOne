@@ -37,7 +37,7 @@
   --circ-warm-soft: #ffedd5;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) {
   --hub-text: #1f2937 !important;
   --hub-text-soft: #374151 !important;
   --hub-muted: #6b7280 !important;
@@ -60,8 +60,8 @@
   --lms-accent-soft: #ffedd5 !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root,
-:root[data-circadian='afternoon'] #root .ld-root .ld-page {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page),
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-page {
   background: #fff9f0 !important;
 }
 
@@ -73,7 +73,7 @@
 /* Learner Home (/.learn) is a .spf-page board and does not carry the older
    .ld-page wrapper, so the warm phase has to repaint its own tokens too —
    otherwise the shell turns warm but the dashboard cards/links stay blue. */
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page {
   background: #fff9f0 !important;
   --spf-bg: #fff9f0;
   --spf-surface: #fff7ed;
@@ -90,35 +90,35 @@
   --spf-shadow-hover: 0 10px 26px rgba(234, 88, 12, 0.12);
 }
 
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-muted) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page :where(.ld-muted) {
   color: #6b7280 !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-link, a, .ant-btn-link) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page :where(.ld-link, a, .ant-btn-link) {
   color: #ea580c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-link, a, .ant-btn-link):hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page :where(.ld-link, a, .ant-btn-link):hover {
   color: #c2410c !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-track > div, .ld-stp.on) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page :where(.ld-track > div, .ld-stp.on) {
   background: #f97316 !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page :where(.ld-btn, .ant-btn-primary) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page :where(.ld-btn, .ant-btn-primary) {
   background: #f97316 !important;
   border-color: #f97316 !important;
   color: #ffffff !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page .spf-insight {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page .spf-insight {
   background: linear-gradient(90deg, #fff7ed 0%, #ffedd5 100%) !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page .spf-insight-ic {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page .spf-insight-ic {
   background: #f97316 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ld-dashboard-page .spf-insight-body b {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-dashboard-page .spf-insight-body b {
   color: #c2410c !important;
 }
 
@@ -145,8 +145,8 @@
    Morning/Night are untouched — they keep their own blocks below. */
 
 /* 1 · shared tokens (hub / fresh panel / policies / home cards) */
-:root[data-circadian='afternoon'] #root .ld-root,
-:root[data-circadian='afternoon'] #root .ld-root :is(.spf-page, .g-root, .pol) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page),
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spf-page, .g-root, .pol) {
   --hub-text: #1f2937 !important;
   --hub-text-soft: #374151 !important;
   --hub-muted: #6b7280 !important;
@@ -203,7 +203,7 @@
 }
 
 /* Growth boards set their colours on .g-root itself */
-:root[data-circadian='afternoon'] #root .ld-root .g-root {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-root {
   --pri: #f97316 !important;
   --priL: #ffedd5 !important;
   --priM: #fdba74 !important;
@@ -221,14 +221,14 @@
 }
 
 /* 2 · page canvas + generic cards / soft panels / tables / inputs */
-:root[data-circadian='afternoon'] #root .ld-root,
-:root[data-circadian='afternoon'] #root .ld-root .ld-page,
-:root[data-circadian='afternoon'] #root .ld-root .spf-page,
-:root[data-circadian='afternoon'] #root .ld-root .g-root {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page),
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-page,
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spf-page,
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-root {
   background: #fff9f0 !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-card, .ld-k, .ld-kv, .ld-soft, .ld-qi, .ld-q, .ld-a, .ld-f,
   .ant-card, .ant-card-body,
   .spf-card, .spf-kpi-box, .spf-table,
@@ -259,7 +259,7 @@
 }
 
 /* Secondary / muted tiles that should stay a shade darker than cards */
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-kv, .ld-soft, .pm-msg, .pm-tip, .pm-drop,
   .spf-soft, .spf-row-soft,
   .rs-test.locked, .asx-state.lock,
@@ -272,12 +272,12 @@
 }
 
 /* legacy learner pages: keep the board normalization but warm it */
-:root[data-circadian='afternoon'] #root .ld-root .ld-legacy :is(.ant-card, .ant-card-body) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-legacy :is(.ant-card, .ant-card-body) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ld-legacy :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-legacy :is(
   .live-class-card, .material-file-card, .lms-cal-card, .elig-card,
   .elig-missing-card, .asm-card, .course-card, .additional-course-card,
   .explore-card, .detail-card, .filter-card, .score-card, .announcement-filter,
@@ -289,7 +289,7 @@
   border-color: #fed7aa !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ld-legacy :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-legacy :is(
   .live-class-card, .material-file-card, .asm-card, .course-card,
   .announcement-list > *
 ):hover {
@@ -297,22 +297,22 @@
 }
 
 /* 3 · links, accents, buttons, chips, progress rails */
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-link, a, .ant-btn-link, .ant-btn-text, .ld-tab.on,
   .pol-pill:hover, .pol-row:hover, .rs-next, .rs-clear,
   .pjl-more, .tix-links button, .cur-us:hover, .cr-row:hover
 ) {
   color: #ea580c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.ld-link, a, .ant-btn-link):hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.ld-link, a, .ant-btn-link):hover {
   color: #c2410c !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root :is(.ld-eyebrow, .spf-eyebrow, .pol-kicker) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.ld-eyebrow, .spf-eyebrow, .pol-kicker) {
   color: #ea580c !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-btn, .ant-btn-primary, .ld-stp.on, .ld-r.on, .ld-tab.on,
   .pol-pill.on, .rcl-pill.on, .tix-start.sm, .continue-course-btn,
   .asm-start-btn, .create-btn, .save-btn, .explore-button, .lms-livenow2-btn,
@@ -324,12 +324,12 @@
   -webkit-text-fill-color: #ffffff !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root .ld-tabbar button.on {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-tabbar button.on {
   background: none !important;
   color: #ea580c !important;
   -webkit-text-fill-color: #ea580c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-btn, .ant-btn-primary, .ld-stp.on, .pol-pill.on, .rcl-pill.on,
   .asm-start-btn, .create-btn, .save-btn, .explore-button, .lms-livenow2-btn
 ):hover {
@@ -338,23 +338,23 @@
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.ld-btn, .ant-btn-primary) :is(span, b, strong, .anticon) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.ld-btn, .ant-btn-primary) :is(span, b, strong, .anticon) {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-track, .ld-track > div, .fb-trk, .fb-fill, .pjm-bar, .pjm-bar div,
   .asx-bar-fill, .asx-reach-bar div, .lms-cal-cell-mark, .cr-meter span
 ) {
   background: #f97316 !important;
   border-color: #f97316 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.ld-track, .fb-trk, .pjm-bar, .asx-bar, .asx-reach-bar) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.ld-track, .fb-trk, .pjm-bar, .asx-bar, .asx-reach-bar) {
   background: #ffe4c7 !important;
 }
 
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-chip.naya, .ld-chip.gray, .pol-stat-ic.blue, .pol-stat-ic.violet,
   .asm-type, .lms-pill[data-tone='info'], .lms-pill[data-tone='neutral'],
   .ant-tag-blue, .ant-tag-geekblue, .ant-tag-processing, .ant-tag-cyan,
@@ -367,7 +367,7 @@
 }
 
 /* tables */
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-table th, .ld-table td, .ant-table-thead > tr > th,
   .ant-table-tbody > tr > td
 ) {
@@ -375,15 +375,15 @@
   border-color: #fed7aa !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ant-table-tbody > tr:hover > td {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ant-table-tbody > tr:hover > td {
   background: #ffefdc !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.ld-tablewrap, .ant-table-content, .ant-table-body) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.ld-tablewrap, .ant-table-content, .ant-table-body) {
   background: transparent !important;
 }
 
 /* inputs */
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .ld-inp, .ant-input, .ant-input-affix-wrapper, .ant-input-number,
   .ant-picker, .ant-select-selector, .ld-label select
 ) {
@@ -393,29 +393,29 @@
 }
 
 /* 4 · page-specific light heroes (dark heroes stay as design anchors) */
-:root[data-circadian='afternoon'] #root .ld-root :is(.asx-hero, .courses-hero, .pol-hero, .cur-head, .attendance-hero, .elig-hero, .elg-head) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.asx-hero, .courses-hero, .pol-hero, .cur-head, .attendance-hero, .elig-hero, .elg-head) {
   background: linear-gradient(125deg, #fff7ed 0%, #ffedd5 55%, #ffd9b0 100%) !important;
   border-color: #fed7aa !important;
   background-image: linear-gradient(125deg, #fff7ed 0%, #ffedd5 55%, #ffd9b0 100%) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.asx-hero h1 span, .asx-kicker, .asx-batch, .cur-hs b) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.asx-hero h1 span, .asx-kicker, .asx-batch, .cur-hs b) {
   color: #c2410c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.asx-batch, .asx-kicker, .asx-hero-ic) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.asx-batch, .asx-kicker, .asx-hero-ic) {
   border-color: #fdba74 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .asx-hero-ic {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .asx-hero-ic {
   background: linear-gradient(135deg, #f97316, #ea580c) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.asx-track-big b, .asx-ts.ok b, .rs-hicon, .pol-hero-ic) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.asx-track-big b, .asx-ts.ok b, .rs-hicon, .pol-hero-ic) {
   color: #c2410c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.rs-hicon, .pol-hero-ic) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.rs-hicon, .pol-hero-ic) {
   background: linear-gradient(135deg, #fb923c, #ea580c) !important;
 }
 
 /* Recordings / Project / Test light surfaces */
-:root[data-circadian='afternoon'] #root .ld-root :is(
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(
   .rcl-pill, .rcl-pill.on, .rcl-play, .rcl-tr.on,
   .pjl-step.on, .pjl-step.on .pjl-step-ic, .tix-hd-ic,
   .pol-card-ic, .tix-tile-ic, .cr-btn
@@ -424,76 +424,76 @@
   border-color: #fdba74 !important;
   color: #c2410c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.rcl-pill.on, .rcl-play, .pjl-step.on .pjl-step-ic) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.rcl-pill.on, .rcl-play, .pjl-step.on .pjl-step-ic) {
   background: linear-gradient(120deg, #f97316, #ea580c) !important;
   color: #ffffff !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.rcl-tr.on, .pjl-step.on) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.rcl-tr.on, .pjl-step.on) {
   background: linear-gradient(90deg, #ffedd5, #fffaf3) !important;
   box-shadow: inset 3px 0 0 #f97316 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .rcl-tr:not(.rcl-th):hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .rcl-tr:not(.rcl-th):hover {
   background: #ffefdc !important;
 }
 
 /* Certificates roster + announcement rows */
-:root[data-circadian='afternoon'] #root .ld-root :is(.cr-head, .cr-row, .cr-stats > div) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.cr-head, .cr-row, .cr-stats > div) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.cr-head, .cr-row):hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.cr-head, .cr-row):hover {
   background: #ffefdc !important;
 }
 
 /* Team chat / Messages */
-:root[data-circadian='afternoon'] #root .ld-root :is(.lu-chat, .hub-chat-people-list, .hub-chat-thread) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.lu-chat, .hub-chat-people-list, .hub-chat-thread) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.hub-chat-person:hover, .hub-chat-person.active, .hub-chat-reply-btn) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.hub-chat-person:hover, .hub-chat-person.active, .hub-chat-reply-btn) {
   background: #ffefdc !important;
   border-color: #fdba74 !important;
   color: #1f2937 !important;
 }
 
 /* Calendar cells */
-:root[data-circadian='afternoon'] #root .ld-root :is(.lms-cal-card, .lms-cal-cell) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.lms-cal-card, .lms-cal-cell) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .lms-cal-cell:hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .lms-cal-cell:hover {
   background: #ffefdc !important;
   border-color: #fdba74 !important;
 }
 
 /* Support dropzone / FAQ / ticket rows */
-:root[data-circadian='afternoon'] #root .ld-root :is(.support-upload-zone, .support-faq) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.support-upload-zone, .support-faq) {
   background: #ffefdc !important;
   border-color: #fdba74 !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .support-upload-zone:hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .support-upload-zone:hover {
   background: #fffaf3 !important;
   border-color: #f97316 !important;
 }
 
 /* Status colours keep their meaning inside the warm canvas */
-:root[data-circadian='afternoon'] #root .ld-root :is(.pjl-step.done, .cur-us.done, .elg-c.pass) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.pjl-step.done, .cur-us.done, .elg-c.pass) {
   background: #f0fdf4 !important;
   border-color: #bbf7d0 !important;
   color: #166534 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.pjl-step.bad, .elg-c.fail) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.pjl-step.bad, .elg-c.fail) {
   background: #fef2f2 !important;
   border-color: #fecaca !important;
   color: #b91c1c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .cur-row.cur {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cur-row.cur {
   background: #ffedd5 !important;
   box-shadow: inset 3px 0 0 #f97316 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .lms-cal-cell.is-holiday {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .lms-cal-cell.is-holiday {
   background: #fff1f0 !important;
   border-color: #ffccc7 !important;
 }
@@ -501,37 +501,37 @@
 /* 5 · page-specific leftovers the shared token remap cannot reach */
 
 /* Student Policies — hero stays a dark anchor, its cards go warm */
-:root[data-circadian='afternoon'] #root .ld-root :is(.spv-card, .spv-empty) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spv-card, .spv-empty) {
   background: #fffaf3 !important;
   background-image: none !important;
   border-color: #fed7aa !important;
   color: #1f2937 !important;
   box-shadow: 0 6px 18px rgba(194, 65, 12, 0.06) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .spv-card:hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spv-card:hover {
   border-color: #fdba74 !important;
   box-shadow: 0 14px 28px rgba(234, 88, 12, 0.1) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.spv-title, .spv-empty b) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spv-title, .spv-empty b) {
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.spv-view, .spv-cat) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spv-view, .spv-cat) {
   color: #ea580c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .spv-card-ic {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spv-card-ic {
   background: linear-gradient(135deg, #fb923c, #ea580c) !important;
   box-shadow: 0 6px 14px rgba(234, 88, 12, 0.28) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .spv-empty > .anticon {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spv-empty > .anticon {
   background: linear-gradient(135deg, #fb923c, #ea580c) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .spv-cat {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spv-cat {
   background: #ffedd5 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.spv-chip, .spv-foot) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spv-chip, .spv-foot) {
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .spv-chip:not(.ok):not(.v) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spv-chip:not(.ok):not(.v) {
   background: #ffefdc !important;
   color: #9a3412 !important;
 }
@@ -570,137 +570,137 @@
 }
 
 /* Eligibility — page pastel gradient + empty state */
-:root[data-circadian='afternoon'] #root .ld-root .elig-page {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .elig-page {
   background: #fff9f0 !important;
   background-image: none !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .elig-empty {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .elig-empty {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .elig-hero-icon {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .elig-hero-icon {
   background: #fffaf3 !important;
   color: #ea580c !important;
   box-shadow: 0 12px 25px rgba(234, 88, 12, 0.12) !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .elig-hero :is(h1, .elig-hero-content h1) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .elig-hero :is(h1, .elig-hero-content h1) {
   color: #1f2937 !important;
 }
 
 /* Curriculum unit progress rail */
-:root[data-circadian='afternoon'] #root .ld-root .cur-unit-bar {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cur-unit-bar {
   background: #ffe4c7 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .cur-unit-hd:hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cur-unit-hd:hover {
   background: #ffefdc !important;
 }
 
 /* Assignments (legacy board) */
-:root[data-circadian='afternoon'] #root .ld-root :is(.assignments-page .table-card, .assignments-page .filter-card) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.assignments-page .table-card, .assignments-page .filter-card) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .assignments-page .title-icon {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .assignments-page .title-icon {
   background: #ffedd5 !important;
   background-image: none !important;
   color: #ea580c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .assignments-page thead th {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .assignments-page thead th {
   background: #ffefdc !important;
   border-color: #fed7aa !important;
   color: #9a3412 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .assignments-page tbody td {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .assignments-page tbody td {
   border-color: #ffe4c7 !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .assignments-page tbody tr:hover td {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .assignments-page tbody tr:hover td {
   background: #ffefdc !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .assignments-page h1 {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .assignments-page h1 {
   color: #1f2937 !important;
 }
 
 /* Content Progress (Growth) stat tiles */
-:root[data-circadian='afternoon'] #root .ld-root .cpx-stat {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cpx-stat {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .cpx-stat span {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cpx-stat span {
   color: #6b7280 !important;
 }
 
 /* Growth heatmaps / SVG fills follow the warm scale in the afternoon */
-:root[data-circadian='afternoon'] #root .ld-root .g-root svg text {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-root svg text {
   fill: #374151;
 }
-:root[data-circadian='afternoon'] #root .ld-root .g-root svg text[font-weight='700'] {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-root svg text[font-weight='700'] {
   fill: #1f2937;
 }
-:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#f1f5f9'] {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#f1f5f9'] {
   fill: #ffefdc !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#cffafe'] {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#cffafe'] {
   fill: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#67e8f9'] {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#67e8f9'] {
   fill: #fdba74 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#06b6d4'] {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#06b6d4'] {
   fill: #fb923c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .g-heat svg rect[fill='#0e7490'] {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#0e7490'] {
   fill: #ea580c !important;
 }
 
 /* Practice tracker tree keeps its inner table scrollable but on-brand */
-:root[data-circadian='afternoon'] #root .ld-root .spf-pt-tree .g-table th {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .spf-pt-tree .g-table th {
   background: #ffefdc !important;
   border-color: #fed7aa !important;
   color: #9a3412 !important;
 }
 
 /* Chat names / previews / empty states */
-:root[data-circadian='afternoon'] #root .ld-root :is(.hub-chat-person-name, .hub-chat-people-heading) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.hub-chat-person-name, .hub-chat-people-heading) {
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .hub-chat-person-preview {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .hub-chat-person-preview {
   color: #6b7280 !important;
 }
 
 /* Support notes + FAQ headings */
-:root[data-circadian='afternoon'] #root .ld-root .ld-page :is(.support-security-note, .support-faq) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-page :is(.support-security-note, .support-faq) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
   color: #1f2937 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .ld-page .support-faq-title {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .ld-page .support-faq-title {
   color: #9a3412 !important;
 }
 
 /* Small leftovers: calendar scope pill, teal stat icons, recording material
    buttons, search boxes and hover states that still use the old teal. */
-:root[data-circadian='afternoon'] #root .ld-root .lms-cal-scope {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .lms-cal-scope {
   color: #9a3412 !important;
   background: #ffedd5 !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .pol-stat-ic.teal {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .pol-stat-ic.teal {
   background: #ffedd5 !important;
   color: #9a3412 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .rcl-mat {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .rcl-mat {
   background: linear-gradient(90deg, #fffaf3, #ffedd5) !important;
   border-color: #fed7aa !important;
   color: #9a3412 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.spf-search-wrap, .spf-toolbar-controls .ld-inp) {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spf-search-wrap, .spf-toolbar-controls .ld-inp) {
   background: #fffaf3 !important;
   border-color: #fed7aa !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root :is(.spf-file-row, .spf-list-row):hover {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) :is(.spf-file-row, .spf-list-row):hover {
   background: #ffefdc !important;
 }
 
@@ -728,22 +728,22 @@
 }
 
 /* Live class detail: dark player/room stay as anchors, light rows go warm */
-:root[data-circadian='afternoon'] #root .ld-root .cd-list tr.on td {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cd-list tr.on td {
   background: #ffedd5 !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .cd-cmsg.mine b {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cd-cmsg.mine b {
   color: #ea580c !important;
 }
-:root[data-circadian='afternoon'] #root .ld-root .cd-chk {
+:root[data-circadian='afternoon'] #root :is(.ld-root, .hub-page) .cd-chk {
   border-color: #ffe4c7 !important;
 }
 
-:root[data-circadian='night'] #root .ld-root,
-:root[data-circadian='night'] #root .ld-root .spf-page,
-:root[data-circadian='night'] #root .ld-root .cur.spf-cur,
-:root[data-circadian='night'] #root .ld-root .tix.spf-tix,
-:root[data-circadian='night'] #root .ld-root .g-root,
-:root[data-circadian='night'] #root .ld-root .pol {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page),
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .spf-page,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .cur.spf-cur,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .tix.spf-tix,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-root,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .pol {
   --hub-text: var(--circ-text) !important;
   --hub-text-soft: var(--circ-text-soft) !important;
   --hub-muted: var(--circ-muted) !important;
@@ -798,15 +798,15 @@
   --lms-accent-soft: var(--circ-accent-soft) !important;
 }
 
-:root[data-circadian='night'] #root .ld-root :where(.spf-header-copy h1, .ld-page > h1) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.spf-header-copy h1, .ld-page > h1) {
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(.spf-subtitle, .spf-header-copy p) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.spf-subtitle, .spf-header-copy p) {
   color: var(--circ-muted) !important;
 }
 
 /* Ant Design Collapse — used by "Topic preparation & tests" on Curriculum */
-:root[data-circadian='night'] #root .ld-root :where(
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(
   .ant-collapse, .ant-collapse-item, .ant-collapse-header,
   .ant-collapse-content, .ant-collapse-content-box,
   .ant-collapse-ghost, .ant-collapse-borderless
@@ -815,111 +815,111 @@
   border-color: var(--circ-border) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ant-collapse-item > .ant-collapse-header,
-:root[data-circadian='night'] #root .ld-root .ant-collapse-header-text,
-:root[data-circadian='night'] #root .ld-root .ant-collapse-expand-icon,
-:root[data-circadian='night'] #root .ld-root .ant-collapse-content {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ant-collapse-item > .ant-collapse-header,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ant-collapse-header-text,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ant-collapse-expand-icon,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ant-collapse-content {
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ant-collapse-content {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ant-collapse-content {
   border-top-color: var(--circ-border) !important;
 }
 
 /* Assessment cards — duration / unlock pills and progress rails */
-:root[data-circadian='night'] #root .ld-root :where(.asx-meta > span, .asx-ts) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.asx-meta > span, .asx-ts) {
   background: var(--circ-surface-soft) !important;
   border-color: var(--circ-border-strong) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-meta > span .anticon,
-:root[data-circadian='night'] #root .ld-root .asx-ts small {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-meta > span .anticon,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-ts small {
   color: var(--circ-muted) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-ts b {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-ts b {
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-ts.ok {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-ts.ok {
   background: rgba(20, 184, 166, 0.14) !important;
   border-color: rgba(45, 212, 191, 0.35) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-ts.ok b {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-ts.ok b {
   color: #5eead4 !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(.asx-bar, .asx-reach-bar) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.asx-bar, .asx-reach-bar) {
   background: var(--circ-border) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-state.open {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-state.open {
   background: rgba(34, 197, 94, 0.16) !important;
   color: #86efac !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-state.lock {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-state.lock {
   background: var(--circ-chip-bg) !important;
   color: var(--circ-muted) !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(.asx-bar-scale, .asx-foot-lock, .asx-hero p, .asx-card.locked h3) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.asx-bar-scale, .asx-foot-lock, .asx-hero p, .asx-card.locked h3) {
   color: var(--circ-muted) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-eyebrow {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-eyebrow {
   background: var(--circ-chip-bg) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .asx-card h3 {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .asx-card h3 {
   color: var(--circ-text) !important;
 }
 
 /* Team Chat (Messages tab) */
-:root[data-circadian='night'] #root .ld-root :where(.lu-chat, .hub-chat-people-list) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.lu-chat, .hub-chat-people-list) {
   background: var(--circ-surface) !important;
   border-color: var(--circ-border) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(
   .hub-chat-person-name, .hub-chat-people-heading, .hub-empty,
   .hub-chat-people-empty, .hub-chat-person
 ) {
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(
   .hub-chat-person-preview, .hub-chat-people-heading span
 ) {
   color: var(--circ-muted) !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-chat-person:hover,
-:root[data-circadian='night'] #root .ld-root .hub-chat-person.active {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-chat-person:hover,
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-chat-person.active {
   background: var(--circ-surface-soft) !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-chat-reply-btn {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-chat-reply-btn {
   background: var(--circ-surface-soft) !important;
   border-color: var(--circ-border-strong) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-badge-gray {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-badge-gray {
   background: var(--circ-chip-bg) !important;
   color: var(--circ-muted) !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-badge-green {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-badge-green {
   background: rgba(34, 197, 94, 0.16) !important;
   color: #86efac !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-badge-red {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-badge-red {
   background: rgba(248, 113, 113, 0.18) !important;
   color: #fca5a5 !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-badge-yellow {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-badge-yellow {
   background: var(--circ-warm-soft) !important;
   color: var(--circ-warm) !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-badge-blue {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-badge-blue {
   background: var(--circ-accent-soft) !important;
   color: var(--circ-accent-strong) !important;
 }
-:root[data-circadian='night'] #root .ld-root .hub-badge-purple {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .hub-badge-purple {
   background: rgba(167, 139, 250, 0.16) !important;
   color: #c4b5fd !important;
 }
 
 /* Growth boards (360° Report, Practice Tracker...) */
-:root[data-circadian='night'] #root .ld-root .g-root
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-root
   :where(
     [style*='background: rgb(248, 250, 252)'],
     [style*='background: rgb(241, 245, 249)'],
@@ -944,70 +944,70 @@
   ) {
   background: var(--circ-surface-soft) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-root
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-root
   :where(
     [style*='border: 1px solid rgb(226, 232, 240)'],
     [style*='border: 1px solid #e2e8f0']
   ) {
   border-color: var(--circ-border) !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(.g-check, .g-note > span) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.g-check, .g-note > span) {
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-check {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-check {
   background: none !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-check-b {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-check-b {
   background: var(--circ-surface-soft) !important;
   border-color: var(--circ-border-strong) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-check.on .g-check-b {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-check.on .g-check-b {
   background: var(--circ-accent) !important;
   border-color: var(--circ-accent) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-note {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-note {
   background: var(--circ-surface-soft) !important;
   color: var(--circ-text) !important;
   border: 1px solid var(--circ-border) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-note.t-ok {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-note.t-ok {
   background: rgba(34, 197, 94, 0.14) !important;
   color: #86efac !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-note.t-wa {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-note.t-wa {
   background: var(--circ-warm-soft) !important;
   color: var(--circ-warm) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-note.t-er {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-note.t-er {
   background: rgba(248, 113, 113, 0.14) !important;
   color: #fca5a5 !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-note.t-pri {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-note.t-pri {
   background: var(--circ-accent-soft) !important;
   color: var(--circ-accent-strong) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-root svg text {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-root svg text {
   fill: var(--circ-muted) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-root svg text[font-weight='700'] {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-root svg text[font-weight='700'] {
   fill: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#f1f5f9'] {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#f1f5f9'] {
   fill: var(--circ-border) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#cffafe'] {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#cffafe'] {
   fill: #164e63 !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#67e8f9'] {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#67e8f9'] {
   fill: #0e7490 !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#06b6d4'] {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#06b6d4'] {
   fill: #22d3ee !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-heat svg rect[fill='#0e7490'] {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-heat svg rect[fill='#0e7490'] {
   fill: #67e8f9 !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(
   .g-root svg path[stroke='#f1f5f9'], .g-root svg path[stroke='#e2e8f0'],
   .g-root svg line[stroke='#f1f5f9'], .g-root svg line[stroke='#e2e8f0'],
   .g-root svg polyline[stroke='#f1f5f9'], .g-root svg polyline[stroke='#e2e8f0'],
@@ -1017,36 +1017,36 @@
   stroke: var(--circ-border) !important;
 }
 
-:root[data-circadian='night'] #root .ld-root .g-chip {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-chip {
   background: var(--circ-chip-bg) !important;
   border-color: var(--circ-border-strong) !important;
   color: var(--circ-chip-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-chip.t-ok {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-chip.t-ok {
   background: rgba(34, 197, 94, 0.16) !important;
   color: #86efac !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-chip.t-wa {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-chip.t-wa {
   background: var(--circ-warm-soft) !important;
   color: var(--circ-warm) !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-chip.t-er {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-chip.t-er {
   background: rgba(248, 113, 113, 0.16) !important;
   color: #fca5a5 !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(.g-chip.t-pri, .g-chip.t-sky) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.g-chip.t-pri, .g-chip.t-sky) {
   background: var(--circ-accent-soft) !important;
   color: var(--circ-accent-strong) !important;
 }
-:root[data-circadian='night'] #root .ld-root :where(.g-chip.t-ind, .g-chip.t-pu) {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) :where(.g-chip.t-ind, .g-chip.t-pu) {
   background: rgba(167, 139, 250, 0.16) !important;
   color: #c4b5fd !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-chip.t-pk {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-chip.t-pk {
   background: rgba(244, 114, 182, 0.16) !important;
   color: #f9a8d4 !important;
 }
-:root[data-circadian='night'] #root .ld-root .g-chip.t-or {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .g-chip.t-or {
   background: rgba(251, 146, 60, 0.16) !important;
   color: #fdba74 !important;
 }
@@ -1063,14 +1063,14 @@
 
 /* Test intro hero — the Start test button keeps a dark ink from the light
    theme rule, which made it unreadable once the button surface went dark. */
-:root[data-circadian='night'] #root .ld-root .ld-page .tix-hero .tix-start {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .tix-hero .tix-start {
   background: var(--circ-accent) !important;
   border-color: var(--circ-accent) !important;
   color: #121212 !important;
   -webkit-text-fill-color: #121212 !important;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .tix-hero .tix-start:disabled {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .tix-hero .tix-start:disabled {
   background: var(--circ-border-strong) !important;
   color: var(--circ-muted) !important;
   -webkit-text-fill-color: var(--circ-muted) !important;
@@ -1078,40 +1078,40 @@
 
 /* Help & Support — the upload dropzone, security reminder and FAQ callout
    carry inline light fills + inline ink, so the light text sat on white. */
-:root[data-circadian='night'] #root .ld-root .ld-page .support-upload-zone {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .support-upload-zone {
   background: var(--circ-surface-soft) !important;
   border-color: var(--circ-border-strong) !important;
   color: var(--circ-text) !important;
   font-weight: 600;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .support-upload-zone:hover {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .support-upload-zone:hover {
   background: var(--circ-surface) !important;
   border-color: var(--circ-accent) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .support-upload-zone.dragging {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .support-upload-zone.dragging {
   background: var(--circ-accent-soft) !important;
   border-color: var(--circ-accent) !important;
   color: var(--circ-accent-strong) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .support-security-note {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .support-security-note {
   background: rgba(248, 113, 113, 0.14) !important;
   border: 1px solid rgba(248, 113, 113, 0.4) !important;
   color: #fca5a5 !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .support-faq {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .support-faq {
   background: var(--circ-accent-soft) !important;
   border: 1px solid var(--circ-border-strong) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .support-faq-title {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .support-faq-title {
   color: var(--circ-accent-strong) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .tk-row {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .tk-row {
   background: var(--circ-surface-soft) !important;
   border-color: var(--circ-border) !important;
   color: var(--circ-text) !important;
 }
-:root[data-circadian='night'] #root .ld-root .ld-page .tk-row:hover {
+:root[data-circadian='night'] #root :is(.ld-root, .hub-page) .ld-page .tk-row:hover {
   background: var(--circ-surface) !important;
   border-color: var(--circ-accent) !important;
 }
