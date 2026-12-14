@@ -49,6 +49,7 @@ import {
   AlertOutlined,
   ApartmentOutlined,
   RobotOutlined,
+  DesktopOutlined,
 } from '@ant-design/icons';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -144,6 +145,8 @@ const SupportTickets = lazy(() => import('@/pages/Lms/Support'));
 // learner with the Code Editor permission (GET /code-editor/access); the
 // server checks the same permission again on every session.
 const CodeEditor = lazy(() => import('@/pages/CodeEditor'));
+const LearnerCbtTab = lazy(() => import('@/pages/Lms/Cbt/LearnerCbt'));
+const CBT_ENTRY = ['/learn/cbt', 'Computer Basic Test', <DesktopOutlined />, <LearnerCbtTab standalone />];
 const CODE_EDITOR_ENTRY = ['/learn/code-editor', 'Code Editor', <CodeOutlined />, <CodeEditor />];
 // Project Manager boards (design canvas page 4, P1–P10). Each keeps the old
 // full page on a tab, so every existing teacher feature is still one click away.
@@ -241,7 +244,7 @@ const LD_THEME = {
 };
 // Learner routes already rebuilt to their board (they render their own
 // .ld-page); every other learner route gets the board shell around it.
-const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress', '/learn/coding-practice'];
+const BOARD_BUILT = ['/learn', '/learn/onboarding', '/learn/policies', '/learn/tests', '/learn/classes', '/learn/recordings', '/learn/projects', '/learn/feedback', '/learn/pm-feedback', '/learn/attendance', '/learn/overview', '/learn/certificates', '/learn/fees', '/learn/support', '/learn/report', '/learn/project-tasks', '/learn/practice', '/learn/content-progress', '/learn/coding-practice', '/learn/cbt'];
 const isBoardBuilt = (path) => BOARD_BUILT.some((p) => path === p || (p !== '/learn' && path.startsWith(`${p}/`)));
 
 const ComingSoon = ({ title }) => (
@@ -646,7 +649,24 @@ export default function LmsPanelApp() {
   useEffect(() => {
     if (!isTeacher) startActivityTracker();
   }, [isTeacher]);
-  const nav = useMemo(() => (isTeacher ? TEACHER_NAV : canCodeEditor ? [...STUDENT_NAV, CODE_EDITOR_ENTRY] : STUDENT_NAV), [isTeacher, canCodeEditor]);
+  // Computer Basic Test as its own sidebar item (2026-12-14) for learners it
+  // is open to; it opens the test page in a new browser tab
+  const [cbtOn, setCbtOn] = useState(false);
+  useEffect(() => {
+    if (isTeacher) return;
+    request.get({ entity: 'lms/cbt/me' }).then((r) => setCbtOn(!!(r && r.success && r.result && r.result.eligible))).catch(() => {});
+  }, [isTeacher]);
+  const nav = useMemo(() => {
+    if (isTeacher) return TEACHER_NAV;
+    // both sit in LEARN: CBT right after Assessments & tests, Code Editor after Coding practice
+    const out = [];
+    STUDENT_NAV.forEach((e) => {
+      out.push(e);
+      if (e[0] === '/learn/assessment-dashboard' && cbtOn) out.push(CBT_ENTRY);
+      if (e[0] === '/learn/coding-practice' && canCodeEditor) out.push(CODE_EDITOR_ENTRY);
+    });
+    return out;
+  }, [isTeacher, canCodeEditor, cbtOn]);
   // A "group:" entry (Quizzes & Exams / Major / Micro) has no route of its
   // own — its 5th element carries the real, routable leaf entries, to any
   // nesting depth.
@@ -887,6 +907,8 @@ export default function LmsPanelApp() {
           {/* Not in the sidebar (dropped along with "All Quizzes"), but every
               Test Intro card's "Go to Quizzes & Exams" button still points here. */}
           <Route path={`${base}/quizzes`} element={gate(`${base}/quizzes`, <Quizzes />)} />
+          {/* Computer Basic Test page (sidebar item, same tab) — routed even before the eligibility check returns */}
+          {!isTeacher && <Route path="/learn/cbt" element={gate('/learn/cbt', <LearnerCbtTab standalone />)} />}
           {/* old teacher links → the one Assessments entry, on that sub-tab */}
           {isTeacher && <Route path="/teacher/attempts" element={gate('/teacher/attempts', <TeacherAssessTabs initial="attempts" />)} />}
           {isTeacher && <Route path="/teacher/question-bank" element={gate('/teacher/question-bank', <TeacherAssessTabs initial="bank" />)} />}

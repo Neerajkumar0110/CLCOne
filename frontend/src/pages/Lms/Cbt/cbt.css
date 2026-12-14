@@ -228,3 +228,68 @@ select.cbt-in { padding: 0 12px; }
 :root[data-theme='dark'] .hub-page:has(.cbt) { background: var(--hub-page-bg, #0b1220); }
 /* inline status colours (band / practical / KPI numbers) are made for white cards: lift them on dark */
 :root[data-theme='dark'] .cbt .cbt-kpi b[style], :root[data-theme='dark'] .cbt .cbt-table small[style], :root[data-theme='dark'] .cbt .cbt-mcq span[style] { filter: brightness(1.7) saturate(1.1); }
+
+/* the test in its own tab (2026-12-14) */
+.cbt-tab { min-height: 100vh; background: #f6f8fb; padding: 0 0 40px; }
+.cbt-tab-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: baseline; gap: 12px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.cbt-tab-bar b { font-size: 16px; color: #0f172a; }
+.cbt-tab-bar span { font-size: 12.5px; color: #64748b; }
+.cbt-tab > .cbt, .cbt-tab > div:not(.cbt-tab-bar) { max-width: 1100px; margin: 20px auto 0; padding: 0 20px; }
+.cbt-tab-msg { max-width: 640px; margin: 60px auto; padding: 24px; text-align: center; color: #475569; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; }
+.cbt-tab-hint { margin-top: 8px; font-size: 12.5px; color: #64748b; }
+
+/* CBT page in the panel (2026-12-14 redesign): equal-height columns, one
+   tile row, and a "How it works" strip so the card has no empty space */
+.cbt-tiles { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.cbt-tile { justify-content: flex-start; }
+.cbt-tile .cbt-tile-sub { font-size: 11px; letter-spacing: .04em; color: var(--c-teal); --cbt-fg: var(--c-teal); }
+.cbt-tile.due { background: #ecfeff; border-color: #a5f3fc; }
+.cbt-tile.due.late { background: #fef2f2; border-color: #fecaca; }
+.cbt-tile.due.late b, .cbt-tile.due.late .cbt-tile-sub { color: #b91c1c; --cbt-fg: #b91c1c; }
+.cbt-flow { margin-top: 4px; padding-top: 16px; border-top: 1px dashed var(--c-line); display: flex; flex-direction: column; gap: 12px; }
+.cbt-flow-t { font-size: 14px; color: var(--c-soft); --cbt-fg: var(--c-soft); }
+.cbt-flow ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cbt-flow li { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--c-line2); background: var(--c-tile); }
+.cbt-flow li > span { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: #e2e8f0; color: #334155; --cbt-fg: #334155; }
+.cbt-flow li.on { border-color: #99f6e4; background: #f0fdfa; }
+.cbt-flow li.on > span { background: linear-gradient(135deg, #0e7490, #4f46e5); color: #fff; --cbt-fg: #fff; }
+.cbt-flow li.ok > span { background: #16a34a; color: #fff; --cbt-fg: #fff; }
+.cbt-flow li b { display: block; font-size: 13.5px; }
+.cbt-flow li small { display: block; font-size: 12px; line-height: 1.45; color: var(--c-mut2); --cbt-fg: var(--c-mut2); }
+@media (max-width: 760px) { .cbt-flow ol { grid-template-columns: 1fr; } }
+
+/* CBT page layout v2 (2026-12-14): page padding from .ld-page, content
+   centred at 1080px, the test card on top and the instructions below it as
+   one full-width panel (steps in two columns, agree + Start on one line) */
+.cbt-shell { padding: 24px 32px 40px; }
+.cbt-page { width: 100%; max-width: 1080px; margin: 0 auto; gap: 18px; }
+.cbt-page .cbt-head { padding-bottom: 2px; }
+.cbt-page .cbt-crumb { font-size: 12.5px; letter-spacing: .02em; }
+.cbt-page .cbt-h1.sm { font-size: 26px; line-height: 1.2; margin-top: 2px; }
+.cbt-page .cbt-sub { font-size: 14px; margin-top: 2px; }
+.cbt-page .cbt-row { flex-direction: column; flex-wrap: nowrap; gap: 18px; align-items: stretch; }
+.cbt-page .cbt-main, .cbt-page .cbt-side { flex: none; width: 100%; }
+.cbt-page .cbt-card { padding: 24px 26px; gap: 18px; border-width: 1.5px; box-shadow: 0 10px 26px rgba(14,116,144,.10); }
+.cbt-page .cbt-card-title b { font-size: 21px; }
+.cbt-page .cbt-card-desc { max-width: 760px; }
+.cbt-page .cbt-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cbt-page .cbt-tile { min-height: 84px; padding: 14px 16px; gap: 6px; }
+.cbt-page .cbt-tile b { font-size: 20px; line-height: 1.1; }
+.cbt-page .cbt-flow { margin-top: 0; padding-top: 18px; }
+.cbt-page .cbt-panel { padding: 22px 26px; gap: 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto 240px; column-gap: 20px; align-items: center; }
+.cbt-page .cbt-panel > .cbt-panel-t, .cbt-page .cbt-panel > .cbt-steps { grid-column: 1 / -1; }
+.cbt-page .cbt-panel > .cbt-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; }
+.cbt-page .cbt-panel > .cbt-warn { grid-column: 1; margin: 0; }
+.cbt-page .cbt-panel > .cbt-check { grid-column: 2; white-space: nowrap; }
+.cbt-page .cbt-panel > .cbt-btn { grid-column: 3; width: 100%; }
+.cbt-page .cbt-panel > .cbt-btn:only-of-type { grid-column: 3; }
+@media (max-width: 1000px) {
+  .cbt-page .cbt-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cbt-page .cbt-panel { grid-template-columns: 1fr; }
+  .cbt-page .cbt-panel > * { grid-column: 1 !important; }
+  .cbt-page .cbt-panel > .cbt-steps { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .cbt-shell { padding: 16px; }
+  .cbt-page .cbt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

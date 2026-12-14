@@ -19,6 +19,9 @@ const schema = new mongoose.Schema({
   sessionToken: { type: String, index: true },
 
   admin: { type: mongoose.Schema.ObjectId, ref: 'Admin', required: true },
+  // 'admin' = the staff editor (root, CRM workspace); 'student' = the learner
+  // Code Lab container (2026-12-14). A ticket / cookie opens only its own one.
+  scope: { type: String, enum: ['admin', 'student'], default: 'admin' },
   createdIp: String,
   createdAt: { type: Date, default: Date.now },
 

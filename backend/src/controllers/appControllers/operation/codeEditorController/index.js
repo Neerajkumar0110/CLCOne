@@ -10,6 +10,44 @@ const { TICKET_TTL_SEC, IDLE_TIMEOUT_SEC, PUBLIC_BASE } = require('../../../../c
 // ?folder= so "Open in code editor" lands straight in that project.
 const PROJECTS_ROOT = process.env.CODE_EDITOR_PROJECTS_ROOT || '/opt/clc-codelab/projects';
 const slug = (v) => String(v || '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project';
+
+// Learner Code Lab (2026-12-14): learners never get the staff editor (that
+// one runs as root on this server's CRM workspace). They get a separate
+// OpenVSCode in a Docker container (non-root user, no server files, no
+// localhost services) served at /code-lab/, which mounts only PROJECTS_ROOT
+// at LAB_ROOT. Folders made here are handed to the container's user.
+const LAB_ROOT = process.env.CODE_LAB_CONTAINER_ROOT || '/home/workspace/projects';
+const LAB_OWNER = process.env.CODE_LAB_OWNER || '1000:1000';
+const isLearner = (admin) => !!admin && admin.role === 'Student';
+// the staff editor never lets a learner account in, whatever its ticket says
+const roleCache = new Map(); // admin id → { learner, at }
+async function isLearnerId(id) {
+  const k = String(id || '');
+  const hit = roleCache.get(k);
+  if (hit && Date.now() - hit.at < 60000) return hit.learner;
+  const a = await require('mongoose').model('Admin').findById(k).select('role').lean().catch(() => null);
+  const learner = !a || a.role === 'Student';
+  roleCache.set(k, { learner, at: Date.now() });
+  return learner;
+}
+const toLab = (hostDir) => (hostDir && hostDir.startsWith(PROJECTS_ROOT) ? LAB_ROOT + hostDir.slice(PROJECTS_ROOT.length) : LAB_ROOT);
+async function handToLab(dir) {
+  if (process.platform === 'win32' || !dir || typeof process.getuid !== 'function' || process.getuid() !== 0) return;
+  await new Promise((resolve) => require('child_process').execFile('chown', ['-R', LAB_OWNER, dir], () => resolve()));
+}
+// a learner's own folder (no project picked): <root>/<email>
+async function learnerHome(admin) {
+  const dir = require('path').posix.join(PROJECTS_ROOT, slug(admin.email || String(admin._id)));
+  if (process.platform !== 'win32') {
+    const fsp = require('fs').promises;
+    await fsp.mkdir(dir, { recursive: true });
+    const readme = require('path').posix.join(dir, 'README.md');
+    if (!(await fsp.access(readme).then(() => true).catch(() => false))) {
+      await fsp.writeFile(readme, `# ${admin.name || 'My'} Code Lab\n\nThis folder is yours. Create files here (File → New File) and run them in the terminal (Terminal → New Terminal), e.g. \`python3 hello.py\`.\n\nYour project folders appear here too when you open a project from My Project → "Open in code editor".\n`);
+    }
+  }
+  return dir;
+}
 async function projectFolder(req, projectId) {
   if (!projectId || !/^[0-9a-f]{24}$/i.test(String(projectId))) return null;
   const mongoose = require('mongoose');
@@ -81,11 +119,18 @@ async function createSession(req, res) {
     });
   }
 
-  const folder = await projectFolder(req, req.body && req.body.projectId).catch(() => null);
+  const learner = isLearner(req.admin);
+  let folder = await projectFolder(req, req.body && req.body.projectId).catch(() => null);
+  if (learner) {
+    if (!folder) folder = await learnerHome(req.admin).catch(() => null);
+    // the whole learner folder belongs to the container user
+    await handToLab(require('path').posix.join(PROJECTS_ROOT, slug(req.admin.email || String(req.admin._id)))).catch(() => {});
+  }
   const ticket = crypto.randomBytes(20).toString('hex');
   await CodeEditorTicket.create({
     ticket,
     admin: req.admin._id,
+    scope: learner ? 'student' : 'admin',
     createdIp: req.ip,
     expiresAt: new Date(Date.now() + TICKET_TTL_SEC * 1000),
   });
@@ -101,8 +146,10 @@ async function createSession(req, res) {
   return res.json({
     success: true,
     result: {
-      url: `${publicBase(req)}/code-editor/?ticket=${ticket}${folder ? `&folder=${encodeURIComponent(folder)}` : ''}`,
-      folder,
+      url: learner
+        ? `${publicBase(req)}/code-lab/?ticket=${ticket}&folder=${encodeURIComponent(toLab(folder))}`
+        : `${publicBase(req)}/code-editor/?ticket=${ticket}${folder ? `&folder=${encodeURIComponent(folder)}` : ''}`,
+      folder: learner ? toLab(folder) : folder,
       expiresInSec: TICKET_TTL_SEC,
     },
   });
@@ -116,31 +163,37 @@ async function createSession(req, res) {
 // X-CE-Ticket from the original request's ?ticket= query arg) or the
 // session cookie nginx already received on every hit after that.
 async function authCheck(req, res) {
-  const cookieToken = req.cookies && req.cookies.ce_session;
+  // nginx says which editor is asking: /code-lab/ sends X-CE-Scope: student,
+  // the staff /code-editor/ sends nothing. A ticket / cookie of one never
+  // opens the other (a learner can never reach the root editor).
+  const scope = req.headers['x-ce-scope'] === 'student' ? 'student' : 'admin';
+  const cookieName = scope === 'student' ? 'cl_session' : 'ce_session';
+  const scopeQ = scope === 'student' ? { scope: 'student' } : { scope: { $ne: 'student' } };
+  const cookieToken = req.cookies && req.cookies[cookieName];
   const ticketStr = req.headers['x-ce-ticket'];
 
   if (cookieToken) {
-    const doc = await CodeEditorTicket.findOne({ sessionToken: cookieToken, expiresAt: { $gt: new Date() } });
-    if (!doc) return res.status(401).end();
+    const doc = await CodeEditorTicket.findOne({ sessionToken: cookieToken, expiresAt: { $gt: new Date() }, ...scopeQ });
+    if (!doc || (scope === 'admin' && (await isLearnerId(doc.admin)))) return res.status(401).end();
     doc.expiresAt = new Date(Date.now() + IDLE_TIMEOUT_SEC * 1000); // sliding idle timeout
     await doc.save();
     return res.status(200).end();
   }
 
   if (ticketStr) {
-    const doc = await CodeEditorTicket.findOne({ ticket: ticketStr, used: false, expiresAt: { $gt: new Date() } });
-    if (!doc) return res.status(401).end();
+    const doc = await CodeEditorTicket.findOne({ ticket: ticketStr, used: false, expiresAt: { $gt: new Date() }, ...scopeQ });
+    if (!doc || (scope === 'admin' && (await isLearnerId(doc.admin)))) return res.status(401).end();
     doc.used = true;
     doc.sessionToken = crypto.randomBytes(24).toString('hex');
     doc.expiresAt = new Date(Date.now() + IDLE_TIMEOUT_SEC * 1000);
     await doc.save();
-    fileAuditTick.ensureWatching();
+    if (scope === 'admin') fileAuditTick.ensureWatching();
 
-    res.cookie('ce_session', doc.sessionToken, {
+    res.cookie(cookieName, doc.sessionToken, {
       httpOnly: true,
       secure: true,
       sameSite: 'lax',
-      path: '/code-editor/',
+      path: scope === 'student' ? '/code-lab/' : '/code-editor/',
       maxAge: IDLE_TIMEOUT_SEC * 1000,
     });
     return res.status(200).end();

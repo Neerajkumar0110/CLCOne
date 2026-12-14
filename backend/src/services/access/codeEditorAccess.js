@@ -10,6 +10,10 @@ const mongoose = require('mongoose');
 async function getGrant(admin) {
   const deny = { view: false, edit: false, delete: false };
   if (!admin) return deny;
+  // Every learner gets the Code Lab (user ask 2026-12-14). That is a separate
+  // editor in its own Docker container holding only learner folders — never
+  // this CRM's source or the server (see codeEditorController).
+  if (admin.role === 'Student') return { view: true, edit: true, delete: false };
 
   const Permission = mongoose.model('Permission');
   // An LMS account's own permission record is keyed "lms:<email>" — that is

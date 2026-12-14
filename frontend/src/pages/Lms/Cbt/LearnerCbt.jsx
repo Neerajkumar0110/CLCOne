@@ -70,8 +70,17 @@ function CbtHome({ data, onStart, onResult, starting }) {
               const d = Math.floor(abs / 86400000);
               const h = Math.floor((abs % 86400000) / 3600000);
               const t = d ? `${d}d ${h}h` : `${h}h`;
-              return <div className="cbt-tile"><small>Take it by</small><b style={ms < 0 ? { color: '#b91c1c', '--cbt-fg': '#b91c1c' } : undefined}>{dayjs(data.deadlineAt).format('D MMM')}</b><small>{ms >= 0 ? `${t} left` : `overdue by ${t}`}</small></div>;
+              return <div className={`cbt-tile due${ms < 0 ? ' late' : ''}`}><small>Take it by</small><b>{dayjs(data.deadlineAt).format('D MMM')}</b><small className="cbt-tile-sub">{ms >= 0 ? `${t} left` : `overdue by ${t}`}</small></div>;
             })()}
+          </div>
+          {/* the three stages of the CBT (2026-12-14 page redesign) */}
+          <div className="cbt-flow">
+            <b className="cbt-flow-t">How it works</b>
+            <ol>
+              <li className={done ? 'ok' : 'on'}><span>1</span><div><b>Online test</b><small>{s.questions} questions · {s.minutes} min · on this page</small></div></li>
+              <li className={done ? 'on' : ''}><span>2</span><div><b>Your result</b><small>Score out of {s.marks} and your level, right after you submit</small></div></li>
+              <li><span>3</span><div><b>Practical check</b><small>10 short tasks on your own device, with a Career Lab assessor</small></div></li>
+            </ol>
           </div>
         </div>
       </div>
@@ -362,11 +371,17 @@ function CbtResult({ r, onBack }) {
 }
 
 /* ═══ the learner block on Assessments & tests ═══ */
-export default function LearnerCbt({ onFocusChange }) {
+// 2026-12-14 (user ask): the test itself runs in its own browser tab
+// (/learn/cbt). On Assessments the Start / Continue button opens that tab;
+// the card there refreshes when the learner comes back to it.
+export const CBT_TAB_URL = '/learn/cbt?go=1';
+
+export default function LearnerCbt({ onFocusChange, standalone = false }) {
   const [data, setData] = useState(null);
   const [mode, setMode] = useState('home'); // home | run | result
   const [test, setTest] = useState(null);
   const [starting, setStarting] = useState(false);
+  const autoTried = useRef(false);
 
   const load = useCallback(async () => {
     const r = await cbtApi.me();
@@ -374,8 +389,24 @@ export default function LearnerCbt({ onFocusChange }) {
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (onFocusChange) onFocusChange(mode !== 'home'); }, [mode, onFocusChange]);
+  // the dashboard card follows what happened in the test tab
+  useEffect(() => {
+    if (standalone) return undefined;
+    const onBack = () => { if (document.visibilityState === 'visible') load(); };
+    window.addEventListener('focus', onBack);
+    document.addEventListener('visibilitychange', onBack);
+    return () => { window.removeEventListener('focus', onBack); document.removeEventListener('visibilitychange', onBack); };
+  }, [standalone, load]);
 
-  const start = async () => {
+  const openTab = () => {
+    const w = window.open(CBT_TAB_URL, '_blank');
+    if (!w) {
+      message.info('Your browser blocked the new tab — opening the test here.');
+      window.location.assign(CBT_TAB_URL);
+    }
+  };
+
+  const startHere = async () => {
     setStarting(true);
     const r = await cbtApi.start();
     setStarting(false);
@@ -392,13 +423,36 @@ export default function LearnerCbt({ onFocusChange }) {
     load();
   };
 
+  const start = standalone ? startHere : openTab;
+  const inProgress = !!(data && data.attempt && data.attempt.status === 'in_progress');
+  // opened from the Start button (?go=1): begin / resume right away, once
+  useEffect(() => {
+    if (!standalone || autoTried.current || !data || !data.eligible || mode !== 'home') return;
+    if (!/[?&]go=1\b/.test(window.location.search)) return;
+    autoTried.current = true;
+    window.history.replaceState(null, '', '/learn/cbt');
+    if (data.canStart || inProgress) startHere();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [standalone, data, mode, inProgress]);
+
   const header = useMemo(() => null, []);
-  if (!data || !data.eligible) return header;
-  if (mode === 'run' && test) return <CbtRun test={test} onDone={done} />;
-  if (mode === 'result' && data.result) return <CbtResult r={data.result} onBack={() => setMode('home')} />;
+  if (standalone && !data) return <div className="cbt-tab-msg">Loading the Computer Basic Test…</div>;
+  if (!data || !data.eligible) return standalone ? <div className="cbt-tab-msg">The Computer Basic Test is not open for your account.</div> : header;
+  const pad = (el) => (standalone ? <div className="ld-page cbt-shell">{el}</div> : el);
+  if (mode === 'run' && test) return pad(<CbtRun test={test} onDone={done} />);
+  if (mode === 'result' && data.result) return pad(<CbtResult r={data.result} onBack={() => setMode('home')} />);
   return (
-    <div className="cbt" style={{ marginBottom: 22 }}>
+    <div className={standalone ? 'ld-page cbt-shell' : ''}><div className={`cbt${standalone ? ' cbt-page' : ''}`} style={standalone ? undefined : { marginBottom: 22 }}>
+      {standalone && (
+        <div className="cbt-head">
+          <div className="cbt-head-l">
+            <span className="cbt-crumb">Learn · Computer Basic Test</span>
+            <h1 className="cbt-h1 sm">Computer Basic Test</h1>
+            <p className="cbt-sub">Read the instructions, tick the box and start. Your answers save as you go.</p>
+          </div>
+        </div>
+      )}
       <CbtHome data={data} starting={starting} onStart={start} onResult={() => setMode('result')} />
-    </div>
+    </div></div>
   );
 }

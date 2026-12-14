@@ -18,6 +18,8 @@ import {
   InfoCircleOutlined,
   FileDoneOutlined,
   CloseOutlined,
+  CalendarOutlined,
+  CheckCircleOutlined,
 } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -25,7 +27,6 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { request } from '@/request';
 import lmsApi from '@/pages/Lms/api';
-import LearnerCbt from '@/pages/Lms/Cbt/LearnerCbt';
 import { BasicTest, MajorTestPythonSql, MajorTestNlp, MajorTestLlm, MajorTestMl, MicroTestSqlDb, MicroTestNlpSerp } from '../TestIntro/variants';
 import { DatePicker } from 'antd';
 import dayjs from 'dayjs';
@@ -83,7 +84,7 @@ export default function AssessmentDashboard() {
   const [msgApi, contextHolder] = message.useMessage();
   const [activeKey, setActiveKey] = useState(null);
   // Computer Basic Test open full-page (taking it / its result) — the rest of the dashboard hides
-  const [cbtFocus, setCbtFocus] = useState(false);
+  const cbtFocus = false;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -250,7 +251,7 @@ export default function AssessmentDashboard() {
     <div className="asx">
       {contextHolder}
       {/* Computer Basic Test (CBT, 2026-12-09) — learners only, always first */}
-      {!staff && <LearnerCbt onFocusChange={setCbtFocus} />}
+      {/* CBT moved out of here (2026-12-14): its own sidebar item "Computer Basic Test", opens in a new tab */}
       <div style={cbtFocus ? { display: 'none' } : { display: 'contents' }}>
 
       <div className="asx-hero">
@@ -326,6 +327,17 @@ export default function AssessmentDashboard() {
             const need = thresholds[c.testType] || 0;
             const ov = isManagerRole && batchOverrideByType[c.testType];
             const reach = need ? Math.min(100, Math.round((cur / need) * 100)) : 100;
+            const dlNode = !c.locked && progress && progress.deadlines && progress.deadlines[c.testType] && (() => {
+                  // PDF 2026-12-05 #9/#10 — first-attempt deadline and re-attempt window
+                  const d = progress.deadlines[c.testType];
+                  const fmtD = (x) => dayjs(x).format('ddd D MMM, h:mm A');
+                  if (d.status === 'disqualified') return <Tag color="red" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Disqualified · {d.reason || 'deadline missed'}</Tag>;
+                  if (d.retakeStatus === 'open' && d.retakeDueAt) return <Tag color="orange" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Re-attempt {dayjs().isBefore(d.retakeFrom) ? `from ${fmtD(d.retakeFrom)} ` : ''}by {fmtD(d.retakeDueAt)}</Tag>;
+                  if (d.retakeStatus === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Re-attempt window missed</Tag>;
+                  if (d.status === 'due') return <Tag color={dayjs(d.dueAt).diff(dayjs(), 'hour') < 24 ? 'red' : 'blue'} style={{ margin: 0, alignSelf: 'flex-start' }}>Due · first attempt by {fmtD(d.dueAt)}</Tag>;
+                  if (d.status === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Deadline passed — attempt now</Tag>;
+                  return null;
+                })();
             return (
               <article
                 key={c.key}
@@ -347,23 +359,20 @@ export default function AssessmentDashboard() {
                   <span><ClockCircleOutlined /> {c.duration}</span>
                   <span>{need > 100 ? <><AimOutlined /> Opens on a set date</> : need ? <><AimOutlined /> Unlocks at {need}%</> : <><UnlockOutlined /> Always open</>}</span>
                 </div>
-                {!c.locked && progress && progress.deadlines && progress.deadlines[c.testType] && (() => {
-                  // PDF 2026-12-05 #9/#10 — first-attempt deadline and re-attempt window
-                  const d = progress.deadlines[c.testType];
-                  const fmtD = (x) => dayjs(x).format('ddd D MMM, h:mm A');
-                  if (d.status === 'disqualified') return <Tag color="red" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Disqualified · {d.reason || 'deadline missed'}</Tag>;
-                  if (d.retakeStatus === 'open' && d.retakeDueAt) return <Tag color="orange" style={{ margin: 0, alignSelf: 'flex-start', whiteSpace: 'normal' }}>Re-attempt {dayjs().isBefore(d.retakeFrom) ? `from ${fmtD(d.retakeFrom)} ` : ''}by {fmtD(d.retakeDueAt)}</Tag>;
-                  if (d.retakeStatus === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Re-attempt window missed</Tag>;
-                  if (d.status === 'due') return <Tag color={dayjs(d.dueAt).diff(dayjs(), 'hour') < 24 ? 'red' : 'blue'} style={{ margin: 0, alignSelf: 'flex-start' }}>Due · first attempt by {fmtD(d.dueAt)}</Tag>;
-                  if (d.status === 'missed') return <Tag color="volcano" style={{ margin: 0, alignSelf: 'flex-start' }}>Deadline passed — attempt now</Tag>;
-                  return null;
-                })()}
+                {/* one status row on every card (2026-12-14) so bars and footers line up */}
+                <div className="asx-slot">
+                {!c.locked && !dlNode && (
+                  <span className="asx-note ok"><CheckCircleOutlined /> Open now — start any time</span>
+                )}
+                {c.locked && need > 100 && <span className="asx-note"><CalendarOutlined /> Your team opens it on a set date</span>}
+                {dlNode}
                 {c.locked && need <= 100 && (
                   <div className="asx-reach">
                     <div className="asx-reach-bar"><div style={{ width: `${reach}%` }} /></div>
-                    <small>{cur}% of {need}% · {Math.max(0, need - cur)}% to go</small>
+                    <small><span>Curriculum {cur}% of {need}%</span><b>{Math.max(0, need - cur)}% to go</b></small>
                   </div>
                 )}
+                </div>
                 {ov && (
                   <Tag
                     color="purple"

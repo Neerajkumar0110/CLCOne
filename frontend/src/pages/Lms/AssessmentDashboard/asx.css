@@ -78,3 +78,31 @@
 .asx .anticon { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto !important; height: auto !important; border-radius: 0 !important; }
 .asx-card-ic .anticon, .asx-hero-ic .anticon { color: #fff; }
 .asx-reach { margin-top: 2px; }
+
+/* 2026-12-14 card redesign: same rhythm on every card — top row, label,
+   2-line title, 2-line text, chips, one status row, footer pinned bottom */
+.asx-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; align-items: stretch; }
+.asx-card { padding: 18px 18px 16px; gap: 0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04); background: linear-gradient(180deg, var(--ct) 0, var(--asx-surface) 110px); }
+.asx-card::before { height: 4px; }
+.asx-card-top { margin-bottom: 14px; }
+.asx-card-ic { width: 42px; height: 42px; border-radius: 12px; font-size: 19px; }
+.asx-state { height: 24px; padding: 0 10px; font-size: 11.5px; }
+.asx-state.lock { background: rgba(241,245,249,.9); border: 1px solid #e2e8f0; }
+.asx-eyebrow { margin-bottom: 10px; padding: 3px 10px; font-size: 10.5px; letter-spacing: .06em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asx-card h3 { font-size: 16px; line-height: 1.35; margin: 0 0 6px; min-height: calc(2 * 1.35em); }
+.asx-desc { font-size: 13px; line-height: 1.5; min-height: calc(2 * 1.5em); margin: 0 0 14px; }
+.asx-meta { gap: 6px; margin-bottom: 12px; }
+.asx-meta span { height: 26px; padding: 0 9px; border-radius: 8px; font-size: 12px; background: #fff; overflow: hidden; text-overflow: ellipsis; }
+.asx-slot { min-height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 6px; margin-bottom: 12px; }
+.asx-note { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #64748b; }
+.asx-note.ok { color: #15803d; }
+.asx-reach { margin: 0; gap: 6px; }
+.asx-reach-bar { height: 7px; }
+.asx-reach-bar div { opacity: .85; min-width: 4px; }
+.asx-reach small { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.asx-reach small b { font-weight: 700; color: var(--c); }
+.asx-foot { padding-top: 12px; min-height: 50px; }
+.asx-go { height: 36px; padding: 0 16px; border-radius: 10px; font-size: 13.5px; box-shadow: 0 4px 12px var(--cb); }
+.asx-foot-lock { font-size: 12.5px; color: #64748b; }
+.asx-card.locked { background: linear-gradient(180deg, var(--ct) 0, var(--asx-surface) 110px); }
+.asx-card.locked .asx-card-ic { opacity: .7; }
