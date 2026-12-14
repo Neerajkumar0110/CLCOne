@@ -121,8 +121,8 @@
 }
 
 :root[data-theme='dark'] .sales-dashboard-ui {
-  background: transparent;
-  border-color: #374151;
+  background: #000000;
+  border-color: #404040;
 }
 
 :root[data-theme='dark'] .sales-dashboard-ui .dash-header,
@@ -130,21 +130,23 @@
 :root[data-theme='dark'] .sales-dashboard-ui .dash-ratio,
 :root[data-theme='dark'] .sales-dashboard-ui .dash-chart-card > .hub-card,
 :root[data-theme='dark'] .sales-dashboard-ui .dash-kpi {
-  background: #1f2937;
-  border-color: #374151;
-  color: #e5e7eb;
+  background: #000000;
+  border-color: #404040;
+  color: #ffffff;
 }
 
 :root[data-theme='dark'] .sales-dashboard-ui .dash-header h2,
 :root[data-theme='dark'] .sales-dashboard-ui .dash-kpi-value,
 :root[data-theme='dark'] .sales-dashboard-ui .dash-ratio-value {
-  color: #f9fafb !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 
 :root[data-theme='dark'] .sales-dashboard-ui .dash-header p,
 :root[data-theme='dark'] .sales-dashboard-ui .dash-kpi-label,
 :root[data-theme='dark'] .sales-dashboard-ui .dash-ratio-label {
-  color: #9ca3af !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 
 :root[data-theme='light'] .sales-dashboard-ui .dash-header h2,
@@ -160,8 +162,7 @@
 }
 
 body,
-html,
-* {
+html {
   font-size: 14px;
   font-weight: 700;
 }
@@ -744,27 +745,31 @@ h1, h2, h3, h4, h5, h6,
 :root[data-theme='dark'] .dash-shell .dash-ratio,
 :root[data-theme='dark'] .dash-shell .dash-chart-card > .hub-card,
 :root[data-theme='dark'] .dash-shell .dash-kpi {
-  background: #1e293b !important;
-  border-color: #334155 !important;
+  background: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
 }
 
 :root[data-theme='dark'] .dash-shell .dash-header h2,
 :root[data-theme='dark'] .dash-shell .dash-kpi-value,
 :root[data-theme='dark'] .dash-shell .dash-ratio-value {
-  color: #f8fafc !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 
 :root[data-theme='dark'] .dash-shell .dash-header p,
 :root[data-theme='dark'] .dash-shell .dash-kpi-label,
 :root[data-theme='dark'] .dash-shell .dash-ratio-label,
 :root[data-theme='dark'] .dash-shell .dash-scope-note {
-  color: #94a3b8 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 
 :root[data-theme='dark'] .dash-shell .hub-btn:not(.hub-btn-primary) {
-  background: #1e293b !important;
-  border-color: #475569 !important;
-  color: #e2e8f0 !important;
+  background: #0d0d0d !important;
+  border-color: #525252 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
 }
 
 /* =========================================================

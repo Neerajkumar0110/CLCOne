@@ -73,28 +73,28 @@
   --hub-card-text: #292018;
   --hub-card-muted: rgba(41, 32, 24, 0.4);
 }
-/* ---- Dark 🌑 (also carries data-theme="dark"; charcoal canvas, raised surfaces,
-        and a violet accent) ---- */
+/* ---- Dark 🌑 (also carries data-theme="dark"; #000000 canvas, bold white text,
+        and crisp visible borders) ---- */
 :root[data-palette='dark'] {
-  --hub-surface: #414641;
-  --hub-surface-2: #4a504a;
-  --hub-bg-soft: #4a504a;
-  --hub-page-bg: #353935;
+  --hub-surface: #000000;
+  --hub-surface-2: #0d0d0d;
+  --hub-bg-soft: #0d0d0d;
+  --hub-page-bg: #000000;
   --hub-text: #ffffff;
-  --hub-text-soft: #f1f3f1;
-  --hub-muted: #d1d6d1;
-  --hub-border: #626a62;
-  --hub-border-strong: #818a81;
+  --hub-text-soft: #ffffff;
+  --hub-muted: #ffffff;
+  --hub-border: #404040;
+  --hub-border-strong: #737373;
   --hub-blue: #a78bfa;
   --hub-blue-dark: #8b5cf6;
-  --hub-blue-soft: rgba(167, 139, 250, 0.18);
-  --hub-focus-ring: 0 0 0 4px rgba(167, 139, 250, 0.28);
-  --hub-card-blue: #414641;
-  --hub-card-yellow: #414641;
-  --hub-card-green: #414641;
-  --hub-card-hover: #505750;
+  --hub-blue-soft: rgba(167, 139, 250, 0.2);
+  --hub-focus-ring: 0 0 0 4px rgba(167, 139, 250, 0.35);
+  --hub-card-blue: #000000;
+  --hub-card-yellow: #000000;
+  --hub-card-green: #000000;
+  --hub-card-hover: #111111;
   --hub-card-text: #ffffff;
-  --hub-card-muted: #d1d6d1;
+  --hub-card-muted: #ffffff;
 }
 
 /* ---- Cross-palette: make sure NO text / placeholder is left on a default
@@ -108,6 +108,47 @@
 :root[data-palette='purpleGradient'] #root .ld-main-layout > .ant-layout-content {
   background-color: var(--hub-page-bg) !important;
   color: var(--hub-text);
+}
+
+/* Student / Teacher panel full Purple Gradient support */
+:root[data-palette='purpleGradient'] #root .ld-sider.ant-layout-sider,
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-layout-sider-children,
+:root[data-palette='purpleGradient'] .navigation-drawer .ld-sider {
+  background: linear-gradient(165deg, #1e103c 0%, #311766 55%, #4c1d95 100%) !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-item-selected {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-item:hover,
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-submenu-title:hover {
+  background: rgba(167, 139, 250, 0.22) !important;
+  color: #ffffff !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-hdr,
+:root[data-palette='purpleGradient'] #root .ld-topbar {
+  background: #ffffff !important;
+  border-bottom-color: #ddd1f5 !important;
+  color: #21143f !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-page .ld-card {
+  background: #ffffff !important;
+  border-color: #ddd1f5 !important;
+  color: #21143f !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-page h1,
+:root[data-palette='purpleGradient'] #root .ld-page h2,
+:root[data-palette='purpleGradient'] #root .ld-page h3,
+:root[data-palette='purpleGradient'] #root .ld-page .ld-hd > b,
+:root[data-palette='purpleGradient'] #root .ld-page .ld-big {
+  color: #21143f !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-page .ld-muted {
+  color: #625774 !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-page .ld-eyebrow,
+:root[data-palette='purpleGradient'] #root .ld-page .ld-link {
+  color: #7c3aed !important;
 }
 
 :root[data-palette] #root :is(.ld-root, .hub-page) .ld-card {
@@ -289,21 +330,34 @@
 }
 
 /* Header theme picker */
-.theme-picker {
+.theme-picker,
+.circ-nav-filter select.theme-picker {
   height: 30px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  border: 1px solid #94a3b8 !important;
+  background: #f8fafc !important;
+  color: #0f172a !important;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   padding: 0 10px;
   cursor: pointer;
   outline: none;
 }
-.theme-picker:hover {
-  background: rgba(255, 255, 255, 0.18);
+.theme-picker:hover,
+.circ-nav-filter select.theme-picker:hover {
+  background: #f1f5f9 !important;
+  border-color: #64748b !important;
+}
+.app-header .theme-picker {
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+.app-header .theme-picker:hover {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.7) !important;
 }
 .theme-picker option {
   color: #0f172a;
+  background: #ffffff;
 }

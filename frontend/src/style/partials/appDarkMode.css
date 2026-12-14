@@ -1,18 +1,18 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --app-page-bg: #353935;
-  --app-surface: #414641;
-  --app-surface-raised: #4a504a;
-  --app-border: #626a62;
+  --app-page-bg: #000000;
+  --app-surface: #000000;
+  --app-surface-raised: #111111;
+  --app-border: #404040;
   --app-text: #ffffff;
-  --app-text-soft: #f1f3f1;
-  --app-text-muted: #d1d6d1;
+  --app-text-soft: #ffffff;
+  --app-text-muted: #ffffff;
   --app-accent: #a78bfa;
 
   --hub-blue: #a78bfa;
   --hub-blue-dark: #8b5cf6;
-  --hub-blue-soft: rgba(167, 139, 250, 0.18);
+  --hub-blue-soft: rgba(167, 139, 250, 0.2);
   --hub-green: #86efac;
   --hub-green-soft: #102d22;
   --hub-red: #fda4af;
@@ -31,31 +31,32 @@
   --hub-text-soft: var(--app-text-soft);
   --hub-muted: var(--app-text-muted);
   --hub-border: var(--app-border);
-  --hub-border-strong: #555555;
-  --hub-card-blue: #414641;
-  --hub-card-yellow: #414641;
-  --hub-card-green: #414641;
-  --hub-card-hover: #505750;
+  --hub-border-strong: #737373;
+  --hub-card-blue: #000000;
+  --hub-card-yellow: #000000;
+  --hub-card-green: #000000;
+  --hub-card-hover: #111111;
   --hub-card-text: #ffffff;
-  --hub-card-muted: #b0b0b0;
-  --hub-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.22);
-  --hub-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.26);
-  --hub-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.3), 0 2px 5px rgba(0, 0, 0, 0.22);
-  --hub-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.34), 0 4px 10px rgba(0, 0, 0, 0.24);
-  --hub-focus-ring: 0 0 0 4px rgba(139, 92, 246, 0.28);
+  --hub-card-muted: #ffffff;
+  --hub-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --hub-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.65);
+  --hub-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.7), 0 2px 5px rgba(0, 0, 0, 0.6);
+  --hub-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.75), 0 4px 10px rgba(0, 0, 0, 0.6);
+  --hub-focus-ring: 0 0 0 4px rgba(139, 92, 246, 0.35);
 
-  --ar-bg: #141414;
-  --ar-line: #383838;
-  --ar-soft: #1d1d1d;
+  --ar-bg: #000000;
+  --ar-line: #404040;
+  --ar-soft: #111111;
   --ar-text: #ffffff;
-  --ar-muted: #a3a3a3;
+  --ar-muted: #ffffff;
   --ar-accent: #a78bfa;
-  --ar-accent-soft: rgba(167, 139, 250, 0.16);
+  --ar-accent-soft: rgba(167, 139, 250, 0.2);
   --ar-danger: #f87171;
-  --nav-bg: var(--app-page-bg);
-  --nav-bg-elevated: var(--app-surface);
+  --nav-bg: #000000;
+  --nav-bg-elevated: #0d0d0d;
+  --nav-border: #404040;
   --nav-text: #ffffff;
-  --nav-text-muted: #d1d6d1;
+  --nav-text-muted: #ffffff;
 }
 
 :root[data-theme='dark'] body,
@@ -90,9 +91,10 @@
   border-color: var(--app-border) !important;
 }
 
-:root[data-theme='dark'] .theme-picker {
+:root[data-theme='dark'] .theme-picker,
+:root[data-theme='dark'] .circ-nav-filter select.theme-picker {
   background-color: var(--app-surface-raised) !important;
-  border-color: var(--app-border) !important;
+  border: 1px solid #525252 !important;
   color: var(--app-text) !important;
 }
 
@@ -370,4 +372,516 @@
 
 :root[data-theme='dark'] .ar-l11 .ar-timer:not(.urgent) .anticon {
   color: #fecaca !important;
+}
+
+/* ============================================================================
+   ADMIN PANEL DARK MODE (#000000 background + Bold White text + Crisp Borders)
+   Ensures all headings, cards, KPIs, filters, tables, borders, and controls
+   remain clearly visible on pure black (#000) across the Admin panel.
+   ============================================================================ */
+:root[data-theme='dark'] .admin-panel-shell,
+:root[data-theme='dark'] .admin-panel-shell .ant-layout,
+:root[data-theme='dark'] .admin-panel-shell .ant-layout-content,
+:root[data-theme='dark'] .admin-panel-shell .hub-page,
+:root[data-theme='dark'] .admin-panel-shell .ao-root,
+:root[data-theme='dark'] .admin-panel-shell .ao-main {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .app-header,
+:root[data-theme='dark'] .admin-panel-shell .navigation,
+:root[data-theme='dark'] .admin-panel-shell .navigation .ant-layout-sider-children {
+  background: #000000 !important;
+  background-image: none !important;
+  border-color: #404040 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .navigation .ant-menu-item,
+:root[data-theme='dark'] .admin-panel-shell .navigation .ant-menu-submenu-title {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Cards, KPIs, Filter Cards, Headers, AdminOps & Management Surfaces */
+:root[data-theme='dark'] .admin-panel-shell .hub-card,
+:root[data-theme='dark'] .admin-panel-shell .hub-kpi,
+:root[data-theme='dark'] .admin-panel-shell .dash-header,
+:root[data-theme='dark'] .admin-panel-shell .dash-filter-card,
+:root[data-theme='dark'] .admin-panel-shell .dash-kpi,
+:root[data-theme='dark'] .admin-panel-shell .dash-ratio,
+:root[data-theme='dark'] .admin-panel-shell .dash-chart-card,
+:root[data-theme='dark'] .admin-panel-shell .dash-chart-card > .hub-card,
+:root[data-theme='dark'] .admin-panel-shell .section-head,
+:root[data-theme='dark'] .admin-panel-shell .crud-section,
+:root[data-theme='dark'] .admin-panel-shell .ant-card,
+:root[data-theme='dark'] .admin-panel-shell .ao-card,
+:root[data-theme='dark'] .admin-panel-shell .ao-k,
+:root[data-theme='dark'] .admin-panel-shell .ao-svc,
+:root[data-theme='dark'] .admin-panel-shell .ao-ph,
+:root[data-theme='dark'] .admin-panel-shell .ao-r,
+:root[data-theme='dark'] .admin-panel-shell .mg-card,
+:root[data-theme='dark'] .admin-panel-shell .mg-k,
+:root[data-theme='dark'] .admin-panel-shell .um-user-card,
+:root[data-theme='dark'] .admin-panel-shell .um-deleted-card,
+:root[data-theme='dark'] .admin-panel-shell .ta-kpi,
+:root[data-theme='dark'] .admin-panel-shell .whiteBox {
+  background-color: #000000 !important;
+  border: 1px solid #404040 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .hub-kpi:hover,
+:root[data-theme='dark'] .admin-panel-shell .dash-kpi:hover,
+:root[data-theme='dark'] .admin-panel-shell .hub-card:hover {
+  border-color: #737373 !important;
+}
+
+/* Headings, KPI values & labels, Card titles, Subtitles */
+:root[data-theme='dark'] .admin-panel-shell h1,
+:root[data-theme='dark'] .admin-panel-shell h2,
+:root[data-theme='dark'] .admin-panel-shell h3,
+:root[data-theme='dark'] .admin-panel-shell h4,
+:root[data-theme='dark'] .admin-panel-shell h5,
+:root[data-theme='dark'] .admin-panel-shell h6,
+:root[data-theme='dark'] .admin-panel-shell .dash-header h2,
+:root[data-theme='dark'] .admin-panel-shell .dash-header p,
+:root[data-theme='dark'] .admin-panel-shell .dash-section-title,
+:root[data-theme='dark'] .admin-panel-shell .dash-kpi-label,
+:root[data-theme='dark'] .admin-panel-shell .dash-kpi-value,
+:root[data-theme='dark'] .admin-panel-shell .dash-kpi-prev,
+:root[data-theme='dark'] .admin-panel-shell .dash-ratio-label,
+:root[data-theme='dark'] .admin-panel-shell .dash-ratio-value,
+:root[data-theme='dark'] .admin-panel-shell .dash-ratio-sub,
+:root[data-theme='dark'] .admin-panel-shell .dash-scope-note,
+:root[data-theme='dark'] .admin-panel-shell .hub-header h2,
+:root[data-theme='dark'] .admin-panel-shell .hub-header p,
+:root[data-theme='dark'] .admin-panel-shell .hub-card-header h3,
+:root[data-theme='dark'] .admin-panel-shell .hub-kpi-label,
+:root[data-theme='dark'] .admin-panel-shell .hub-kpi-value,
+:root[data-theme='dark'] .admin-panel-shell .section-head-text h2,
+:root[data-theme='dark'] .admin-panel-shell .section-head-text p,
+:root[data-theme='dark'] .admin-panel-shell .section-head-crumb,
+:root[data-theme='dark'] .admin-panel-shell .ao-head h1,
+:root[data-theme='dark'] .admin-panel-shell .ao-muted,
+:root[data-theme='dark'] .admin-panel-shell .ao-k b,
+:root[data-theme='dark'] .admin-panel-shell .ao-k span,
+:root[data-theme='dark'] .admin-panel-shell .ao-k small,
+:root[data-theme='dark'] .admin-panel-shell .ao-label,
+:root[data-theme='dark'] .admin-panel-shell .ant-card-head-title,
+:root[data-theme='dark'] .admin-panel-shell .ant-statistic-title,
+:root[data-theme='dark'] .admin-panel-shell .ant-statistic-content {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Filters, Inputs, Selects, Pill Filters, Segmented Controls, Buttons */
+:root[data-theme='dark'] .admin-panel-shell .dash-filterbar,
+:root[data-theme='dark'] .admin-panel-shell .hub-pill-filter,
+:root[data-theme='dark'] .admin-panel-shell .dash-seg {
+  background-color: #0d0d0d !important;
+  border-color: #525252 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .hub-pill-btn,
+:root[data-theme='dark'] .admin-panel-shell .dash-seg-btn,
+:root[data-theme='dark'] .admin-panel-shell .hub-tab,
+:root[data-theme='dark'] .admin-panel-shell .ao-pill {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-color: #525252 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .hub-pill-btn.active,
+:root[data-theme='dark'] .admin-panel-shell .dash-seg-btn.active,
+:root[data-theme='dark'] .admin-panel-shell .hub-tab.active,
+:root[data-theme='dark'] .admin-panel-shell .ao-pill.on {
+  background-color: var(--app-accent) !important;
+  border-color: var(--app-accent) !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .ant-select-selector,
+:root[data-theme='dark'] .admin-panel-shell .ant-picker,
+:root[data-theme='dark'] .admin-panel-shell .ant-input,
+:root[data-theme='dark'] .admin-panel-shell .ant-input-affix-wrapper,
+:root[data-theme='dark'] .admin-panel-shell .ant-input-number,
+:root[data-theme='dark'] .admin-panel-shell .hub-input,
+:root[data-theme='dark'] .admin-panel-shell .hub-select,
+:root[data-theme='dark'] .admin-panel-shell .ao-inp,
+:root[data-theme='dark'] .admin-panel-shell input:not([type='checkbox']):not([type='radio']):not([type='range']),
+:root[data-theme='dark'] .admin-panel-shell select,
+:root[data-theme='dark'] .admin-panel-shell textarea {
+  background-color: #0d0d0d !important;
+  border-color: #525252 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .ant-select-selection-item,
+:root[data-theme='dark'] .admin-panel-shell .ant-select-selection-placeholder,
+:root[data-theme='dark'] .admin-panel-shell .ant-select-arrow,
+:root[data-theme='dark'] .admin-panel-shell .ant-picker-input > input,
+:root[data-theme='dark'] .admin-panel-shell .ant-picker-separator,
+:root[data-theme='dark'] .admin-panel-shell .ant-picker-suffix,
+:root[data-theme='dark'] .admin-panel-shell input::placeholder,
+:root[data-theme='dark'] .admin-panel-shell textarea::placeholder {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  opacity: 0.85;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .hub-btn:not(.hub-btn-primary),
+:root[data-theme='dark'] .admin-panel-shell .ant-btn-default:not(.ant-btn-dangerous),
+:root[data-theme='dark'] .admin-panel-shell .ao-btn2 {
+  background-color: #0d0d0d !important;
+  border-color: #525252 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Tables */
+:root[data-theme='dark'] .admin-panel-shell .ant-table,
+:root[data-theme='dark'] .admin-panel-shell .ant-table-container,
+:root[data-theme='dark'] .admin-panel-shell .ant-table-thead > tr > th,
+:root[data-theme='dark'] .admin-panel-shell .ant-table-tbody > tr > td,
+:root[data-theme='dark'] .admin-panel-shell .hub-table,
+:root[data-theme='dark'] .admin-panel-shell .hub-table thead th,
+:root[data-theme='dark'] .admin-panel-shell .hub-table tbody td,
+:root[data-theme='dark'] .admin-panel-shell .ao-table th,
+:root[data-theme='dark'] .admin-panel-shell .ao-table td,
+:root[data-theme='dark'] .admin-panel-shell .dash-numbers th,
+:root[data-theme='dark'] .admin-panel-shell .dash-numbers td {
+  background-color: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .ant-table-tbody > tr:hover > td,
+:root[data-theme='dark'] .admin-panel-shell .hub-table tbody tr:hover td {
+  background-color: #111111 !important;
+}
+
+/* AntD Portals (Dropdowns, Modals, Drawers, DatePickers) in dark mode */
+:root[data-theme='dark'] .ant-modal-content,
+:root[data-theme='dark'] .ant-modal-header,
+:root[data-theme='dark'] .ant-modal-body,
+:root[data-theme='dark'] .ant-modal-footer,
+:root[data-theme='dark'] .ant-drawer-content,
+:root[data-theme='dark'] .ant-drawer-header,
+:root[data-theme='dark'] .ant-drawer-body,
+:root[data-theme='dark'] .ant-select-dropdown,
+:root[data-theme='dark'] .ant-picker-panel-container,
+:root[data-theme='dark'] .ant-dropdown-menu,
+:root[data-theme='dark'] .ant-popover-inner {
+  background-color: #000000 !important;
+  border: 1px solid #404040 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .ant-select-item,
+:root[data-theme='dark'] .ant-dropdown-menu-item,
+:root[data-theme='dark'] .ant-picker-cell,
+:root[data-theme='dark'] .ant-picker-header,
+:root[data-theme='dark'] .ant-picker-content th,
+:root[data-theme='dark'] .ant-modal-title,
+:root[data-theme='dark'] .ant-drawer-title {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root[data-theme='dark'] .ant-select-item-option-active,
+:root[data-theme='dark'] .ant-select-item-option-selected {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+
+/* Curriculum Tracker dark mode fixes (Admin panel & shared .cur) */
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-unit,
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-us,
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-card,
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-card-now {
+  background-color: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-unit-hd {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-unit-hd:hover,
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-unit-hd:focus-visible,
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-unit-hd:active {
+  background-color: #141414 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-rows {
+  border-top-color: #404040 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row-h {
+  background-color: #0d0d0d !important;
+  border-bottom-color: #404040 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row:not(.cur-row-h) {
+  background-color: #000000 !important;
+  border-bottom-color: #262626 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row:not(.cur-row-h):hover {
+  background-color: #141414 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row.cur {
+  background-color: #0b192c !important;
+  box-shadow: inset 3px 0 0 #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row.cur:hover {
+  background-color: #11243f !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row.behind {
+  background-color: #240d12 !important;
+  box-shadow: inset 3px 0 0 #f87171 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-row.behind:hover {
+  background-color: #33121a !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur :is(
+  .cur-code,
+  .cur-title b,
+  .cur-title small,
+  .cur-hrs,
+  .cur-date,
+  .cur-unit-t b,
+  .cur-unit-t small,
+  .cur-unit-pct,
+  .cur-us small,
+  .cur-us b,
+  .cur-of,
+  .cur-caret
+) {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .pol-chip {
+  background-color: #141414 !important;
+  border: 1px solid #525252 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .pol-chip.blue {
+  background-color: #0f2744 !important;
+  border-color: #2563eb !important;
+  color: #93c5fd !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .pol-chip.green {
+  background-color: #0a291a !important;
+  border-color: #16a34a !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .pol-chip.amber {
+  background-color: #2b1f07 !important;
+  border-color: #d97706 !important;
+  color: #fcd34d !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .pol-chip.red {
+  background-color: #2d0e14 !important;
+  border-color: #dc2626 !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-bar .ant-segmented {
+  background: #0d0d0d !important;
+  border: 1px solid #404040 !important;
+}
+
+:root[data-theme='dark'] .admin-panel-shell .cur .cur-bar .ant-segmented-item {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* ============================================================================
+   ALL PANELS (Student · Teacher · Support · Admin · Remaining)
+   Dark mode #000000 + legible text/symbols inside small borders, badges,
+   pills, avatars, and round progress circles.
+   ============================================================================ */
+:root[data-theme='dark'] .ld-main-layout,
+:root[data-theme='dark'] .ld-main-layout > .ant-layout-content,
+:root[data-theme='dark'] .ld-root,
+:root[data-theme='dark'] .ld-page,
+:root[data-theme='dark'] .support-module-shell {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .ld-page .ld-card,
+:root[data-theme='dark'] .ld-page .ld-btn2,
+:root[data-theme='dark'] .support-module-shell .hub-card,
+:root[data-theme='dark'] .support-module-shell .hub-kpi {
+  background-color: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .ld-page h1,
+:root[data-theme='dark'] .ld-page h2,
+:root[data-theme='dark'] .ld-page h3,
+:root[data-theme='dark'] .ld-page .ld-hd > b,
+:root[data-theme='dark'] .ld-page .ld-big,
+:root[data-theme='dark'] .ld-page .ld-muted,
+:root[data-theme='dark'] .ld-page .ld-li,
+:root[data-theme='dark'] .support-module-shell .hub-header h2,
+:root[data-theme='dark'] .support-module-shell .hub-header p,
+:root[data-theme='dark'] .support-module-shell .hub-kpi-value,
+:root[data-theme='dark'] .support-module-shell .hub-kpi-label {
+  color: #ffffff !important;
+}
+
+/* Round circles & progress rings: never white-on-white or dark-on-black */
+:root[data-theme='dark'] .cur-ring-wrap,
+:root[data-theme='dark'] .cur-card .ant-progress-circle,
+:root[data-theme='dark'] .ant-progress-circle .ant-progress-inner {
+  background-color: #0d0d0d !important;
+  border: 1px solid #404040 !important;
+}
+
+:root[data-theme='dark'] .cur-ring b,
+:root[data-theme='dark'] .cur-ring small,
+:root[data-theme='dark'] .ant-progress-circle .ant-progress-text,
+:root[data-theme='dark'] .ant-progress-text {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Small bordered pills, chips, tags, badges & avatars across all panels */
+:root[data-theme='dark'] .ant-tag:not([class*='ant-tag-']):not([style*='background']),
+:root[data-theme='dark'] .hub-badge-gray,
+:root[data-theme='dark'] .ld-chip.gray,
+:root[data-theme='dark'] .ao-chip.gray,
+:root[data-theme='dark'] .cur-hs {
+  background-color: #141414 !important;
+  border: 1px solid #525252 !important;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .cur-hs b,
+:root[data-theme='dark'] .cur-hs.ok b {
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .cur-hs.ok {
+  background-color: #0a291a !important;
+  border-color: #16a34a !important;
+  color: #86efac !important;
+}
+:root[data-theme='dark'] .cur-hs.ok b {
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] .ld-chip.hai,
+:root[data-theme='dark'] .ao-chip.hai {
+  background-color: #0a291a !important;
+  border: 1px solid #16a34a !important;
+  color: #86efac !important;
+}
+
+:root[data-theme='dark'] .ld-chip.adh,
+:root[data-theme='dark'] .ao-chip.adh {
+  background-color: #2b1f07 !important;
+  border: 1px solid #d97706 !important;
+  color: #fcd34d !important;
+}
+
+:root[data-theme='dark'] .ld-chip.naya,
+:root[data-theme='dark'] .ao-chip.naya {
+  background-color: #0f2744 !important;
+  border: 1px solid #2563eb !important;
+  color: #93c5fd !important;
+}
+
+:root[data-theme='dark'] .ld-chip.red,
+:root[data-theme='dark'] .ao-chip.red,
+:root[data-theme='dark'] .cur-hs.bad,
+:root[data-theme='dark'] .cur-hs.bad b {
+  background-color: #2d0e14 !important;
+  border: 1px solid #dc2626 !important;
+  color: #fca5a5 !important;
+}
+
+:root[data-theme='dark'] .ant-avatar,
+:root[data-theme='dark'] .ld-av,
+:root[data-theme='dark'] .sm-av {
+  border: 1px solid #525252;
+  color: #ffffff !important;
+}
+
+:root[data-theme='dark'] .ant-badge-count {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Icons / symbols inherit their readable container color */
+:root[data-theme='dark'] #root .anticon {
+  color: inherit;
+}
+
+/* Notification popover & Inbox / General / All users hover contrast */
+:root[data-theme='dark'] .hub-notification-row {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] .hub-notification-row:hover {
+  background-color: #141414 !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] .hub-notification-row.unseen {
+  background-color: #0b192c !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] .hub-notification-row.unseen:hover {
+  background-color: #11243f !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] .hub-notif-tab {
+  background-color: #0d0d0d !important;
+  border: 1px solid #404040 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+:root[data-theme='dark'] .hub-notif-tab:hover {
+  background-color: #1a1a1a !important;
+  color: #ffffff !important;
+}
+:root[data-theme='dark'] .hub-notif-tab.active {
+  background-color: var(--app-accent) !important;
+  border-color: var(--app-accent) !important;
+  color: #ffffff !important;
+}
+:root:not([data-theme='dark']) .hub-notification-row:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+:root:not([data-theme='dark']) .hub-notif-tab:hover {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
 }

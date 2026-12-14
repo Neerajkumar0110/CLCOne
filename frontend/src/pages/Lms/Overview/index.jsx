@@ -23,36 +23,50 @@ const evWhen = (v) => {
 const asList =(v) => (Array.isArray(v) ? v : (v && v.result) || []);
 const moduleOf = (s) => String(s.code || '').replace(/[-_\s]*\d+.*$/, '') || 'Sessions';
 
+const LEARNER_OVERVIEW_CACHE = { d: null, sessions: [], ts: 0 };
+const LEARNER_OVERVIEW_TTL_MS = 60_000;
+
 export default function LearnerOverview() {
-  const [loading, setLoading] = useState(true);
+  const hasFreshCache = LEARNER_OVERVIEW_CACHE.d && Date.now() - LEARNER_OVERVIEW_CACHE.ts <= LEARNER_OVERVIEW_TTL_MS;
+  const [loading, setLoading] = useState(!hasFreshCache);
   const [err, setErr] = useState(null);
-  const [d, setD] = useState(null);
-  const [sessions, setSessions] = useState([]);
+  const [d, setD] = useState(hasFreshCache ? LEARNER_OVERVIEW_CACHE.d : null);
+  const [sessions, setSessions] = useState(hasFreshCache ? LEARNER_OVERVIEW_CACHE.sessions : []);
   const navigate = useNavigate();
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      try {
-        // curriculum sessions start as soon as the (fast) dashboard gives the
-        // batch — in parallel with the slower overview, not after it (2026-11-30)
-        const sessionsP = lmsApi
-          .studentDashboard()
-          .catch(() => null)
-          .then((dash) => {
-            const enrolment = ((dash && dash.result && dash.result.courses) || []).find((c) => c.batch);
-            return enrolment ? lmsApi.assessmentCurriculumSessions({ batch: enrolment.batch }).catch(() => null) : null;
-          });
-        const [res, cs] = await Promise.all([lmsApi.myOverview(), sessionsP]);
+    // Fetch overview and curriculum sessions in parallel; render overview as soon as it arrives
+    lmsApi
+      .myOverview()
+      .then((res) => {
         if (!alive) return;
-        setD((res && res.result) || null);
-        setSessions((cs && cs.result && cs.result.sessions) || []);
-      } catch (e) {
-        if (alive) setErr('Could not load your progress.');
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
+        const nextD = (res && res.result) || null;
+        setD(nextD);
+        LEARNER_OVERVIEW_CACHE.d = nextD;
+        LEARNER_OVERVIEW_CACHE.ts = Date.now();
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        if (!LEARNER_OVERVIEW_CACHE.d) setErr('Could not load your progress.');
+        setLoading(false);
+      });
+
+    lmsApi
+      .studentDashboard()
+      .catch(() => null)
+      .then((dash) => {
+        const enrolment = ((dash && dash.result && dash.result.courses) || []).find((c) => c.batch);
+        return enrolment ? lmsApi.assessmentCurriculumSessions({ batch: enrolment.batch }).catch(() => null) : null;
+      })
+      .then((cs) => {
+        if (!alive || !cs) return;
+        const nextSessions = (cs && cs.result && cs.result.sessions) || [];
+        setSessions(nextSessions);
+        LEARNER_OVERVIEW_CACHE.sessions = nextSessions;
+      });
+
     return () => {
       alive = false;
     };

@@ -31,12 +31,12 @@ export const THEMES = {
     emoji: '🌑',
     mode: 'dark',
     tokens: {
-      cardBg: '#414641',
-      pageBg: '#353935',
+      cardBg: '#000000',
+      pageBg: '#000000',
       textPrimary: '#FFFFFF',
-      textSecondary: '#E1E5E1',
+      textSecondary: '#FFFFFF',
       accent: '#A78BFA',
-      border: '#626A62',
+      border: '#404040',
     },
   },
 

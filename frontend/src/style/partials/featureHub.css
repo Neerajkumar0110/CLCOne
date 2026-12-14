@@ -85,22 +85,22 @@
   --hub-cyan-soft: #102d3c;
 
   --hub-text: #ffffff;
-  --hub-text-soft: #f1f3f1;
-  --hub-muted: #d1d6d1;
-  --hub-border: #626a62;
-  --hub-border-strong: #818a81;
-  --hub-bg-soft: #4a504a;
-  --hub-page-bg: #353935;
+  --hub-text-soft: #ffffff;
+  --hub-muted: #ffffff;
+  --hub-border: #404040;
+  --hub-border-strong: #737373;
+  --hub-bg-soft: #0d0d0d;
+  --hub-page-bg: #000000;
 
-  --hub-surface: #414641;
-  --hub-surface-2: #4a504a;
+  --hub-surface: #000000;
+  --hub-surface-2: #0d0d0d;
 
-  --hub-card-blue: #414641;
-  --hub-card-yellow: #414641;
-  --hub-card-green: #414641;
-  --hub-card-hover: #505750;
+  --hub-card-blue: #000000;
+  --hub-card-yellow: #000000;
+  --hub-card-green: #000000;
+  --hub-card-hover: #111111;
   --hub-card-text: #ffffff;
-  --hub-card-muted: #d1d6d1;
+  --hub-card-muted: #ffffff;
 
   --hub-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
   --hub-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);

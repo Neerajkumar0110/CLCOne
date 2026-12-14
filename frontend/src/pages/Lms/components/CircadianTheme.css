@@ -1129,7 +1129,7 @@
 .circ-nav-filter-label { white-space: nowrap; }
 .circ-nav-filter select {
   height: 32px;
-  max-width: 132px;
+  max-width: 180px;
   padding: 0 8px;
   border-radius: 8px;
   border: 1px solid var(--circ-border-strong, #cbd5e1);
@@ -1146,42 +1146,29 @@
   outline-offset: 2px;
 }
 @media (max-width: 640px) {
-  .circ-nav-filter select { max-width: 112px; height: 30px; }
+  .circ-nav-filter select { max-width: 145px; height: 30px; }
 }
 
 /* ==========================================================================
-   NIGHT — MUTED TONE LAYER (dull, low-glare dark)
-   ==========================================================================
-   Night used pure-black canvases (#000 / #080808), near-white copy (#fff /
-   #f8fafc) and a saturated cyan accent (#22d3ee / #67e8f9). That combination
-   glares on large bright panels and makes small secondary data hard to read.
-   This layer keeps the same layout and hierarchy but moves night onto a soft
-   slate canvas, off-white copy and a desaturated teal accent.
-
-   Specificity notes:
-   - `:root[data-theme='dark']:root` beats every other root token block
-     regardless of which stylesheet the bundler emits last.
-   - Student page CSS loads per-route (page chunks can come after this file),
-     so surface overrides carry the extra `.ld-main-layout` class to stay
-     ahead of them without touching those files.
-   - Portaled modals live on <body>, so their rules use body + doubled class
-     selectors instead of `#root`.
+   NIGHT — black canvas with readable raised surfaces and violet accents.
+   The same tokens serve the fixed dark palette and automatic night mode.
    ========================================================================== */
 
-:root[data-theme='dark']:root {
-  --night-canvas: #0f141b;
-  --night-surface: #161e29;
-  --night-surface-2: #1b2431;
-  --night-surface-3: #222c39;
-  --night-line: #2a3441;
-  --night-line-strong: #37424f;
-  --night-text: #e3e9f0;
-  --night-text-soft: #c3cedb;
-  --night-muted: #94a2b3;
-  --night-placeholder: #7d8b9c;
-  --night-accent: #7fb3c1;
-  --night-accent-hover: #a9d2db;
-  --night-accent-soft: rgba(127, 179, 193, 0.14);
+:root[data-theme='dark']:root,
+:root[data-circadian='night']:root {
+  --night-canvas: #000000;
+  --night-surface: #000000;
+  --night-surface-2: #0d0d0d;
+  --night-surface-3: #171717;
+  --night-line: #404040;
+  --night-line-strong: #666666;
+  --night-text: #ffffff;
+  --night-text-soft: #e5e7eb;
+  --night-muted: #d1d5db;
+  --night-placeholder: #a3a3a3;
+  --night-accent: #a78bfa;
+  --night-accent-hover: #c4b5fd;
+  --night-accent-soft: rgba(167, 139, 250, 0.18);
 
   /* App-wide dark tokens (portaled antd surfaces read these). */
   --app-page-bg: var(--night-canvas);
@@ -1203,7 +1190,7 @@
   --hub-border: var(--night-line);
   --hub-border-strong: var(--night-line-strong);
   --hub-blue: var(--night-accent);
-  --hub-blue-dark: #9fc6d0;
+  --hub-blue-dark: #c4b5fd;
   --hub-blue-soft: var(--night-accent-soft);
   --hub-cyan: var(--night-accent);
   --hub-cyan-soft: var(--night-accent-soft);
@@ -1221,9 +1208,7 @@
   --hub-card-muted: var(--night-muted);
 }
 
-/* The `night` circadian block above is written against --circ-* tokens; they
-   were only ever defined for afternoon, which silently voided those rules.
-   Defining them here re-enables that hardening layer with the muted palette. */
+/* Make the night phase use the same token set as the fixed dark palette. */
 :root[data-circadian='night']:root {
   --circ-bg: var(--night-canvas);
   --circ-surface: var(--night-surface);
@@ -1234,9 +1219,9 @@
   --circ-border: var(--night-line);
   --circ-border-strong: var(--night-line-strong);
   --circ-accent: var(--night-accent);
-  --circ-accent-strong: #9fc6d0;
+  --circ-accent-strong: #c4b5fd;
   --circ-accent-soft: var(--night-accent-soft);
-  --circ-link: #8fc0cc;
+  --circ-link: #a78bfa;
   --circ-chip-bg: var(--night-surface-3);
   --circ-chip-text: var(--night-text-soft);
   --circ-warm: #d9b184;
@@ -1257,26 +1242,115 @@
 
 :root[data-theme='dark'] #root .ld-main-layout .ld-topbar.app-header,
 :root[data-theme='dark'] #root .ld-main-layout .ld-root .g-root.spf-growth .g-top {
-  background: #141b24 !important;
+  background: #000000 !important;
   border-bottom-color: var(--night-line) !important;
   --nav-text: var(--night-text);
+  color: var(--night-text) !important;
+}
+:root[data-circadian='night'] #root .ld-main-layout,
+:root[data-circadian='night'] #root .ld-main-layout > .ant-layout-content,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root .ld-page,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root .tix.spf-tix,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root .cur.spf-cur,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root .g-root.spf-growth,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root .g-root.spf-growth .g-content {
+  background: var(--night-canvas) !important;
+  color: var(--night-text) !important;
+}
+:root[data-circadian='night'] #root .ld-main-layout .ld-topbar.app-header,
+:root[data-circadian='night'] #root .ld-main-layout .ld-root .g-root.spf-growth .g-top {
+  background: #000000 !important;
+  border-bottom-color: var(--night-line) !important;
+  --nav-text: var(--night-text);
+  color: var(--night-text) !important;
+}
+:root[data-circadian='night'] #root .ld-main-layout .ld-topbar.app-header :where(span, button, .ant-btn, .anticon) {
   color: var(--night-text) !important;
 }
 :root[data-theme='dark'] #root .ld-main-layout .ld-topbar.app-header :where(span, button, .ant-btn, .anticon) {
   color: var(--night-text) !important;
 }
 
-/* Sidebar: keep its deep teal identity, just drop the saturation. */
+/* Keep the learner navigation in sync with the active dark palette. */
+:root[data-theme='dark'] #root .ld-sider.ant-layout-sider,
+:root[data-theme='dark'] #root .ld-sider .ant-layout-sider-children,
+:root[data-theme='dark'] #root .navigation-drawer .ld-sider,
+:root[data-circadian='night'] #root .ld-sider.ant-layout-sider,
+:root[data-circadian='night'] #root .ld-sider .ant-layout-sider-children,
+:root[data-circadian='night'] #root .navigation-drawer .ld-sider {
+  background: #000000 !important;
+  border-right: 1px solid var(--night-line) !important;
+}
 :root[data-theme='dark'] #root .ld-sider .ant-menu-item-selected {
-  background: #17657a !important;
-  color: #eef4f5 !important;
+  background: #7c3aed !important;
+  color: #ffffff !important;
 }
 :root[data-theme='dark'] #root .ld-sider .ant-menu-item:hover,
 :root[data-theme='dark'] #root .ld-sider .ant-menu-submenu-title:hover {
-  background: #0d3540 !important;
+  background: #24143f !important;
+}
+:root[data-circadian='night'] #root .ld-sider .ant-menu-item-selected {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+:root[data-circadian='night'] #root .ld-sider .ant-menu-item:hover,
+:root[data-circadian='night'] #root .ld-sider .ant-menu-submenu-title:hover {
+  background: #24143f !important;
 }
 :root[data-theme='dark'] #root .ld-sider .ld-brand span {
   color: var(--night-accent) !important;
+}
+:root[data-circadian='night'] #root .ld-sider .ld-brand span {
+  color: var(--night-accent) !important;
+}
+
+:root[data-circadian='night'] #root .ld-root:not(.ld-certificates-route) .lms-kpi-tile {
+  background: var(--night-surface) !important;
+  border-color: var(--night-line) !important;
+  color: var(--night-text) !important;
+}
+:root[data-circadian='night'] #root .ld-root:not(.ld-certificates-route) .lms-kpi-tile .ant-statistic-title {
+  color: var(--night-muted) !important;
+}
+:root[data-circadian='night'] #root .ld-root:not(.ld-certificates-route) .lms-kpi-tile .ant-statistic-content {
+  color: var(--night-text) !important;
+}
+
+:root[data-palette='purpleGradient'] #root .ld-sider.ant-layout-sider,
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-layout-sider-children,
+:root[data-palette='purpleGradient'] #root .navigation-drawer .ld-sider {
+  background: #21143f !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-item-selected {
+  background: #7c3aed !important;
+  color: #ffffff !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-item:hover,
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-submenu-title:hover {
+  background: #35215e !important;
+}
+:root[data-palette='purpleGradient'] #root .ld-sider .ld-brand span,
+:root[data-palette='purpleGradient'] #root .ld-sider .ant-menu-item-group-title {
+  color: #c4b5fd !important;
+}
+
+:root[data-circadian='afternoon'] #root .ld-sider.ant-layout-sider,
+:root[data-circadian='afternoon'] #root .ld-sider .ant-layout-sider-children,
+:root[data-circadian='afternoon'] #root .navigation-drawer .ld-sider {
+  background: #2b160b !important;
+}
+:root[data-circadian='afternoon'] #root .ld-sider .ant-menu-item-selected {
+  background: #ea580c !important;
+  color: #ffffff !important;
+}
+:root[data-circadian='afternoon'] #root .ld-sider .ant-menu-item:hover,
+:root[data-circadian='afternoon'] #root .ld-sider .ant-menu-submenu-title:hover {
+  background: #431f0b !important;
+}
+:root[data-circadian='afternoon'] #root .ld-sider .ld-brand span,
+:root[data-circadian='afternoon'] #root .ld-sider .ant-menu-item-group-title {
+  color: #fdba74 !important;
 }
 
 /* ── Shell tokens every learner page reads ──────────────────────────────── */
@@ -1297,7 +1371,7 @@
   --hub-border: var(--night-line) !important;
   --hub-border-strong: var(--night-line-strong) !important;
   --hub-blue: var(--night-accent) !important;
-  --hub-blue-dark: #9fc6d0 !important;
+  --hub-blue-dark: #c4b5fd !important;
   --hub-blue-soft: var(--night-accent-soft) !important;
   --hub-card-blue: var(--night-surface) !important;
   --hub-card-yellow: var(--night-surface) !important;

@@ -1,7 +1,5 @@
-import { useLayoutEffect } from 'react';
 import { useEffect } from 'react';
-import { selectAppSettings } from '@/redux/settings/selectors';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch } from 'react-redux';
 
 import { Layout } from 'antd';
 
@@ -51,13 +49,9 @@ export default function ErpCrmApp() {
 
   const dispatch = useDispatch();
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     dispatch(settingsAction.list({ entity: 'setting' }));
-  }, []);
-
-  // const appSettings = useSelector(selectAppSettings);
-
-  const { isSuccess: settingIsloaded } = useSelector(selectSettings);
+  }, [dispatch]);
 
   // useEffect(() => {
   //   const { loadDefaultLang } = storePersist.get('firstVisit');
@@ -86,19 +80,18 @@ export default function ErpCrmApp() {
     </>
   ) : null;
 
-  if (settingIsloaded && v3Target) return <Navigate to={v3Target} replace />;
+  if (v3Target) return <Navigate to={v3Target} replace />;
   // Sales agents: the new Sales screens inside the normal CRM layout (CRM sidebar + header).
   const inCrmV3 = isSalesV3 && salesAgent;
-  if (settingIsloaded && isSalesV3 && !inCrmV3)
+  if (isSalesV3 && !inCrmV3)
     return (
       <Suspense fallback={<PageLoader />}>
         {phone}
         <SalesV3 />
       </Suspense>
     );
-  if (settingIsloaded)
-    return (
-      <Layout hasSider>
+  return (
+      <Layout hasSider className="admin-panel-shell">
         {/* Fixed overlay, rendered once outside the routed Content so a live
             call follows the agent across every page (and stays up as a
             floating pill while they work elsewhere in the CRM). */}
@@ -164,5 +157,4 @@ export default function ErpCrmApp() {
         )}
       </Layout>
     );
-  else return <PageLoader />;
 }

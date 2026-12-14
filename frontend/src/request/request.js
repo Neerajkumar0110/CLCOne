@@ -24,6 +24,8 @@ function includeToken() {
   }
 }
 
+const IN_FLIGHT_GET = new Map();
+
 const request = {
   create: async ({ entity, jsonData }) => {
     try {
@@ -118,21 +120,29 @@ const request = {
   },
 
   filter: async ({ entity, options = {}, signal }) => {
-    try {
-      includeToken();
-      let filter = options.filter ? 'filter=' + options.filter : '';
-      let equal = options.equal ? '&equal=' + options.equal : '';
-      let query = `?${filter}${equal}`;
-
-      const response = await axios.get(entity + '/filter' + query, { signal });
-      successHandler(response, {
-        notifyOnSuccess: false,
-        notifyOnFailed: false,
-      });
-      return response.data;
-    } catch (error) {
-      return errorHandler(error);
-    }
+    let filter = options.filter ? 'filter=' + options.filter : '';
+    let equal = options.equal ? '&equal=' + options.equal : '';
+    let query = `?${filter}${equal}`;
+    const cacheKey = `${entity}/filter${query}`;
+    const canDedupe = !signal;
+    if (canDedupe && IN_FLIGHT_GET.has(cacheKey)) return IN_FLIGHT_GET.get(cacheKey);
+    const p = (async () => {
+      try {
+        includeToken();
+        const response = await axios.get(cacheKey, { signal });
+        successHandler(response, {
+          notifyOnSuccess: false,
+          notifyOnFailed: false,
+        });
+        return response.data;
+      } catch (error) {
+        return errorHandler(error);
+      } finally {
+        if (canDedupe) IN_FLIGHT_GET.delete(cacheKey);
+      }
+    })();
+    if (canDedupe) IN_FLIGHT_GET.set(cacheKey, p);
+    return p;
   },
 
   search: async ({ entity, options = {}, signal }) => {
@@ -156,44 +166,60 @@ const request = {
   },
 
   list: async ({ entity, options = {}, signal }) => {
-    try {
-      includeToken();
-      let query = '?';
-      for (var key in options) {
-        query += key + '=' + options[key] + '&';
-      }
-      query = query.slice(0, -1);
-
-      const response = await axios.get(entity + '/list' + query, { signal });
-
-      successHandler(response, {
-        notifyOnSuccess: false,
-        notifyOnFailed: false,
-      });
-      return response.data;
-    } catch (error) {
-      return errorHandler(error);
+    let query = '?';
+    for (var key in options) {
+      query += key + '=' + options[key] + '&';
     }
+    query = query.slice(0, -1);
+    const cacheKey = `${entity}/list${query}`;
+    const canDedupe = !signal;
+    if (canDedupe && IN_FLIGHT_GET.has(cacheKey)) return IN_FLIGHT_GET.get(cacheKey);
+    const p = (async () => {
+      try {
+        includeToken();
+        const response = await axios.get(cacheKey, { signal });
+
+        successHandler(response, {
+          notifyOnSuccess: false,
+          notifyOnFailed: false,
+        });
+        return response.data;
+      } catch (error) {
+        return errorHandler(error);
+      } finally {
+        if (canDedupe) IN_FLIGHT_GET.delete(cacheKey);
+      }
+    })();
+    if (canDedupe) IN_FLIGHT_GET.set(cacheKey, p);
+    return p;
   },
   listAll: async ({ entity, options = {}, signal }) => {
-    try {
-      includeToken();
-      let query = '?';
-      for (var key in options) {
-        query += key + '=' + options[key] + '&';
-      }
-      query = query.slice(0, -1);
-
-      const response = await axios.get(entity + '/listAll' + query, { signal });
-
-      successHandler(response, {
-        notifyOnSuccess: false,
-        notifyOnFailed: false,
-      });
-      return response.data;
-    } catch (error) {
-      return errorHandler(error);
+    let query = '?';
+    for (var key in options) {
+      query += key + '=' + options[key] + '&';
     }
+    query = query.slice(0, -1);
+    const cacheKey = `${entity}/listAll${query}`;
+    const canDedupe = !signal;
+    if (canDedupe && IN_FLIGHT_GET.has(cacheKey)) return IN_FLIGHT_GET.get(cacheKey);
+    const p = (async () => {
+      try {
+        includeToken();
+        const response = await axios.get(cacheKey, { signal });
+
+        successHandler(response, {
+          notifyOnSuccess: false,
+          notifyOnFailed: false,
+        });
+        return response.data;
+      } catch (error) {
+        return errorHandler(error);
+      } finally {
+        if (canDedupe) IN_FLIGHT_GET.delete(cacheKey);
+      }
+    })();
+    if (canDedupe) IN_FLIGHT_GET.set(cacheKey, p);
+    return p;
   },
 
   post: async ({ entity, jsonData }) => {
@@ -207,13 +233,23 @@ const request = {
     }
   },
   get: async ({ entity, signal }) => {
-    try {
-      includeToken();
-      const response = await axios.get(entity, { signal });
-      return response.data;
-    } catch (error) {
-      return errorHandler(error);
+    const canDedupe = !signal && typeof entity === 'string';
+    if (canDedupe && IN_FLIGHT_GET.has(entity)) {
+      return IN_FLIGHT_GET.get(entity);
     }
+    const p = (async () => {
+      try {
+        includeToken();
+        const response = await axios.get(entity, { signal });
+        return response.data;
+      } catch (error) {
+        return errorHandler(error);
+      } finally {
+        if (canDedupe) IN_FLIGHT_GET.delete(entity);
+      }
+    })();
+    if (canDedupe) IN_FLIGHT_GET.set(entity, p);
+    return p;
   },
   patch: async ({ entity, jsonData }) => {
     try {

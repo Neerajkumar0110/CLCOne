@@ -65,9 +65,12 @@ import { useAppContext } from '@/context/appContext';
 import { useTheme } from '@/context/themeContext';
 import '@/pages/Lms/components/LearnerDesign.css';
 import '@/pages/Lms/components/LmsResponsive.css';
+import '@/pages/Lms/components/CircadianTheme.css';
 import useSidebarLogo from '@/hooks/useSidebarLogo';
 // one LMS design system (radius / type / tables / modals / tooltip) — look only
 import LmsUi from '@/components/LmsUi';
+import { DEFAULT_THEME_KEY } from '@/config/themes';
+import { CIRCADIAN_PHASES, PHASE_LABEL, useCircadianTheme } from '@/pages/Lms/components/circadian';
 import PolicyConsentModal from '@/pages/Lms/Policies/PolicyConsentModal';
 import FeedbackPrompt from '@/pages/Lms/components/FeedbackPrompt';
 import ContentGuard from '@/pages/Lms/components/ContentGuard';
@@ -201,30 +204,28 @@ const PMDoubts = lazy(() => import('@/pages/Lms/PMBoards/Doubts'));
 // predate the boards (material, curriculum, tests, assignments, calendar,
 // doubts, results…) follow the active time-based palette.
 const getLdTheme = (isDark, palette) => {
-  const accent = palette === 'orangeWarm' ? '#f97316' : '#0e7490';
-  const accentHover = palette === 'orangeWarm' ? '#ea580c' : '#155e75';
+  const isPurple = palette === 'purpleGradient';
+  const accent = palette === 'orangeWarm' ? '#f97316' : isPurple ? '#7c3aed' : '#0e7490';
+  const accentHover = palette === 'orangeWarm' ? '#ea580c' : isPurple ? '#6d28d9' : '#155e75';
   return {
     algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token: isDark
       ? {
-          // Dulled night palette: slate canvas instead of pure black, off-white
-          // copy instead of #fff, and a desaturated teal accent — long sessions
-          // stay readable without the glare of the old cyan-on-black scheme.
-          colorPrimary: '#7fb3c1',
-          colorLink: '#8fc0cc',
-          colorLinkHover: '#a9d2db',
-          colorText: '#e3e9f0',
-          colorTextSecondary: '#c3cedb',
-          colorTextTertiary: '#9aa8b9',
-          colorTextPlaceholder: '#7d8b9c',
-          colorBorder: '#2c3746',
-          colorBorderSecondary: '#232c38',
-          colorBgContainer: '#161e29',
-          colorBgElevated: '#1b2431',
-          colorBgLayout: '#0f141b',
-          colorSuccess: '#5aa878',
-          colorWarning: '#c9a05c',
-          colorError: '#c97373',
+          colorPrimary: '#a78bfa',
+          colorLink: '#a78bfa',
+          colorLinkHover: '#c4b5fd',
+          colorText: '#ffffff',
+          colorTextSecondary: '#ffffff',
+          colorTextTertiary: '#e5e7eb',
+          colorTextPlaceholder: '#d1d5db',
+          colorBorder: '#404040',
+          colorBorderSecondary: '#404040',
+          colorBgContainer: '#000000',
+          colorBgElevated: '#0d0d0d',
+          colorBgLayout: '#000000',
+          colorSuccess: '#86efac',
+          colorWarning: '#fcd34d',
+          colorError: '#fda4af',
           borderRadius: 8,
           borderRadiusLG: 12,
           fontFamily: 'Inter, system-ui, sans-serif',
@@ -233,15 +234,15 @@ const getLdTheme = (isDark, palette) => {
           colorPrimary: accent,
           colorLink: accent,
           colorLinkHover: accentHover,
-          colorText: '#0f172a',
-          colorTextSecondary: '#475569',
-          colorTextTertiary: '#64748b',
-          colorTextPlaceholder: '#64748b',
-          colorBorder: '#cbd5e1',
-          colorBorderSecondary: '#e2e8f0',
+          colorText: isPurple ? '#21143f' : '#0f172a',
+          colorTextSecondary: isPurple ? '#625774' : '#475569',
+          colorTextTertiary: isPurple ? '#625774' : '#64748b',
+          colorTextPlaceholder: isPurple ? '#625774' : '#64748b',
+          colorBorder: isPurple ? '#ddd1f5' : '#cbd5e1',
+          colorBorderSecondary: isPurple ? '#ede9fe' : '#e2e8f0',
           colorBgContainer: '#ffffff',
           colorBgElevated: '#ffffff',
-          colorBgLayout: '#eef4f9',
+          colorBgLayout: isPurple ? '#f6f2ff' : '#eef4f9',
           colorSuccess: '#16a34a',
           colorWarning: '#d97706',
           colorError: '#b91c1c',
@@ -253,16 +254,16 @@ const getLdTheme = (isDark, palette) => {
       Button: { controlHeight: 40, fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none' },
       Card: { paddingLG: 18, headerFontSize: 15 },
       Table: isDark
-        ? { headerBg: '#161e29', headerColor: '#9aa8b9', headerSplitColor: 'transparent', borderColor: '#232c38', rowHoverBg: '#1d2733', cellFontSize: 13 }
+        ? { headerBg: '#0d0d0d', headerColor: '#ffffff', headerSplitColor: 'transparent', borderColor: '#404040', rowHoverBg: '#141414', cellFontSize: 13 }
         : { headerBg: '#ffffff', headerColor: '#475569', headerSplitColor: 'transparent', borderColor: '#f1f5f9', rowHoverBg: '#f8fafc', cellFontSize: 13 },
       Tabs: isDark
-        ? { itemColor: '#9aa8b9', itemSelectedColor: '#9fc8d2', inkBarColor: '#7fb3c1' }
+        ? { itemColor: '#ffffff', itemSelectedColor: '#a78bfa', inkBarColor: '#a78bfa' }
         : { itemColor: '#475569', itemSelectedColor: accent, inkBarColor: accent },
       Segmented: isDark
-        ? { itemSelectedBg: '#2f3d4b', itemSelectedColor: '#e6edf5' }
-        : { itemSelectedBg: palette === 'orangeWarm' ? accent : '#0f172a', itemSelectedColor: '#ffffff' },
+        ? { itemSelectedBg: '#a78bfa', itemSelectedColor: '#ffffff' }
+        : { itemSelectedBg: palette === 'orangeWarm' || isPurple ? accent : '#0f172a', itemSelectedColor: '#ffffff' },
       Progress: isDark
-        ? { defaultColor: '#7fb3c1', remainingColor: '#26313d' }
+        ? { defaultColor: '#a78bfa', remainingColor: '#262626' }
         : { defaultColor: accent, remainingColor: '#e2e8f0' },
     },
   };
@@ -649,6 +650,15 @@ export default function LmsPanelApp() {
   const { isDark, toggleTheme, palette, setPalette, palettes } = useTheme();
 
   const isTeacher = LMS_TEACHER_ROLES.includes(admin.role);
+  const circadianTheme = useCircadianTheme(!isTeacher);
+  useEffect(() => {
+    if (!isTeacher && circadianTheme.override === 'palette' && palette !== 'dark') {
+      setPalette(DEFAULT_THEME_KEY);
+      circadianTheme.setOverride('auto');
+    } else if (!isTeacher && circadianTheme.override !== 'palette' && palette !== DEFAULT_THEME_KEY) {
+      setPalette(DEFAULT_THEME_KEY);
+    }
+  }, [circadianTheme.override, circadianTheme.setOverride, isTeacher, palette, setPalette]);
   const base = isTeacher ? '/teacher' : '/learn';
   // Code Editor in the learner menu: the test emails, or anyone with a real
   // Code Editor grant (Roles & Permissions) — checked on the server (2026-11-30)
@@ -671,6 +681,16 @@ export default function LmsPanelApp() {
   const leaves = useMemo(() => flattenNavLeaves(nav), [nav]);
   const collapsed = isMobile ? false : isNavMenuClose;
   const sidebarGap = isMobile ? 0 : collapsed ? 80 : 256;
+  const isLdDark = circadianTheme.override === 'palette' ? isDark : circadianTheme.phase === 'night';
+  const ldPalette =
+    circadianTheme.override !== 'palette' && circadianTheme.phase === 'afternoon' ? 'orangeWarm' : palette;
+  const learnerPalettes = (palettes || []).filter((p) => !['blueLight', 'purpleGradient'].includes(p.key));
+  const learnerThemeValue =
+    circadianTheme.override === 'palette'
+      ? palette
+      : circadianTheme.override === 'night'
+        ? 'dark'
+        : circadianTheme.override;
 
   const selectedKey = useMemo(() => {
     // longest matching path wins so /teacher/classes doesn't select /teacher
@@ -832,9 +852,7 @@ export default function LmsPanelApp() {
   }, [policyGate, enrollmentId]);
   const shell = (path, element) =>
     isTeacher ? element : (
-      <ConfigProvider theme={getLdTheme(isDark, palette)}>
-        <div className={isBoardBuilt(path) ? 'ld-root' : 'ld-root ld-page ld-legacy'}>{element}</div>
-      </ConfigProvider>
+      <div className={isBoardBuilt(path) ? 'ld-root' : 'ld-root ld-page ld-legacy'}>{element}</div>
     );
   // 2026-11-27: pending mandatory policies open PolicyConsentModal over every
   // page (below) instead of redirecting; the server still refuses gated data.
@@ -955,13 +973,15 @@ export default function LmsPanelApp() {
   // the panel fell back to Home. The server checks the permission itself.
   if (!isTeacher && location.pathname === '/learn/code-editor') {
     return (
-      <Suspense fallback={<PageLoader />}>
-        <CodeEditor />
-      </Suspense>
+      <ConfigProvider theme={getLdTheme(isLdDark, ldPalette)}>
+        <Suspense fallback={<PageLoader />}>
+          <CodeEditor />
+        </Suspense>
+      </ConfigProvider>
     );
   }
 
-  return (
+  const panelLayout = (
     <Layout hasSider style={{ minHeight: '100vh' }}>
       {!isMobile && (
         <Sider
@@ -1060,11 +1080,26 @@ export default function LmsPanelApp() {
                 <span className="circ-nav-filter-label">{isMobile ? null : 'Theme'}</span>
                 <select
                   className="theme-picker"
-                  value={palette}
-                  onChange={(e) => setPalette(e.target.value)}
+                  value={learnerThemeValue}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === 'auto' || CIRCADIAN_PHASES.includes(value)) {
+                      setPalette(DEFAULT_THEME_KEY);
+                      circadianTheme.setOverride(value);
+                    } else {
+                      circadianTheme.setOverride('palette');
+                      setPalette(value);
+                    }
+                  }}
                   aria-label="Choose colour theme"
                 >
-                  {(palettes || []).map((p) => (
+                  <option value="auto">🌗 Auto (local time)</option>
+                  {CIRCADIAN_PHASES.filter((phase) => phase !== 'night').map((phase) => (
+                    <option key={phase} value={phase}>
+                      {PHASE_LABEL[phase]}
+                    </option>
+                  ))}
+                  {learnerPalettes.map((p) => (
                     <option key={p.key} value={p.key}>
                       {p.emoji} {p.label}
                     </option>
@@ -1102,5 +1137,11 @@ export default function LmsPanelApp() {
         )}
       </Layout>
     </Layout>
+  );
+
+  return isTeacher ? panelLayout : (
+    <ConfigProvider theme={getLdTheme(isLdDark, ldPalette)}>
+      {panelLayout}
+    </ConfigProvider>
   );
 }

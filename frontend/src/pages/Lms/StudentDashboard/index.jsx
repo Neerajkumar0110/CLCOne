@@ -44,80 +44,97 @@ function gateChip(item) {
   return <span className="ld-chip red">Gap</span>;
 }
 
+const STUDENT_HOME_CACHE = new Map();
+const STUDENT_HOME_TTL_MS = 60_000;
+
 export default function StudentDashboard() {
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState(null);
-  const [d, setD] = useState(null);
-  const [ov, setOv] = useState(null);
-  const [tickets, setTickets] = useState([]);
-  const [onboarding, setOnboarding] = useState(null);
-  const [feedback, setFeedback] = useState(null);
-  const [overviewLoading, setOverviewLoading] = useState(true);
-  const [ticketsLoading, setTicketsLoading] = useState(true);
-  const [onboardingLoading, setOnboardingLoading] = useState(true);
-  const [feedbackLoading, setFeedbackLoading] = useState(true);
-  const navigate = useNavigate();
   const admin = useSelector(selectCurrentAdmin) || {};
-  // Onboarding and weekly feedback are learner-only endpoints. Staff opening
-  // this Home route used to fire two 403s on every load (caught, but noisy in
-  // the console), so skip them unless the account really is a Student.
   const isStudent = LMS_STUDENT_ROLES.includes(admin.role);
+  const cacheKey = `${admin._id || 'anon'}:${isStudent ? '1' : '0'}`;
+  const cached = (() => {
+    const entry = STUDENT_HOME_CACHE.get(cacheKey);
+    if (!entry) return null;
+    if (Date.now() - entry.ts > STUDENT_HOME_TTL_MS) {
+      STUDENT_HOME_CACHE.delete(cacheKey);
+      return null;
+    }
+    return entry;
+  })();
+
+  const [loading, setLoading] = useState(!cached?.d);
+  const [err, setErr] = useState(null);
+  const [d, setD] = useState(cached?.d ?? null);
+  const [ov, setOv] = useState(cached?.ov ?? null);
+  const [tickets, setTickets] = useState(cached?.tickets ?? []);
+  const [onboarding, setOnboarding] = useState(cached?.onboarding ?? null);
+  const [feedback, setFeedback] = useState(cached?.feedback ?? null);
+  const [overviewLoading, setOverviewLoading] = useState(!cached?.hasOv);
+  const [ticketsLoading, setTicketsLoading] = useState(!cached?.hasTickets);
+  const [onboardingLoading, setOnboardingLoading] = useState(!cached?.hasOnboarding);
+  const [feedbackLoading, setFeedbackLoading] = useState(!cached?.hasFeedback);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let alive = true;
-    let secondaryLoadTimer;
-    const loadOptional = (request, apply, setPending, fallback) => {
-      request
+    const patchCache = (patch) => {
+      const prev = STUDENT_HOME_CACHE.get(cacheKey) || {};
+      STUDENT_HOME_CACHE.set(cacheKey, { ...prev, ...patch, ts: Date.now() });
+    };
+
+    const loadOptional = (reqPromise, apply, setPending, cacheField, flagField, fallback) => {
+      reqPromise
         .then((response) => {
-          if (alive) apply((response && response.result) || fallback);
+          if (!alive) return;
+          const val = (response && response.result) || fallback;
+          apply(val);
+          patchCache({ [cacheField]: val, [flagField]: true });
         })
         .catch(() => {
-          if (alive) apply(fallback);
+          if (!alive) return;
+          if (!cached) apply(fallback);
         })
         .finally(() => {
           if (alive) setPending(false);
         });
     };
-    (async () => {
-      let dash;
-      try {
-        dash = await lmsApi.studentDashboard();
-      } catch (e) {
-        if (alive) {
-          setErr('Could not load your dashboard.');
-          setLoading(false);
-        }
-        return;
-      }
-      if (!alive) return;
-      setD((dash && dash.result) || null);
-      setLoading(false);
-      if (!dash || !dash.result) return;
 
-      secondaryLoadTimer = setTimeout(() => {
+    // Fire primary dashboard + all KPI/card endpoints in parallel immediately
+    lmsApi
+      .studentDashboard()
+      .then((dash) => {
         if (!alive) return;
-        // These sections are optional and should not delay the first render.
-        loadOptional(lmsApi.myOverview(), setOv, setOverviewLoading, null);
-        loadOptional(
-          lmsApi.myTickets(),
-          (result) => setTickets((result && result.tickets) || []),
-          setTicketsLoading,
-          { tickets: [] },
-        );
-        if (isStudent) {
-          loadOptional(lmsApi.myOnboarding(), setOnboarding, setOnboardingLoading, null);
-          loadOptional(lmsApi.myFeedback(), setFeedback, setFeedbackLoading, null);
-        } else {
-          setOnboardingLoading(false);
-          setFeedbackLoading(false);
-        }
-      }, 0);
-    })();
+        const result = (dash && dash.result) || null;
+        setD(result);
+        patchCache({ d: result });
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        if (!cached?.d) setErr('Could not load your dashboard.');
+        setLoading(false);
+      });
+
+    loadOptional(lmsApi.myOverview(), setOv, setOverviewLoading, 'ov', 'hasOv', null);
+    loadOptional(
+      lmsApi.myTickets(),
+      (result) => setTickets((result && result.tickets) || []),
+      (p) => setTicketsLoading(p),
+      'tickets',
+      'hasTickets',
+      { tickets: [] },
+    );
+    if (isStudent) {
+      loadOptional(lmsApi.myOnboarding(), setOnboarding, setOnboardingLoading, 'onboarding', 'hasOnboarding', null);
+      loadOptional(lmsApi.myFeedback(), setFeedback, setFeedbackLoading, 'feedback', 'hasFeedback', null);
+    } else {
+      setOnboardingLoading(false);
+      setFeedbackLoading(false);
+    }
+
     return () => {
       alive = false;
-      clearTimeout(secondaryLoadTimer);
     };
-  }, [isStudent]);
+  }, [isStudent, cacheKey]);
 
   if (loading) return <Skeleton active paragraph={{ rows: 9 }} style={{ padding: 24 }} />;
   if (err) return <Alert type="error" showIcon message={err} style={{ margin: 24 }} />;

@@ -1,12 +1,13 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 
 // Circadian (time-of-day) theme for the whole Student Panel.
 // Three phases: morning 06:00–11:59, afternoon 12:00–17:59, night 18:00–05:59.
-// A manual override is stored in localStorage; "auto" follows the local clock.
+// The selected mode is stored in localStorage; "palette" hands control back to
+// the existing colour-theme picker.
 export const CIRCADIAN_STORAGE_KEY = 'lms.student.circadian-theme';
 
 export const CIRCADIAN_PHASES = ['morning', 'afternoon', 'night'];
-export const CIRCADIAN_MODES = ['auto', ...CIRCADIAN_PHASES];
+export const CIRCADIAN_MODES = ['auto', ...CIRCADIAN_PHASES, 'palette'];
 
 export const PHASE_LABEL = {
   morning: 'Morning',
@@ -37,7 +38,7 @@ function readStoredMode() {
 }
 
 // Keeps the panel in sync with the clock (once a minute) unless the user has
-// picked a manual mode. The override survives reloads via localStorage.
+// picked a manual mode or handed control back to the colour-theme picker.
 // `enabled` lets the shell turn the theme on for learners only (staff keep the
 // existing panel look).
 export function useCircadianTheme(enabled = true) {
@@ -50,9 +51,9 @@ export function useCircadianTheme(enabled = true) {
   }, []);
 
   const autoPhase = phaseForHour(now.getHours());
-  const phase = override === 'auto' ? autoPhase : override;
+  const phase = CIRCADIAN_PHASES.includes(override) ? override : autoPhase;
 
-  const setOverride = (mode) => {
+  const setOverride = useCallback((mode) => {
     const next = CIRCADIAN_MODES.includes(mode) ? mode : 'auto';
     setOverrideState(next);
     try {
@@ -60,19 +61,19 @@ export function useCircadianTheme(enabled = true) {
     } catch {
       // Private mode / storage disabled — the theme still works for this session.
     }
-  };
+  }, []);
 
   // Stamp the phase before paint so every student tab can follow it without a
   // flash when entering or leaving a page that opts out.
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (!enabled) {
+    if (!enabled || override === 'palette') {
       root.removeAttribute('data-circadian');
       return undefined;
     }
     root.setAttribute('data-circadian', phase);
     return () => root.removeAttribute('data-circadian');
-  }, [enabled, phase]);
+  }, [enabled, override, phase]);
 
   return {
     phase,

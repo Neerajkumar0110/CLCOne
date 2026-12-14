@@ -53,12 +53,12 @@ const LIGHT = {
 };
 
 const DARK = {
-  ink: "#e5e9f0",
-  tick: "#8b95a7",
-  grid: "rgba(148,163,184,0.14)",
-  track: "#222c3c",
-  surface: "#131a24",
-  tooltipBg: "rgba(2,6,12,0.94)",
+  ink: "#ffffff",
+  tick: "#ffffff",
+  grid: "rgba(255,255,255,0.18)",
+  track: "#1a1a1a",
+  surface: "#000000",
+  tooltipBg: "rgba(0,0,0,0.96)",
 };
 
 export function applyChartTheme(isDark) {
