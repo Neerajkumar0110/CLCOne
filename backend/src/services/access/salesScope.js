@@ -104,7 +104,10 @@ async function leaderTeamMemberIds(admin) {
   const t = await leaderTeam(admin);
   const Admin = mongoose.model('Admin');
   if (t.open) return { open: true, ids: [String(admin._id)], names: [admin.name] };
-  const people = await Admin.find({ name: { $in: t.names }, removed: { $ne: true } }).select('_id name').lean();
+  // team names are "name" or "name surname" — match both forms (2026-12-14)
+  const firsts = t.names.map((n) => String(n).split(' ')[0]);
+  const cand = await Admin.find({ name: { $in: [...new Set([...t.names, ...firsts])] }, removed: { $ne: true } }).select('_id name surname').lean();
+  const people = cand.filter((p) => t.names.includes(p.name) || t.names.includes(`${p.name || ''} ${p.surname || ''}`.trim()));
   const ids = [...new Set([String(admin._id), ...people.map((p) => String(p._id))])];
   return { open: false, ids, names: t.names, teamName: t.teamName };
 }

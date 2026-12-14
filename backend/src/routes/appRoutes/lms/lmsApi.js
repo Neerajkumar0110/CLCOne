@@ -424,6 +424,12 @@ router.route('/admin/practice/attempts').get(catchErrors(lms.practiceAdminAttemp
   router.route('/project-docs').get(catchErrors(PD.list));
   router.post('/project-docs/upload', learnerUpload({ dir: 'project-docs', prefix: () => 'pdoc', exts: ['.pdf', '.doc', '.docx'], maxMB: 25 }), catchErrors(PD.upload));
   router.route('/project-docs/:id').patch(catchErrors(PD.update)).delete(catchErrors(PD.remove));
+  // a blueprint's projects, one by one (2026-12-14)
+  router.route('/project-docs/:id/projects').get(catchErrors(PD.projects));
+  router.post('/project-docs/:id/reparse', catchErrors(PD.reparse));
+  router.post('/project-docs/:id/projects/:code/brief', catchErrors(PD.toBrief));
+  router.get('/project-docs/:id/projects/:code/assign', catchErrors(PD.assignOptions));
+  router.post('/project-docs/:id/projects/:code/assign', catchErrors(PD.assign));
 }
 router.route('/cbt/me').get(catchErrors(lms.cbtMe));
 router.route('/cbt/start').post(catchErrors(lms.cbtStart));

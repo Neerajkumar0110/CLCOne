@@ -15,14 +15,14 @@ const path = require('path');
 const zlib = require('zlib');
 
 const MAX = 200000;
-const clean = (t) =>
+const clean = (t, max = MAX) =>
   String(t || '')
     .replace(/\r/g, '')
     .replace(/\u0000/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-    .slice(0, MAX);
+    .slice(0, max);
 
 // ── zip (DOCX) ─────────────────────────────────────────────────────
 function unzipEntry(buf, wanted) {
@@ -212,10 +212,10 @@ async function ocrImages(images, { maxPages = 25, budgetMs = 120000 } = {}) {
   return parts.filter(Boolean).join('\n\n');
 }
 
-async function pdfText(buf, file) {
+async function pdfText(buf, file, max = MAX) {
   let text = '';
   try {
-    text = clean(file ? await require('./policyText').textOfFile(file) : require('./pdfText').extract(buf));
+    text = clean(file ? await require('./policyText').textOfFile(file) : require('./pdfText').extract(buf), max);
   } catch (e) {
     text = '';
   }
@@ -228,7 +228,7 @@ async function pdfText(buf, file) {
       : { text: '', status: 'empty', method: 'text', message: 'No readable text found in this PDF. Type or paste the text.' };
   }
   try {
-    const ocr = clean(await ocrImages(images));
+    const ocr = clean(await ocrImages(images), max);
     if (ocr.replace(/\s/g, '').length >= 20) return { text: ocr, status: 'ok', method: 'ocr', message: `Scanned PDF — text read from ${Math.min(images.length, 25)} page image(s) by OCR. Check it for mistakes.` };
     return { text: '', status: 'empty', method: 'ocr', message: 'Scanned PDF — OCR found no readable text (image too faint or not English). Type or paste the text.' };
   } catch (e) {
@@ -236,8 +236,10 @@ async function pdfText(buf, file) {
   }
 }
 
-// main entry: a file on disk
-async function extractFile(file, originalName) {
+// main entry: a file on disk. opts.max = longest text kept (default 200 000
+// characters; a 500-project blueprint is ~1.4 M, so Project documents ask for more)
+async function extractFile(file, originalName, opts = {}) {
+  const max = Number(opts.max) > 0 ? Number(opts.max) : MAX;
   const ext = path.extname(String(originalName || file)).toLowerCase();
   let buf;
   try {
@@ -246,17 +248,17 @@ async function extractFile(file, originalName) {
     return { text: '', status: 'error', method: '', message: 'The uploaded file could not be opened.' };
   }
   try {
-    if (ext === '.pdf') return await pdfText(buf, file);
+    if (ext === '.pdf') return await pdfText(buf, file, max);
     if (ext === '.docx') {
-      const text = clean(docxText(buf));
+      const text = clean(docxText(buf), max);
       return text ? { text, status: 'ok', method: 'docx', message: 'Text taken from the Word file.' } : { text: '', status: 'empty', method: 'docx', message: 'The Word file has no text.' };
     }
     if (ext === '.doc') {
-      const text = clean(docText(buf));
+      const text = clean(docText(buf), max);
       return text ? { text, status: 'ok', method: 'doc', message: 'Text taken from the Word 97-2003 file.' } : { text: '', status: 'empty', method: 'doc', message: 'The Word file has no text.' };
     }
     if (['.txt', '.csv', '.md'].includes(ext)) {
-      const text = clean(buf.toString('utf8'));
+      const text = clean(buf.toString('utf8'), max);
       return text ? { text, status: 'ok', method: 'plain', message: 'Text read from the file.' } : { text: '', status: 'empty', method: 'plain', message: 'The file is empty.' };
     }
     if (['.xlsx', '.xls'].includes(ext)) {

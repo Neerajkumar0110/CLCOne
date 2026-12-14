@@ -14,6 +14,10 @@ const schema = new mongoose.Schema({
   textStatus: String, // ok | empty | unsupported | error
   textMethod: String, // text | ocr | docx | doc
   textMessage: String,
+  // a blueprint with many project briefs (2026-12-14): the cover / intro /
+  // parts / rubric; the projects themselves are LmsProjectDocItem rows
+  projectCount: { type: Number, default: 0 },
+  blueprint: { type: mongoose.Schema.Types.Mixed, default: null },
   // who sees it: [] = nobody yet (uploaded, shared later), ['*'] = every batch, else these batches
   batches: { type: [String], default: [] },
   batch: { type: String, default: '' }, // (old single-batch field, unused)

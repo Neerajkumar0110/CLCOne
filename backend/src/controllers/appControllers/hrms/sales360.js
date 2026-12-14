@@ -231,7 +231,9 @@ async function salesRecords(q, users) {
 
 async function salesUsers(q) {
   const filter = { removed: false, role: { $in: q.role && SALES_ROLES.includes(q.role) ? [q.role] : SALES_ROLES } };
-  if (q.adminId && mongoose.isValidObjectId(q.adminId)) filter._id = q.adminId;
+  // a Team Leader's whole-team view (workdayController.applyLeaderScope): every team member, not one person
+  const teamMode = q._leaderTeam && q._tlMode === 'team';
+  if (q.adminId && mongoose.isValidObjectId(q.adminId) && !teamMode) filter._id = q.adminId;
   else filter.enabled = true;
   const [users, teams, people] = await Promise.all([
     mongoose.model('Admin').find(filter).select('name surname role email photo').sort({ name: 1 }).lean(),
@@ -244,10 +246,14 @@ async function salesUsers(q) {
     return t ? t.name : null;
   };
   let list = users.map((u) => ({ ...u, team: teamOf(u) }));
-  if (q.team) list = list.filter((u) => u.team === q.team);
-  // A non-manager (q.self, set by workdayController) only ever picks themselves.
-  const pick = q.self ? people.filter((u) => String(u._id) === String(q.adminId)) : people;
-  return { users: list, teams: q.self ? [] : teams.map((t) => t.name).sort(), roles: q.self ? [] : [...new Set(people.map((u) => u.role))].sort(), people: pick.map((u) => ({ adminId: String(u._id), name: wd.fullName(u) || u.email, role: u.role })) };
+  // a Team Leader never sees past their own team
+  if (q._leaderTeam) list = list.filter((u) => u.team === q._leaderTeam);
+  else if (q.team) list = list.filter((u) => u.team === q.team);
+  // A non-manager (q.self, set by workdayController) only ever picks themselves;
+  // a Team Leader picks from their team.
+  const pick = q._leaderTeam ? people.filter((u) => teamOf(u) === q._leaderTeam) : q.self ? people.filter((u) => String(u._id) === String(q.adminId)) : people;
+  const teamList = q._leaderTeam ? [q._leaderTeam] : q.self ? [] : teams.map((t) => t.name).sort();
+  return { users: list, teams: teamList, roles: q.self || q._leaderTeam ? [] : [...new Set(people.map((u) => u.role))].sort(), people: pick.map((u) => ({ adminId: String(u._id), name: wd.fullName(u) || u.email, role: u.role })) };
 }
 
 // Per user × IST day: what CLC-POL-001 counts on top of the attendance facts.
@@ -2243,4 +2249,4 @@ async function track(req, res) {
   return res.status(200).json({ success: true, result: { saved: keep.length }, message: 'ok' });
 }
 
-module.exports = { parseRange, salesUsers, prepareFilters, salesRecords, callFilter, leadMatch, responseFilter, attendance, summary, records, calls, leads, leadList, leadsSection, exportXlsx, attendanceMonth, exceptions, dialerReport, policyDays, correct, corrections, prospects, decideProspect, targets, targetDetail, waiveBacklog, rosterSunday, cancelRoster, activity, track };
+module.exports = { build, parseRange, salesUsers, prepareFilters, salesRecords, callFilter, leadMatch, responseFilter, attendance, summary, records, calls, leads, leadList, leadsSection, exportXlsx, attendanceMonth, exceptions, dialerReport, policyDays, correct, corrections, prospects, decideProspect, targets, targetDetail, waiveBacklog, rosterSunday, cancelRoster, activity, track };

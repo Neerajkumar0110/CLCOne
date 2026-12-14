@@ -9,7 +9,8 @@ const ADMIN_ROLES = ['owner', 'Super Admin', 'Admin'];
 const isAdmin = (u) => !!u && !u.demoAccount && ADMIN_ROLES.includes(u.role);
 // Teacher (2026-12-07): their own Task Manager — creates / assigns tasks and
 // may change or delete only the tasks THEY created; sees those + their own.
-const MANAGER_ROLES = ['Teacher'];
+// Team Leader (2026-12-14): the same, for their own Sales team only (checked in put)
+const MANAGER_ROLES = ['Teacher', 'Team Leader'];
 const isManager = (u) => !!u && !u.demoAccount && MANAGER_ROLES.includes(u.role);
 const createdByMe = (d, me) => !!d && String(d.createdBy || '') === String(me._id);
 const CLOSED = ['Submitted', 'Done'];
@@ -35,6 +36,7 @@ const ADMIN_LINK = '/hr/work-tracker?erp=tasks';
 // Manager") only. A task a Teacher created goes back to THAT Teacher only.
 const RECIPIENT_ROLES = ['owner', 'Super Admin', 'Admin', 'Teacher'];
 const recipientLabel = (role) => (role === 'owner' ? 'Owner' : role === 'Teacher' ? 'Project Manager' : role);
+// (a task a Team Leader created goes back to that Team Leader — recipients() below, MANAGER_ROLES)
 async function recipients(taskKey) {
   if (taskKey) {
     const t = await M().findOne({ key: String(taskKey), removed: false }).select('createdBy').lean();
@@ -66,13 +68,23 @@ function tell(recipient, me, type, title, body, link) {
 }
 // teacherId: the Teacher who created this task — their task's review
 // notifications go to them (their Task Manager), not to the admins (2026-12-07)
+// A Sales task (targets / Sales One Place, 2026-12-14): its bell opens "My tasks"
+// in the CRM header (not the Employee Portal sheet) and reads in targets + period.
+const isSalesTask = (t) => !!t && (t.kind === 'target' || t.panel === 'Sales One Place' || (t.targets && Object.keys(t.targets).length > 0));
+const SALES_LINK = '?mytasks=1';
+function salesLine(a) {
+  const n = a.targets ? Object.keys(a.targets).filter((k) => Number(a.targets[k]) > 0).length : 0;
+  return [n ? `${n} target${n === 1 ? '' : 's'}` : 'Sales task', a.targetFrom && a.due ? `${a.targetFrom} → ${a.due}` : a.due && `due ${a.due}`].filter(Boolean).join(' · ');
+}
 function afterSave(me, before, after, teacherId) {
   const b = before || {};
   const a = after || {};
   const title = a.title || 'Task';
+  const sales = isSalesTask(a);
+  const myLink = sales ? SALES_LINK : '/employee/tasks';
   // given to someone (new task, or moved to another person)
   if (a.assigneeId && String(a.assigneeId) !== String(b.assigneeId || '')) {
-    tell(a.assigneeId, me, 'task.assigned', `New task: ${title}`, [a.panel, fmtMin(a.timeMin) && `time ${fmtMin(a.timeMin)}`, a.due && `due ${a.due}`].filter(Boolean).join(' · '), '/employee/tasks');
+    tell(a.assigneeId, me, 'task.assigned', `New task: ${title}`, sales ? salesLine(a) : [a.panel, fmtMin(a.timeMin) && `time ${fmtMin(a.timeMin)}`, a.due && `due ${a.due}`].filter(Boolean).join(' · '), myLink);
     return;
   }
   if (a.status === b.status) return;
@@ -80,14 +92,15 @@ function afterSave(me, before, after, teacherId) {
     const ids = Array.isArray(a.submittedToIds) ? a.submittedToIds.filter(oid) : [];
     const body = `${fullName(me)} submitted "${title}"${a.submitNote ? ` — ${a.submitNote}` : ''}`;
     if (teacherId) {
-      tell(teacherId, me, 'task.submitted', 'Task submitted for review', body, '/teacher/task-manager');
+      // the creator reviews it: a Team Leader in Sales › Team Tasks, a Teacher in their Task Manager
+      tell(teacherId, me, 'task.submitted', 'Task submitted for review', body, sales ? '/sales-v3/tasks' : '/teacher/task-manager');
       ids.filter((id) => String(id) !== String(teacherId)).forEach((id) => tell(id, me, 'task.submitted', 'Task submitted for review', body, ADMIN_LINK));
     } else if (ids.length) ids.forEach((id) => tell(id, me, 'task.submitted', 'Task submitted for review', body, ADMIN_LINK));
     else require('../../notify').notify({ audience: 'admins', actorId: me._id, actorName: fullName(me), module: 'HRMS', type: 'task.submitted', title: 'Task submitted for review', body, link: ADMIN_LINK });
   } else if (a.status === 'Done') {
-    tell(a.assigneeId, me, 'task.done', `Task done: ${title}`, a.reviewNote || `Marked done by ${fullName(me)}`, '/employee/tasks');
+    tell(a.assigneeId, me, 'task.done', `Task done: ${title}`, a.reviewNote || `Marked done by ${fullName(me)}`, myLink);
   } else if (a.status === 'Changes needed') {
-    tell(a.assigneeId, me, 'task.changes', `Changes needed: ${title}`, a.reviewNote || 'Open the sheet to see what to change.', '/employee/tasks');
+    tell(a.assigneeId, me, 'task.changes', `Changes needed: ${title}`, a.reviewNote || (sales ? 'Open My tasks to see what to change.' : 'Open the sheet to see what to change.'), myLink);
   }
 }
 
@@ -123,6 +136,11 @@ async function put(me, key, body) {
   // a Teacher manages a task they create, or one they created earlier
   if (isAdmin(me) || (isManager(me) && (!cur || createdByMe(cur, me)))) {
     const assignee = oid(t.assigneeId);
+    // a Team Leader gives tasks to their own team (or themself) only
+    if (!isAdmin(me) && me.role === 'Team Leader' && assignee) {
+      const ids = (await require('../access/salesScope').teamLeaderIds(me)) || [String(me._id)];
+      if (!ids.includes(String(assignee))) throw err(403, 'You can give tasks only to your own team.');
+    }
     if (!cur) {
       const d = await M().create({ key: String(key), assignee, status: t.status, data: t, createdBy: me._id, updatedBy: me._id });
       afterSave(me, null, t);
@@ -226,6 +244,8 @@ async function startTask(me, key) {
 }
 
 async function remove(me, key) {
+  // a Team Leader never deletes a task — not one they got, not one they gave (2026-12-14)
+  if (me && me.role === 'Team Leader') throw err(403, 'A Team Leader cannot delete tasks — ask an admin.');
   if (!isAdmin(me)) {
     const d = isManager(me) ? await M().findOne({ key: String(key) }).select('createdBy').lean() : null;
     if (!createdByMe(d, me)) throw err(403, 'You can delete only the tasks you created.');
@@ -235,6 +255,7 @@ async function remove(me, key) {
 }
 
 async function removeAll(me) {
+  if (me && me.role === 'Team Leader') throw err(403, 'A Team Leader cannot delete tasks — ask an admin.');
   if (!isAdmin(me) && !isManager(me)) throw err(403, 'Only an admin can delete tasks.');
   // a Teacher clears only the tasks they created
   const r = await M().updateMany(isAdmin(me) ? { removed: false } : { removed: false, createdBy: me._id }, { $set: { removed: true, updated: new Date(), updatedBy: me._id } });

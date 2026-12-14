@@ -61,6 +61,7 @@ const DB_MAP = {
   LmsAdminConfig: 'lmsDb',
   LmsCbtQuestion: 'lmsDb', // Computer Basic Test (IXAI-COMP-03) question bank
   LmsProjectDoc: 'lmsDb', // project documents on Project assigning (2026-12-14)
+  LmsProjectDocItem: 'lmsDb', // one project brief read out of a project document (2026-12-14)
   LmsPracticeExercise: 'lmsDb', // coding practice exercises (LMS gaps PDF 2026-12-13 #07)
   LmsPracticeAttempt: 'lmsDb', // coding practice submissions
   LmsCbtAttempt: 'lmsDb', // CBT attempts + practical checklist + final flag

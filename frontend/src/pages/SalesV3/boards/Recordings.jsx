@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "@/request";
 import { Head, Modal, Pager, Skel, Empty, Fail, nf, initials, talk, fmtWhen } from "../ui";
+import { useSelector } from "react-redux";
+import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
+import { useTeamScope } from "../teamScope";
 
 // v3 design — S3Recordings (+ C7 Recording popup). Data, same as before:
 //   GET calling/recordings?q&agent&direction&status&campaign&from&to&page&items
@@ -98,6 +101,8 @@ export function RecordingModal({ row, onClose }) {
 }
 
 export default function Recordings() {
+  const me = useSelector(selectCurrentAdmin);
+  const ts = useTeamScope(); // Team Leader: me / team / one member
   const [campaigns, setCampaigns] = useState([]);
   const [users, setUsers] = useState([]);
   const [draft, setDraft] = useState(BLANK);
@@ -182,11 +187,12 @@ export default function Recordings() {
               <label className="fld">To<input className="in" type="date" value={draft.to} min={draft.from || undefined} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
             </>
           )}
-          {(d.seesAll || users.length > 1) && (
+          {(ts.leader || d.seesAll || users.length > 1) && (
             <label className="fld">User
+              {/* a Team Leader picks from their own team (2026-12-14) */}
               <select className="sel" value={draft.agent} onChange={(e) => setDraft({ ...draft, agent: e.target.value })}>
-                <option value="">All users</option>
-                {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                <option value="">{ts.leader ? "My team — everyone" : "All users"}</option>
+                {(ts.leader ? [{ id: String(me?._id || ""), name: "Only me" }, ...ts.members.map((m) => ({ id: m.adminId, name: m.name }))] : users).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
             </label>
           )}

@@ -16,6 +16,7 @@ import NotificationBell from './NotificationBell';
 import ChatChannels from './ChatChannels';
 import WhatsAppButton from './WhatsAppButton';
 import WorkdayWidget from '@/components/Workday';
+import TargetsButton from '@/components/TaskTargets';
 import PhotoReminder from '@/components/PhotoReminder';
 
 export default function HeaderContent() {
@@ -184,6 +185,9 @@ export default function HeaderContent() {
           </option>
         ))}
       </select>
+
+      {/* Sales targets set on tasks (2026-12-14) — shows only when the user has one */}
+      <TargetsButton />
 
       {/* Leftmost (the header is row-reverse): Login / breaks / leave. */}
       <WorkdayWidget />

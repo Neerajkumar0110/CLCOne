@@ -10,6 +10,7 @@ import { dialContact } from "@/pages/Calling/shared";
 import { Head, Tabs, Pager, Empty, Fail, Skel, nf, initials, stageBadge, IST } from "../ui";
 import { LeadLnk, AgentLnk, usePopups } from "../popups/Popups";
 import { AddLead, EditLead, ChangeOwner, DeleteLeads, useSalesSetup, fullName, SOURCES } from "./leadForms";
+import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 
 const TeamActivity = lazy(() => import("./LeadsTeam"));
 const ImportExport = lazy(() => import("./LeadsImport"));
@@ -61,6 +62,11 @@ export default function Leads() {
   const [view, setView] = useState("list");
   const [pool, setPool] = useState("board");
   const [boardUser, setBoardUser] = useState("");
+  // Team Leader: me / whole team / one member drives the board (2026-12-14)
+  const ts = useTeamScope();
+  useEffect(() => {
+    if (ts.leader) setBoardUser(scopeAdminId(ts, me?._id) || "");
+  }, [ts.leader, ts.value, me?._id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [stats, setStats] = useState(null);
   const [statsErr, setStatsErr] = useState(false);
   const [quality, setQuality] = useState(null);
@@ -113,6 +119,10 @@ export default function Leads() {
     const p = new URLSearchParams({ page: String(page), items: String(per) });
     Object.entries(f).forEach(([k, v]) => v && p.set(k, v));
     if (listPool !== "board" && !boardUser) p.set("pool", listPool);
+    if (ts.leader && !f.stage && !f.teamView && !f.assignedUser) {
+      if (ts.value === "me") p.set("teamView", "mine");
+      else if (ts.member) p.set("agent", ts.member.name);
+    }
     if (f.stage && !f.teamView && !f.team && !f.assignedUser) {
       p.set("teamView", "responses");
       if (boardUser) p.set("user", boardUser);
@@ -125,7 +135,7 @@ export default function Leads() {
     return () => {
       live = false;
     };
-  }, [f, page, per, listPool, boardUser, tick]);
+  }, [f, page, per, listPool, boardUser, tick, ts.leader, ts.value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (view !== "stages") return undefined;
@@ -260,6 +270,8 @@ export default function Leads() {
                     {salesUsers.map((a) => <option key={a._id} value={a._id}>{fullName(a)}</option>)}
                   </select>
                 </label>
+              ) : ts.leader ? (
+                <TeamMemberSelect scope={ts} label="Showing" />
               ) : (
                 <label className="fld">Showing
                   <select className="sel" value={draft.teamView} onChange={(e) => setDraft({ ...draft, teamView: e.target.value })}>
@@ -377,6 +389,12 @@ export default function Leads() {
                   ))}
                 </div>
                 <span className="sp" />
+                {ts.leader && (
+                  <label className="fld" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    Viewing
+                    <TeamMemberSelect scope={ts} compact />
+                  </label>
+                )}
                 {leadAdmin && (
                   <label className="fld" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     Viewing

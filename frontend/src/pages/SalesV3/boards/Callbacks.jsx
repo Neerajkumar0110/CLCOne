@@ -5,6 +5,7 @@ import { request } from "@/request";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { usePoll, dialContact } from "@/pages/Calling/shared";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
+import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 
 // v3 design — S3Callbacks, real data: GET calling/callbacks?scope=all (&agent=me
 // for "Mine"), PATCH calling/callbacks/:id {status}, call straight off the row
@@ -43,6 +44,7 @@ export default function Callbacks() {
   const me = useSelector(selectCurrentAdmin);
   const manager = MANAGEMENT.includes(me?.role);
   const [scope, setScope] = useState("all");
+  const ts = useTeamScope(); // Team Leader: me / team / one member
   const [tab, setTab] = useState("");
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -50,14 +52,15 @@ export default function Callbacks() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = async () => {
-    const mine = scope === "mine" && me?._id ? `&agent=${me._id}` : "";
+    const tlAgent = ts.leader ? scopeAdminId(ts, me?._id) : "";
+    const mine = tlAgent ? `&agent=${tlAgent}` : scope === "mine" && me?._id ? `&agent=${me._id}` : "";
     const r = await request.get({ entity: `calling/callbacks?scope=all${mine}` });
     if (r?.success) {
       setData(r.result);
       setFailed(false);
     } else setFailed(true);
   };
-  usePoll(load, 15000, [scope]);
+  usePoll(load, 15000, [scope, ts.leader, ts.value]);
 
   const setStatus = async (cb, status) => {
     await request.patch({ entity: `calling/callbacks/${cb._id}`, jsonData: { status } });
@@ -83,6 +86,7 @@ export default function Callbacks() {
           <p className="lead">Every promised call-back. Same lists and actions (calling/callbacks).</p>
         </div>
         <div className="row">
+          <TeamMemberSelect scope={ts} compact />
           {manager && (
             <div className="seg" role="group" aria-label="Scope">
               {[["all", "All"], ["mine", "Mine"]].map(([k, l]) => (

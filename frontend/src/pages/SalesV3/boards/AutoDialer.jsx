@@ -7,6 +7,7 @@ import { usePoll } from "@/pages/Calling/shared";
 import { Head, Modal, Pager, Empty, Skel, nf, talk, hm, fmtWhen } from "../ui";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
 import { CallerDetail, SendProspect, PoolStages } from "../popups/CallPopups";
+import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 
 // v3 design — S3AutoDialer. Data (same as before):
 //   calling/lead-pool/status (4 s) · toggle · break/start · stage · connect-mode · line/connect
@@ -92,6 +93,7 @@ const pctC = (p) => (p == null ? "#94A3B8" : p >= 60 ? "#0F766E" : p >= 30 ? "#E
 export default function AutoDialer() {
   const me = useSelector(selectCurrentAdmin);
   const isSales = !NON_SALES.includes(me?.role);
+  const ts = useTeamScope(); // Team Leader: me / team / one member
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState("");
   const [active, setActive] = useState(null);
@@ -159,12 +161,13 @@ export default function AutoDialer() {
   }, [qIn]);
   usePoll(async () => {
     const extra = Object.fromEntries(Object.entries(lf).filter(([, v]) => v));
+    if (ts.leader && !extra.agent && scopeAdminId(ts, me?._id)) extra.agent = scopeAdminId(ts, me?._id);
     const r0 = RANGES.find((r) => r[0] === range) || RANGES[0];
     const qs = new URLSearchParams({ view: "calls", items: "20", page: String(page), range: r0[3], days: String(Number(r0[3]) || (range === "today" || range === "yesterday" ? 1 : 30)), ...(range === "custom" && cr.from && cr.to ? { from: cr.from, to: cr.to } : {}), ...(out ? { outcome: out } : {}), ...extra });
     const r = await request.get({ entity: `calling/lead-pool/used-leads?${qs}` });
     if (r?.success) setList({ rows: r.result || [], facets: r.facets || null, pg: r.pagination || null, mine: r.scope === "mine" });
     else setList((l) => l || { rows: [], facets: null, pg: null, mine: true, error: true });
-  }, 10000, [out, lf, page, range, cr]);
+  }, 10000, [out, lf, page, range, cr, ts.leader, ts.value]);
 
   if (!isSales) return <Empty text="The Auto Dialer is for Sales users." />;
 
@@ -260,7 +263,8 @@ export default function AutoDialer() {
   const target = st?.shift?.targetWorkMinutes || 0;
   // live numbers: everyone (report totals) or me (my row)
   const myRow = (rep?.rows || []).find((r) => String(r.adminId) === String(me?._id));
-  const t = scope === "mine" ? myRow || {} : rep?.totals || {};
+  const tlRow = ts.leader && ts.value !== "team" ? (rep?.rows || []).find((r) => String(r.adminId) === String(scopeAdminId(ts, me?._id))) || {} : null;
+  const t = tlRow || (ts.leader ? rep?.totals || {} : scope === "mine" ? myRow || {} : rep?.totals || {});
   const a = rep?.assumptions || {};
   const cph = t.dialerMin ? Math.round(((t.calls || 0) / (t.dialerMin / 60)) * 10) / 10 : null;
   const connectRate = t.calls ? Math.round(((t.connected || 0) / t.calls) * 100) : null;
@@ -399,11 +403,12 @@ export default function AutoDialer() {
 
       <div className="card">
         <div className="ch">
-          <div><H3 n="pulse">Live dialer numbers</H3><p>{scope === "mine" ? "Your numbers" : "Every caller on the dialer"} · updates live while the dialer runs</p></div>
+          <div><H3 n="pulse">Live dialer numbers</H3><p>{ts.leader ? (ts.value === "me" ? "Your numbers" : ts.value === "team" ? "Your team on the dialer" : `${ts.member ? ts.member.name : "Member"}’s numbers`) : scope === "mine" ? "Your numbers" : "Every caller on the dialer"} · updates live while the dialer runs</p></div>
           <div className="row">
-            <div className="seg" role="group" aria-label="Whose numbers">
+            <TeamMemberSelect scope={ts} compact />
+            {!ts.leader && <div className="seg" role="group" aria-label="Whose numbers">
               {[["mine", "Mine"], ["all", "Everyone"]].map(([k, l]) => <button key={k} type="button" className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}
-            </div>
+            </div>}
             <select className="sel" style={{ width: "auto", minHeight: 36 }} aria-label="Range" value={range} onChange={(e) => { setRange(e.target.value); setPage(1); }}>
               {RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>

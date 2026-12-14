@@ -105,7 +105,7 @@ async function requestProject(admin, { stack, note }) {
     stack: String(stack || '').slice(0, 120),
     note: String(note || '').slice(0, 1000),
   });
-  require('../../notify').notify({ audience: 'support', actorName: r.learnerName, module: 'LMS', type: 'project.request', title: `Project request: ${r.learnerName} (${e.level || '—'}, ${e.marks}/${e.outOf})`, body: r.stack || r.note || '', link: '/learner-growth/project-requests' });
+  require('../../notify').notify({ audience: 'support', actorName: r.learnerName, module: 'LMS', type: 'project.request', title: `Project request: ${r.learnerName} (${e.level || '—'}, ${e.marks}/${e.outOf})`, body: r.stack || r.note || '', link: '/lms/projects?view=requests' });
   return r;
 }
 

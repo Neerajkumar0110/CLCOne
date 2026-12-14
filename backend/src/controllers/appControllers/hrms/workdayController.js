@@ -97,10 +97,44 @@ const leaveCancel = async (req, res) =>
 const guard = (fn) => async (req, res) => (isManager(req) ? fn(req, res) : bad(res, 'Management only.', 403));
 // Management sees anyone; everyone else only themselves (their own 360°,
 // day timeline and month report) — adminId is forced to the caller.
+// A Team Leader with a team (user ask 2026-12-14): their own data, the whole
+// team's, or one team member's — never anyone outside the team.
+//   ?adminId=<self>          → only them
+//   ?adminId=<team member>   → that member
+//   no adminId / ?team=…     → the whole team (q._leaderTeam + _tlMode 'team';
+//                              adminId stays the caller so screens that read
+//                              one person never fall back to everyone)
+async function leaderScope(req) {
+  if (req.admin.role !== 'Team Leader') return null;
+  const s = await require('../../../services/access/salesScope').resolveScope(req.admin);
+  if (!s || !s.teamName) return null;
+  const names = s.teamMemberNames || [];
+  const firsts = [...new Set(names.map((n) => String(n).split(' ')[0]))];
+  // a team stores display names: "name" or "name surname" — match both forms
+  const rows = await mongoose.model('Admin').find({ removed: false, name: { $in: [...new Set([...names, ...firsts])] } }).select('_id name surname').lean();
+  const ids = new Set(rows.filter((a) => names.includes(a.name) || names.includes(wd.fullName(a))).map((a) => String(a._id)));
+  ids.add(String(req.admin._id));
+  return { teamName: s.teamName, ids };
+}
+async function applyLeaderScope(req) {
+  const tl = await leaderScope(req);
+  if (!tl) return false;
+  const want = String(req.query.adminId || '');
+  req.query._leaderTeam = tl.teamName;
+  req.query.team = '';
+  req.query.self = '';
+  if (want && tl.ids.has(want)) {
+    req.query._tlMode = 'person';
+  } else {
+    req.query._tlMode = 'team';
+    req.query.adminId = String(req.admin._id);
+  }
+  return true;
+}
 const selfOrManager = (fn) => async (req, res) => {
   req.query.me = String(req.admin._id);
   await sales360.prepareFilters(req.query);
-  if (!isManager(req)) {
+  if (!isManager(req) && !(await applyLeaderScope(req))) {
     req.query.adminId = String(req.admin._id);
     req.query.team = '';
     req.query.self = '1';
@@ -621,7 +655,21 @@ const remindLogin = guard(async (req, res) => {
   return ok(res, { sent: true }, `Login reminder shown to ${a.name} (if they have CLC One open).`);
 });
 
+// GET /workday/my-team — a Team Leader's team for the "Viewing: Me / My team /
+// one member" picker on every Sales tab (2026-12-14). leader:false otherwise.
+const myTeam = async (req, res) => {
+  const tl = await leaderScope(req);
+  if (!tl) return ok(res, { leader: false, teamName: null, members: [] });
+  const rows = await mongoose.model('Admin').find({ _id: { $in: [...tl.ids] }, removed: false }).select('_id name surname role').lean();
+  const members = rows
+    .filter((a) => String(a._id) !== String(req.admin._id))
+    .map((a) => ({ adminId: String(a._id), name: wd.fullName(a) || a.name, role: a.role }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return ok(res, { leader: true, teamName: tl.teamName, members });
+};
+
 module.exports = {
+  myTeam,
   markPresent,
   remindLogin,
   sales360Exceptions: selfOrManager(sales360.exceptions),

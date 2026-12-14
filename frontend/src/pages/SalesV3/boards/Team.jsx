@@ -6,6 +6,7 @@ import { request } from "@/request";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { Head, Modal, Tabs, Skel, Empty, Fail, nf, hm, talk, IST } from "../ui";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
+import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 
 // v3 design — S3Team (Team & Attendance). Real data, same APIs as Sales 360°:
 //   workday/admin/360/attendance?month   → the month grid + today's tiles
@@ -338,32 +339,36 @@ export default function Team({ ownOnly }) {
   const [compTab, setCompTab] = useState("overdue");
   const [exTab, setExTab] = useState("login");
   const [busy, setBusy] = useState("");
+  // Team Leader: me / whole team / one member (2026-12-14); a person picked in the filters wins
+  const ts = useTeamScope();
+  const tlId = ts.leader ? scopeAdminId(ts, me?._id) : "";
+  const fx = ts.leader && !f.adminId && tlId ? { ...f, adminId: tlId } : f;
 
   const curMonth = dayjs().format("YYYY-MM");
   const base = useMemo(() => {
     const m = dayjs(`${f.month}-01`);
     const end = m.endOf("month");
     const p = { from: m.startOf("month").toISOString(), to: (end.isAfter(dayjs()) ? dayjs() : end).toISOString() };
-    if (f.adminId) p.adminId = f.adminId;
+    if (fx.adminId) p.adminId = fx.adminId;
     if (f.attendance) p.attendance = f.attendance;
     if (f.late) p.late = f.late;
     if (f.short) p.short = f.short;
     if (f.dayType) p.dayType = f.dayType;
     return p;
-  }, [f]);
+  }, [f, fx.adminId]);
   const qs = new URLSearchParams(base).toString();
-  const listBase = new URLSearchParams({ from: base.from, to: base.to, ...(f.adminId ? { adminId: f.adminId } : {}) }).toString();
-  const weekQs = new URLSearchParams({ from: monday().toISOString(), to: new Date().toISOString(), ...(f.adminId ? { adminId: f.adminId } : {}) }).toString();
+  const listBase = new URLSearchParams({ from: base.from, to: base.to, ...(fx.adminId ? { adminId: fx.adminId } : {}) }).toString();
+  const weekQs = new URLSearchParams({ from: monday().toISOString(), to: new Date().toISOString(), ...(fx.adminId ? { adminId: fx.adminId } : {}) }).toString();
 
-  const att = useGet(`workday/admin/360/attendance?${new URLSearchParams({ month: f.month, ...(f.adminId ? { adminId: f.adminId } : {}) })}`);
-  const attNow = useGet(f.month !== curMonth ? `workday/admin/360/attendance?${new URLSearchParams({ month: curMonth, ...(f.adminId ? { adminId: f.adminId } : {}) })}` : null);
+  const att = useGet(`workday/admin/360/attendance?${new URLSearchParams({ month: f.month, ...(fx.adminId ? { adminId: fx.adminId } : {}) })}`);
+  const attNow = useGet(f.month !== curMonth ? `workday/admin/360/attendance?${new URLSearchParams({ month: curMonth, ...(fx.adminId ? { adminId: fx.adminId } : {}) })}` : null);
   const exWeek = useGet(`workday/admin/360/exceptions?${weekQs}`);
   const ex = useGet(tab === "att" ? `workday/admin/360/exceptions?${listBase}` : null);
   const policy = useGet(tab === "policy" ? `workday/admin/360/policy-days?${qs}` : null);
   const team = useGet(tab === "pros" ? "calling/team-activity" : null);
-  const prosQs = new URLSearchParams(canVerify && !manager ? { from: base.from, to: base.to } : { from: base.from, to: base.to, ...(f.adminId ? { adminId: f.adminId } : {}) }).toString();
+  const prosQs = new URLSearchParams(canVerify && !manager ? { from: base.from, to: base.to } : { from: base.from, to: base.to, ...(fx.adminId ? { adminId: fx.adminId } : {}) }).toString();
   const pros = useGet(`workday/admin/360/prospects?${prosQs}`);
-  const targets = useGet(tab === "pros" || modal?.kind === "targets" ? `workday/admin/360/targets?${new URLSearchParams({ month: f.month, ...(f.adminId ? { adminId: f.adminId } : {}) })}` : null);
+  const targets = useGet(tab === "pros" || modal?.kind === "targets" ? `workday/admin/360/targets?${new URLSearchParams({ month: f.month, ...(fx.adminId ? { adminId: fx.adminId } : {}) })}` : null);
   const cases = useGet(`workday/admin/360/cases?${listBase}`);
   const overdue = useGet(tab === "comp" ? `workday/admin/360/overdue?${listBase}` : null);
   const corrections = useGet(tab === "comp" ? `workday/admin/360/corrections?${listBase}` : null);
@@ -454,6 +459,7 @@ export default function Team({ ownOnly }) {
 
       <section className="fp" aria-label="Filters">
         <div className="fgrid">
+          <TeamMemberSelect scope={ts} label="Sales user" />
           {manager && (
             <label className="fld">Sales user
               <select className="sel" value={draft.adminId} onChange={(e) => setDraft({ ...draft, adminId: e.target.value })}>

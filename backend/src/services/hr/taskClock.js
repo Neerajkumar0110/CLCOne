@@ -89,7 +89,7 @@ async function advance(adminId) {
   const isTracked = await tracked(adminId);
   for (let guard = 0; guard < 20; guard += 1) {
     // eslint-disable-next-line no-await-in-loop
-    const docs = await T.find({ assignee: adminId, removed: false }).select('key status data.status data.timeMin data.due data.priority data.submittedAt clock created').lean();
+    const docs = await T.find({ assignee: adminId, removed: false, 'data.kind': { $ne: 'target' } }) /* a target task runs till its due date, not on the clock */.select('key status data.status data.timeMin data.due data.priority data.submittedAt clock created').lean();
     const running = docs.find((d) => d.clock && d.clock.state === 'running');
     let endedAt = null;
     if (running) {

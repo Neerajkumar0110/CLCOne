@@ -11,6 +11,7 @@ import { LeadLnk, AgentLnk } from "../popups/Popups";
 import { CallerDetail, SendProspect } from "../popups/CallPopups";
 import { RecordingModal } from "./Recordings";
 import { codeText } from "@/utils/callResponse";
+import { useTeamScope } from "../teamScope";
 
 // v3 design — S3CallHistory. Data: GET calling/history (q, campaign, agent, status,
 // disposition, direction, from, to, page, items). Play = C7 Recording
@@ -53,6 +54,7 @@ const PlayIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="cur
 
 export default function CallHistory() {
   const me = useSelector(selectCurrentAdmin);
+  const ts = useTeamScope(); // Team Leader: me / team / one member
   const seesAll = FULL_ACCESS_ROLES.includes(me?.role);
   const meta = useCallingMeta();
   const [campaigns, setCampaigns] = useState([]);
@@ -128,9 +130,10 @@ export default function CallHistory() {
               <option value="">All results</option><option value="connected">Connected</option><option value="no-answer">Not answered</option><option value="busy">Busy</option><option value="failed">Failed</option>
             </select>
           </label>
-          {(meta.agents || []).length > 0 && (
+          {(ts.leader || (meta.agents || []).length > 0) && (
             <label className="fld">Agent
-              <select className="sel" value={draft.agent} onChange={(e) => setDraft({ ...draft, agent: e.target.value })}><option value="">All agents</option>{meta.agents.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}</select>
+              {/* a Team Leader picks from their own team (2026-12-14) */}
+              <select className="sel" value={draft.agent} onChange={(e) => setDraft({ ...draft, agent: e.target.value })}><option value="">{ts.leader ? "My team — everyone" : "All agents"}</option>{(ts.leader ? [{ _id: String(me?._id || ""), name: "Only me" }, ...ts.members.map((m) => ({ _id: m.adminId, name: m.name }))] : meta.agents).map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}</select>
             </label>
           )}
           <label className="fld">Call type

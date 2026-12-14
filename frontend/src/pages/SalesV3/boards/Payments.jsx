@@ -5,6 +5,7 @@ import { request } from "@/request";
 import { getSocket } from "@/socket";
 import { BASE_URL } from "@/config/serverApiConfig";
 import paymentsApi from "@/pages/Payments/api";
+import { useTeamScope, TeamMemberSelect } from "../teamScope";
 import { Head, Modal, Pager, Skel, Empty, Fail, nf, inr, IST } from "../ui";
 
 // v3 design — S3Payments. Data, same APIs as before (backend paymentsController):
@@ -318,6 +319,7 @@ function FinanceDetail({ row, onClose }) {
 export default function Payments() {
   const courses = useCourses();
   const [teamView, setTeamView] = useState(false);
+  const ts = useTeamScope(); // Team Leader: me / team / one member (2026-12-14)
   const [team, setTeam] = useState(null);
   const [pay, setPay] = useState({ rows: [], count: 0, loading: true, error: false });
   const [fin, setFin] = useState({ rows: [], loading: true, error: false });
@@ -337,20 +339,21 @@ export default function Payments() {
     let live = true;
     setPay((x) => ({ ...x, loading: true, error: false }));
     setFin((x) => ({ ...x, loading: true, error: false }));
-    const tv = teamView ? 1 : undefined;
+    const tv = ts.leader ? (ts.value === "team" ? 1 : undefined) : teamView ? 1 : undefined;
+    const who = ts.leader && ts.member ? { agent: ts.member.name } : {};
     // One quiet retry: a blip (e.g. the API restarting) used to leave "Couldn’t load the payments." on screen.
-    const loadList = (retry) => paymentsApi.list({ limit: LIMIT, teamView: tv }).then((r) => {
+    const loadList = (retry) => paymentsApi.list({ limit: LIMIT, teamView: tv, ...who }).then((r) => {
       if (!live) return;
       if (r?.success) setPay({ rows: r.result || [], count: r.pagination?.count || 0, loading: false, error: false });
       else if (retry) setTimeout(() => live && loadList(false), 2500);
       else setPay({ rows: [], count: 0, loading: false, error: true });
     }).catch(() => (retry ? setTimeout(() => live && loadList(false), 2500) : live && setPay({ rows: [], count: 0, loading: false, error: true })));
     loadList(true);
-    paymentsApi.financeList({ teamView: tv }).then((r) => live && setFin(r?.success ? { rows: r.result || [], loading: false, error: false } : { rows: [], loading: false, error: true })).catch(() => live && setFin({ rows: [], loading: false, error: true }));
+    paymentsApi.financeList({ teamView: tv, ...who }).then((r) => live && setFin(r?.success ? { rows: r.result || [], loading: false, error: false } : { rows: [], loading: false, error: true })).catch(() => live && setFin({ rows: [], loading: false, error: true }));
     return () => {
       live = false;
     };
-  }, [teamView, tick]);
+  }, [teamView, tick, ts.leader, ts.value]); // eslint-disable-line react-hooks/exhaustive-deps
   reload.current = () => setTick((x) => x + 1);
   useEffect(() => {
     const socket = getSocket();
@@ -462,7 +465,8 @@ export default function Payments() {
           <div className="seg" role="group" aria-label="Status">
             {VIEWS.map(([k, l]) => <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>)}
           </div>
-          {team && (
+          <TeamMemberSelect scope={ts} compact />
+          {team && !ts.leader && (
             <div className="seg" role="group" aria-label="Whose">
               <button type="button" className={!teamView ? "on" : ""} onClick={() => setTeamView(false)}>Me</button>
               <button type="button" className={teamView ? "on" : ""} onClick={() => setTeamView(true)}>My team{team.name ? ` · ${team.name}` : ""}</button>

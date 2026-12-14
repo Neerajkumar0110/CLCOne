@@ -468,6 +468,15 @@ const usedLeads = async (req, res) => {
   // Pool-wide list is management-only (FULL_ACCESS_ROLES). Everyone else
   // gets every call of their own (pool, dialer, callbacks — see
   // myUsedLeads below), pool or no pool.
+  // A Team Leader with a team (2026-12-14): the team's calls, or one member's (?agent=)
+  if (req.admin.role === 'Team Leader' && req.query.view === 'calls') {
+    const ids = await require('../../../../services/access/salesScope').teamLeaderIds(req.admin);
+    if (ids && ids.length > 1) {
+      req._teamIds = ids;
+      const pool = await CallCampaign.findOne({ isLeadPool: true, removed: false }).select('_id').lean();
+      return allCalls(req, res, page, items, pool ? pool._id : null);
+    }
+  }
   if (!FULL_ACCESS_ROLES.includes(req.admin.role)) return myUsedLeads(req, res, page, items);
 
   const camp = await CallCampaign.findOne({ isLeadPool: true, removed: false }).select('_id').lean();
@@ -730,7 +739,10 @@ async function allCalls(req, res, page, items, poolId) {
     if (days) base.created = { $gte: new Date(Date.now() - days * 86400000) };
   }
   const and = [];
-  if (q.agent && mongoose.isValidObjectId(q.agent)) base.agent = new mongoose.Types.ObjectId(q.agent);
+  if (req._teamIds) {
+    // a Team Leader: never past their team
+    base.agent = q.agent && req._teamIds.includes(String(q.agent)) ? new mongoose.Types.ObjectId(String(q.agent)) : { $in: req._teamIds.map((x) => new mongoose.Types.ObjectId(x)) };
+  } else if (q.agent && mongoose.isValidObjectId(q.agent)) base.agent = new mongoose.Types.ObjectId(q.agent);
   if (q.disposition) base.disposition = q.disposition === 'none' ? null : q.disposition;
   if (q.type === 'pool') base.campaign = poolId;
   else if (q.type === 'facebook') base.instantLead = true;
@@ -769,7 +781,8 @@ async function allCalls(req, res, page, items, poolId) {
     CallRecord.countDocuments(and2([{ missedByAgent: { $ne: true }, notes: { $not: NOT_PLACED_RX } }, CALL_NOT_REACHED])),
     CallRecord.countDocuments({ ...scoped, missedByAgent: true }),
     CallRecord.countDocuments(scoped),
-    CallRecord.distinct('agent', { removed: false }),
+    // a Team Leader's agent filter lists only their team
+    CallRecord.distinct('agent', req._teamIds ? { removed: false, agent: { $in: req._teamIds.map((x) => new mongoose.Types.ObjectId(x)) } } : { removed: false }),
     CallRecord.distinct('disposition', { removed: false }),
   ]);
 

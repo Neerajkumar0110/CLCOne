@@ -8,6 +8,7 @@ import { STAGE_NAMES } from "@/config/leadStages";
 import { openTel, usePoll } from "@/pages/Calling/shared";
 import { Head, Pager, Skel, Empty, nf, initials, fmtWhen, stageBadge } from "../ui";
 import { LeadLnk } from "../popups/Popups";
+import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 
 // v3 design — S3DialerAgent › Dialer. Same APIs as before:
 //   lead/my-contacts?page&items&stage&owner&q → contacts (+ stageCounts, ownerCounts)
@@ -40,6 +41,7 @@ export default function Dialer({ go }) {
   const [c, setC] = useState({ rows: [], count: 0, pages: 1, stageCounts: {}, ownerCounts: { all: 0, given: 0, pool: 0 }, loading: true });
   // recent
   const [rp, setRp] = useState(1);
+  const ts = useTeamScope(); // Team Leader: the recent calls of me / team / one member
   const [r, setR] = useState({ rows: [], count: 0, pages: 1, loading: true });
   // the call
   const [call, setCall] = useState(null); // { id, contact, status, answeredAt }
@@ -66,7 +68,8 @@ export default function Dialer({ go }) {
   };
   const loadRecent = async (pg = rp) => {
     setR((x) => ({ ...x, loading: true }));
-    const x = await request.get({ entity: `calling/history?items=8&page=${pg}` });
+    const tlAgent = ts.leader ? scopeAdminId(ts, me?._id) : "";
+    const x = await request.get({ entity: `calling/history?items=8&page=${pg}${tlAgent ? `&agent=${tlAgent}` : ""}` });
     setR({ rows: x?.success ? x.result || [] : [], count: x?.pagination?.count || 0, pages: x?.pagination?.pages || 1, loading: false });
   };
   useEffect(() => {
@@ -78,7 +81,7 @@ export default function Dialer({ go }) {
   useEffect(() => {
     loadRecent(rp);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rp]);
+  }, [rp, ts.leader, ts.value]);
 
   useEffect(() => {
     if (!call) return undefined;
@@ -205,8 +208,8 @@ export default function Dialer({ go }) {
             </>
           ) : (
             <>
-              <div style={{ height: 12 }} />
-              {r.loading ? <Skel h={220} /> : !r.rows.length ? <Empty text="You haven't placed any calls yet." /> : (
+              {ts.leader ? <div className="fgrid" style={{ margin: "12px 0 10px" }}><TeamMemberSelect scope={ts} label="Calls of" /></div> : <div style={{ height: 12 }} />}
+              {r.loading ? <Skel h={220} /> : !r.rows.length ? <Empty text={ts.leader && ts.value !== "me" ? "No calls yet." : "You haven't placed any calls yet."} /> : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   {r.rows.map((k) => {
                     const miss = ["no-answer", "failed", "busy"].includes(k.status);

@@ -1,5 +1,5 @@
 import ProjectRequestCard from './ProjectRequestCard';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import {
   Card, Table, Tag, Button, Modal, Form, Input, InputNumber, Select, Radio, Space, Empty, Skeleton, message, Typography, DatePicker, Steps, Checkbox, List, Divider, Timeline, Alert, Popconfirm,
 } from 'antd';
@@ -26,6 +26,12 @@ import { tablePagination } from '../components/ui';
 import { PROJECT_ACCEPT, PROJECT_FILES_LABEL } from '../projectFiles';
 import ActivityRules from '../components/ActivityRules';
 import ProjectDocs from './ProjectDocs';
+// One "Projects" tab for every project screen (user ask 2026-12-14): the
+// Learner Growth project screens open here as inner tabs.
+const ProjectsHub = lazy(() => import('../Growth/ProjectsHub'));
+const ProjectRequests = lazy(() => import('../Growth/ProjectRequests'));
+const StatusFlow = lazy(() => import('../Growth/StatusFlow'));
+const GROWTH_ROLES = ['owner', 'Super Admin', 'Admin', 'Support'];
 
 const { Text, Paragraph } = Typography;
 
@@ -128,7 +134,23 @@ function ManageProjects() {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
-  const [pTab, setPTab] = useState('projects'); // Projects | Project documents (2026-12-14)
+  const growthOk = GROWTH_ROLES.includes(admin.role);
+  const P_TABS = [
+    ['projects', 'Project assigning'],
+    ['docs', 'Project documents'],
+    ...(growthOk ? [['allocation', 'Project allocation'], ['requests', 'Project requests'], ['automations', 'Project automations']] : []),
+  ];
+  // the inner tab follows ?view= so every screen keeps its own link
+  const [pTab, setPTabState] = useState(() => {
+    const v = new URLSearchParams(window.location.search).get('view');
+    return ['projects', 'docs', 'allocation', 'requests', 'automations'].includes(v) ? v : 'projects';
+  });
+  const setPTab = (k) => {
+    setPTabState(k);
+    const u = new URL(window.location.href);
+    if (k === 'projects') u.searchParams.delete('view'); else u.searchParams.set('view', k);
+    window.history.replaceState(null, '', u.pathname + u.search);
+  };
   const [form] = Form.useForm();
   const [detail, setDetail] = useState(null); // full project doc
   // Plain state (not an antd Form) — the review panel is styled with the raw
@@ -206,21 +228,24 @@ function ManageProjects() {
     <div className="lms-portal" style={{ padding: 4 }}>
       <div className="lms-portal-head">
         <div>
-          <h2><ProjectOutlined /> Project assigning</h2>
-          <p>One project per learner: milestones, versioned submissions and the review / revision cycle (learner: <b>My Project</b>).</p>
-          {/* LMS gaps PDF 2026-12-13 #15: what this screen is vs Project allocation */}
-          <p style={{ fontSize: 12.5, color: '#64748b', margin: 0 }}>Giving one brief to many learners with a deadline timer is <b>Project allocation</b> (Learner Growth) — learners see that under <b>Allocated projects</b>.</p>
+          <h2><ProjectOutlined /> Projects</h2>
+          <p>Every project screen in one place: <b>Project assigning</b> = one project per learner with milestones and reviews (learner: My Project) · <b>Project allocation</b> = one brief to many learners with a deadline timer (learner: Allocated projects).</p>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Assign project</Button>
+        {pTab === 'projects' && <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Assign project</Button>}
       </div>
 
       <div className="pjl-tabs" role="tablist" aria-label="Project assigning" style={{ marginBottom: 12 }}>
-        {[['projects', 'Projects'], ['docs', 'Project documents']].map(([k, l]) => (
+        {P_TABS.map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={pTab === k} className={`pjl-tab${pTab === k ? ' on' : ''}`} onClick={() => setPTab(k)}>{l}</button>
         ))}
       </div>
 
-      {pTab === 'docs' ? <ProjectDocs /> : rows.length === 0 ? <Card><Empty description="No projects yet." /></Card> : (
+      {['allocation', 'requests', 'automations'].includes(pTab) && growthOk && (
+        <Suspense fallback={<Skeleton active paragraph={{ rows: 6 }} />}>
+          {pTab === 'allocation' ? <ProjectsHub /> : pTab === 'requests' ? <ProjectRequests /> : <StatusFlow />}
+        </Suspense>
+      )}
+      {['allocation', 'requests', 'automations'].includes(pTab) ? null : pTab === 'docs' ? <ProjectDocs /> : rows.length === 0 ? <Card><Empty description="No projects yet." /></Card> : (
         <Table
           rowKey="id" dataSource={rows} pagination={tablePagination({ defaultPageSize: 12 })} onRow={(r) => ({ onClick: () => openDetail(r), style: { cursor: 'pointer' } })}
           columns={[

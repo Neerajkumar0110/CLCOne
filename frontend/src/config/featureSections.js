@@ -1089,7 +1089,7 @@ export const FEATURE_SECTIONS = [
       },
       {
         key: 'projects',
-        label: 'Project assigning', // 1:1 projects — vs Learner Growth › Project allocation (LMS gaps PDF 2026-12-13 #15)
+        label: 'Projects', // ONE tab for every project screen (2026-12-14): assigning, documents, allocation, requests, automations as inner tabs
         Icon: ProjectOutlined,
         // Project Management Module (spec §10) — individual learner workspace,
         // mentor review/revision cycle, GitHub+deployment URLs, rubric scoring.
@@ -1381,10 +1381,11 @@ export const FEATURE_SECTIONS = [
     tabs: [
       { key: 'scoring', label: '360° & Scoring', Icon: AimOutlined, embed: 'lmsGr_scoring', hideInNav: true }, // inside LMS › Learner 360
       { key: 'learner-360', label: 'Learner 360° · one learner', Icon: ProfileOutlined, embed: 'lmsGr_lookup', hideInNav: true }, // inside LMS › Learner 360
-      { key: 'projects', label: 'Project allocation (briefs & timers)', Icon: ProjectOutlined, embed: 'lmsGr_projects', roles: LMS_ADMINS_SUPPORT },
+      // the three project screens now sit inside LMS › Projects (2026-12-14); old links still open them
+      { key: 'projects', label: 'Project allocation (briefs & timers)', Icon: ProjectOutlined, embed: 'lmsGr_projects', roles: LMS_ADMINS_SUPPORT, hideInNav: true },
       // PDF 2026-12-05 #14 — learner project requests + eligibility rules
-      { key: 'project-requests', label: 'Project requests', Icon: ProjectOutlined, embed: 'lmsGr_projectRequests', roles: LMS_ADMINS_SUPPORT },
-      { key: 'automations', label: 'Project automations', Icon: ApartmentOutlined, embed: 'lmsGr_flow', roles: LMS_ADMINS_SUPPORT },
+      { key: 'project-requests', label: 'Project requests', Icon: ProjectOutlined, embed: 'lmsGr_projectRequests', roles: LMS_ADMINS_SUPPORT, hideInNav: true },
+      { key: 'automations', label: 'Project automations', Icon: ApartmentOutlined, embed: 'lmsGr_flow', roles: LMS_ADMINS_SUPPORT, hideInNav: true },
       { key: 'engagement', label: 'Engagement rules', Icon: ControlOutlined, embed: 'lmsGr_rules' },
     ],
   },

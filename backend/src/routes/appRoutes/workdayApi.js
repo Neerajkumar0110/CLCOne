@@ -21,6 +21,7 @@ router.route('/admin/leaves').get(catchErrors(c.leaves));
 router.route('/admin/leave/:id/decide').post(catchErrors(c.decide));
 router.route('/admin/timeline').get(catchErrors(c.timeline));
 router.route('/admin/report').get(catchErrors(c.report));
+router.route('/my-team').get(catchErrors(c.myTeam));
 router.route('/admin/360').get(catchErrors(c.sales360));
 router.route('/admin/360/search').get(catchErrors(c.sales360Search));
 router.route('/admin/360/records').get(catchErrors(c.sales360Records));

@@ -5,10 +5,11 @@
 // a batch ("not shared yet") and shared with one / several / all batches later.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Collapse, Empty, Input, Modal, Popconfirm, Select, Skeleton, Space, Switch, Tag, message } from 'antd';
-import { UploadOutlined, FileTextOutlined, SearchOutlined, DeleteOutlined, EditOutlined, InfoCircleOutlined } from '@ant-design/icons';
+import { UploadOutlined, FileTextOutlined, SearchOutlined, DeleteOutlined, EditOutlined, InfoCircleOutlined, ReloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { request } from '@/request';
 import './projectDocs.css';
+import Blueprint from './Blueprint';
 
 const api = {
   list: () => request.get({ entity: 'lms/project-docs' }),
@@ -21,6 +22,7 @@ const api = {
   },
   update: (id, b) => request.patch({ entity: `lms/project-docs/${id}`, jsonData: b }),
   remove: (id) => request.del({ entity: `lms/project-docs/${id}` }),
+  reparse: (id) => request.post({ entity: `lms/project-docs/${id}/reparse`, jsonData: {} }),
 };
 
 const STATUS = {
@@ -93,7 +95,7 @@ export default function ProjectDocs({ learner = false }) {
     }
   };
   const save = async () => {
-    const r = await api.update(edit.id, { title: edit.title, batches: edit.batches, published: edit.published, text: edit.text });
+    const r = await api.update(edit.id, { title: edit.title, batches: edit.batches, published: edit.published, ...(edit.projectCount > 0 ? {} : { text: edit.text }) });
     if (r && r.success) {
       message.success('Saved.');
       setEdit(null);
@@ -118,6 +120,7 @@ export default function ProjectDocs({ learner = false }) {
           </div>
           {!learner && (
             <div className="pd-row-tags">
+              {r.projectCount > 0 && <Tag color="purple">{r.projectCount} projects</Tag>}
               <Tag color={st[0]}>{st[1]}{r.textMethod === 'ocr' ? ' (OCR)' : ''}</Tag>
               <SharedTags batches={r.batches} />
               {!r.published && <Tag>Hidden from learners</Tag>}
@@ -128,13 +131,16 @@ export default function ProjectDocs({ learner = false }) {
       extra: canEdit ? (
         <div className="pd-row-act" onClick={(e) => e.stopPropagation()}>
           {r.fileUrl && <Button size="small" type="link" href={r.fileUrl} target="_blank" rel="noreferrer">Original file</Button>}
+          <Button size="small" icon={<ReloadOutlined />} title="Read the file again and split it into projects" onClick={async () => { const x = await api.reparse(r.id).catch(() => null); if (x && x.success) { message.success(x.message, 6); load(); } }}>Read again</Button>
           <Button size="small" icon={<EditOutlined />} onClick={() => setEdit({ ...r, batches: r.batches || [] })}>Edit / share</Button>
           <Popconfirm title="Remove this document?" onConfirm={async () => { await api.remove(r.id); load(); }}>
             <Button size="small" danger icon={<DeleteOutlined />} aria-label="Remove document" />
           </Popconfirm>
         </div>
       ) : null,
-      children: r.text ? (
+      children: r.projectCount > 0 ? (
+        <Blueprint doc={r} staff={canEdit} />
+      ) : r.text ? (
         <div className="pd-text">{r.text}</div>
       ) : (
         <div className="pd-text none">{learner ? 'The text of this document is not available yet.' : `No text could be read — ${r.textMessage || 'upload a text PDF or Word file, or use Edit to type it.'}`}</div>
@@ -161,7 +167,21 @@ export default function ProjectDocs({ learner = false }) {
       {rows.length === 0 ? (
         <div className="pd-empty"><Empty description={d.rows.length ? 'No document matches.' : learner ? 'No project documents yet.' : 'No project documents yet — upload the first one.'} /></div>
       ) : (
-        <Collapse accordion items={items} className="pd-acc" expandIconPosition="start" />
+        <>
+          {/* a blueprint (many projects) is always open — not an accordion (2026-12-14) */}
+          {items.filter((it, i) => rows[i].projectCount > 0).map((it) => (
+            <section key={it.key} className="pd-card">
+              <div className="pd-card-hd">
+                <div className="pd-card-l">{it.label}</div>
+                {it.extra}
+              </div>
+              <div className="pd-card-body">{it.children}</div>
+            </section>
+          ))}
+          {rows.some((r) => !(r.projectCount > 0)) && (
+            <Collapse accordion items={items.filter((it, i) => !(rows[i].projectCount > 0))} className="pd-acc" expandIconPosition="start" />
+          )}
+        </>
       )}
 
       <Modal open={!!pending} title="Upload project document" okText="Upload & read text" confirmLoading={busy} onOk={doUpload} onCancel={() => setPending(null)} destroyOnClose centered width={560} rootClassName="pd-modal">
@@ -200,10 +220,14 @@ export default function ProjectDocs({ learner = false }) {
               <BatchPick value={edit.batches} onChange={(v) => setEdit({ ...edit, batches: v })} batches={d.batches} />
             </label>
             <label className="pd-switch"><Switch checked={edit.published} onChange={(v) => setEdit({ ...edit, published: v })} /> Show to learners of the chosen batches</label>
-            <label className="pd-label">
-              <span className="pd-label-t">Text <i>(fix OCR mistakes here — learners read this)</i></span>
-              <Input.TextArea rows={12} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
-            </label>
+            {edit.projectCount > 0 ? (
+              <div className="pd-hint" style={{ marginTop: 0 }}>This document was read as <b>{edit.projectCount} projects</b>. To change them, upload the corrected file or use “Read again”.</div>
+            ) : (
+              <label className="pd-label">
+                <span className="pd-label-t">Text <i>(fix OCR mistakes here — learners read this)</i></span>
+                <Input.TextArea rows={12} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+              </label>
+            )}
           </div>
         )}
       </Modal>

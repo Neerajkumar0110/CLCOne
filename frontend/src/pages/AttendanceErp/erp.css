@@ -2445,3 +2445,48 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
 .xl-fwd-to label.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
 .xl-fwd-to input { position: absolute; opacity: 0; pointer-events: none; }
 .xl-fwd-to label small { font-weight: 500; opacity: .8; }
+
+/* Task Manager: department + Sales target on a task (2026-12-14) */
+.tm-target { border: 1px solid #bae6fd; background: linear-gradient(180deg, #f0f9ff, #fff 60px); border-radius: 14px; padding: 14px; display: grid; gap: 12px; }
+.tm-target-hd b { display: block; font-size: 14px; color: #0f172a; }
+.tm-target-hd b em { font-style: normal; font-weight: 500; color: #64748b; font-size: 12.5px; }
+.tm-target-hd span { display: block; font-size: 12.5px; color: #64748b; margin-top: 2px; line-height: 1.45; }
+.tm-target-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tm-tg { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; }
+.tm-tg span { font-size: 12px; font-weight: 600; color: #475569; }
+.tm-tg .e-fld { height: 36px; }
+.tm-tg.on { border-color: #67e8f9; background: #ecfeff; }
+.tm-target-ft { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #475569; }
+.tm-tg-from { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.tm-tg-from .e-fld { width: 170px; height: 36px; }
+.tm-tgt-btn { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; border-radius: 10px; border: 1px solid #a5f3fc; background: #ecfeff; color: #0e7490; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.tm-tgt-btn small { font-size: 11px; font-weight: 600; color: #64748b; }
+.tm-tgt-btn:hover { background: #cffafe; }
+/* department chooser at the top of Assign a task (2026-12-14) */
+.tm-dept-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.tm-dept-seg button { height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: #334155; cursor: pointer; transition: all .15s; }
+.tm-dept-seg button:hover { border-color: #94a3b8; }
+.tm-dept-seg button.on { background: #0e7490; border-color: #0e7490; color: #fff; }
+.tm-target-hd span strong { display: inline; font-weight: 700; color: #0f172a; }
+.tm-period-row { display: flex; align-items: center; gap: 8px; }
+.tm-period-row .e-fld { flex: 1; min-width: 0; }
+.tm-period-row em { font-style: normal; font-size: 12.5px; color: #64748b; font-weight: 600; }
+/* Work tasks | Sales tasks switch + the Sales list (2026-12-14) */
+.tm-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 10px; margin: 0 0 14px; }
+.tm-kind button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; font: inherit; font-size: 14px; font-weight: 800; color: #0f172a; cursor: pointer; transition: all .15s; }
+.tm-kind button i { font-style: normal; grid-column: 3; padding: 2px 9px; border-radius: 999px; background: #f1f5f9; font-size: 12px; color: #334155; }
+.tm-kind button small { grid-column: 1 / -1; font-size: 11.5px; font-weight: 600; color: #64748b; }
+.tm-kind button.on { border-color: #4f46e5; background: #eef2ff; box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+.tm-kind button.on i { background: #4f46e5; color: #fff; }
+.tm-tgt-prog { display: grid; gap: 5px; width: 100%; max-width: 220px; padding: 7px 10px; border-radius: 10px; border: 1px solid #e2e8f0; background: #fff; font: inherit; cursor: pointer; text-align: left; }
+.tm-tgt-prog:hover { border-color: #94a3b8; }
+.tm-tgt-bar { height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.tm-tgt-bar i { display: block; height: 100%; border-radius: 999px; background: #94a3b8; }
+.tm-tgt-prog.low .tm-tgt-bar i { background: #dc2626; }
+.tm-tgt-prog.mid .tm-tgt-bar i { background: #ea580c; }
+.tm-tgt-prog.ok .tm-tgt-bar i { background: #16a34a; }
+.tm-tgt-prog small { font-size: 12px; color: #475569; font-weight: 600; }
+.tm-tgt-prog small b { color: #0f172a; }
+.tm-notgt { font-size: 12.5px; color: #94a3b8; font-weight: 600; }
+.tm-missed { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 800; color: #b91c1c; }
+.tm-given { display: block; margin-top: 4px; font-size: 11px; font-weight: 700; color: #6d28d9; }

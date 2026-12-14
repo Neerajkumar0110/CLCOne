@@ -131,3 +131,24 @@
 .sv3 .tip{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#0B2230;color:#fff;font-size:12px;padding:7px 10px;border-radius:8px;white-space:nowrap;box-shadow:0 8px 20px rgba(11,34,48,.25)}
 .sv3 .sp{flex:1}
 @media (max-width:720px){.sv3 h1{font-size:22px}.sv3 .kpi .v{font-size:22px}.sv3 .fun .st{grid-template-columns:80px 1fr 80px}}
+
+/* Team Leader person filter inside each tab's filter bar (2026-12-14) */
+.sv3-tm-sel { min-width: 230px; font-weight: 600; }
+.row > .sv3-tm-sel { width: auto; min-height: 40px; }
+.sv3-tm .sv3-tm-sel { width: 100%; }
+
+/* A filter panel with only the search line + Reset / Apply (no field grid):
+   everything on ONE line, the same with the sidebar open or collapsed
+   (user ask 2026-12-14). A panel with a field grid keeps its rows. */
+.sv3 .fp:not(:has(> .fgrid, > p)){flex-direction:row;flex-wrap:nowrap;align-items:center;gap:12px}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .row{flex:1 1 auto;flex-wrap:nowrap;min-width:0;gap:10px}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .row .srch{flex:1 1 160px;min-width:140px}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .row .seg{flex:none;white-space:nowrap}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .row > .sel,.sv3 .fp:not(:has(> .fgrid, > p)) > .row .sv3-tm-sel{flex:0 1 220px;min-width:150px;width:auto}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .factions{flex:none;flex-wrap:nowrap;gap:10px}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .factions .applied{flex-wrap:nowrap;white-space:nowrap;max-width:260px;overflow:hidden}
+.sv3 .fp:not(:has(> .fgrid, > p)) > .factions > .row{flex-wrap:nowrap}
+@media (max-width: 980px){
+  .sv3 .fp:not(:has(> .fgrid, > p)){flex-direction:column;align-items:stretch}
+  .sv3 .fp:not(:has(> .fgrid, > p)) > .row{flex-wrap:wrap}
+}

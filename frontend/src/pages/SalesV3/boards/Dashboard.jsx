@@ -8,6 +8,7 @@ import { AgentLnk } from "../popups/Popups";
 import ConversionFunnel from "../components/ConversionFunnel";
 import SystemSettings from "@/pages/SalesDashboard/SystemSettings";
 import useBusinessLock from "@/hooks/useBusinessLock";
+import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 import { downloadFile } from "@/pages/WorkTracker/Sales360";
 
 // v3 design — S3Dashboard, with real data only:
@@ -48,6 +49,7 @@ const dayLabel = (k) => {
 export default function Dashboard({ ownOnly, go }) {
   const me = useSelector(selectCurrentAdmin);
   const manager = MANAGEMENT.includes(me?.role);
+  const ts = useTeamScope(); // Team Leader: me / team / one member
   const businessLock = useBusinessLock();
   // draft filters (the panel) and applied filters (what the page shows) — Apply copies one to the other
   const blank = { preset: "today", team: "", user: "", source: "", role: "" };
@@ -69,13 +71,13 @@ export default function Dashboard({ ownOnly, go }) {
   const params = useMemo(() => {
     const [from, to] = (PRESETS.find((p) => p[0] === applied.preset) || PRESETS[0])[2]();
     const p = { from: from.toISOString(), to: to.toISOString() };
-    const adminId = manager ? applied.user : String(me?._id || "");
+    const adminId = manager ? applied.user : ts.leader ? scopeAdminId(ts, me?._id) : String(me?._id || "");
     if (adminId) p.adminId = adminId;
     if (applied.team && !adminId) p.team = applied.team;
     if (applied.role && !adminId) p.role = applied.role;
     if (applied.source) p.source = applied.source;
     return p;
-  }, [applied, manager, me?._id]);
+  }, [applied, manager, me?._id, ts.leader, ts.value]);
 
   useEffect(() => {
     let live = true;
@@ -84,7 +86,7 @@ export default function Dashboard({ ownOnly, go }) {
     Promise.all([
       request.get({ entity: `workday/admin/360?${qs}` }),
       request.get({ entity: `workday/admin/360/leads-report?${qs}` }),
-      request.get({ entity: "lead/stage-stats" }),
+      request.get({ entity: `lead/stage-stats${ts.leader && params.adminId ? `?user=${params.adminId}` : ""}` }),
     ]).then(([r, l, s]) => {
       if (!live) return;
       if (!r?.success) {
@@ -256,6 +258,7 @@ export default function Dashboard({ ownOnly, go }) {
               <button key={k} type="button" className={draft.preset === k ? "on" : ""} onClick={() => setDraft({ ...draft, preset: k })}>{l}</button>
             ))}
           </div>
+          <TeamMemberSelect scope={ts} compact />
         </div>
         {manager && (
           <div className="fgrid">

@@ -76,6 +76,40 @@ const tWrap = (fn) => async (req, res) => {
   }
 };
 router.get('/me/tasks', tWrap((req) => T.list(req.admin, { mine: true })));
+// Sales targets on tasks (2026-12-14) — services/hr/taskTargets.js
+// GET /me/targets: my tasks for the header (open, or done in the last 7 days); target tasks with achieved / left
+router.get('/me/targets', tWrap(async (req) => {
+  const TT = require('../../services/hr/taskTargets');
+  const weekAgo = new Date(Date.now() + 5.5 * 3600e3 - 7 * 864e5).toISOString().slice(0, 10);
+  // every open task (and ones finished in the last 7 days); a target task also gets its progress
+  const mine = (await T.list(req.admin, { mine: true })).filter((t) => t.status !== 'Done' || String(t.due || '') >= weekAgo);
+  const rows = [];
+  for (const t of mine) {
+    // eslint-disable-next-line no-await-in-loop
+    const pg = TT.targetsOf(t).length ? await TT.progress(t) : null;
+    if (pg) await TT.autoDone(t, pg); // eslint-disable-line no-await-in-loop
+    rows.push({ id: t.id, title: t.title, desc: t.desc || '', due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg });
+  }
+  return { rows };
+}));
+// GET /tasks/:key/targets: one task's target progress (whoever may open the task)
+// GET /tasks-progress?keys=a,b,c — target progress of several tasks at once (Sales tasks list, 2026-12-14)
+router.get('/tasks-progress', tWrap(async (req) => {
+  const TT = require('../../services/hr/taskTargets');
+  const keys = String(req.query.keys || '').split(',').map((k) => k.trim()).filter(Boolean).slice(0, 40);
+  const out = {};
+  await Promise.all(keys.map(async (k) => {
+    try {
+      const t = await T.get(req.admin, k);
+      out[k] = await TT.progress(t);
+      if (out[k]) await TT.autoDone(t, out[k]);
+    } catch (e) {
+      out[k] = null; // not theirs / not found
+    }
+  }));
+  return out;
+}));
+router.get('/tasks/:key/targets', tWrap(async (req) => require('../../services/hr/taskTargets').progress(await T.get(req.admin, req.params.key))));
 router.post('/me/tasks/:key/start', tWrap((req) => T.startTask(req.admin, req.params.key)));
 router.get('/tasks-recipients', tWrap((req) => T.recipients(req.query.task)));
 // Teacher → send a submitted task on to the owner / Super Admin / Admin (2026-12-07)

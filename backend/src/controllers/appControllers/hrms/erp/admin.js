@@ -1060,10 +1060,18 @@ const employeesLiteBody = async (req, res) => {
   const everyone = req.query.forTasks && req.admin && !req.admin.demoAccount && ['owner', 'Super Admin', 'Admin'].includes(req.admin.role);
   const all = await E.trackedEmployees(everyone ? { includeUntracked: true } : {});
   // a Teacher assigns tasks to the IT team only (Web Developer / AI Intern, 2026-12-07)
-  const list = req.admin && req.admin.role === 'Teacher' ? all.filter((e) => require('../../../../config/roles').IT_ROLES.includes(e.role)) : all;
-  return ok(res, { list: list.map((e) => ({ _id: e._id, name: e.name, department: e.department, employeeCode: e.employeeCode })), departments: S.departments, leaveTypes: E.LEAVE_TYPES });
+  let list = req.admin && req.admin.role === 'Teacher' ? all.filter((e) => require('../../../../config/roles').IT_ROLES.includes(e.role)) : all;
+  // a Team Leader assigns tasks to their own team only (2026-12-14)
+  if (req.admin && req.admin.role === 'Team Leader') {
+    const ids = (await require('../../../../services/access/salesScope').teamLeaderIds(req.admin)) || [String(req.admin._id)];
+    const all2 = await E.trackedEmployees({ includeUntracked: true });
+    list = all2.filter((e) => ids.includes(String(e._id)));
+  }
+  // dept = the department by role (Sales / Support / IT …) for the Task Manager's department picker (2026-12-14)
+  const { departmentOfRole } = require('../../../../config/roles');
+  return ok(res, { list: list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: departmentOfRole(e.role), employeeCode: e.employeeCode })), departments: S.departments, leaveTypes: E.LEAVE_TYPES });
 };
-const employeesLite = async (req, res) => (req.admin && req.admin.role === 'Teacher' ? employeesLiteBody(req, res) : guard(employeesLiteBody)(req, res));
+const employeesLite = async (req, res) => (req.admin && ['Teacher', 'Team Leader'].includes(req.admin.role) ? employeesLiteBody(req, res) : guard(employeesLiteBody)(req, res));
 
 module.exports = {
   invite,

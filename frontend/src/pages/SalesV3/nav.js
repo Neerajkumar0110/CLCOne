@@ -46,13 +46,15 @@ export const GROUPS = [
     ["recordings", "Recordings", "play", "Calling"],
     ["team", "Team & Attendance", "team", "Sales"],
     ["payments", "Payments", "wallet", "Sales"],
+    ["tasks", "Team Tasks", "list", "Sales", "leader"], // a Team Leader gives tasks + targets to their team (2026-12-14)
     ["demos", "Live Demos", "video", "Calling", "admin"],
     ["reports", "Call Reports", "rep", "Calling", "admin"],
   ]],
   ["More", [
-    ["pipeline", "Pipeline", "funnel", "Sales"],
-    ["deals", "Deals", "coin", "Sales"],
-    ["quotes", "Quotes", "doc", "Sales"],
+    // Pipeline / Deals / Quotes: management only — removed from the agents' sidebar (user ask 2026-12-14)
+    ["pipeline", "Pipeline", "funnel", "Sales", "management"],
+    ["deals", "Deals", "coin", "Sales", "management"],
+    ["quotes", "Quotes", "doc", "Sales", "management"],
     ["candidates", "Candidates", "cap", "Sales", "management"],
     ["callsdash", "Calls Dashboard", "gauge", "Calling", "management"],
     ["campaigns", "Campaigns", "rocket", "Calling", "management"],
@@ -63,6 +65,6 @@ export const MY = { dashboard: "My Day", team: "My Attendance" };
 
 // The groups this role can see.
 export function visibleGroups(canView, role) {
-  const allowed = (mod, rule) => canView(mod) && (rule !== "admin" || ADMIN.includes(role)) && (rule !== "management" || MANAGEMENT.includes(role)) && (rule !== "superAdmin" || SUPER_ADMIN_ROLES.includes(role));
+  const allowed = (mod, rule) => canView(mod) && (rule !== "leader" || role === "Team Leader") && (rule !== "admin" || ADMIN.includes(role)) && (rule !== "management" || MANAGEMENT.includes(role)) && (rule !== "superAdmin" || SUPER_ADMIN_ROLES.includes(role));
   return GROUPS.map(([name, items]) => [name, items.filter(([, , , mod, rule]) => allowed(mod, rule))]).filter(([, items]) => items.length);
 }

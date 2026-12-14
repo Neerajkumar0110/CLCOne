@@ -30,6 +30,7 @@ const More = lazy(() => import("./boards/More"));
 const Deals = lazy(() => import("./boards/Deals"));
 const Team = lazy(() => import("./boards/Team"));
 const Payments = lazy(() => import("./boards/Payments"));
+const TeamTasks = lazy(() => import("@/pages/AttendanceErp/admin/LeaderTaskManager"));
 const AdChatInbox = lazy(() => import("@/pages/Leads/AdChatInbox"));
 import { D, GROUPS, MY, MANAGEMENT, visibleGroups } from "./nav";
 
@@ -80,6 +81,8 @@ function Board({ k, ownOnly, go, keys }) {
       return <Recordings />;
     case "team":
       return <Team ownOnly={ownOnly} />;
+    case "tasks":
+      return <TeamTasks />;
     case "payments":
       return <Payments />;
     case "demos":
