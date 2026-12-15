@@ -29,7 +29,7 @@ import {
   Tag,
   Tooltip,
   message,
-  notification,
+  App as AntdApp,
 } from "antd";
 import dayjs from "dayjs";
 import { request } from "@/request";
@@ -195,6 +195,7 @@ export default function ActiveCallModal() {
   // This component is mounted on every CRM page for every signed-in user,
   // but only someone who can actually take calls will ever have one — so
   // everything that costs a request stays behind their Calling access.
+  const { notification } = AntdApp.useApp();
   const { canView } = usePermission();
   const hasCalling = canView("Calling");
 
@@ -457,7 +458,7 @@ export default function ActiveCallModal() {
       duration: 20,
       placement: "topRight",
     });
-  }, []);
+  }, [notification]);
   const handleForwardFailed = useCallback((payload) => {
     message.warning(`${payload?.call?.forwardTo || "They"} didn't pick up — the caller is still with you.`, 6);
   }, []);

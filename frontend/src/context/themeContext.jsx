@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
-import { ConfigProvider, theme as antdTheme } from "antd";
+import { App as AntdApp, ConfigProvider, theme as antdTheme } from "antd";
 import storePersist from "@/redux/storePersist";
 import { THEMES, THEME_LIST, DEFAULT_THEME_KEY } from "@/config/themes";
 
@@ -87,7 +87,7 @@ export function ThemeProvider({ children }) {
           },
         }}
       >
-        {children}
+        <AntdApp component={false}>{children}</AntdApp>
       </ConfigProvider>
     </ThemeContext.Provider>
   );

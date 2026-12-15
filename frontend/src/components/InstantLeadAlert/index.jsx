@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { notification } from "antd";
+import { App as AntdApp } from "antd";
 import { useSelector } from "react-redux";
 import { getSocket } from "@/socket";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
@@ -8,6 +8,7 @@ import { selectCurrentAdmin } from "@/redux/auth/selectors";
 // admin (backend services/calling/instantLeads.js emits `lead:instant` the
 // moment a fresh lead is handed to an active agent and their call starts).
 export default function InstantLeadAlert() {
+  const { notification } = AntdApp.useApp();
   const me = useSelector(selectCurrentAdmin);
 
   useEffect(() => {

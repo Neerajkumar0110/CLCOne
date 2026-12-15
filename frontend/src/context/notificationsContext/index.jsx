@@ -6,7 +6,7 @@ import { silentGet } from "@/request/silent";
 import { playNotificationSound } from "@/utils/notificationSound";
 import { startPoll } from "@/utils/poll";
 import { getSocket } from "@/socket";
-import { notification as toast } from "antd";
+import { App as AntdApp } from "antd";
 
 const ADMIN_ROLES = ["owner", "Super Admin", "Admin"];
 
@@ -19,7 +19,7 @@ function goTo(link) {
 }
 
 // The live pop-up in the corner, on top of the bell badge.
-function popUp(n, { forName } = {}) {
+function popUp(toast, n, { forName } = {}) {
   if (!n?.title) return;
   toast.open({
     key: `notif-${n.type}-${n.title}-${n.body || ""}`,
@@ -44,6 +44,7 @@ const POLL_INTERVAL_MS = 20000;
 const NotificationsContext = createContext(null);
 
 export function NotificationsProvider({ children }) {
+  const { notification: toast } = AntdApp.useApp();
   const currentAdmin = useSelector(selectCurrentAdmin);
   const [notifications, setNotifications] = useState([]);
   const isAdmin = ADMIN_ROLES.includes(currentAdmin?.role);
@@ -83,7 +84,7 @@ export function NotificationsProvider({ children }) {
     // process, same pattern LmsPanelApp already uses for its own bell.
     const socket = getSocket();
     const onNotification = (n) => {
-      popUp(n);
+      popUp(toast, n);
       refreshNotifications();
     };
     socket?.on("notification:new", onNotification);
@@ -92,7 +93,7 @@ export function NotificationsProvider({ children }) {
     let allTimer = null;
     const stopAllPoll = isAdmin ? startPoll(refreshAll, 30000) : () => {};
     const onAny = (n) => {
-      if (String(n?.recipient) !== String(currentAdmin._id)) popUp(n);
+      if (String(n?.recipient) !== String(currentAdmin._id)) popUp(toast, n);
       clearTimeout(allTimer);
       allTimer = setTimeout(refreshAll, 800);
     };
