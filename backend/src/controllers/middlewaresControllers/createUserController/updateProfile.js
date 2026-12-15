@@ -39,6 +39,12 @@ const updateProfile = async (userModel, req, res) => {
     }
   ).exec();
 
+  // a new photo goes on every account of the same email (2026-12-06)
+  if (result && updates.photo && userModel === 'Admin') {
+    const esc = String(result.email || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    await User.updateMany({ email: new RegExp(`^${esc}$`, 'i'), removed: { $ne: true }, _id: { $ne: result._id } }, { $set: { photo: updates.photo } }).exec();
+  }
+
   if (!result) {
     return res.status(404).json({
       success: false,

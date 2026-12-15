@@ -104,14 +104,14 @@ const csvCell = (v) => {
 async function exportCsv(q = {}) {
   const docs = await C().find(buildQuery(q)).sort({ created: -1 }).limit(20000).lean();
   const now = new Date();
-  const head = ['Student ID', 'Name', 'Email', 'Mobile', 'Date of birth', 'Gender', 'College', 'Course', 'Specialization', 'Current year', 'Semester', 'Graduation year', 'CGPA / %', 'City', 'State', 'LinkedIn', 'GitHub', 'Registered', 'Status', 'Score %', 'Correct', 'Incorrect', 'Unanswered', 'Eligibility', 'Proctoring events', 'Attempts', 'Assessment ID', 'Submitted', 'Reviewer note'];
+  const head = ['Student ID', 'Name', 'Email', 'Mobile', 'Date of birth', 'Gender', 'College', 'Course', 'Specialization', 'Current year', 'Semester', 'Graduation year', 'CGPA / %', 'City', 'State', 'PIN code', 'LinkedIn', 'GitHub', 'Registered', 'Status', 'Score %', 'Correct', 'Incorrect', 'Unanswered', 'Eligibility', 'Proctoring events', 'Attempts', 'Assessment ID', 'Submitted', 'Reviewer note'];
   const lines = [head.map(csvCell).join(',')];
   for (const d of docs) {
     const r = d.result || {};
     const ev = d.status === 'Evaluated';
     lines.push(
       [
-        d.studentId, d.name, d.email, d.mobile, d.dob, d.gender, d.college, d.course, d.specialization, d.currentYear, d.semester, d.graduationYear, d.cgpa, d.city, d.state, d.linkedin, d.github,
+        d.studentId, d.name, d.email, d.mobile, d.dob, d.gender, d.college, d.course, d.specialization, d.currentYear, d.semester, d.graduationYear, d.cgpa, d.city, d.state, d.pincode || '', d.linkedin, d.github,
         fmtDayTime(d.created), H.displayStatus(d, now), ev ? r.pct : '', ev ? r.correct : '', ev ? r.incorrect : '', ev ? r.unanswered : '', ev ? (r.eligible ? 'Eligible' : 'Not eligible') : '',
         d.eventCount || 0, `${d.attemptsUsed || 0} / ${d.attemptsAllowed || 1}`, d.assessmentId || '', d.attempt && d.attempt.submittedAt ? fmtDayTime(d.attempt.submittedAt) : '', d.reviewerNote || '',
       ]

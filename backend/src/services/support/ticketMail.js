@@ -36,6 +36,7 @@ function paymentRows(t) {
 
 const shell = (title, inner, cta) => `<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif">
 <div style="max-width:600px;margin:24px auto;background:#fff;border-radius:12px;padding:28px;border:1px solid #e5e7eb">
+${require('../mail/layout').markHeader(BRAND)}
 <h2 style="margin:0 0 16px;font-size:19px;color:#111827">${title}</h2>
 ${inner}
 ${cta ? `<p style="margin:22px 0 0"><a href="${cta.href}" style="display:inline-block;background:#2f5fd0;color:#fff;text-decoration:none;padding:11px 20px;border-radius:8px;font-weight:bold">${esc(cta.label)}</a></p>` : ''}

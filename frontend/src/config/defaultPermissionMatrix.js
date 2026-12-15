@@ -20,6 +20,17 @@ const SALES_MANAGER_MODULES = ["Dashboard", "Sales", "Calling", "Payments", "Rep
 // Sales-only users server-side (see createUserController/list.js, read.js,
 // update.js), never a path to editing Finance/LMS/HR accounts.
 const TEAM_MANAGER_EXTRA_MODULES = ["User Management"];
+// Team Leader (user ask 2026-12-06) — two sets:
+//  1. the same Sales modules a Sales Manager has (view + edit + delete);
+//  2. full control of their OWN team — the server scopes every one of these
+//     to the team (whole team at once, or one member via ?agent=), and User
+//     Management lists only the team (edit + activate/deactivate the people
+//     below them; see createUserController list/read/update/setEnabled).
+// User ask 2026-12-06 (later the same day): FIRST give a Team Leader exactly
+// what Rubi (Executive) has — view on Dashboard, Sales, Calling, Performance,
+// Payments (+ Support view/edit, set above). The team scoping (whole team /
+// one member) stays on the server.
+const TEAM_LEADER_MODULES = ["Dashboard", "Sales", "Calling", "Performance", "Payments"];
 
 // The default permission matrix for a single role — the fallback every user
 // of that role gets until an admin customizes it via Roles & Permissions.
@@ -53,6 +64,14 @@ export function defaultMatrixForRole(role) {
     // override, which carves this module out of its blanket bypass too).
     if (mod === "Code Editor") {
       perModule[mod] = { view: false, edit: false, delete: false };
+      return;
+    }
+
+    // Team Leader — same as Rubi (Executive) for now: view only on the Sales
+    // set; always scoped to their own team server-side.
+    if (role === "Team Leader") {
+      const on = TEAM_LEADER_MODULES.includes(mod);
+      perModule[mod] = { view: on, edit: false, delete: false };
       return;
     }
 

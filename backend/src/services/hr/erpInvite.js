@@ -29,6 +29,7 @@ function erpInviteHtml({ name, email, url, shift, target, idle }) {
     `<tr><td style="width:30px;vertical-align:top;padding:6px 0"><span style="display:inline-block;width:22px;height:22px;border-radius:7px;background:#eef2ff;color:#4f46e5;font-weight:700;font-size:12px;text-align:center;line-height:22px">${n}</span></td><td style="padding:6px 0;color:#334155;font-size:14px;line-height:21px">${t}</td></tr>`;
   return `<div style="font-family:Inter,Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
   <div style="background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:20px 24px">
+    <div style="margin:0 0 10px">${require('../mail/layout').markTile(28)}</div>
     <div style="font-size:12px;opacity:.85">CLC One · Employee Portal</div>
     <div style="font-size:19px;font-weight:700;margin-top:4px">Your Attendance ERP login${name ? `, ${esc(name)}` : ''}</div>
   </div>

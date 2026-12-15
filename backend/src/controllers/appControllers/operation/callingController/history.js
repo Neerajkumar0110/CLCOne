@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const { getProvider, readTick } = require('../../../../services/calling');
 const { shownCallStatus } = require('../../../../services/calling/callingShared');
 const { callingTier, campaignScope } = require('./permissions');
-const { FULL_ACCESS_ROLES } = require('../../../../services/access/salesScope');
+const { FULL_ACCESS_ROLES, teamLeaderIds } = require('../../../../services/access/salesScope');
 
 // GET /api/calling/history
 //   q, campaign, agent, status, disposition, direction,
@@ -24,7 +24,12 @@ const list = async (req, res) => {
   // them (CallRecord.ownerAgent — missed inbound, unclaimed pool calls).
   const callsOf = (id) => ({ $or: [{ agent: id }, { agent: null, ownerAgent: id }] });
   const and = [];
-  if (tier === 'agent') {
+  // Team Leader: own + team's calls only (not the whole campaign)
+  const tlIds = await teamLeaderIds(req.admin);
+  if (tlIds) {
+    const oids = tlIds.map((id) => new mongoose.Types.ObjectId(id));
+    and.push({ $or: [{ agent: { $in: oids } }, { agent: null, ownerAgent: { $in: oids } }] });
+  } else if (tier === 'agent') {
     and.push(callsOf(req.admin._id));
   } else if (tier === 'manager') {
     const scope = await campaignScope(req);
@@ -33,7 +38,8 @@ const list = async (req, res) => {
   }
 
   if (q.campaign) filter.campaign = q.campaign;
-  if (q.agent && mongoose.isValidObjectId(q.agent)) and.push(callsOf(new mongoose.Types.ObjectId(q.agent)));
+  // ?agent= narrows; a Team Leader only to someone in their own team
+  if (q.agent && mongoose.isValidObjectId(q.agent) && (!tlIds || tlIds.includes(String(q.agent)))) and.push(callsOf(new mongoose.Types.ObjectId(q.agent)));
   // Busy and no-answer are stored as failed + what the provider said.
   if (['busy', 'no-answer'].includes(q.status)) {
     and.push({ $or: [{ status: q.status }, { status: 'failed', 'providerRaw.CallStatus': q.status }] });
@@ -68,7 +74,9 @@ const list = async (req, res) => {
   if (!FULL_ACCESS_ROLES.includes(req.admin.role)) {
     const me = String(req.admin._id);
     for (const r of result) {
-      const mine = String(r.agent) === me || (!r.agent && String(r.ownerAgent) === me);
+      const who = String(r.agent || r.ownerAgent || '');
+      // a Team Leader hears their team's recordings too
+      const mine = String(r.agent) === me || (!r.agent && String(r.ownerAgent) === me) || (tlIds && tlIds.includes(who));
       if (r.recording && !mine) r.recording = { ...r.recording, url: null };
     }
   }

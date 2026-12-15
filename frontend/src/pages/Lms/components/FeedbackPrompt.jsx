@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal } from 'antd';
+import { LockOutlined, MessageOutlined } from '@ant-design/icons';
+import './feedbackPrompt.css';
 import { useNavigate, useLocation } from 'react-router-dom';
 import dayjs from 'dayjs';
 import lmsApi from '../api';
@@ -60,24 +62,31 @@ export default function FeedbackPrompt() {
     <Modal
       open
       centered
-      width={440}
-      title={locked ? 'Feedback needed to continue' : 'Your weekly feedback'}
-      okText="Give feedback (2–3 min)"
-      onOk={go}
-      cancelText="Later"
-      onCancel={locked ? go : later}
-      cancelButtonProps={locked ? { style: { display: 'none' } } : undefined}
+      width={460}
+      title={null}
+      footer={null}
       closable={!locked}
       maskClosable={!locked}
+      keyboard={!locked}
+      onCancel={locked ? undefined : later}
+      wrapClassName="fbp-root"
     >
-      {locked ? (
-        <p>Classes, recordings, tests and projects are paused because the feedback for the week of <b>{lock.lockedWeek}</b> was not sent within {lock.afterDays} days. Send it now — access comes back at once.</p>
-      ) : (
-        <>
-          <p>Tell us how this week went{win.dueAt ? <> — due by <b>{dayjs(win.dueAt).format('ddd D MMM, h:mm A')}</b></> : ''}. Your answers go to Support and the Project Manager only as batch averages.</p>
-          {lockAt && <p style={{ color: '#9a3412', fontSize: 13 }}>If it is not sent by {lockAt.format('ddd D MMM')}, LMS access pauses until it is (per the learner policy).</p>}
-        </>
-      )}
+      <div className={`fbp${locked ? ' locked' : ''}`} role={locked ? 'alertdialog' : 'dialog'} aria-labelledby="fbp-title">
+        <div className="fbp-ic" aria-hidden="true">{locked ? <LockOutlined /> : <MessageOutlined />}</div>
+        <h3 id="fbp-title">{locked ? 'Feedback needed to continue' : 'Your weekly feedback'}</h3>
+        {locked ? (
+          <p>Classes, recordings, tests and projects are paused because the feedback for the week of <b>{dayjs(lock.lockedWeek).isValid() ? dayjs(lock.lockedWeek).format('D MMM YYYY') : lock.lockedWeek}</b> was not sent within {lock.afterDays} days. Send it now — access comes back at once.</p>
+        ) : (
+          <>
+            <p>Tell us how this week went{win.dueAt ? <> — due by <b>{dayjs(win.dueAt).format('ddd D MMM, h:mm A')}</b></> : ''}. Your answers go to Support and the Project Manager only as batch averages.</p>
+            {lockAt && <p className="fbp-note">If it is not sent by {lockAt.format('ddd D MMM')}, LMS access pauses until it is (per the learner policy).</p>}
+          </>
+        )}
+        <div className="fbp-actions">
+          {!locked && <button type="button" className="fbp-btn" onClick={later}>Later</button>}
+          <button type="button" className="fbp-btn primary" onClick={go} autoFocus>Give feedback (2–3 min)</button>
+        </div>
+      </div>
     </Modal>
   );
 }

@@ -27,9 +27,14 @@ const setEnabled = async (userModel, req, res) => {
   }
   const isCrmAdmin = CRM_ADMIN_ROLES.includes(requesterRole);
   const isSalesLead = ['Sales Manager', 'Team Manager'].includes(requesterRole);
-  const allowed =
+  let allowed =
     (SUPER_ADMIN_ROLES.includes(target.role) ? SUPER_ADMIN_ROLES.includes(requesterRole) : isCrmAdmin) ||
     (isSalesLead && SALES_ROLES.includes(target.role));
+  // Team Leader (2026-12-06): the people in their own team who rank below them
+  if (!allowed && requesterRole === 'Team Leader' && ['Assistant Team Leader', 'Senior Executive', 'Executive', 'Sales Intern'].includes(target.role)) {
+    const { leaderTeamMemberIds } = require('../../../services/access/salesScope');
+    allowed = (await leaderTeamMemberIds(req.admin)).ids.includes(String(target._id));
+  }
   if (!allowed) {
     return res.status(403).json({ success: false, result: null, message: 'You do not have permission to change this user.' });
   }

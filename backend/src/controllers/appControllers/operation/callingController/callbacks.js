@@ -15,7 +15,11 @@ const list = async (req, res) => {
 
   const filter = { removed: false };
   const tier = callingTier(req);
-  if (tier === 'agent') {
+  // Team Leader: own + team's callbacks only (2026-12-06)
+  const tlIds = await require('../../../../services/access/salesScope').teamLeaderIds(req.admin);
+  if (tlIds) {
+    filter.assignedAgent = { $in: tlIds.map((id) => new mongoose.Types.ObjectId(id)) };
+  } else if (tier === 'agent') {
     filter.assignedAgent = req.admin._id;
   } else if (tier === 'manager') {
     // Own callbacks + anything logged (e.g. an auto missed-inbound-call
@@ -29,7 +33,8 @@ const list = async (req, res) => {
       ? [{ assignedAgent: req.admin._id }, { team: { $in: teamNames } }]
       : [{ assignedAgent: req.admin._id }];
   }
-  if (req.query.agent) filter.assignedAgent = req.query.agent;
+  // ?agent= narrows — a Team Leader only to someone in their team, an agent never past themselves
+  if (req.query.agent && (!tlIds || tlIds.includes(String(req.query.agent))) && tier !== 'agent') filter.assignedAgent = req.query.agent;
   if (req.query.campaign) filter.campaign = req.query.campaign;
 
   const all = await CallCallback.find(filter)

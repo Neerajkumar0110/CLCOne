@@ -1,166 +1,213 @@
-import { useRef, useState } from 'react';
-import { useProfileContext } from '@/context/profileContext';
-import { generate as uniqueId } from 'shortid';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { Avatar, Button, Spin, message } from 'antd';
 import {
+  ArrowLeftOutlined,
   CameraOutlined,
+  DeleteOutlined,
   EditOutlined,
-  LoadingOutlined,
   LockOutlined,
   LogoutOutlined,
+  MailOutlined,
+  PhoneOutlined,
+  UserOutlined,
+  TeamOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
+  SafetyCertificateOutlined,
+  LinkOutlined,
 } from '@ant-design/icons';
-import { Avatar, Button, message } from 'antd';
-import { PageHeader } from '@ant-design/pro-layout';
-import { useDispatch, useSelector } from 'react-redux';
 
-import { useNavigate } from 'react-router-dom';
-
+import { useProfileContext } from '@/context/profileContext';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
-import { updateProfile } from '@/redux/auth/actions';
+import { mergeCurrentAdmin } from '@/redux/auth/actions';
+import { request } from '@/request';
+import { FILE_BASE_URL } from '@/config/serverApiConfig';
+import { refreshUserPhotos } from '@/components/UserAvatar';
+import './profile.css';
 
-import useLanguage from '@/locale/useLanguage';
-import { getFileUrl } from '@/config/serverApiConfig';
+// My profile (redesigned 2026-12-06): banner + photo (upload / remove — goes
+// on every account of the same email), the user's own details from
+// /admin/profile/me, and Edit / Password / Logout.
 
-import './ProfileModule.css';
+const MAX_MB = 3;
+const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+const ago = (d) => {
+  if (!d) return '—';
+  const m = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+  if (m < 2) return 'Active now';
+  if (m < 60) return `${m} min ago`;
+  if (m < 1440) return `${Math.round(m / 60)} h ago`;
+  return fmtDate(d);
+};
+const roleLabel = (r) => (r === 'owner' ? 'Owner' : r || '—');
 
-const AdminInfo = ({ config }) => {
-  const translate = useLanguage();
+function Row({ icon, label, value }) {
+  return (
+    <div className="pf-row">
+      <span className="pf-row-ic" aria-hidden="true">{icon}</span>
+      <div className="pf-row-tx">
+        <span className="pf-row-lb">{label}</span>
+        <span className="pf-row-vl" title={typeof value === 'string' ? value : undefined}>{value || '—'}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminInfo() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const photoInput = useRef(null);
-  const [photoUploading, setPhotoUploading] = useState(false);
   const { profileContextAction } = useProfileContext();
   const { modal, updatePanel } = profileContextAction;
-  const { ENTITY_NAME } = config;
-  const currentAdmin = useSelector(selectCurrentAdmin);
+  const current = useSelector(selectCurrentAdmin);
+  const [me, setMe] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
 
-  const handlePhotoChange = async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const load = useCallback(async () => {
+    const r = await request.get({ entity: 'admin/profile/me' });
+    if (r && r.success) {
+      setMe(r.result);
+      // keep the header / menu photo in step (e.g. set from the other account of this email)
+      if ((r.result.photo || '') !== (current?.photo || '') || r.result.name !== current?.name || (r.result.surname || '') !== (current?.surname || '')) {
+        dispatch(mergeCurrentAdmin({ photo: r.result.photo || undefined, name: r.result.name, surname: r.result.surname }));
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  // the Edit panel saves name / surname into the store — refresh the details after it
+  useEffect(() => {
+    if (me && current && (current.name !== me.name || (current.surname || '') !== (me.surname || ''))) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.name, current?.surname]);
 
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      message.error('Please choose a JPG or PNG image.');
-      event.target.value = '';
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      message.error('Image must be 5 MB or smaller.');
-      event.target.value = '';
-      return;
-    }
+  const d = me || { name: current?.name, surname: current?.surname, email: current?.email, role: current?.role, photo: current?.photo };
+  const photo = d.photo ? FILE_BASE_URL + d.photo : undefined;
+  const fullName = [d.name, d.surname].filter(Boolean).join(' ');
 
-    setPhotoUploading(true);
-    try {
-      await dispatch(
-        updateProfile({
-          entity: 'admin/profile',
-          jsonData: {
-            email: currentAdmin?.email,
-            name: currentAdmin?.name,
-            surname: currentAdmin?.surname,
-            file,
-          },
-        }),
-      );
-    } catch (error) {
-      console.error('Profile photo upload failed:', error);
-      message.error('Could not update profile photo. Please try again.');
-    } finally {
-      setPhotoUploading(false);
-      event.target.value = '';
-    }
+  const pick = () => fileRef.current && fileRef.current.click();
+  const onFile = async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return message.error('Choose a JPG, PNG or WebP image.');
+    if (f.size > MAX_MB * 1024 * 1024) return message.error(`The photo is larger than ${MAX_MB} MB.`);
+    const fd = new FormData();
+    fd.append('photo', f);
+    setBusy(true);
+    const r = await request.post({ entity: 'admin/profile/photo', jsonData: fd });
+    setBusy(false);
+    if (!r || r.success === false) return message.error((r && r.message) || 'The photo could not be uploaded.');
+    message.success(r.message || 'Photo updated.');
+    dispatch(mergeCurrentAdmin({ photo: r.result.photo }));
+    refreshUserPhotos();
+    setMe((m) => (m ? { ...m, photo: r.result.photo } : m));
+  };
+  const removePhoto = async () => {
+    setBusy(true);
+    const r = await request.post({ entity: 'admin/profile/photo/remove', jsonData: {} });
+    setBusy(false);
+    if (!r || r.success === false) return message.error((r && r.message) || 'Could not remove the photo.');
+    message.success('Photo removed.');
+    dispatch(mergeCurrentAdmin({ photo: undefined }));
+    refreshUserPhotos();
+    setMe((m) => (m ? { ...m, photo: '' } : m));
   };
 
+  const linked = (me && me.linkedAccounts) || [];
+
   return (
-    <section className="profile-card">
-      <PageHeader
-        onBack={() => window.history.back()}
-        title={ENTITY_NAME}
-        ghost={false}
-        className="profile-card__header"
-        extra={[
-          <Button
-            key={`${uniqueId()}`}
-            onClick={() => {
-              updatePanel.open();
-            }}
-            type="primary"
-            className="profile-card__action profile-card__action--edit"
-            icon={<EditOutlined />}
-          >
-            {translate('Edit')}
-          </Button>,
-          <Button
-            key={`${uniqueId()}`}
-            className="profile-card__action profile-card__action--password"
-            icon={<LockOutlined />}
-            onClick={() => {
-              modal.open();
-            }}
-          >
-            {translate('Change Password')}
-          </Button>,
-        ]}
-      />
-      <div className="profile-card__body">
-        <div className="profile-card__avatar-column">
-          <div className="profile-card__avatar-wrap">
-            <Avatar
-              className="profile-card__avatar"
-              src={getFileUrl(currentAdmin?.photo)}
-              size={132}
-              alt={`${currentAdmin?.name}`}
-            >
-              {currentAdmin?.name?.charAt(0)?.toUpperCase() || 'U'}
+    <div className="pf">
+      <div className="pf-hero">
+        <button type="button" className="pf-back" onClick={() => window.history.back()} aria-label="Back">
+          <ArrowLeftOutlined />
+        </button>
+        <span className="pf-hero-tt">My Profile</span>
+      </div>
+
+      <div className="pf-head">
+        <div className="pf-av-wrap">
+          <Spin spinning={busy}>
+            <Avatar size={112} src={photo} className="pf-av" alt={fullName}>
+              {String(d.name || '?').charAt(0).toUpperCase()}
             </Avatar>
-            <input
-              ref={photoInput}
-              className="profile-card__photo-input"
-              type="file"
-              accept="image/png,image/jpeg"
-              onChange={handlePhotoChange}
-            />
-            <button
-              className="profile-card__photo-button"
-              type="button"
-              aria-label={translate('Change profile photo')}
-              title={translate('Change profile photo')}
-              disabled={photoUploading}
-              onClick={() => photoInput.current?.click()}
-            >
-              {photoUploading ? <LoadingOutlined /> : <CameraOutlined />}
+          </Spin>
+          <button type="button" className="pf-cam" onClick={pick} disabled={busy} aria-label={photo ? 'Change photo' : 'Upload photo'} title={photo ? 'Change photo' : 'Upload photo'}>
+            <CameraOutlined />
+          </button>
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onFile} />
+        </div>
+        <div className="pf-id">
+          <h1 className="pf-name">{fullName || 'My account'}</h1>
+          <div className="pf-meta">
+            <span className="pf-chip">{roleLabel(d.role)}</span>
+            {d.subRole ? <span className="pf-chip soft">{d.subRole}</span> : null}
+            {me ? <span className={`pf-dot ${me.enabled ? 'on' : ''}`}>{me.enabled ? 'Active' : 'Disabled'}</span> : null}
+          </div>
+          <span className="pf-email">{d.email}</span>
+          <div className="pf-photo-acts">
+            <button type="button" className="pf-link" onClick={pick} disabled={busy}>
+              <CameraOutlined /> {photo ? 'Change photo' : 'Upload photo'}
             </button>
+            {photo ? (
+              <button type="button" className="pf-link danger" onClick={removePhoto} disabled={busy}>
+                <DeleteOutlined /> Remove
+              </button>
+            ) : null}
+            <span className="pf-hint">JPG, PNG or WebP · up to {MAX_MB} MB</span>
           </div>
         </div>
-        <div className="profile-card__details">
-          <div className="profile-card__detail">
-            <span>{translate('first name')}</span>
-            <strong>{currentAdmin?.name || '—'}</strong>
-          </div>
-          <div className="profile-card__detail">
-            <span>{translate('last name')}</span>
-            <strong>{currentAdmin?.surname || '—'}</strong>
-          </div>
-          <div className="profile-card__detail">
-            <span>{translate('email')}</span>
-            <strong>{currentAdmin?.email || '—'}</strong>
-          </div>
-          <div className="profile-card__detail">
-            <span>{translate('role')}</span>
-            <strong>{currentAdmin?.role || '—'}</strong>
-          </div>
+        <div className="pf-actions">
+          <Button type="primary" icon={<EditOutlined />} onClick={() => updatePanel.open()}>
+            Edit
+          </Button>
+          <Button icon={<LockOutlined />} onClick={() => modal.open()}>
+            Update Password
+          </Button>
+          <Button danger icon={<LogoutOutlined />} onClick={() => navigate('/logout')}>
+            Logout
+          </Button>
         </div>
       </div>
-      <div className="profile-card__footer">
-        <Button
-          key={`${uniqueId()}`}
-          className="profile-card__logout"
-          icon={<LogoutOutlined />}
-          onClick={() => navigate('/logout')}
-        >
-          {translate('Logout')}
-        </Button>
-      </div>
-    </section>
+
+      {linked.length ? (
+        <div className="pf-linked">
+          <LinkOutlined />
+          <span>
+            This email also has {linked.length === 1 ? 'another account' : `${linked.length} other accounts`} ({linked.map((l) => roleLabel(l.role)).join(', ')}). Your photo shows on all of them.
+          </span>
+        </div>
+      ) : null}
+
+      {!me ? (
+        <div className="pf-loading"><Spin /></div>
+      ) : (
+        <div className="pf-grid">
+          <section className="pf-card">
+            <h2>Personal details</h2>
+            <Row icon={<UserOutlined />} label="First name" value={me.name} />
+            <Row icon={<UserOutlined />} label="Last name" value={me.surname} />
+            <Row icon={<MailOutlined />} label="Email" value={me.email} />
+            <Row icon={<PhoneOutlined />} label="Phone" value={me.phone} />
+          </section>
+          <section className="pf-card">
+            <h2>Work</h2>
+            <Row icon={<SafetyCertificateOutlined />} label="Role" value={roleLabel(me.role)} />
+            <Row icon={<TeamOutlined />} label="Reports to" value={me.reportsTo ? `${me.reportsTo.name} · ${roleLabel(me.reportsTo.role)}` : ''} />
+            <Row icon={<TeamOutlined />} label="Business" value={[me.businessName, me.businessSegment].filter(Boolean).join(' · ')} />
+          </section>
+          <section className="pf-card">
+            <h2>Account</h2>
+            <Row icon={<CalendarOutlined />} label="Member since" value={fmtDate(me.created)} />
+            <Row icon={<ClockCircleOutlined />} label="Last active" value={ago(me.lastSeenAt)} />
+            <Row icon={<SafetyCertificateOutlined />} label="Status" value={me.enabled ? 'Active' : 'Disabled'} />
+          </section>
+        </div>
+      )}
+    </div>
   );
-};
-export default AdminInfo;
+}

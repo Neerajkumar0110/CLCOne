@@ -19,6 +19,12 @@ const list = async (userModel, req, res) => {
   if (userModel === 'Admin' && req.admin && ['Sales Manager', 'Team Manager'].includes(req.admin.role)) {
     filter.role = { $in: SALES_ROLES };
   }
+  // Team Leader (2026-12-06): only their own team (+ themselves) — never the company
+  if (userModel === 'Admin' && req.admin && req.admin.role === 'Team Leader') {
+    const { leaderTeamMemberIds } = require('../../../services/access/salesScope');
+    const t = await leaderTeamMemberIds(req.admin);
+    filter._id = { $in: t.ids };
+  }
   const results = await User.find(filter).sort({ created: 'desc' }).exec();
 
   const result = results.map((u) => ({

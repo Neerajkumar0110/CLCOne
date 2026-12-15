@@ -38,9 +38,19 @@ const update = async (userModel, req, res) => {
       if (!target) {
         return res.status(404).json({ success: false, result: null, message: 'No user found.' });
       }
+      // Team Leader (2026-12-06): full edit of the people in their own team
+      // who rank below them; can't move anyone above Assistant Team Leader.
+      if (requesterRole === 'Team Leader') {
+        const { leaderTeamMemberIds } = require('../../../services/access/salesScope');
+        const BELOW = ['Assistant Team Leader', 'Senior Executive', 'Executive', 'Sales Intern'];
+        const inTeam = (await leaderTeamMemberIds(req.admin)).ids.includes(String(target._id));
+        if (!inTeam || !BELOW.includes(target.role) || (role !== undefined && !BELOW.includes(role))) {
+          return res.status(403).json({ success: false, result: null, message: 'A Team Leader can edit only the people in their own team.' });
+        }
+      }
       const targetIsSales = SALES_ROLES.includes(target.role);
       const newRoleOk = role === undefined || SALES_ROLES.includes(role);
-      if (!isSalesLead || !targetIsSales || !newRoleOk) {
+      if ((!isSalesLead && requesterRole !== 'Team Leader') || !targetIsSales || !newRoleOk) {
         return res.status(403).json({
           success: false,
           result: null,

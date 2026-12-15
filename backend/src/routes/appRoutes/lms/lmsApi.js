@@ -398,6 +398,19 @@ router.route('/admin/communication/delivery-summary').get(requireManager, catchE
 
 // ── Support Manager boards (design S1–S7, S9) ───────────────────────
 router.route('/admin/sm/dashboard').get(requireManager, catchErrors(lms.smDashboard));
+// ── Computer Basic Test (CBT, IXAI-COMP-03) — learner + Support / Admin ──
+router.route('/cbt/me').get(catchErrors(lms.cbtMe));
+router.route('/cbt/start').post(catchErrors(lms.cbtStart));
+router.route('/cbt/answer').post(catchErrors(lms.cbtAnswer));
+router.route('/cbt/submit').post(catchErrors(lms.cbtSubmit));
+router.route('/cbt/proctor').post(catchErrors(lms.cbtProctor));
+router.route('/admin/cbt/results').get(requireManager, catchErrors(lms.cbtAdminResults));
+router.route('/admin/cbt/attempts/:id').get(requireManager, catchErrors(lms.cbtAdminAttempt));
+router.route('/admin/cbt/attempts/:id/practical').post(requireManager, catchErrors(lms.cbtAdminPractical));
+router.route('/admin/cbt/remind').post(requireManager, catchErrors(lms.cbtAdminRemind));
+router.route('/admin/cbt/settings').get(requireManager, catchErrors(lms.cbtAdminSettings)).post(requireManager, catchErrors(lms.cbtAdminSettingsSave));
+router.route('/admin/cbt/questions').get(requireManager, catchErrors(lms.cbtAdminQuestions));
+router.route('/admin/cbt/questions/:id').post(requireManager, catchErrors(lms.cbtAdminQuestionSave));
 router.route('/admin/sm/tickets').get(requireManager, catchErrors(lms.smTickets));
 // PDF 2026-12-05 #21 — weekly study hours report + target
 {

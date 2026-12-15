@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Drawer, Select, Input, InputNumber, Switch } from "antd";
+import { Select, Input, InputNumber, Switch } from "antd";
+import HubModal from "@/components/HubModal";
+
+// Filters open in a centred modal (user ask 2026-12-06 — was a side drawer).
+// Dropdowns open inside the modal (it sits above antd's popup layer).
+const inModal = (node) => node.closest(".hub-modal") || node.parentNode || document.body;
 import { flattenOrgTree } from "@/utils/orgTree";
 import { roleDisplay } from "@/pages/UserManagement/Users";
 
@@ -35,21 +40,21 @@ export default function FilterDrawer({ open, onClose, fields = [], facets = {}, 
   const clear = () => setDraft({});
 
   return (
-    <Drawer
+    <HubModal
       title="Filters"
-      placement="right"
-      width={330}
+      subtitle="Narrow this dashboard — Apply to update it"
+      width={560}
       open={open}
       onClose={onClose}
       footer={
-        <div style={{ display: "flex", gap: 10 }}>
-          <button type="button" className="hub-btn" style={{ flex: 1 }} onClick={clear}>
+        <div style={{ display: "flex", gap: 10, width: "100%", justifyContent: "flex-end" }}>
+          <button type="button" className="hub-btn" style={{ minWidth: 110 }} onClick={clear}>
             Reset
           </button>
           <button
             type="button"
             className="hub-btn hub-btn-primary"
-            style={{ flex: 1 }}
+            style={{ minWidth: 140 }}
             onClick={() => {
               onApply(draft);
               onClose();
@@ -60,7 +65,7 @@ export default function FilterDrawer({ open, onClose, fields = [], facets = {}, 
         </div>
       }
     >
-      <div className="dash-drawer-fields">
+      <div className="dash-drawer-fields dash-filter-grid">
         {fields.map((f) => (
           <div key={f.key} className="hub-form-row">
             <label>{f.label}</label>
@@ -77,6 +82,7 @@ export default function FilterDrawer({ open, onClose, fields = [], facets = {}, 
                 mode={f.kind === "multiselect" ? "multiple" : undefined}
                 allowClear
                 style={{ width: "100%" }}
+                getPopupContainer={inModal}
                 value={draft[f.key] || (f.kind === "multiselect" ? [] : undefined)}
                 onChange={(v) => set(f.key, v)}
                 options={resolveOptions(f.options, facets)}
@@ -90,6 +96,7 @@ export default function FilterDrawer({ open, onClose, fields = [], facets = {}, 
                 showSearch
                 optionFilterProp="label"
                 style={{ width: "100%" }}
+                getPopupContainer={inModal}
                 value={draft[f.key] || undefined}
                 onChange={(v) => set(f.key, v)}
                 options={resolveTreeData(f.options, facets)}
@@ -103,6 +110,7 @@ export default function FilterDrawer({ open, onClose, fields = [], facets = {}, 
                 showSearch
                 optionFilterProp="label"
                 style={{ width: "100%" }}
+                getPopupContainer={inModal}
                 value={draft[f.key] || []}
                 onChange={(v) => set(f.key, v)}
                 options={resolveTreeData(f.options, facets)}
@@ -127,6 +135,6 @@ export default function FilterDrawer({ open, onClose, fields = [], facets = {}, 
         ))}
         {fields.length === 0 && <div className="hub-empty">No extra filters for this dashboard.</div>}
       </div>
-    </Drawer>
+    </HubModal>
   );
 }

@@ -43,6 +43,8 @@ const holidays = require('./holidays');
 const curriculumAdmin = require('./curriculumAdmin');
 
 module.exports = {
+  // Computer Basic Test (CBT, IXAI-COMP-03 — 2026-12-09)
+  ...(({ _rules, ...h }) => h)(require('./cbt')),
   // inbound webhook (mounted before the bearer gate, HMAC-verified)
   webhookReceive: webhook.receive,
   processEvent: webhook.processEvent, // reused by jobs/lmsSyncTick.js

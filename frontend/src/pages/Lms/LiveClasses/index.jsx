@@ -307,7 +307,7 @@ export default function LiveClasses() {
   };
 
   // Students can't enter before the host (backend issueJoin → waitForHost):
-  // a waiting modal re-checks every 12s and offers Join the moment the
+  // a waiting modal re-checks every 4s and offers Join the moment the
   // trainer is in. The Join itself stays a click — a popup opened from a
   // timer would be blocked by the browser.
   const [waiting, setWaiting] = useState(null); // { id, url? }
@@ -316,7 +316,7 @@ export default function LiveClasses() {
     const t = setInterval(async () => {
       const res = await lmsApi.liveClassJoin(waiting.id, isLearner ? { embed: true } : {}).catch(() => null);
       if (res && res.result && res.result.url) setWaiting((w) => (w && w.id === waiting.id ? { ...w, url: res.result.url, host: res.result.meetingHost } : w));
-    }, 12000);
+    }, 4000); // was 12 s — a learner waited up to 12 s more after the trainer was already in
     return () => clearInterval(t);
   }, [waiting]);
 

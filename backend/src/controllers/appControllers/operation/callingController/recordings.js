@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const { getProvider, readTick, callingConfig } = require('../../../../services/calling');
-const { FULL_ACCESS_ROLES } = require('../../../../services/access/salesScope');
+const { FULL_ACCESS_ROLES, teamLeaderIds } = require('../../../../services/access/salesScope');
 
 // Recording visibility: owner/Super Admin/Admin/Sales Manager/Team Manager
 // (FULL_ACCESS_ROLES) hear every recording; everyone below them hears only
@@ -15,6 +15,12 @@ const seesAllRecordings = (req) => FULL_ACCESS_ROLES.includes(req.admin && req.a
 function authorize(req, rec) {
   const me = String(req.admin._id);
   return seesAllRecordings(req) || String(rec.agent) === me || (!rec.agent && String(rec.ownerAgent) === me);
+}
+// …and a Team Leader for the calls of their own team (2026-12-06)
+async function authorizeAsync(req, rec) {
+  if (authorize(req, rec)) return true;
+  const tl = await teamLeaderIds(req.admin);
+  return !!tl && tl.includes(String(rec.agent || rec.ownerAgent || ''));
 }
 // "This user's calls": ones they took, plus ones nobody took that are theirs.
 const callsOf = (id) => ({ $or: [{ agent: id }, { agent: null, ownerAgent: id }] });
@@ -44,8 +50,14 @@ const list = async (req, res) => {
   if (q.campaign && mongoose.isValidObjectId(q.campaign)) and.push({ campaign: new mongoose.Types.ObjectId(q.campaign) });
   // `?agent=` only narrows a see-all caller's view — it must never widen
   // anyone else's past their own calls.
+  const tlIds = seesAll ? null : await teamLeaderIds(req.admin);
   if (seesAll) {
     if (q.agent && mongoose.isValidObjectId(q.agent)) and.push(callsOf(new mongoose.Types.ObjectId(q.agent)));
+  } else if (tlIds) {
+    // Team Leader: own + team's recordings, or one team member's
+    const pick = q.agent && tlIds.includes(String(q.agent)) ? [String(q.agent)] : tlIds;
+    const oids = pick.map((id) => new mongoose.Types.ObjectId(id));
+    and.push({ $or: [{ agent: { $in: oids } }, { agent: null, ownerAgent: { $in: oids } }] });
   } else {
     and.push(callsOf(req.admin._id));
   }
@@ -180,7 +192,7 @@ const read = async (req, res) => {
   const CallRecord = mongoose.model('CallRecord');
   const rec = await CallRecord.findOne({ _id: req.params.id, removed: false });
   if (!rec) return res.status(404).json({ success: false, result: null, message: 'Not found' });
-  if (!authorize(req, rec)) {
+  if (!(await authorizeAsync(req, rec))) {
     return res.status(403).json({ success: false, result: null, message: 'Not authorised for this recording.' });
   }
   const info = await getProvider().getRecording(rec);
@@ -195,7 +207,7 @@ const stream = async (req, res) => {
   const CallRecord = mongoose.model('CallRecord');
   const rec = await CallRecord.findOne({ _id: req.params.id, removed: false });
   if (!rec) return res.status(404).json({ success: false, message: 'Not found' });
-  if (!authorize(req, rec)) {
+  if (!(await authorizeAsync(req, rec))) {
     return res.status(403).json({ success: false, message: 'Not authorised for this recording.' });
   }
   if (callingConfig.provider !== 'cloud') {

@@ -270,7 +270,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
             {t.owner && <span>🧑‍💼 {t.owner}</span>}
           </div>
         </div>
-        <SlaBadge sla={t.sla} />
+        <SlaBadge sla={t.sla} withName={t.slaWith} />
       </header>
 
       <div className="tk-steps">
@@ -559,9 +559,27 @@ export function RequestView({ t, onSaved, addNote }) {
 }
 
 // big live SLA pill for the modal header
-function SlaBadge({ sla }) {
+// withName: the ticket was transferred out of Support — for the Support team the
+// timer is no longer theirs, it runs for that person (2026-12-07)
+const supportViewer = () => {
+  try {
+    const a = JSON.parse(window.localStorage.getItem('auth') || 'null');
+    return !!(a && a.current && a.current.role === 'Support');
+  } catch (e) {
+    return false;
+  }
+};
+function SlaBadge({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
+  if (withName && supportViewer() && v.state !== 'done') {
+    return (
+      <div className="tk-sla paused" role="status">
+        <span className="tk-sla-cap">⏱ Timer moved</span>
+        <span className="tk-sla-v" style={{ fontSize: 16 }}>With {withName}</span>
+      </div>
+    );
+  }
   const text = String(v.label || '');
   const main = text.replace(/^Breached\s+/, '').replace(/\s+left$/, '');
   const cap = v.state === 'breached' ? 'SLA breached' : v.state === 'paused' ? 'SLA paused' : v.state === 'done' ? 'SLA' : v.state === 'risk' ? 'SLA at risk · left' : 'SLA · time left';
@@ -593,9 +611,10 @@ const CARDS = [
 ];
 const ORDER = { breached: 0, risk: 1, ok: 2, paused: 3, done: 4 };
 
-function SlaCell({ sla }) {
+function SlaCell({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
+  if (withName && supportViewer() && v.state !== 'done') return <span className="tq-sla paused" title="Transferred — the SLA timer runs for them">With {withName}</span>;
   if (v.state === 'done') return <span className="tq-sla done">—</span>;
   if (v.state === 'paused') return <span className="tq-sla paused">Paused</span>;
   // two units are enough to read ("8d 03h", "23m 10s") and keep the column narrow
@@ -691,21 +710,21 @@ function RoutingPanel({ data, onClose, onSaved }) {
     }
   };
   return (
-    <Modal open onCancel={onClose} title="Ticket routing & SLA" okText="Save" onOk={save} confirmLoading={busy} width={620} destroyOnClose>
-      <p className="ld-muted" style={{ marginTop: 0 }}>Every new ticket (learner, staff or email) gets an owner at once. The owner must acknowledge it (first reply, note or step) within the acknowledge time — after that the owner and Support get a reminder. Time spent waiting for the learner does not count.</p>
+    <Modal open onCancel={onClose} title="Ticket routing & SLA" okText="Save" onOk={save} confirmLoading={busy} width={620} destroyOnClose className="tk-routing-modal">
+      <p className="ld-muted tk-rt-intro">Every new ticket (learner, staff or email) gets an owner at once. The owner must acknowledge it (first reply, note or step) within the acknowledge time — after that the owner and Support get a reminder. Time spent waiting for the learner does not count.</p>
       <label className="ld-label">Initial owner of every new ticket
         <select className="ld-inp" value={f.defaultOwnerId} onChange={(e) => setF({ ...f, defaultOwnerId: e.target.value })}>
           <option value="">— pick —</option>
           {owners.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}
         </select>
       </label>
-      <div style={{ display: 'flex', gap: 12 }}>
-        <label className="ld-label" style={{ flex: 1 }}>Acknowledge within (hours, max 48)<input className="ld-inp" type="number" min={1} max={48} value={f.ackHours} onChange={(e) => setF({ ...f, ackHours: e.target.value })} /></label>
-        <label className="ld-label" style={{ flex: 1 }}>Overdue after (hours)<input className="ld-inp" type="number" min={1} max={168} value={f.resolveHours} onChange={(e) => setF({ ...f, resolveHours: e.target.value })} /></label>
+      <div className="tk-rt-two">
+        <label className="ld-label">Acknowledge within (hours, max 48)<input className="ld-inp" type="number" min={1} max={48} value={f.ackHours} onChange={(e) => setF({ ...f, ackHours: e.target.value })} /></label>
+        <label className="ld-label">Overdue after (hours)<input className="ld-inp" type="number" min={1} max={168} value={f.resolveHours} onChange={(e) => setF({ ...f, resolveHours: e.target.value })} /></label>
       </div>
-      <div className="tk-cap" style={{ marginTop: 10 }}>Owner by category (optional)</div>
+      <div className="tk-cap tk-rt-cap">Owner by category (optional)</div>
       {CATEGORIES.map((c) => (
-        <label key={c} className="ld-label" style={{ display: 'grid', gridTemplateColumns: '170px 1fr', alignItems: 'center', gap: 8 }}>
+        <label key={c} className="ld-label tk-rt-row">
           <span>{c}</span>
           <select className="ld-inp" value={f.byCategory[c] || ''} onChange={(e) => setF({ ...f, byCategory: { ...f.byCategory, [c]: e.target.value } })}>
             <option value="">Same as initial owner</option>
@@ -924,7 +943,7 @@ export default function SMTickets() {
                           </div>
                         </td>
                         <td>{t.owner || <span className="ld-muted">Nobody yet</span>}</td>
-                        <td><SlaCell sla={t.sla} /></td>
+                        <td><SlaCell sla={t.sla} withName={t.slaWith} /></td>
                       </tr>
                     );
                   })}

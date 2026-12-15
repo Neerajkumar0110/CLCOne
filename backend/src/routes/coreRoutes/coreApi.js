@@ -63,6 +63,12 @@ router.route('/admin/password-update/:id').patch(catchErrors(adminController.upd
 //_______________________________ Admin Profile _______________________________
 
 router.route('/admin/profile/password').patch(catchErrors(adminController.updateProfilePassword));
+// my profile page: full details + photo (synced to every account of the same email) — 2026-12-06
+const profileExtra = require('../../controllers/coreControllers/adminController/profileExtra');
+router.route('/admin/profile/me').get(catchErrors(profileExtra.me));
+router.route('/admin/profile/photo').post(profileExtra.receivePhoto, catchErrors(profileExtra.uploadPhoto)).delete(catchErrors(profileExtra.removePhoto));
+router.route('/admin/profile/photo/remove').post(catchErrors(profileExtra.removePhoto));
+router.route('/admin/photos').get(catchErrors(profileExtra.photos));
 router
   .route('/admin/profile/update')
   .patch(

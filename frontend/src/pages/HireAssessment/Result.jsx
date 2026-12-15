@@ -121,10 +121,11 @@ export function Result({ token, onReview }) {
           <button type="button" className="hp-nav h48 pri" onClick={onReview}>
             Review Answers
           </button>
-          <button type="button" className="hp-nav h48" onClick={() => window.print()}>
+          {/* a real PDF drawn on the server (services/hr/hireResultPdf.js) — window.print() came out blank */}
+          <a className="hp-nav h48" href={pub.resultPdfUrl(token)} download style={{ textDecoration: 'none' }}>
             <Ic name="download" size={16} />
             Download result (PDF)
-          </button>
+          </a>
         </div>
       </main>
       <p style={{ marginTop: 20, fontSize: 13, color: '#64748B', display: 'flex', alignItems: 'center', gap: 8 }}>

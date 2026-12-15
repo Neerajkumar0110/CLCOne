@@ -74,6 +74,8 @@ const AO_EMBEDS = Object.fromEntries(AO_SCREENS.map((k) => [`lmsAo_${k}`, () => 
 const LmsSupportManagerScreen = lazy(() => import('@/pages/Lms/SMBoards'));
 const SM_SCREENS = ['dashboard', 'attendance', 'tickets', 'escalations', 'comms', 'certificates', 'learners', 'classes', 'recordings', 'feedback', 'studyhours'];
 const SM_EMBEDS = Object.fromEntries(SM_SCREENS.map((k) => [`lmsSm_${k}`, () => <LmsSupportManagerScreen screen={k} />]));
+// Computer Basic Test (CBT) — Support Manager › Computer Basic Test (2026-12-09)
+const LmsCbtAdmin = lazy(() => import('@/pages/Lms/Cbt/CbtAdmin'));
 const LmsLearner360 = lazy(() => import('@/pages/Lms/Learner360'));
 // LMS Additional Requirements (Figma yKjb2ncoVnPG9Eqql6zwhI): Learner Growth + QA + support desks.
 const GR = {
@@ -127,6 +129,8 @@ const EMBED = {
   lmsFeedbackCentre: LmsFeedbackCentre,
   ...AO_EMBEDS,
   ...SM_EMBEDS,
+  lmsCbt_results: () => <LmsCbtAdmin view="results" />,
+  lmsCbt_setup: () => <LmsCbtAdmin view="setup" />,
   lmsLearner360: LmsLearner360,
   ...GR,
   lmsCurriculum: LmsCurriculum,

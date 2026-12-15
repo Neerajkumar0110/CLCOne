@@ -135,6 +135,10 @@ app.use('/api/erp-agent-public', erpApi.agentPublic);
 // gate; the token in the student's email link is the access (routes/appRoutes/hireApi.js).
 const hireApi = require('./routes/appRoutes/hireApi');
 app.use('/api/hire-public', hireApi.publicRouter);
+// FranchiseX website (CLCONE-FranchiseX) — all data in the "FranchiseX" database
+// (routes/appRoutes/franchisex/franchisexApi.js). Website side has its own login.
+const franchisexApi = require('./routes/appRoutes/franchisex/franchisexApi');
+app.use('/api/franchisex-public', franchisexApi.publicRouter);
 
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);
@@ -144,6 +148,7 @@ app.use('/api/workday', adminAuth.isValidAuthToken, workdayApi.router);
 // Attendance ERP (HRMS › Work & Leave Tracker › Attendance ERP + /employee portal)
 app.use('/api/attendance-erp', adminAuth.isValidAuthToken, erpApi.router);
 app.use('/api/hire', adminAuth.isValidAuthToken, hireApi.adminRouter);
+app.use('/api/franchisex', adminAuth.isValidAuthToken, franchisexApi.adminRouter);
 app.use('/api/erp-agent', adminAuth.isValidAuthToken, erpApi.agentAuthed);
 app.use('/api/whatsapp', adminAuth.isValidAuthToken, whatsappApi.router);
 app.use('/api/email-center', adminAuth.isValidAuthToken, emailCenterApi);

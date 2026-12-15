@@ -238,6 +238,22 @@ try {
       require('../src/models/appModels/lms/assessments/AssessmentUnlockOverride')
     ),
 
+    // ---- franchisex (FranchiseX database) — FranchiseX website
+    FranchiseXUser: unwrap(require('../src/models/appModels/franchisex/FranchiseXUser')),
+    FranchiseXOtp: unwrap(require('../src/models/appModels/franchisex/FranchiseXOtp')),
+    FranchiseXInvestor: unwrap(require('../src/models/appModels/franchisex/FranchiseXInvestor')),
+    FranchiseXBrandListing: unwrap(require('../src/models/appModels/franchisex/FranchiseXBrandListing')),
+    FranchiseXConsultation: unwrap(require('../src/models/appModels/franchisex/FranchiseXConsultation')),
+    FranchiseXReferral: unwrap(require('../src/models/appModels/franchisex/FranchiseXReferral')),
+    FranchiseXSession: unwrap(require('../src/models/appModels/franchisex/FranchiseXSession')),
+    FranchiseXDistrict: unwrap(require('../src/models/appModels/franchisex/FranchiseXDistrict')),
+    FranchiseXCandidate: unwrap(require('../src/models/appModels/franchisex/FranchiseXCandidate')),
+    FranchiseXDocument: unwrap(require('../src/models/appModels/franchisex/FranchiseXDocument')),
+    FranchiseXInstalment: unwrap(require('../src/models/appModels/franchisex/FranchiseXInstalment')),
+    FranchiseXNotification: unwrap(require('../src/models/appModels/franchisex/FranchiseXNotification')),
+    FranchiseXAudit: unwrap(require('../src/models/appModels/franchisex/FranchiseXAudit')),
+    FranchiseXSetting: unwrap(require('../src/models/appModels/franchisex/FranchiseXSetting')),
+
     // ---- core (coreDb) — shared/auth, plus appModels/core (Team, Permission).
     Permission: unwrap(require('../src/models/appModels/core/Permission')),
     Team: unwrap(require('../src/models/appModels/core/Team')),
@@ -267,6 +283,8 @@ try {
     LmsDriveConnection: unwrap(require('../src/models/appModels/lms/LmsDriveConnection')),
     LmsApproval: unwrap(require('../src/models/appModels/lms/LmsApproval')),
     LmsAdminConfig: unwrap(require('../src/models/appModels/lms/LmsAdminConfig')),
+    LmsCbtQuestion: unwrap(require('../src/models/appModels/lms/LmsCbtQuestion')),
+    LmsCbtAttempt: unwrap(require('../src/models/appModels/lms/LmsCbtAttempt')),
     LiveClassNote: unwrap(require('../src/models/appModels/lms/LiveClassNote')),
     LiveClassChat: unwrap(require('../src/models/appModels/lms/LiveClassChat')),
     FeedbackReminder: unwrap(require('../src/models/appModels/lms/FeedbackReminder')),

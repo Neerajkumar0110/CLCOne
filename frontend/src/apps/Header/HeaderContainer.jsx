@@ -16,6 +16,7 @@ import NotificationBell from './NotificationBell';
 import ChatChannels from './ChatChannels';
 import WhatsAppButton from './WhatsAppButton';
 import WorkdayWidget from '@/components/Workday';
+import PhotoReminder from '@/components/PhotoReminder';
 
 export default function HeaderContent() {
   const currentAdmin = useSelector(selectCurrentAdmin);
@@ -25,27 +26,25 @@ export default function HeaderContent() {
   const translate = useLanguage();
   const availablePalettes = palettes || [];
 
+  // account card at the top of the profile menu (redesigned 2026-12-06:
+  // dark name / muted email / role chip — readable on the white menu)
   const ProfileDropdown = () => {
     const navigate = useNavigate();
+    const fullName = [currentAdmin?.name, currentAdmin?.surname].filter(Boolean).join(' ');
     return (
       <div className="profileDropdown" onClick={() => navigate('/profile')}>
         <Avatar
-          size="large"
-          className="last"
+          size={44}
+          className="last profileDropdownAvatar"
           src={getFileUrl(currentAdmin?.photo)}
-          style={{
-            color: '#f56a00',
-            backgroundColor: currentAdmin?.photo ? 'none' : '#fde3cf',
-            boxShadow: 'rgba(150, 190, 238, 0.35) 0px 0px 6px 1px',
-          }}
+          style={{ color: '#c2410c', backgroundColor: currentAdmin?.photo ? 'transparent' : '#ffedd5', fontWeight: 800, flex: 'none' }}
         >
           {currentAdmin?.name?.charAt(0)?.toUpperCase()}
         </Avatar>
         <div className="profileDropdownInfo">
-          <p>
-            {currentAdmin?.name} {currentAdmin?.surname}
-          </p>
-          <p>{currentAdmin?.email}</p>
+          <p className="pd-name" title={fullName}>{fullName || 'My account'}</p>
+          <p className="pd-email" title={currentAdmin?.email}>{currentAdmin?.email}</p>
+          {currentAdmin?.role ? <span className="pd-role">{currentAdmin.role === 'owner' ? 'Owner' : currentAdmin.role}</span> : null}
         </div>
       </div>
     );
@@ -97,6 +96,7 @@ export default function HeaderContent() {
     {
       icon: <LogoutOutlined />,
       key: 'logout',
+      danger: true,
       label: <Link to={'/logout'}>{translate('logout')}</Link>,
     },
   ];
@@ -126,6 +126,7 @@ export default function HeaderContent() {
         trigger={['click']}
         placement="bottomRight"
         style={{ width: '280px', float: 'right' }}
+        rootClassName="hdr-profile-menu"
       >
         {/* <Badge dot> */}
         <Avatar
@@ -144,6 +145,9 @@ export default function HeaderContent() {
         </Avatar>
         {/* </Badge> */}
       </Dropdown>
+
+      {/* no profile photo yet → a small "add your photo" card (2026-12-06) */}
+      <PhotoReminder />
 
       <NotificationBell />
 

@@ -226,6 +226,7 @@ function summaryHtml(s) {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9"><tr><td align="center" style="padding:24px 12px">
   <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e9f0">
     <tr><td style="background:#0f172a;padding:22px 24px;font-family:${FONT}">
+      <div style="margin:0 0 10px">${require('../services/mail/layout').markTile(28)}</div>
       <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc;font-weight:600">Career Lab Consulting · LMS</div>
       <div style="font-size:21px;font-weight:700;color:#ffffff;margin-top:4px">Daily summary</div>
       <div style="font-size:13.5px;color:#cbd5e1;margin-top:2px">${esc(dateStr)}</div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { request } from "@/request";
 import { message } from "antd";
 import { HistoryOutlined, LeftOutlined, RightOutlined, PhoneOutlined, SearchOutlined } from "@ant-design/icons";
@@ -6,6 +6,7 @@ import { CALL_STATUS_BADGE, fmtDuration, fmtDateTime, useCallingMeta, dialContac
 import { LeadLink } from "@/components/LeadFullDetail";
 import SuPager from "@/components/SalesTheme/SuPager";
 import AgentLink from "@/components/SalesTheme/AgentLink";
+import { readUrlFilters, describeUrlFilters, clearUrlFilters, dayOf } from "@/utils/urlFilters";
 
 const STATUSES = ["All", "completed", "connected", "no-answer", "busy", "failed", "voicemail", "transferred"];
 
@@ -18,7 +19,19 @@ export default function CallHistory() {
   const [pages, setPages] = useState(1);
   const [count, setCount] = useState(0);
   const [dialingId, setDialingId] = useState(null);
-  const [f, setF] = useState({ q: "", campaign: "", agent: "", status: "All", from: "", to: "" });
+  // opened from a dashboard card → same dates / result / person (utils/urlFilters, 2026-12-06)
+  const [urlDrill, setUrlDrill] = useState(() => {
+    const u = readUrlFilters();
+    return u.fromDashboard ? u : null;
+  });
+  const [f, setF] = useState(() => ({
+    q: "",
+    campaign: "",
+    agent: "",
+    status: (urlDrill && STATUSES.includes(urlDrill.status) && urlDrill.status) || "All",
+    from: urlDrill ? dayOf(urlDrill.createdFrom) : "",
+    to: urlDrill ? dayOf(urlDrill.createdTo) : "",
+  }));
 
   useEffect(() => {
     request.get({ entity: "calling/campaigns?items=100" }).then((r) => r?.success && setCampaigns(r.result));
@@ -36,10 +49,22 @@ export default function CallHistory() {
     setLoading(false);
   };
 
+  const firstLoad = useRef(false);
   useEffect(() => {
+    if (firstLoad.current) return;
+    // a dashboard "Person" is a name — wait for the agent list to turn it into the id this list filters by
+    if (urlDrill && urlDrill.agent && !(meta.agents || []).length) return;
+    if (urlDrill && urlDrill.agent && !f.agent) {
+      const a = (meta.agents || []).find((x) => String(x.name || "").toLowerCase() === urlDrill.agent.toLowerCase());
+      if (a) {
+        f.agent = a._id; // first load uses it right away
+        setF((x) => ({ ...x, agent: a._id }));
+      }
+    }
+    firstLoad.current = true;
     load(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [meta.agents]);
 
   const dispLabel = (code) => (meta.dispositions || []).find((d) => d.code === code)?.label || code || "—";
 
@@ -61,6 +86,12 @@ export default function CallHistory() {
 
   return (
     <div className="hub-stack">
+      {urlDrill && (
+        <div className="crud-urlf" role="status">
+          <span>Showing the dashboard's selection: <b>{describeUrlFilters(urlDrill) || "filtered"}</b></span>
+          <button type="button" className="hub-btn" onClick={() => { clearUrlFilters(); setUrlDrill(null); setF({ q: "", campaign: "", agent: "", status: "All", from: "", to: "" }); setTimeout(() => load(1), 0); }}>Show all calls</button>
+        </div>
+      )}
       <div className="hub-card">
         <div className="hub-card-header"><h3><HistoryOutlined /> Call History</h3></div>
 

@@ -34,7 +34,8 @@ const summary = async (req, res) => {
   // Team Leader with no team members yet sees everything (salesScope.js).
   const leader = require('../../../../services/access/salesScope');
   const leaderT = leader.LEADER_ROLES.includes(req.admin.role) ? await leader.leaderTeam(req.admin) : null;
-  const isManagement = FULL_ACCESS_ROLES.includes(req.admin.role) || !!(leaderT && leaderT.open);
+  // a Team Leader is never company-wide (2026-12-06): empty team → their own data
+  const isManagement = FULL_ACCESS_ROLES.includes(req.admin.role);
 
   let myTeam = null;
   if (leaderT && !leaderT.open) {
@@ -53,6 +54,12 @@ const summary = async (req, res) => {
     scopeAgent = req.query.agent || null;
   } else if (myTeam) {
     scopeTeam = myTeam.name; // team-wide — naturally includes their own rows
+    // ...or ONE member of their own team (?agent=, 2026-12-06)
+    const one = leader.memberNarrowing(req, (leaderT && leaderT.names) || (myTeam.members || []));
+    if (one) {
+      scopeAgent = one;
+      scopeTeam = null;
+    }
   } else {
     scopeAgent = req.admin.name; // no team — just their own data
   }
@@ -148,6 +155,8 @@ const summary = async (req, res) => {
         teams: isManagement ? allTeams.map((t) => t.name) : myTeam ? [myTeam.name] : [],
         agents: isManagement
           ? [...new Set(allTeams.flatMap((t) => t.members))]
+          : leaderT && !leaderT.open
+          ? leaderT.names
           : myTeam
           ? myTeam.members
           : [req.admin.name],

@@ -5,12 +5,13 @@ import { formatValue, trendMeta, fmtInt } from "./formatters";
 
 const TREND_COLOR = { "trend-good": "var(--hub-green)", "trend-bad": "var(--hub-red)", "trend-flat": "var(--hub-muted)" };
 
-export default function KpiCard({ def, kpi, index = 0, active = false, onDrill }) {
+export default function KpiCard({ def, kpi, index = 0, active = false, onDrill, onLink }) {
   const value = kpi ? kpi.value : 0;
   const fmt = (kpi && kpi.fmt) || def.fmt || "int";
   const animated = useCountUp(value, { enabled: fmt !== "money" || value < 1e6 });
   const t = trendMeta(kpi ? kpi.deltaPct : 0, def.positiveWhenDown || (kpi && kpi.positiveWhenDown));
-  const clickable = !!def.drill && !!onDrill;
+  const linked = !!def.link && !!onLink;
+  const clickable = linked || (!!def.drill && !!onDrill);
   const spark = (kpi && kpi.series) || [];
 
   const body = (
@@ -38,7 +39,7 @@ export default function KpiCard({ def, kpi, index = 0, active = false, onDrill }
 
   if (clickable) {
     return (
-      <button type="button" className={cls} style={style} onClick={() => onDrill(def.drill)}>
+      <button type="button" className={cls} style={style} onClick={() => (linked ? onLink(def.link) : onDrill(def.drill))} title={linked ? `Open all ${def.label.toLowerCase()} with these filters` : undefined}>
         {body}
       </button>
     );

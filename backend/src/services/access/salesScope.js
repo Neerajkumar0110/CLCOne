@@ -41,7 +41,9 @@ async function resolveScope(admin) {
   }
   if (LEADER_ROLES.includes(admin.role)) {
     const t = await leaderTeam(admin);
-    if (t.open) return { isFullAccess: true, teamMemberNames: null, teamName: null, leaderOpen: true };
+    // 2026-12-06 (user ask): a Team Leader sees their own data or their team's —
+    // never the whole company. No team members yet → just their own.
+    if (t.open) return { isFullAccess: false, teamMemberNames: [admin.name], teamName: null, leaderOpen: true };
     return { isFullAccess: false, teamMemberNames: t.names, teamName: t.teamName };
   }
 
@@ -85,4 +87,34 @@ function requestedNarrowing(req) {
   return { team, agent };
 }
 
-module.exports = { resolveScope, FULL_ACCESS_ROLES, namesForTeam, requestedNarrowing, leaderTeam, LEADER_ROLES };
+// A team-scoped caller (e.g. a Team Leader) may look at ONE person of their
+// own team (`?agent=<name>`, user ask 2026-12-06) — never anyone outside it.
+// Returns that member's name as stored in the team, or null (= whole team).
+function memberNarrowing(req, names) {
+  const agent = req && req.query && req.query.agent ? String(req.query.agent).trim().toLowerCase() : '';
+  if (!agent || !Array.isArray(names)) return null;
+  return names.find((n) => String(n || '').trim().toLowerCase() === agent) || null;
+}
+
+// The Admin ids a Team Leader manages in User Management: their own team's
+// lead + members (+ themselves). { open: true } while their team has no
+// members yet — they then see no one but themselves there (User Management is
+// never company-wide for a Team Leader, unlike the Sales data rule above).
+async function leaderTeamMemberIds(admin) {
+  const t = await leaderTeam(admin);
+  const Admin = mongoose.model('Admin');
+  if (t.open) return { open: true, ids: [String(admin._id)], names: [admin.name] };
+  const people = await Admin.find({ name: { $in: t.names }, removed: { $ne: true } }).select('_id name').lean();
+  const ids = [...new Set([String(admin._id), ...people.map((p) => String(p._id))])];
+  return { open: false, ids, names: t.names, teamName: t.teamName };
+}
+
+// Team Leader (2026-12-06): every tab shows only their own + their team's data.
+// → array of Admin id strings (self + team), or null when the caller is not a
+// Team Leader (their usual scope applies).
+async function teamLeaderIds(admin) {
+  if (!admin || admin.role !== 'Team Leader') return null;
+  return (await leaderTeamMemberIds(admin)).ids;
+}
+
+module.exports = { resolveScope, FULL_ACCESS_ROLES, namesForTeam, requestedNarrowing, leaderTeam, LEADER_ROLES, memberNarrowing, leaderTeamMemberIds, teamLeaderIds };

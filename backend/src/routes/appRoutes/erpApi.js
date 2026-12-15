@@ -77,7 +77,9 @@ const tWrap = (fn) => async (req, res) => {
 };
 router.get('/me/tasks', tWrap((req) => T.list(req.admin, { mine: true })));
 router.post('/me/tasks/:key/start', tWrap((req) => T.startTask(req.admin, req.params.key)));
-router.get('/tasks-recipients', tWrap(() => T.recipients()));
+router.get('/tasks-recipients', tWrap((req) => T.recipients(req.query.task)));
+// Teacher → send a submitted task on to the owner / Super Admin / Admin (2026-12-07)
+router.post('/tasks/:key/forward', tWrap((req) => T.forward(req.admin, req.params.key, req.body)));
 router.get('/tasks', tWrap((req) => T.list(req.admin)));
 router.delete('/tasks', tWrap((req) => T.removeAll(req.admin)));
 router.get('/tasks/:key', tWrap((req) => T.get(req.admin, req.params.key)));

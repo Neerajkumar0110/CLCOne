@@ -239,3 +239,26 @@ export const updateProfile =
       window.localStorage.setItem('auth', JSON.stringify(auth_state));
     }
   };
+
+// Merge a few fields (e.g. a new photo) into the signed-in user without a
+// new login — keeps the token and everything else (profile page, 2026-12-06).
+export const mergeCurrentAdmin = (partial) => (dispatch, getState) => {
+  const cur = (getState().auth && getState().auth.current) || {};
+  // never lose the login token: take the one already saved in this browser
+  // (a photo / name change must not touch the session itself)
+  let saved = null;
+  try {
+    saved = JSON.parse(window.localStorage.getItem('auth') || 'null');
+  } catch (e) {
+    saved = null;
+  }
+  const token = (saved && saved.current && saved.current.token) || cur.token;
+  if (!token) return; // not signed in here — nothing to merge into
+  const next = { ...cur, ...partial, token };
+  dispatch({ type: actionTypes.REQUEST_SUCCESS, payload: next });
+  try {
+    window.localStorage.setItem('auth', JSON.stringify({ current: next, isLoggedIn: true, isLoading: false, isSuccess: true }));
+  } catch (e) {
+    /* storage blocked — the store still has it */
+  }
+};

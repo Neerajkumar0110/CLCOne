@@ -83,7 +83,7 @@ function documentHtml({ subject, preheader, body, footer }) {
       ${LOGO_OK
         ? `<img src="${esc(LOGO_SRC)}" alt="${esc(BRAND())}" width="190" height="44" style="display:block;width:190px;height:44px;border:0">`
         : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-        <td style="width:34px;height:34px;border-radius:9px;background:#1E40AF;color:#ffffff;font-family:${FONT};font-size:13px;font-weight:800;text-align:center;vertical-align:middle">CL</td>
+        <td style="width:34px;vertical-align:middle">${require('../mail/layout').markImg(34, esc(BRAND()))}</td>
         <td style="padding-left:10px;font-family:${FONT};font-size:15px;font-weight:700;color:#0F172A;vertical-align:middle">${esc(BRAND())}</td>
       </tr></table>`}
     </td></tr>

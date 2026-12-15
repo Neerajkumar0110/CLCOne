@@ -102,6 +102,10 @@ const schema = new mongoose.Schema({
   // a ticket without them still reads exactly as before.
   owner: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   ownerName: String,
+  // role of the owner + when the SLA clock moved to them (a transfer away from
+  // Support restarts the 48 h timer for the new owner, 2026-12-07)
+  ownerRole: String,
+  slaMovedAt: Date,
   stage: { type: String, enum: ['New', 'Triaged', 'Assigned', 'In progress', 'Resolved', 'Closed'] },
   waiting: { type: String, enum: ['learner', 'tech'] },
   // PDF 2026-12-05 #2: every waiting period (who asked, when, what was asked) —

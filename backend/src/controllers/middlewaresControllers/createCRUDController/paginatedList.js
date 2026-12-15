@@ -33,10 +33,20 @@ const paginatedList = async (Model, req, res) => {
   }
 
   //  Query the database for a list of all results
+  // optional ?createdFrom= / ?createdTo= (ISO) — a dashboard card opening this
+  // list for the same date range it counted (2026-12-06); bad dates ignored
+  const range = {};
+  const cf = req.query.createdFrom ? new Date(req.query.createdFrom) : null;
+  const ct = req.query.createdTo ? new Date(req.query.createdTo) : null;
+  if (cf && !Number.isNaN(cf.getTime())) range.$gte = cf;
+  if (ct && !Number.isNaN(ct.getTime())) range.$lte = ct;
+  const createdCond = Object.keys(range).length ? { created: range } : {};
+
   const resultsPromise = Model.find({
     removed: false,
     ...filterCondition,
     ...fields,
+    ...createdCond,
   })
     .skip(skip)
     .limit(limit)
@@ -49,6 +59,7 @@ const paginatedList = async (Model, req, res) => {
     removed: false,
     ...filterCondition,
     ...fields,
+    ...createdCond,
   });
   // Resolving both promises
   const [result, count] = await Promise.all([resultsPromise, countPromise]);

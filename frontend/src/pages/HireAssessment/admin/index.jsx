@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import clcMark from '@/style/images/clc-mark.png';
 import { admin } from '../api';
-import { usePortalFont } from '../shared';
+import { Logo, usePortalFont } from '../shared';
 import { ToastProvider, Spinner, ErrorBox } from './ui';
 import Students from './Students';
 import StudentDetail from './StudentDetail';
@@ -60,7 +59,7 @@ export default function HireAdmin() {
       <div className="hpa">
         <div className="hpa-bar hpa-noprint">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img src={clcMark} alt="Career Lab Consulting" style={{ width: 32, height: 32, objectFit: 'contain', display: 'block', flex: 'none' }} />
+            <Logo size={32} />
             <b style={{ fontSize: 15 }}>Assessment Admin</b>
           </div>
           <nav aria-label="Assessment admin">

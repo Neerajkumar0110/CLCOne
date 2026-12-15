@@ -9,6 +9,14 @@ export default function ProfileModule({ config }) {
       <Layout className="site-layout">
         <Content
           className="whiteBox shadow profile-module-content"
+          style={{
+            padding: 0,
+            margin: '40px auto',
+            borderRadius: 20,
+            overflow: 'hidden',
+            width: '100%',
+            maxWidth: '1100px',
+          }}
         >
           <Profile config={config} />
         </Content>

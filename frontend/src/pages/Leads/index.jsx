@@ -64,6 +64,7 @@ import {
 import "./leadListFilters.css";
 import SuPager from "@/components/SalesTheme/SuPager";
 import AgentLink from "@/components/SalesTheme/AgentLink";
+import { readUrlFilters, describeUrlFilters, clearUrlFilters } from "@/utils/urlFilters";
 
 // Local token override so antd's Collapse/Tooltip pick up this page's blue
 // accent instead of the app-wide teal primary color.
@@ -1345,7 +1346,12 @@ function AllLeads() {
   const [stageError, setStageError] = useState(false);
   const [admins, setAdmins] = useState([]);
 
-  const [drillStage, setDrillStage] = useState(null); // stage name | "Other" | null
+  // opened from a dashboard card → start on the same selection (utils/urlFilters, 2026-12-06)
+  const [urlDrill, setUrlDrill] = useState(() => {
+    const u = readUrlFilters();
+    return u.fromDashboard ? u : null;
+  });
+  const [drillStage, setDrillStage] = useState(() => (urlDrill && urlDrill.stage) || null); // stage name | "Other" | null
   const [drillSub, setDrillSub] = useState(null);
   const BLANK_FILTERS = {
     quick: "",
@@ -1361,8 +1367,13 @@ function AllLeads() {
     followUpTo: "",
     createdFrom: "",
     createdTo: "",
+    agent: "", // one person by name (dashboard "Person" filter → lead/by-stage ?agent=)
   };
-  const [filters, setFilters] = useState(BLANK_FILTERS);
+  const [filters, setFilters] = useState(() =>
+    urlDrill
+      ? { ...BLANK_FILTERS, source: urlDrill.source || "", team: urlDrill.team || "", agent: urlDrill.agent || "", createdFrom: urlDrill.createdFrom || "", createdTo: urlDrill.createdTo || "" }
+      : BLANK_FILTERS
+  );
   const [showFilters, setShowFilters] = useState(false);
   const [drill, setDrill] = useState({ leads: [], page: 1, pages: 1, count: 0, loading: false });
   const [pageSize, setPageSize] = useState(20);
@@ -1438,7 +1449,7 @@ function AllLeads() {
     });
     // A stage drilled from the board lists the same leads it counted — the
     // caller's own responses (Team Leader: + team's), see stageStats.js.
-    if (stage && !f.teamView && !f.team && !f.assignedUser) params.set("teamView", "responses");
+    if (stage && !f.teamView && !f.team && !f.assignedUser && !f.agent && !(urlDrill && f.createdFrom)) params.set("teamView", "responses");
     const viewUser = over.boardUser !== undefined ? over.boardUser : boardUser;
     if (viewUser && params.get("teamView") === "responses") params.set("user", viewUser);
 
@@ -1544,6 +1555,8 @@ function AllLeads() {
 
   // "All Leads" — drop every stage/filter and list the whole pipeline.
   const clearList = () => {
+    clearUrlFilters();
+    setUrlDrill(null);
     setSelectedIds([]);
     setDrillStage(null);
     setDrillSub(null);
@@ -1688,6 +1701,12 @@ function AllLeads() {
 
   return (
     <div className="hub-stack">
+      {urlDrill && (
+        <div className="crud-urlf" role="status">
+          <span>Showing the dashboard's selection: <b>{describeUrlFilters(urlDrill) || "filtered"}</b></span>
+          <button type="button" className="hub-btn" onClick={clearList}>Show all leads</button>
+        </div>
+      )}
       {stageError ? (
         <div className="hub-card">
           <div className="hub-card-header"><h3>Lead Stages</h3></div>

@@ -836,7 +836,8 @@ export default function Recordings() {
                         </div>
                         <div>
                           <div className="class-title">{recTitle(r)}</div>
-                          <div className="class-subtitle">{r.courseTitle}</div>
+                          {/* curriculum topic of that class (className), course as fallback */}
+                          <div className="class-subtitle" title={r.courseTitle}>{r.className || r.courseTitle}</div>
                         </div>
                       </div>
                     </td>

@@ -27,19 +27,80 @@
   margin-right: 30px;
 }
 
+/* ---------- Profile menu (top-right avatar) — redesigned 2026-12-06 ----------
+   The name/email used --nav-text (light text meant for the dark header) on a
+   white menu, so they read washed out. The menu now has its own card look,
+   built on the --hub-* tokens so it flips with dark mode / palettes. */
+.hdr-profile-menu .ant-dropdown-menu {
+  min-width: 280px;
+  padding: 8px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--hub-border, rgba(15, 23, 42, 0.08));
+  box-shadow: 0 18px 44px -12px rgba(15, 23, 42, 0.28) !important;
+}
+.hdr-profile-menu .ant-dropdown-menu-item {
+  padding: 10px 12px !important;
+  border-radius: 10px !important;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hub-text, #0f172a) !important;
+}
+.hdr-profile-menu .ant-dropdown-menu-item a { color: inherit !important; }
+.hdr-profile-menu .ant-dropdown-menu-item .ant-dropdown-menu-item-icon {
+  font-size: 15px;
+  margin-inline-end: 12px;
+  color: var(--hub-muted, #64748b);
+}
+.hdr-profile-menu .ant-dropdown-menu-item:hover,
+.hdr-profile-menu .ant-dropdown-menu-item-active {
+  background: var(--hub-bg-soft, #f1f5f9) !important;
+}
+.hdr-profile-menu .ant-dropdown-menu-item:hover .ant-dropdown-menu-item-icon { color: var(--hub-accent, #0e7490); }
+.hdr-profile-menu .ant-dropdown-menu-item-danger,
+.hdr-profile-menu .ant-dropdown-menu-item-danger .ant-dropdown-menu-item-icon { color: #dc2626 !important; }
+.hdr-profile-menu .ant-dropdown-menu-item-danger:hover { background: #fef2f2 !important; color: #b91c1c !important; }
+.hdr-profile-menu .ant-dropdown-menu-item-divider { margin: 6px 4px !important; background: var(--hub-border, rgba(15, 23, 42, 0.08)) !important; }
+/* the account card (first item) */
+.hdr-profile-menu .ant-dropdown-menu-item:first-child {
+  padding: 12px !important;
+  margin-bottom: 2px;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.08), rgba(99, 102, 241, 0.08)) !important;
+}
+.hdr-profile-menu .ant-dropdown-menu-item:first-child:hover {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.13), rgba(99, 102, 241, 0.13)) !important;
+}
 .profileDropdown {
   display: flex;
-  min-width: 200px;
+  align-items: center;
+  gap: 12px;
+  min-width: 240px;
+  max-width: 300px;
 }
+.profileDropdownAvatar { box-shadow: 0 0 0 3px var(--hub-surface, #fff); }
 .profileDropdownInfo {
-  float: left;
-  display: inline;
-  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
 }
-
 .profileDropdownInfo p {
   margin: 0;
-  color: var(--nav-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profileDropdownInfo .pd-name { font-size: 15px; font-weight: 700; color: var(--hub-text, #0f172a); text-transform: capitalize; }
+.profileDropdownInfo .pd-email { font-size: 12.5px; font-weight: 500; color: var(--hub-muted, #64748b); }
+.profileDropdownInfo .pd-role {
+  align-self: flex-start;
+  margin-top: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--hub-accent, #0e7490);
+  background: var(--hub-surface, #fff);
+  border: 1px solid rgba(14, 116, 144, 0.25);
 }
 
 .app-header .anticon {

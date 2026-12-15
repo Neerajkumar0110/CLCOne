@@ -19,8 +19,10 @@ import { BASE_URL, FILE_BASE_URL } from '@/config/serverApiConfig';
 
 import useResponsive from '@/hooks/useResponsive';
 
+import { DEPARTMENT_ROLES } from '@/config/roles';
 import {
   SettingOutlined,
+  ShopOutlined,
   ContainerOutlined,
   DashboardOutlined,
   CreditCardOutlined,
@@ -158,6 +160,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     'calling-reports': '/calling?tab=reports',
     'calling-demos': '/calling?tab=demos',
     communication: '/communication',
+    franchisex: '/franchisex',
     // Analytics
     performance: '/performance',
     reports: '/reports',
@@ -357,6 +360,13 @@ function Sidebar({ collapsible, isMobile = false }) {
     // and routeByKey / CALLING_TABS above) now sit inside Sales — see
     // buildSalesItem. No separate Calls menu.
 
+    // ---- FranchiseX website (forms + registered accounts) ----
+    {
+      key: 'franchisex',
+      icon: <ShopOutlined />,
+      label: 'FranchiseX',
+    },
+
     // ---- Analytics: Reports ▸ (Overview + Performance) ----
     {
       key: 'reports-group',
@@ -473,7 +483,10 @@ function Sidebar({ collapsible, isMobile = false }) {
       if (g.type !== 'group') return [g];
       return [...(i ? [{ type: 'divider', key: `div-${g.key}` }] : []), ...g.children];
     });
-  const supportFlat = role === 'Support' ? flatForSupport(visibleItems) : null;
+  // …and every Sales-side role (user ask 2026-12-06): each tab its own single
+  // sidebar item under a small section heading, no dropdowns
+  const flatNav = role === 'Support' || (DEPARTMENT_ROLES.Sales || []).includes(role);
+  const supportFlat = flatNav ? flatForSupport(visibleItems) : null;
   const menuItems = supportFlat ? (collapsible && isNavMenuClose ? flatIconsOnly(supportFlat) : supportFlat) : visibleItems;
 
   const onMenuClick = ({ key }) => {

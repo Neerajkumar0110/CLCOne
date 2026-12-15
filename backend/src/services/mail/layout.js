@@ -18,6 +18,22 @@ const PORTAL = () => String(process.env.LMS_CRM_BASE_URL || 'https://clcone.care
 const LOGO_PATH = require('path').join(__dirname, '..', 'lms', 'assets', 'clc-logo.png');
 const LOGO_CID = 'clc-mail-logo';
 const LOGO_OK = require('fs').existsSync(LOGO_PATH);
+// the colour "C" mark (2026-12-06) for designed emails with a light header:
+// a template writes <img src="cid:clc-mark"> and the file is attached here
+const MARK_PATH = require('path').join(__dirname, '..', 'lms', 'assets', 'clc-mark.png');
+const MARK_CID = 'clc-mark';
+const MARK_OK = require('fs').existsSync(MARK_PATH);
+// <img> for a template header (34 px default)
+const markImg = (size = 34, alt = 'Career Lab Consulting') => `<img src="cid:${MARK_CID}" alt="${alt}" width="${size}" height="${size}" style="display:block;width:${size}px;height:${size}px;border:0">`;
+// mark + company name row for the top of a white email card
+const markHeader = (brand = BRAND(), sub = '') => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td style="vertical-align:middle;width:34px">${markImg(34, esc(brand))}</td><td style="padding-left:10px;vertical-align:middle;font-family:Arial,Helvetica,sans-serif"><div style="font-size:15px;font-weight:700;color:#0F172A">${esc(brand)}</div>${sub ? `<div style="font-size:12px;color:#64748B">${esc(sub)}</div>` : ''}</td></tr></table>`;
+// the mark on a small white tile — for a dark / coloured header
+const markTile = (size = 30) => `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table"><tr><td style="background:#ffffff;border-radius:10px;padding:5px;line-height:0">${markImg(size)}</td></tr></table>`;
+function withMark(mail) {
+  if (!MARK_OK || !mail || !String(mail.html || '').includes('cid:clc-mark')) return mail;
+  if ((mail.attachments || []).some((a) => a && a.cid === MARK_CID)) return mail;
+  return { ...mail, attachments: [...(mail.attachments || []), { filename: 'clc-mark.png', path: MARK_PATH, cid: MARK_CID }] };
+}
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // a complete document, or a body that opens with its own coloured header
@@ -105,7 +121,7 @@ ${body}
 // mail = nodemailer options ({ subject, html, text, … }) → same with a framed html
 function brandEmail(mail) {
   if (!mail || (!mail.html && !mail.text)) return mail;
-  if (mail.html && isFullDoc(mail.html)) return mail;
+  if (mail.html && isFullDoc(mail.html)) return withMark(mail);
   try {
     let inner = mail.html ? String(mail.html) : textToHtml(mail.text);
     inner = styleTags(inner);
@@ -126,4 +142,4 @@ function brandEmail(mail) {
 // for on-screen previews: the cid: logo as a data URI
 const logoDataUri = () => (LOGO_OK ? `data:image/png;base64,${require('fs').readFileSync(LOGO_PATH).toString('base64')}` : '');
 
-module.exports = { brandEmail, isFullDoc, frame, logoDataUri, LOGO_CID };
+module.exports = { brandEmail, isFullDoc, frame, logoDataUri, LOGO_CID, markImg, markHeader, markTile, MARK_CID, MARK_PATH };

@@ -59,6 +59,8 @@ const DB_MAP = {
   AuditLog: 'lmsDb',
   LmsApproval: 'lmsDb',
   LmsAdminConfig: 'lmsDb',
+  LmsCbtQuestion: 'lmsDb', // Computer Basic Test (IXAI-COMP-03) question bank
+  LmsCbtAttempt: 'lmsDb', // CBT attempts + practical checklist + final flag
   LmsLearnerNote: 'lmsDb',
   LmsProblem: 'lmsDb',
   EligibilityRule: 'lmsDb',
@@ -225,6 +227,25 @@ const DB_MAP = {
   WhatsAppMessage: 'operationDb',
   WhatsAppWebhookLog: 'operationDb',
 
+  // ---- FranchiseX (FranchiseX website: CLCONE-FranchiseX) ----
+  // Everything of the FranchiseX project lives in its own "FranchiseX"
+  // database. Code: models/appModels/franchisex, services/franchisex,
+  // routes/appRoutes/franchisex.
+  FranchiseXUser: 'FranchiseX', // franchisor / franchisee website accounts
+  FranchiseXOtp: 'FranchiseX', // email OTP codes for register / login (auto-expire)
+  FranchiseXInvestor: 'FranchiseX', // "Become a Franchisee" investor profiles
+  FranchiseXBrandListing: 'FranchiseX', // "List Your Brand" applications
+  FranchiseXConsultation: 'FranchiseX', // consultation / contact enquiries
+  FranchiseXReferral: 'FranchiseX', // referral links + click / status tracking
+  FranchiseXSession: 'FranchiseX', // refresh-token sessions (rotation + revoke)
+  FranchiseXDistrict: 'FranchiseX', // state → district master + franchisor allocation
+  FranchiseXCandidate: 'FranchiseX', // referred candidates (encrypted identity / bank)
+  FranchiseXDocument: 'FranchiseX', // uploaded identity / bank documents (encrypted files)
+  FranchiseXInstalment: 'FranchiseX', // EMI schedule + payments
+  FranchiseXNotification: 'FranchiseX', // in-app notifications
+  FranchiseXAudit: 'FranchiseX', // audit log (sensitive data, roles, allocation)
+  FranchiseXSetting: 'FranchiseX', // fees / EMI / incentive settings + counters
+
   // ---- coreDb (shared / auth) ----
   Admin: 'coreDb',
   AdminPassword: 'coreDb',
@@ -245,7 +266,7 @@ function getDbNameForModel(modelName) {
     throw new Error(
       `[multiDb] Model "${modelName}" is not present in DB_MAP ` +
         `(backend/src/config/multiDb.js). Every model must be explicitly ` +
-        `assigned to one of the 7 databases before it can be registered or ` +
+        `assigned to one of the databases before it can be registered or ` +
         `looked up — add it to DB_MAP and restart the server.`
     );
   }

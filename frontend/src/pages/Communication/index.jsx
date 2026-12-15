@@ -15,7 +15,8 @@ import { BASE_URL } from "@/config/serverApiConfig";
 import { initials, colorForName, displayName } from "@/utils/adminDisplay";
 import { DEPARTMENT_ROLES, ROLE_COLORS } from "@/config/roles";
 import { PaperClipOutlined, SendOutlined, CloseOutlined, RollbackOutlined } from "@ant-design/icons";
-
+
+import UserAvatar from "@/components/UserAvatar";
 function fmtTime(iso) {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
@@ -280,9 +281,7 @@ export function TeamChat() {
                 }}
               >
                 <div style={{ position: "relative" }}>
-                  <div className="hub-avatar" style={{ background: colorForName(name) }}>
-                    {initials(name)}
-                  </div>
+                  <UserAvatar id={c.user._id} email={c.user.email} name={name} color={colorForName(name)}>{initials(name)}</UserAvatar>
                   <span
                     style={{
                       position: "absolute",
@@ -349,9 +348,7 @@ export function TeamChat() {
                   gap: 10,
                 }}
               >
-                <div className="hub-avatar" style={{ background: colorForName(displayName(activeConversation.user)) }}>
-                  {initials(displayName(activeConversation.user))}
-                </div>
+                <UserAvatar id={activeConversation.user._id} email={activeConversation.user.email} name={displayName(activeConversation.user)} color={colorForName(displayName(activeConversation.user))}>{initials(displayName(activeConversation.user))}</UserAvatar>
                 <div>
                   <div style={{ fontSize: 13.5, fontWeight: 700 }}>{displayName(activeConversation.user)}</div>
                   <div style={{ fontSize: 11, color: onlineIds.has(activeConversation.user._id) ? "var(--hub-green)" : "var(--hub-muted)" }}>

@@ -1,0 +1,94 @@
+/* Weekly feedback pop-up — own layout: the global .ant-modal-content rules
+   (customAntd.css etc.) strip AntD's padding, which left the title and the
+   button stuck to the edges. */
+.fbp-root {
+  --fbp-bg: #ffffff;
+  --fbp-fg: #0f172a;
+  --fbp-muted: #475569;
+  --fbp-line: #e2e8f0;
+  --fbp-accent: #0f766e;
+  --fbp-accent-soft: #ccfbf1;
+  --fbp-warn: #b45309;
+  --fbp-warn-soft: #fef3c7;
+}
+:root[data-theme='dark'] .fbp-root {
+  --fbp-bg: #111827;
+  --fbp-fg: #f1f5f9;
+  --fbp-muted: #cbd5e1;
+  --fbp-line: #1f2937;
+  --fbp-accent: #14b8a6;
+  --fbp-accent-soft: rgba(20, 184, 166, 0.16);
+  --fbp-warn: #fbbf24;
+  --fbp-warn-soft: rgba(251, 191, 36, 0.14);
+}
+.fbp-root .ant-modal-content {
+  padding: 0 !important;
+  border-radius: 18px !important;
+  overflow: hidden;
+  background: var(--fbp-bg) !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28) !important;
+}
+.fbp-root .ant-modal-body { padding: 0 !important; }
+.fbp {
+  padding: 28px 28px 22px;
+  color: var(--fbp-fg);
+  text-align: left;
+}
+.fbp-ic {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  margin-bottom: 16px;
+  background: var(--fbp-accent-soft);
+  color: var(--fbp-accent);
+}
+.fbp.locked .fbp-ic { background: var(--fbp-warn-soft); color: var(--fbp-warn); }
+.fbp h3 {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--fbp-fg) !important;
+}
+.fbp p {
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--fbp-muted) !important;
+}
+.fbp p b { color: var(--fbp-fg) !important; }
+.fbp p.fbp-note { font-size: 13px; color: var(--fbp-warn) !important; }
+.fbp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--fbp-line);
+}
+.fbp-btn {
+  border: 1px solid var(--fbp-line);
+  background: transparent;
+  color: var(--fbp-fg);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.fbp-btn.primary {
+  background: var(--fbp-accent);
+  border-color: var(--fbp-accent);
+  color: #ffffff;
+}
+.fbp-btn:hover { filter: brightness(0.96); }
+.fbp-btn:focus-visible { outline: 2px solid var(--fbp-accent); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .fbp { padding: 22px 18px 18px; }
+  .fbp-actions { flex-direction: column-reverse; }
+  .fbp-btn { width: 100%; }
+}

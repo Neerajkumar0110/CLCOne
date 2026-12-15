@@ -76,7 +76,8 @@ async function resolveHierarchyScope(admin) {
   const { leaderTeam, LEADER_ROLES } = require('./salesScope');
   if (LEADER_ROLES.includes(admin.role)) {
     const t = await leaderTeam(admin);
-    if (t.open) return { isFullAccess: true, ids: null, names: null, people: null, legacy: false, leaderOpen: true };
+    // 2026-12-06: no team members yet → only their own row (never company-wide)
+    if (t.open) return { isFullAccess: false, ids: [String(admin._id)], names: [admin.name], people: [{ _id: admin._id, name: admin.name, role: admin.role, depth: 0 }], legacy: false, leaderOpen: true };
     const people = await Admin.find({ name: { $in: t.names }, removed: false }).select('name role').lean();
     return {
       isFullAccess: false,
