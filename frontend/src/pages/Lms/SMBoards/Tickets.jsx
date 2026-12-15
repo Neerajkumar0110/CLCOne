@@ -363,7 +363,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
             <div className="tk-cap">Ticket details</div>
             <label className="ld-label">Category<select className="ld-inp" value={f.category || ''} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([t.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="ld-label">Priority<select className="ld-inp" value={f.priority || ''} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select></label>
+            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{/* every department, grouped (2026-12-15) */}{ownerList.some((o) => o.dept) ? [...new Set(ownerList.map((o) => o.dept))].map((d) => <optgroup key={d} label={d}>{ownerList.filter((o) => o.dept === d).map((o) => <option key={o.id} value={o.id}>{o.role === 'Department' ? o.name : `${o.name} (${o.role})`}</option>)}</optgroup>) : ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select></label>
             <label className="ld-label">
               Next action due
               <DatePicker
@@ -698,7 +698,7 @@ function RoutingPanel({ data, onClose, onSaved }) {
   const r = data.routing || {};
   const [f, setF] = useState({ defaultOwnerId: r.defaultOwnerId || '', byCategory: { ...(r.byCategory || {}) }, ackHours: r.ackHours || 24, resolveHours: r.resolveHours || 48 });
   const [busy, setBusy] = useState(false);
-  const owners = data.owners || [];
+  const owners = data.routingOwners || (data.owners || []).filter((o) => o.role !== 'Department'); // routing picks one person
   const save = async () => {
     setBusy(true);
     try {

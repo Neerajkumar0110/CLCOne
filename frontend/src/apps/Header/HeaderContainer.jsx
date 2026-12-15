@@ -17,6 +17,7 @@ import ChatChannels from './ChatChannels';
 import WhatsAppButton from './WhatsAppButton';
 import WorkdayWidget from '@/components/Workday';
 import TargetsButton from '@/components/TaskTargets';
+import AssignedTickets from '@/components/AssignedTickets';
 import PhotoReminder from '@/components/PhotoReminder';
 
 export default function HeaderContent() {
@@ -188,6 +189,8 @@ export default function HeaderContent() {
 
       {/* Sales targets set on tasks (2026-12-14) — shows only when the user has one */}
       <TargetsButton />
+      {/* tickets Support gave this person — any department (2026-12-15) */}
+      <AssignedTickets />
 
       {/* Leftmost (the header is row-reverse): Login / breaks / leave. */}
       <WorkdayWidget />

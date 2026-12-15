@@ -420,6 +420,7 @@ module.exports = {
   smSupportPeople: smBoards.supportRequestPeople,
   teacherRequests: smBoards.teacherRequests,
   teacherAssignedUpdate: smBoards.teacherAssignedUpdate,
+  assignedTickets: smBoards.assignedTickets,
   teacherRequestNote: smBoards.teacherRequestNote,
   smAttendance: smBoards.attendanceBoard,
   smEscalations: smBoards.escalationList,

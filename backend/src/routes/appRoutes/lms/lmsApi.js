@@ -209,6 +209,9 @@ router.route('/teacher/requests').get(catchErrors(lms.teacherRequests)).post(cat
 router.route('/teacher/requests/:id/note').post(catchErrors(lms.teacherRequestNote));
 // a ticket Support sent to this teacher: reply / note / in progress / resolve (2026-12-12)
 router.route('/teacher/assigned/:id').post(catchErrors(lms.teacherAssignedUpdate));
+// any department: tickets Support gave me + work them (2026-12-15)
+router.route('/assigned-tickets').get(catchErrors(lms.assignedTickets));
+router.route('/assigned-tickets/:id').post(catchErrors(lms.teacherAssignedUpdate));
 router.post(
   '/teacher/requests/upload',
   (req, res, next) => (req.admin && req.admin.role === 'Teacher' ? next() : res.status(403).json({ success: false, result: null, message: 'Teachers only.' })),

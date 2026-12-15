@@ -169,7 +169,7 @@ function MyTickets({ data, reload, onRaise, onClose }) {
 // "I'm on it" / resolve. Support sees the answer under "Sent to admin".
 const FORME_ST = [['open', 'Open'], ['done', 'Resolved'], ['all', 'All']];
 const isDone = (t) => ['Resolved', 'Closed'].includes(t.stage);
-function TicketsForMe({ data, reload, onClose }) {
+export function TicketsForMe({ data, reload, onClose }) {
   const [sel, setSel] = useState(null);
   const [st, setSt] = useState('open');
   const rows = (data && data.forMe) || [];

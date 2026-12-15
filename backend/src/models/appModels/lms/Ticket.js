@@ -105,6 +105,9 @@ const schema = new mongoose.Schema({
   // role of the owner + when the SLA clock moved to them (a transfer away from
   // Support restarts the 48 h timer for the new owner, 2026-12-07)
   ownerRole: String,
+  // given to a whole department (Sales / Finance / HR / IT / Support, 2026-12-15) —
+  // everyone in it sees it under "Tickets for me"; owner is then empty
+  ownerDept: String,
   slaMovedAt: Date,
   stage: { type: String, enum: ['New', 'Triaged', 'Assigned', 'In progress', 'Resolved', 'Closed'] },
   waiting: { type: String, enum: ['learner', 'tech'] },

@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
-const { CRM_ADMIN_ROLES, LMS_FULL_ACCESS_ROLES } = require('../../../../config/roles');
+const { CRM_ADMIN_ROLES, LMS_FULL_ACCESS_ROLES, DEPARTMENT_ROLES } = require('../../../../config/roles');
+// departments a ticket can be given to as a team (2026-12-15)
+const TICKET_DEPTS = ['Sales', 'Finance', 'HR', 'IT', 'Support'];
 const audit = require('../../../../services/lms/auditLog');
 const realtime = require('../../../../services/lms/realtime');
 
@@ -66,10 +68,11 @@ function ticketRow(t, roster) {
     stage: stageOf(t),
     waiting: t.waiting || null,
     owner: t.ownerName || null,
-    ownerId: t.owner ? String(t.owner) : null,
+    ownerId: t.owner ? String(t.owner) : t.ownerDept ? `dept:${t.ownerDept}` : null,
+    ownerDept: t.ownerDept || null,
     ownerRole: t.ownerRole || null,
     // the timer belongs to someone outside Support (transferred) — Support shows "With <owner>"
-    slaWith: t.owner && ((t.ownerRole && t.ownerRole !== 'Support') || (!t.ownerRole && t.transferredToMgmt)) ? t.ownerName || 'owner' : null,
+    slaWith: t.ownerDept && t.ownerDept !== 'Support' ? `${t.ownerDept} team` : t.owner && ((t.ownerRole && t.ownerRole !== 'Support') || (!t.ownerRole && t.transferredToMgmt)) ? t.ownerName || 'owner' : null,
     slaMovedAt: t.slaMovedAt || null,
     escalatedTo: t.escalatedTo || null,
     nextActionAt: t.nextActionAt || null,
@@ -138,11 +141,14 @@ async function ticketList(req, res) {
   const { scopeMatch } = require('../ticketController/scope');
   const match = scopeMatch(req.admin, { removed: false });
   // every ticket, old resolved ones too — the list pages in the browser (2026-12-04)
-  const [rows, roster, owners, admins] = await Promise.all([
+  const [rows, roster, owners, admins, routingPeople] = await Promise.all([
     M('Ticket').find(match).sort({ created: -1 }).limit(5000).lean(),
     rosterMap(),
-    M('Admin').find({ removed: false, enabled: true, role: { $in: LMS_FULL_ACCESS_ROLES } }).select('name surname role').lean(),
+    // by name: owner / Super Admin / Admin / Teacher; everyone else as their department (user ask 2026-12-15)
+    M('Admin').find({ removed: false, enabled: true, demoAccount: { $ne: true }, role: { $in: [...CRM_ADMIN_ROLES, 'Teacher'] } }).select('name surname role').lean(),
     M('Admin').find({ removed: false, enabled: true, role: { $in: CRM_ADMIN_ROLES } }).select('name surname role').sort({ role: 1, name: 1 }).lean(),
+    // the routing settings still pick one Support / admin person as the default owner
+    M('Admin').find({ removed: false, enabled: true, role: { $in: LMS_FULL_ACCESS_ROLES } }).select('name surname role').lean(),
   ]);
   const supportNames = new Set((await M('Admin').find({ role: 'Support' }).select('name surname email').lean()).map(nameOf));
   const list = rows.map((t) => ({ ...ticketRow(t, roster), mgmt: mgmtAnswer(t, supportNames) }));
@@ -174,7 +180,13 @@ async function ticketList(req, res) {
     },
     delay30: { resolved: recent.length, avgTotalH: avg('totalH'), avgSupportH: avg('supportH'), avgLearnerH: avg('learnerH') },
     routing: { defaultOwnerId: routing.defaultOwnerId, byCategory: routing.byCategory || {}, ackHours: routing.ackHours, resolveHours: routing.resolveHours },
-    owners: owners.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
+    owners: [
+      ...owners
+        .map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role === 'Teacher' ? 'Teacher' : o.role, dept: o.role === 'Teacher' ? 'Teachers' : 'Management' }))
+        .sort((a, b) => (a.dept === b.dept ? CRM_ADMIN_ROLES.indexOf(a.role) - CRM_ADMIN_ROLES.indexOf(b.role) || a.name.localeCompare(b.name) : a.dept === 'Management' ? -1 : 1)),
+      ...TICKET_DEPTS.map((d) => ({ id: `dept:${d}`, name: `${d} team`, role: 'Department', dept: 'Departments' })),
+    ],
+    routingOwners: routingPeople.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
     // who a Support → management request can go to
     admins: admins.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
     slaHours: SLA_H,
@@ -212,10 +224,34 @@ async function ticketUpdate(req, res) {
     t.category = String(b.category).slice(0, 80);
   }
   if (b.ownerId !== undefined) {
-    if (b.ownerId) {
-      const ownerRoles = t.toManagement ? CRM_ADMIN_ROLES : LMS_FULL_ACCESS_ROLES;
-      const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, role: { $in: ownerRoles } }).lean() : null;
-      if (!o) return bad(res, 400, t.toManagement ? 'Pick an owner, Super Admin or Admin.' : 'Pick a support owner.');
+    if (b.ownerId && String(b.ownerId).startsWith('dept:')) {
+      // a whole department (2026-12-15): everyone in it sees it under "Tickets for me"
+      const dept = String(b.ownerId).slice(5);
+      if (t.toManagement || !TICKET_DEPTS.includes(dept)) return bad(res, 400, 'Pick a department.');
+      const changed = t.ownerDept !== dept || !!t.owner;
+      t.owner = undefined;
+      t.ownerDept = dept;
+      t.ownerName = `${dept} team`;
+      t.ownerRole = 'Department';
+      t.transferredToMgmt = undefined;
+      if (changed && dept !== 'Support' && !['Resolved', 'Closed'].includes(stageOf(t))) {
+        const { getRouting } = require('../../../../services/support/ticketRouting');
+        const hours = (await getRouting()).resolveHours || 48;
+        t.slaMovedAt = new Date();
+        t.slaDueAt = new Date(Date.now() + hours * HOUR);
+        hist('note', t.status, `SLA timer moved to the ${dept} team — ${hours} h from now`);
+      } else if (changed && dept === 'Support') t.slaMovedAt = undefined;
+      hist('assigned', t.status, `Department: ${dept}`);
+      if (changed) {
+        const people = await M('Admin').find({ removed: false, enabled: true, role: { $in: DEPARTMENT_ROLES[dept] || [] }, _id: { $ne: req.admin._id } }).select('_id role').lean();
+        people.forEach((u) => Promise.resolve(require('../../../../notify').notifyUser({ recipient: u._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.assigned', title: `Ticket for the ${dept} team: ${t.subject}`, body: `${by} gave it to your department · ${t.category}`, link: LMS_FULL_ACCESS_ROLES.includes(u.role) ? '/support-mgr/tickets' : '?forme=1' })).catch(() => {}));
+      }
+    } else if (b.ownerId) {
+      t.ownerDept = undefined;
+      // a learner / staff ticket may go to anyone in any department (2026-12-15); a request to management stays with management
+      const ownerQ = t.toManagement ? { role: { $in: CRM_ADMIN_ROLES } } : { role: { $in: [...CRM_ADMIN_ROLES, 'Teacher', 'Support'] } };
+      const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, ...ownerQ }).lean() : null;
+      if (!o) return bad(res, 400, t.toManagement ? 'Pick an owner, Super Admin or Admin.' : 'Pick who should own it.');
       const moved = t.toManagement && String(t.owner || '') !== String(o._id);
       const changed = String(t.owner || '') !== String(o._id);
       t.owner = o._id;
@@ -248,11 +284,12 @@ async function ticketUpdate(req, res) {
         require('../../../../notify').notifyUser({ recipient: o._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.transferred', title: `Support request transferred to you: ${t.subject}`, body: `${by} transferred it · ${t.category}${t.area ? ` › ${t.area}` : ''}`, link: '/support-mgr/tickets' });
       } else if (changed && !moved && String(o._id) !== String(req.admin._id)) {
         // LMS gaps PDF 2026-12-13 #01: every new owner hears about it (My tickets)
-        Promise.resolve(require('../../../../notify').notifyUser({ recipient: o._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.assigned', title: `Ticket assigned to you: ${t.subject}`, body: `${by} assigned it · ${t.category}`, link: '/support-mgr/tickets' })).catch(() => {});
+        Promise.resolve(require('../../../../notify').notifyUser({ recipient: o._id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.assigned', title: `Ticket assigned to you: ${t.subject}`, body: `${by} assigned it · ${t.category}`, link: LMS_FULL_ACCESS_ROLES.includes(o.role) ? '/support-mgr/tickets' : o.role === 'Teacher' ? '/teacher?forme=1' : '?forme=1' })).catch(() => {});
       }
     } else {
       t.owner = undefined;
       t.ownerName = undefined;
+      t.ownerDept = undefined;
       t.transferredToMgmt = undefined;
     }
   }
@@ -1196,7 +1233,8 @@ async function teacherRequests(req, res) {
     M('Ticket').find({ removed: false, toManagement: true, createdBy: req.admin._id }).sort({ created: -1 }).limit(200).lean(),
     M('Admin').find({ removed: false, enabled: true, role: { $in: CRM_ADMIN_ROLES } }).select('name surname role').sort({ name: 1 }).lean(),
     // tickets Support sent to this teacher (2026-12-12)
-    M('Ticket').find({ removed: false, toManagement: true, owner: req.admin._id, createdBy: { $ne: req.admin._id } }).sort({ created: -1 }).limit(200).lean(),
+    // tickets Support sent to this teacher — a request, or a learner ticket given to them (2026-12-15)
+    M('Ticket').find({ removed: false, owner: req.admin._id, createdBy: { $ne: req.admin._id } }).sort({ created: -1 }).limit(200).lean(),
   ]);
   const supportNames = new Set([nameOf(req.admin)]);
   const rank = (r) => CRM_ADMIN_ROLES.indexOf(r);
@@ -1211,10 +1249,20 @@ async function teacherRequests(req, res) {
 // POST /api/lms/teacher/assigned/:id { reply?, note?, stage?: 'In progress' | 'Resolved' }
 // — the teacher works a ticket Support sent them (2026-12-12). Stored the same
 // way as a management answer, so Support sees it under "Sent to admin".
+// GET /api/lms/assigned-tickets — tickets Support gave to me, any department (2026-12-15)
+async function assignedTickets(req, res) {
+  if (req.admin.role === 'Student') return bad(res, 403, 'Staff only.');
+  const dept = require('../../../../config/roles').departmentOfRole(req.admin.role);
+  const rows = await M('Ticket').find({ removed: false, createdBy: { $ne: req.admin._id }, $or: [{ owner: req.admin._id }, { ownerDept: dept }] }).sort({ created: -1 }).limit(200).lean();
+  return ok(res, { forMe: rows.map((t) => ({ ...ticketRow(t, null), raisedBy: t.transferredByName || t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })) });
+}
+
 async function teacherAssignedUpdate(req, res) {
-  if (req.admin.role !== 'Teacher') return bad(res, 403, 'Teachers only.');
+  // a Teacher — and since 2026-12-15 anyone in any department — works a ticket Support gave them
+  if (req.admin.role === 'Student') return bad(res, 403, 'Staff only.');
   if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Ticket not found.');
-  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false, toManagement: true, owner: req.admin._id });
+  const myDept = require('../../../../config/roles').departmentOfRole(req.admin.role);
+  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false, $or: [{ owner: req.admin._id }, { ownerDept: myDept }] });
   if (!t) return bad(res, 404, 'Ticket not found.');
   const b = req.body || {};
   const reply = String(b.reply || '').trim().slice(0, 2000);
@@ -1308,6 +1356,7 @@ module.exports = {
   ticketRoutingSave,
   teacherRequests,
   teacherAssignedUpdate,
+  assignedTickets,
   teacherRequestNote,
   supportRequestCreate,
   supportRequestPeople,

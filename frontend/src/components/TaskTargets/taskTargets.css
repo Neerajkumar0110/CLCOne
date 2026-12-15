@@ -88,3 +88,7 @@
 .tt-row.hit { background: #f0fdf4; border-color: #bbf7d0; }
 .tt-row.missed { background: #fef2f2; border-color: #fecaca; }
 .tt-miss { color: #b91c1c; }
+/* header › Tickets for me (2026-12-15) */
+.at-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 14px; margin: 0 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+.at-btn:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+.at-btn b { min-width: 22px; text-align: center; padding: 2px 7px; border-radius: 999px; font-size: 12px; background: #dc2626; color: #fff; }
