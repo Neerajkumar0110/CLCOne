@@ -152,3 +152,4 @@
   .sv3 .fp:not(:has(> .fgrid, > p)){flex-direction:column;align-items:stretch}
   .sv3 .fp:not(:has(> .fgrid, > p)) > .row{flex-wrap:wrap}
 }
+.sv3 .sv3-dc-login-ic{font-size:20px;line-height:0}.sv3 .sv3-dc-login-ic svg{fill:currentColor !important;stroke:none !important}

@@ -115,6 +115,12 @@ export default function WorkdayWidget() {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  // the Auto Dialer's own Login button opens this same Login window (2026-12-15)
+  useEffect(() => {
+    const open = () => { load(); setModal("login"); };
+    window.addEventListener("workday:open-login", open);
+    return () => window.removeEventListener("workday:open-login", open);
+  }, [load]);
 
   useEffect(() => {
     if (!data?.loginReminder) {
@@ -161,6 +167,7 @@ export default function WorkdayWidget() {
       message.success(r.message);
       setModal(null);
       load();
+      window.dispatchEvent(new Event("workday:updated")); // e.g. the Auto Dialer swaps Login → Start Dialer
     } else message.error(r?.message || "Something went wrong.");
     return r;
   };

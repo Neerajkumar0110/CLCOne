@@ -4,19 +4,27 @@ import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { request } from "@/request";
 import HubModal from "@/components/HubModal";
 import { TICKET_CATEGORY_MODULES } from "@/config/permissionModules";
+import { DEPARTMENT_ROLES } from "@/config/roles";
 
 // Every project module can be picked as the ticket's category — single
 // source of truth shared with the per-module tabs on the Support page.
 export const TICKET_CATEGORIES = TICKET_CATEGORY_MODULES;
 export const TICKET_PRIORITY = ["Low", "Medium", "High", "Urgent"];
+// A Sales user raises a ticket TO a department (user ask 2026-12-15) — only
+// departments in their list, not the CRM modules.
+export const TICKET_DEPARTMENTS = ["Support", "IT", "Finance", "HR", "Admin", "Sales", "LMS"];
+const isSalesUser = (role) => (DEPARTMENT_ROLES.Sales || []).includes(role);
 
 // Shared by Dashboard's "+ Raise Ticket" button, User Management > Support,
 // and the Support page's per-module tabs — all write into the same
 // TicketsContext. `initialCategory` preselects the dropdown (e.g. a module's
 // own "Raise Ticket" button defaults to that module).
 export default function NewTicketModal({ open, onClose, onAdd, initialCategory }) {
+  const meRole = (useSelector(selectCurrentAdmin) || {}).role;
+  const cats = isSalesUser(meRole) ? TICKET_DEPARTMENTS : TICKET_CATEGORIES;
+  const firstCat = initialCategory && cats.includes(initialCategory) ? initialCategory : cats[0];
   const [subject, setSubject] = useState("");
-  const [category, setCategory] = useState(initialCategory || TICKET_CATEGORIES[0]);
+  const [category, setCategory] = useState(firstCat);
   const [priority, setPriority] = useState("Medium");
   const [description, setDescription] = useState("");
   // Support / admin: raise it on behalf of a learner (they get the confirmation)
@@ -38,8 +46,8 @@ export default function NewTicketModal({ open, onClose, onAdd, initialCategory }
   };
 
   useEffect(() => {
-    if (open) setCategory(initialCategory || TICKET_CATEGORIES[0]);
-  }, [open, initialCategory]);
+    if (open) setCategory(firstCat);
+  }, [open, firstCat]);
 
   const submit = async () => {
     if (!subject.trim()) return;
@@ -99,9 +107,9 @@ export default function NewTicketModal({ open, onClose, onAdd, initialCategory }
 
       <div className="hub-grid-2">
         <div className="hub-form-row">
-          <label>Category</label>
+          <label>{isSalesUser(meRole) ? "Department" : "Category"}</label>
           <select className="hub-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {TICKET_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            {cats.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
 

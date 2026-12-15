@@ -8,6 +8,7 @@ import { Head, Modal, Pager, Empty, Skel, nf, talk, hm, fmtWhen } from "../ui";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
 import { CallerDetail, SendProspect, PoolStages } from "../popups/CallPopups";
 import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
+import { LoginOutlined } from "@ant-design/icons";
 
 // v3 design — S3AutoDialer. Data (same as before):
 //   calling/lead-pool/status (4 s) · toggle · break/start · stage · connect-mode · line/connect
@@ -94,6 +95,21 @@ export default function AutoDialer() {
   const me = useSelector(selectCurrentAdmin);
   const isSales = !NON_SALES.includes(me?.role);
   const ts = useTeamScope(); // Team Leader: me / team / one member
+  // Login first, then Start Dialer (2026-12-15): the same Login as the header —
+  // this button opens the header's Login window; after it, Start Dialer shows
+  const [wd, setWd] = useState(null);
+  const loadWd = async () => {
+    const r = await request.get({ entity: "workday/me" }).catch(() => null);
+    if (r?.success) setWd(r.result);
+  };
+  useEffect(() => {
+    loadWd();
+    const id = setInterval(loadWd, 60000);
+    const on = () => loadWd();
+    window.addEventListener("workday:updated", on);
+    return () => { clearInterval(id); window.removeEventListener("workday:updated", on); };
+  }, []);
+  const needLogin = !!wd && !wd.loggedIn && !wd.holiday && wd.dayOff?.kind !== "leave";
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState("");
   const [active, setActive] = useState(null);
@@ -316,9 +332,15 @@ export default function AutoDialer() {
           </section>
 
           <section className="sv3-dc-actions">
+            {needLogin ? (
+              <button type="button" className="sv3-dc-start" onClick={() => window.dispatchEvent(new Event("workday:open-login"))} title="Log in for the day first — then start the dialer">
+                <LoginOutlined className="sv3-dc-login-ic" /> <span>Login</span>
+              </button>
+            ) : (
             <button type="button" className={`sv3-dc-start ${on ? "stop" : ""}`} disabled={busy === "toggle" || !st} onClick={toggle}>
               {busy === "toggle" ? "…" : <><Ico n={on ? "stop" : "play"} s={19} /> <span>{on ? "Stop Dialer" : "Start Dialer"}</span></>}
             </button>
+            )}
             {st?.shift?.onBreak ? (
               <button type="button" className="sv3-dc-break" disabled title="The dialer resumes by itself when the break ends"><Ico n="coffee" s={20} /> <span>On break · back at {clock(st.shift.breakUntil)}</span></button>
             ) : (
