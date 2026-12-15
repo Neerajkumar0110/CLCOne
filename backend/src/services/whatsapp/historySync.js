@@ -310,6 +310,16 @@ async function importNotification(device, notification) {
       messages += inserted.length;
       chats += 1;
     }
+    // Every incoming WhatsApp chat is a lead — also the ones that arrive only
+    // through this history import (2026-12-15: a re-linked business number
+    // lost 63 leads because only the live webhook made leads). Recent chats
+    // only (30 days); no instant call / auto-reply for these.
+    const lastIn = [...rows].reverse().find((r) => r.doc.direction === 'incoming');
+    if (lastIn && Date.now() - new Date(lastIn.doc.at).getTime() < 30 * 864e5) {
+      await require('../marketing/chatLeads')
+        .upsertChatLead({ channel: 'whatsapp', conversationId: number, name, phone: number, text: lastIn.preview || '', at: lastIn.doc.at })
+        .catch((e) => console.error('[whatsapp] history chat lead failed:', e.message));
+    }
   }
   return { chats, messages, rejected };
 }

@@ -260,7 +260,18 @@ async function processLog(log, opts = {}) {
     if (!p.from || !p.text) return await note('no sender or text (maybe a status/ack event)');
 
     const device = await mongoose.model('WhatsAppDevice').findOne({ deviceId: p.deviceId }).lean();
-    if (!device) return await note(`device ${p.deviceId} is not linked to any CRM user`);
+    if (!device) {
+      // The number is not linked in the CRM (e.g. re-linked on DeroPo with a new
+      // device id). The chat line cannot be stored, but the person is still a
+      // lead — save it so no ad enquiry is lost (2026-12-15: 590 were dropped).
+      if (!p.fromMe && !p.isLid && p.from) {
+        await require('../../../../services/marketing/chatLeads')
+          .upsertChatLead({ channel: 'whatsapp', conversationId: p.from, name: p.name, phone: p.from, text: p.text, at: p.at })
+          .catch((e) => console.error('[whatsapp] unlinked-device lead failed:', e.message));
+        warnUnlinked(p.deviceId);
+      }
+      return await note(`device ${p.deviceId} is not linked to any CRM user — lead saved`);
+    }
     // a hidden-number (@lid) sender we know the phone number of (from the history)
     if (p.isLid && device.lidMap && device.lidMap[p.from]) {
       p.from = deropo.normaliseNumber(device.lidMap[p.from]);
@@ -363,6 +374,20 @@ async function processLog(log, opts = {}) {
     } catch (_) {
       /* ignore */
     }
+  }
+}
+
+// tell the admins (at most once an hour per device) that a WhatsApp number is
+// sending messages the CRM cannot file — it has to be linked again
+const unlinkedWarned = new Map();
+function warnUnlinked(deviceId) {
+  const last = unlinkedWarned.get(String(deviceId)) || 0;
+  if (Date.now() - last < 3600e3) return;
+  unlinkedWarned.set(String(deviceId), Date.now());
+  try {
+    require('../../../../notify').notify({ audience: 'admins', module: 'Messenger', type: 'whatsapp.unlinked', title: 'WhatsApp number not linked', body: `Messages are arriving from WhatsApp device ${deviceId}, which is not linked to the CRM — their leads are saved, but the chats are not. Link it again in WhatsApp › Devices.`, link: '/messenger/whatsapp' });
+  } catch (e) {
+    /* the bell never blocks */
   }
 }
 
