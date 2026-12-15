@@ -276,7 +276,7 @@ export default function Leads() {
                 <label className="fld">Showing
                   <select className="sel" value={draft.teamView} onChange={(e) => setDraft({ ...draft, teamView: e.target.value })}>
                     <option value="">All leads</option>
-                    <option value="1">My team</option>
+                    {/* only a Team Leader has a team view (2026-12-15) */}
                     <option value="mine">My leads only</option>
                   </select>
                 </label>

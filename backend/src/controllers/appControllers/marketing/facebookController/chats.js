@@ -10,11 +10,22 @@ const { CRM_ADMIN_ROLES } = require('../../../../config/roles');
 // Lead docs the inbox shows: real leads + chat-only Messenger / Instagram chats (removed:true, chatOnly)
 const VISIBLE = { $or: [{ removed: false }, { chatOnly: true }] };
 
+// A Team Leader reads and answers the WhatsApp ad chats too — the owner's
+// WhatsApp, for now (user ask 2026-12-15). Messenger / Instagram stay with
+// the owner / Super Admin / Admin.
+const isLeader = (req) => !!(req.admin && req.admin.role === 'Team Leader');
 function allowed(req, res) {
-  if (req.admin && CRM_ADMIN_ROLES.includes(req.admin.role)) return true;
-  res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin and Admin can read the ad chats.' });
+  if (req.admin && (CRM_ADMIN_ROLES.includes(req.admin.role) || isLeader(req))) return true;
+  res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin, Admin and Team Leaders can read the ad chats.' });
   return false;
 }
+// admin-only actions (e.g. re-queue every uncontacted chat lead)
+function adminOnly(req, res) {
+  if (req.admin && CRM_ADMIN_ROLES.includes(req.admin.role)) return true;
+  res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin and Admin can do this.' });
+  return false;
+}
+const leaderNotWhatsApp = (req, lead) => isLeader(req) && lead && lead.chatChannel !== 'whatsapp';
 
 // An agent's reply that carries the enquiry-form link → Lead.formSentAt
 const formSent = (text) => (/\/public\/enquiry/.test(String(text || '')) ? { formSentAt: new Date() } : {});
@@ -41,6 +52,7 @@ const listChats = async (req, res) => {
   const q = String(req.query.q || '').trim();
   const filter = { $and: [VISIBLE], chatConversationId: { $exists: true, $ne: null } };
   if (['messenger', 'instagram', 'whatsapp'].includes(req.query.channel)) filter.chatChannel = req.query.channel;
+  if (isLeader(req)) filter.chatChannel = 'whatsapp';
   if (FORM_FILTER[req.query.form]) filter.$and.push(FORM_FILTER[req.query.form]);
   if (q) {
     const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -142,7 +154,7 @@ const chatMessages = async (req, res) => {
   const lead = await Lead.findOne({ _id: req.params.leadId, ...VISIBLE }).select('name phone chatConversationId chatChannel pageId chatLastAt chatReadAt').lean();
   // opening the chat marks it read (for every owner / Super Admin)
   if (lead) await Lead.updateOne({ _id: lead._id }, { $set: { chatReadAt: new Date() } });
-  if (!lead || !lead.chatConversationId) return res.status(404).json({ success: false, result: null, message: 'Not a chat lead.' });
+  if (!lead || !lead.chatConversationId || leaderNotWhatsApp(req, lead)) return res.status(404).json({ success: false, result: null, message: 'Not a chat lead.' });
   const [channel, userId] = [lead.chatChannel, lead.chatConversationId.split(':').slice(1).join(':')];
 
   if (channel === 'whatsapp') {
@@ -235,7 +247,7 @@ async function chatContext(req, res) {
     return null;
   }
   const lead = await mongoose.model('Lead').findOne({ _id: req.params.leadId, ...VISIBLE }).exec();
-  if (!lead || !lead.chatConversationId) {
+  if (!lead || !lead.chatConversationId || leaderNotWhatsApp(req, lead)) {
     res.status(404).json({ success: false, result: null, message: 'Not a chat lead.' });
     return null;
   }
@@ -509,7 +521,7 @@ const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 
 const chatStats = async (req, res) => {
   if (!allowed(req, res)) return;
-  const channel = ['messenger', 'instagram', 'whatsapp'].includes(req.query.channel) ? req.query.channel : 'whatsapp';
+  const channel = isLeader(req) ? 'whatsapp' : ['messenger', 'instagram', 'whatsapp'].includes(req.query.channel) ? req.query.channel : 'whatsapp';
   const range = ['today', 'yesterday', '7d', '30d', 'all', 'custom'].includes(req.query.range) ? req.query.range : 'today';
   const { from, to } = statsRange(range, req.query);
   const Lead = mongoose.model('Lead');
@@ -658,7 +670,7 @@ const chatStats = async (req, res) => {
 // lead nobody has spoken to → New Lead, first in the dialer's line
 // (services/marketing/chatDialQueue.js; new chats do this on their own).
 const requeueUncontacted = async (req, res) => {
-  if (!allowed(req, res)) return;
+  if (!adminOnly(req, res)) return;
   const channel = ['messenger', 'instagram', 'whatsapp'].includes(req.query.channel || (req.body && req.body.channel)) ? req.query.channel || req.body.channel : 'whatsapp';
   const out = await require('../../../../services/marketing/chatDialQueue').requeueAllUncontacted(channel);
   return res.status(200).json({ success: true, result: out, message: `${out.added + out.bumped + out.alreadyFirst} not-contacted chats are first in the dialer's line (${out.moved} moved to New Lead).` });

@@ -47,18 +47,10 @@ async function resolveScope(admin) {
     return { isFullAccess: false, teamMemberNames: t.names, teamName: t.teamName };
   }
 
-  const Team = mongoose.model('Team');
-  const myTeam = await Team.findOne({
-    removed: false,
-    $or: [{ lead: admin.name }, { members: admin.name }],
-  })
-    .select('name lead members')
-    .lean();
-
-  if (myTeam) {
-    const names = [...new Set([myTeam.lead, ...(myTeam.members || [])].filter(Boolean))];
-    return { isFullAccess: false, teamMemberNames: names, teamName: myTeam.name };
-  }
+  // Everyone else (Executive, Senior Executive, Intern, Assistant TL …): ONLY
+  // their own data — never their team's, even when they are on a team
+  // (user ask 2026-12-15: "only uska data show ho … team ka filter sirf team
+  // leader ko"). Their team still shows them in reports as one member.
   return { isFullAccess: false, teamMemberNames: [admin.name], teamName: null };
 }
 

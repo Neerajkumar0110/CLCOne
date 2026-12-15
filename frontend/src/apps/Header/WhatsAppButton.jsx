@@ -24,7 +24,8 @@ export default function WhatsAppButton() {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [barSlot, setBarSlot] = useState(null); // header spot for Connected / Check status / Disconnect
-  const show = access.hasAccess && !SUPER_ADMIN_ROLES.includes(admin?.role);
+  // a Team Leader uses the owner's WhatsApp (ChatChannels) for now, not their own number (2026-12-15)
+  const show = access.hasAccess && !SUPER_ADMIN_ROLES.includes(admin?.role) && admin?.role !== 'Team Leader';
   const connected = access.device?.status === 'connected';
 
   const loadUnread = useCallback(async () => {

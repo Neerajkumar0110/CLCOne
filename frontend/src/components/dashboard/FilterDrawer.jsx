@@ -30,7 +30,18 @@ function resolveTreeData(opt, facets) {
   return [];
 }
 
-export default function FilterDrawer({ open, onClose, fields = [], facets = {}, value = {}, onApply }) {
+// A Team / Person / Owner filter with nothing to choose (an Executive only
+// ever sees their own data — 2026-12-15) is left out instead of showing one
+// option. A Team Leader still gets their team's people here.
+const PEOPLE_KEYS = ["team", "agent", "owner", "owners", "counselor"];
+function hasChoice(f, facets) {
+  if (!PEOPLE_KEYS.includes(f.key) || typeof f.options !== "string" || !f.options.startsWith("@")) return true;
+  const n = f.kind === "tree" || f.kind === "treemulti" ? resolveTreeData(f.options, facets).length : resolveOptions(f.options, facets).length;
+  return n > (f.key === "team" ? 0 : 1);
+}
+
+export default function FilterDrawer({ open, onClose, fields: allFields = [], facets = {}, value = {}, onApply }) {
+  const fields = allFields.filter((f) => hasChoice(f, facets));
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     if (open) setDraft(value);

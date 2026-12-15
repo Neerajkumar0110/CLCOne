@@ -128,7 +128,10 @@ function ChannelPanel({ channel, onOpenChat, onOpenAll, onOpenReport }) {
 
 export default function ChatChannels() {
   const admin = useSelector(selectCurrentAdmin);
-  const allowed = SUPER_ADMIN_ROLES.includes(admin?.role);
+  // a Team Leader gets the owner's WhatsApp ad chats too (2026-12-15) — WhatsApp only
+  const leader = admin?.role === 'Team Leader';
+  const allowed = SUPER_ADMIN_ROLES.includes(admin?.role) || leader;
+  const channels = leader ? CHANNELS.filter((c) => c.key === 'whatsapp') : CHANNELS;
   const [counts, setCounts] = useState(null);
   const [openKey, setOpenKey] = useState(null);
   const [pulse, setPulse] = useState({});
@@ -202,7 +205,7 @@ export default function ChatChannels() {
   return (
     <>
       <div className="cc-group" role="group" aria-label="Ad chats">
-        {CHANNELS.map((ch) => {
+        {channels.map((ch) => {
           const n = counts?.[ch.key]?.unread || 0;
           return (
             <Popover
