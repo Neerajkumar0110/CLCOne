@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, DatePicker, Image, Modal, message } from 'antd';
+import { Alert, DatePicker, Image, Modal, Popconfirm, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
@@ -187,7 +187,35 @@ function Problems({ data, reload }) {
 }
 
 
-function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
+// owner / Super Admin / Admin can delete a ticket (user ask 2026-12-15)
+const ADMIN_ROLES = ['owner', 'Super Admin', 'Admin'];
+const canDelete = (me) => !!me && ADMIN_ROLES.includes(me.role);
+async function deleteTicket(t, done) {
+  const r = await lmsApi.smTicketRemove(t.id).catch((e) => ({ success: false, message: errText(e, 'Could not delete the ticket.') }));
+  if (!r || r.success === false) return message.error((r && r.message) || 'Could not delete the ticket.');
+  message.success(`${t.code} deleted.`);
+  if (done) done();
+}
+function DeleteTicket({ t, onDone, small }) {
+  return (
+    <Popconfirm
+      title={`Delete ${t.code}?`}
+      description="It leaves every ticket list. This cannot be undone here."
+      okText="Delete"
+      okButtonProps={{ danger: true }}
+      cancelText="Keep"
+      onConfirm={() => deleteTicket(t, onDone)}
+    >
+      <button type="button" className={`tq-del${small ? ' sm' : ''}`} title="Delete ticket" aria-label={`Delete ticket ${t.code}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></svg>
+        {!small && <span>Delete</span>}
+      </button>
+    </Popconfirm>
+  );
+}
+
+function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDeleted }) {
+  const me = useSelector(selectCurrentAdmin);
   const [f, setF] = useState({});
   const [note, setNote] = useState('');
   const [reply, setReply] = useState('');
@@ -270,7 +298,10 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved }) {
             {t.owner && <span>🧑‍💼 {t.owner}</span>}
           </div>
         </div>
-        <SlaBadge sla={t.sla} withName={t.slaWith} />
+        <div className="tk-head-side">
+          <SlaBadge sla={t.sla} withName={t.slaWith} />
+          {canDelete(me) && <DeleteTicket t={t} onDone={() => { if (onDeleted) onDeleted(); onSaved(); }} />}
+        </div>
       </header>
 
       <div className="tk-steps">
@@ -606,6 +637,8 @@ const isDone = (t) => ['Resolved', 'Closed'].includes(t.stage);
 const CARDS = [
   ['open', 'c-open', 'Open', 'not resolved yet', (t) => !isDone(t)],
   ['mine', 'c-mine', 'My tickets', 'assigned to me, open', (t, myId) => !isDone(t) && !!myId && t.ownerId === myId],
+  // tickets I raised myself, open or solved (user ask 2026-12-15)
+  ['raised', 'c-raised', 'Raised by me', 'tickets you raised', (t, myId) => !!myId && t.createdById === myId],
   ['late', 'c-late', 'Overdue', 'reply time (SLA) crossed', (t) => !isDone(t) && t.live.state === 'breached'],
   ['ackm', 'c-late', 'Not acknowledged', 'owner has not acted in time', (t) => !isDone(t) && t.ackState === 'missed'],
   ['soon', 'c-soon', 'Due soon', 'SLA ends in the next few hours', (t) => !isDone(t) && t.live.state === 'risk'],
@@ -613,7 +646,6 @@ const CARDS = [
   ['wait', 'c-wait', 'Waiting', 'on the learner or tech — SLA paused', (t) => !isDone(t) && !!t.waiting],
   ['done', 'c-done', 'Resolved', 'answered or closed', (t) => isDone(t)],
 ];
-const ORDER = { breached: 0, risk: 1, ok: 2, paused: 3, done: 4 };
 
 function SlaCell({ sla, withName }) {
   const now = useNow(1000);
@@ -640,7 +672,7 @@ export function TicketModal({ id, onClose, onChanged }) {
       {loading && !data ? <div style={{ padding: 32 }}><Loading /></div>
         : error ? <Alert type="error" showIcon message={error} style={{ margin: 24 }} />
           : !t ? <div className="tq-empty"><b>This ticket is no longer in the list.</b>It may have been removed.</div>
-            : <Detail t={t} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={(prb.data && prb.data.rows) || []} onSaved={() => { reload(); prb.reload(); if (onChanged) onChanged(); }} />}
+            : <Detail t={t} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={(prb.data && prb.data.rows) || []} onDeleted={onClose} onSaved={() => { reload(); prb.reload(); if (onChanged) onChanged(); }} />}
     </Modal>
   );
 }
@@ -847,7 +879,8 @@ export default function SMTickets() {
   const rows = isSupport ? allRows.filter((t) => !t.toMgmt) : allRows;
   const reqKindRows = reqRows.filter((t) => reqKind === 'all' || (reqKind === 'raised' ? t.toMgmt : !t.toMgmt));
   const reqCount = (st) => reqKindRows.filter((t) => st === 'all' || answerOf(t) === st).length;
-  const base = filter === 'req' ? reqKindRows.filter((t) => reqState === 'all' || answerOf(t) === reqState) : rows;
+  const cardRows = (k) => (k === 'raised' ? allRows : rows);
+  const base = filter === 'req' ? reqKindRows.filter((t) => reqState === 'all' || answerOf(t) === reqState) : cardRows(filter);
   const cats = [...new Set(rows.map((t) => t.category).filter(Boolean))].sort();
   const card = CARDS.find((c) => c[0] === filter);
   const needle = q.trim().toLowerCase();
@@ -858,7 +891,8 @@ export default function SMTickets() {
     .filter((t) => !pri || t.priority === pri)
     .filter((t) => !src || (src === 'student' ? t.source === 'student' : t.source !== 'student'))
     .filter((t) => !needle || [t.code, t.subject, t.learner, t.email, t.batch, t.category, t.owner].some((x) => String(x || '').toLowerCase().includes(needle)))
-    .sort((a, b) => (filter === 'req' ? new Date(b.updated || b.created) - new Date(a.updated || a.created) : filter === 'done' ? new Date(b.updated) - new Date(a.updated) : ORDER[a.live.state] - ORDER[b.live.state] || new Date(a.created) - new Date(b.created)));
+    // newest ticket on top, in every view (user ask 2026-12-15)
+    .sort((a, b) => new Date(b.created) - new Date(a.created));
   const pages = Math.max(1, Math.ceil(list.length / per));
   const pg = Math.min(page, pages);
   const shown = list.slice((pg - 1) * per, pg * per);
@@ -904,10 +938,10 @@ export default function SMTickets() {
         ) : (
         <>
         <p className="tq-intro">Every ticket raised by learners and staff, in one list. Click a card to filter, click a ticket to reply, assign or resolve it.</p>
-        <div className="tq-cards" role="tablist" aria-label="Ticket filters">
+        <div className="tq-cards nine" role="tablist" aria-label="Ticket filters">
           {CARDS.map(([k, cls, label, help, fn]) => (
             <button key={k} type="button" role="tab" aria-selected={filter === k} className={`tq-card ${cls}${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>
-              <b>{rows.filter((t) => fn(t, myId) && (!range || inRange(t.created, range))).length}</b>
+              <b>{cardRows(k).filter((t) => fn(t, myId) && (!range || inRange(t.created, range))).length}</b>
               <span>{label}</span>
               <small>{help}</small>
             </button>
@@ -997,7 +1031,8 @@ export default function SMTickets() {
                         </td>
                         <td>
                           <div className="tq-who">
-                            <b>{shortName(t.learner)}</b>
+                            <b>{t.createdById && t.createdById === myId ? 'You' : shortName(t.learner)}</b>
+                            {t.createdById && t.createdById === myId && <small><span className="tq-tag mine">✎ You raised this</span></small>}
                             <small><span className={`tq-tag${t.source === 'student' ? '' : t.toMgmt ? ' req' : ' staff'}`}>{t.source === 'student' ? 'Learner' : t.toMgmt ? `${t.raisedByRole || 'Support'} request` : 'Staff'}</span>{t.batch ? ` · ${t.batch}` : ''}</small>
                             <small>{fmtDayTime(t.created)}</small>
                           </div>
@@ -1010,7 +1045,7 @@ export default function SMTickets() {
                           </div>
                         </td>
                         <td>{t.owner || <span className="ld-muted">Nobody yet</span>}</td>
-                        <td><SlaCell sla={t.sla} withName={t.slaWith} /></td>
+                        <td><div className="tq-tl"><SlaCell sla={t.sla} withName={t.slaWith} />{canDelete(me) && <DeleteTicket t={t} small onDone={reloadAll} />}</div></td>
                       </tr>
                     );
                   })}
@@ -1044,7 +1079,7 @@ export default function SMTickets() {
           </div>
         )}
         <Modal open={open && !!cur} onCancel={() => setOpen(false)} footer={null} width={1040} centered rootClassName="tk-modal-root" styles={{ body: { padding: 0 } }}>
-          {cur && <Detail t={cur} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={problems} onSaved={reloadAll} />}
+          {cur && <Detail t={cur} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={problems} onDeleted={() => setOpen(false)} onSaved={reloadAll} />}
         </Modal>
         {routing && <RoutingPanel data={data} onClose={() => setRouting(false)} onSaved={reload} />}
       </div>

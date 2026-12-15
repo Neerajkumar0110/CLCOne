@@ -1352,7 +1352,22 @@ async function ticketRoutingSave(req, res) {
   }
 }
 
+// POST /api/lms/admin/sm/tickets/:id/delete — owner / Super Admin / Admin only
+// (user ask 2026-12-15). Soft delete: the ticket leaves every list, the record stays.
+async function ticketRemove(req, res) {
+  if (!CRM_ADMIN_ROLES.includes(req.admin.role)) return bad(res, 403, 'Only owner, Super Admin or Admin can delete a ticket.');
+  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false });
+  if (!t) return bad(res, 404, 'Ticket not found.');
+  const by = nameOf(req.admin);
+  t.removed = true;
+  t.history = [...(t.history || []), { at: new Date(), action: 'status', status: t.status, byName: by, note: `Ticket deleted by ${by}` }];
+  t.updated = new Date();
+  await t.save();
+  return ok(res, { id: String(t._id) }, 'Ticket deleted.');
+}
+
 module.exports = {
+  ticketRemove,
   ticketRoutingSave,
   teacherRequests,
   teacherAssignedUpdate,

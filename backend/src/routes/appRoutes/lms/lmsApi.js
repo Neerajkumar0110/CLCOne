@@ -509,6 +509,7 @@ router.post(
   }
 );
 router.route('/admin/sm/support-requests').get(requireManager, catchErrors(lms.smSupportPeople)).post(requireManager, catchErrors(lms.smSupportRequest));
+router.route('/admin/sm/tickets/:id/delete').post(requireManager, catchErrors(lms.smTicketRemove));
 router.route('/admin/sm/tickets/:id').post(requireManager, catchErrors(lms.smTicketUpdate));
 router.route('/admin/sm/attendance').get(requireManager, catchErrors(lms.smAttendance));
 router.route('/admin/sm/escalations').get(requireManager, catchErrors(lms.smEscalations));

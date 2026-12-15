@@ -416,6 +416,7 @@ module.exports = {
   smTicketRoutingSave: smBoards.ticketRoutingSave,
   ...(({ escalationList, escalationCreate, escalationUpdate }) => ({ escalationList, escalationCreate, escalationUpdate }))(require('./staffEscalations')),
   smTicketUpdate: smBoards.ticketUpdate,
+  smTicketRemove: smBoards.ticketRemove,
   smSupportRequest: smBoards.supportRequestCreate,
   smSupportPeople: smBoards.supportRequestPeople,
   teacherRequests: smBoards.teacherRequests,
