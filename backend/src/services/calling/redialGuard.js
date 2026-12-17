@@ -88,6 +88,29 @@ async function everSpoke(phone) {
   return leads.some((l) => (l.callHistory || []).some(spokeEntry));
 }
 
+// everSpoke for many numbers at once → Set of last-10 numbers someone spoke to
+async function spokeSet(phones) {
+  const ps = [...new Set((phones || []).map(last10).filter((p) => p.length === 10))];
+  const out = new Set();
+  const { codes } = spokeLists();
+  for (let i = 0; i < ps.length; i += 500) {
+    const chunk = ps.slice(i, i + 500);
+    const calls = await mongoose
+      .model('CallRecord')
+      .find({ phone: { $in: chunk.flatMap(variants) }, $or: [{ answeredAt: { $ne: null }, agentLegAnswered: true }, { disposition: { $in: codes } }] })
+      .select('phone')
+      .lean();
+    calls.forEach((c) => out.add(last10(c.phone)));
+    const leads = await mongoose
+      .model('Lead')
+      .find({ phoneNormalized: { $in: chunk }, 'callHistory.0': { $exists: true } })
+      .select('phoneNormalized callHistory.outcome callHistory.notes')
+      .lean();
+    leads.forEach((l) => { if ((l.callHistory || []).some(spokeEntry)) out.add(l.phoneNormalized); });
+  }
+  return out;
+}
+
 // → { ok: true } or { ok: false, until: Date, reason, final? }
 // final = never auto-dial this number again (already spoken to).
 async function autoDialCheck(phone, now = Date.now()) {
@@ -110,4 +133,4 @@ async function autoDialCheck(phone, now = Date.now()) {
   return { ok: true };
 }
 
-module.exports = { autoDialCheck, everSpoke, spokeEntry, istDayStart, nextDayStart, AUTO_MAX_PER_DAY, AUTO_MIN_GAP_MS };
+module.exports = { autoDialCheck, everSpoke, spokeSet, spokeEntry, istDayStart, nextDayStart, AUTO_MAX_PER_DAY, AUTO_MIN_GAP_MS };

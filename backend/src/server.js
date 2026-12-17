@@ -152,6 +152,8 @@ if (!RUN_BACKGROUND_JOBS) {
   // when it runs dry. See jobs/leadPoolSyncTick.js.
   const startLeadPoolSyncTick = require('./jobs/leadPoolSyncTick');
   startLeadPoolSyncTick();
+  // Not Interested leads nobody ever spoke to → Fresh Leads, every 15 min (2026-12-17)
+  require('./jobs/notInterestedToFresh')();
 
   // Facebook leads: a contacted one goes to the user who spoke to it; one
   // still unassigned 24h after it came in moves to Fresh Leads. See

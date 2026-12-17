@@ -21,9 +21,8 @@ const { shownCallStatus, CALL_RESULT_FIELDS } = require('../../../../services/ca
 const { logActivity } = require('../../../../services/activity/agentActivity');
 const { CRM_ADMIN_ROLES } = require('../../../../config/roles');
 
-// Who may point the Instant Lead Pool at a different Sales stage: full
-// access (owner/Super Admin/Admin/Sales Manager/Team Manager) + Team Leader.
-const POOL_STAGE_ROLES = [...FULL_ACCESS_ROLES, 'Team Leader'];
+// only owner / Super Admin / Admin see and change the dial order — not Team Leaders or any sales role (user ask 2026-12-17)
+const POOL_STAGE_ROLES = CRM_ADMIN_ROLES;
 
 // POST /api/calling/lead-pool/toggle { on: boolean }
 // Joins/leaves the one system-managed Instant Lead Pool campaign — Sales

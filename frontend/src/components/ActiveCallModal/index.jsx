@@ -141,7 +141,8 @@ const TIMELINES = [
 // the user as a FRESH lead — the old negative stage / response stays hidden so
 // they give the full pitch (user request 2026-11-11). Detected from the pool's
 // CallLead.source "CRM Lead Pool (<stage>)" (jobs/leadPoolSyncTick.js).
-const SECOND_CHANCE_STAGES = ["No Response", "Not Interested Leads"];
+// Fresh Leads too: Not Interested leads nobody ever spoke to land there (jobs/notInterestedToFresh.js, 2026-12-17)
+const SECOND_CHANCE_STAGES = ["No Response", "Not Interested Leads", "Fresh Leads"];
 function isSecondChance(lead, crm) {
   const src = String(lead?.source || "");
   if (!src.startsWith("CRM Lead Pool")) return false;
