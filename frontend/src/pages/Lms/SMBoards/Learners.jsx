@@ -60,6 +60,9 @@ export default function SMLearners() {
   const [busy, setBusy] = useState('');
   const [imp, setImp] = useState(null);
   const fileRef = useRef(null);
+  // every hook must sit above the early returns below — this one sat after
+  // them and blanked the page once the data loaded (fixed 2026-12-15)
+  const [bulk, setBulk] = useState(null); // { batch, onlyUnsent, results }
   const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smLearners()), []);
   const rows = useMemo(() => ((data && data.rows) || []).filter((r) => (!status || r.status === status) && (!q || `${r.name} ${r.email} ${r.enrollmentId}`.toLowerCase().includes(q.toLowerCase()))), [data, status, q]);
   if (loading && !data) return <Loading />;
@@ -86,7 +89,6 @@ export default function SMLearners() {
     return null;
   };
   // welcome email: resend one / send to a whole batch with learner-wise results (LMS gaps PDF 2026-12-13 #18)
-  const [bulk, setBulk] = useState(null); // { batch, onlyUnsent, results }
   const welcome = async () => {
     setBusy('welcome');
     const r = await request.post({ entity: `lms/admin/sm/learners/${cur.id}/welcome`, jsonData: {} }).catch(() => null);

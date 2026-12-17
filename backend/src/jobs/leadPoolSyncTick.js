@@ -186,7 +186,7 @@ async function queueStageLeads(camp, stage, limit = BATCH_LIMIT, redialStages = 
   if (!redial && dnc.length) filter.$and.push({ phoneNormalized: { $nin: dnc } });
   const fresh = await Lead.find(filter)
     .sort(redial ? { autoDialerQueuedAt: 1, _id: 1 } : {})
-    .select('_id name phone email stage callHistory.outcome')
+    .select('_id name phone email stage callHistory.outcome callHistory.notes')
     .limit(limit)
     .lean();
   if (!fresh.length) return 0;
@@ -195,10 +195,12 @@ async function queueStageLeads(camp, stage, limit = BATCH_LIMIT, redialStages = 
   // (user ask 2026-11-18). They are still marked queued below, so they don't
   // come back round on the next tick.
   const { contactedSet } = require('../services/marketing/chatDialQueue');
+  const { spokeEntry } = require('../services/calling/redialGuard');
   const spoke = await contactedSet(fresh.map((l) => l.phone));
   const docs = fresh
     .filter((l) => last10(l.phone).length >= 8)
-    .filter((l) => !spoke.has(last10(l.phone)) && !(l.callHistory || []).some((c) => /connect/i.test(c.outcome || '')))
+    // a conversation logged on the lead (redialGuard.spokeEntry — "Not connected" is not one)
+    .filter((l) => !spoke.has(last10(l.phone)) && !(l.callHistory || []).some(spokeEntry))
     .map((l) => ({
       campaign: camp._id,
       crmLead: l._id,
@@ -302,7 +304,9 @@ async function stageQueueSummary(camp) {
         else if ((l.callHistory || []).length || (l.autoDialerQueuedAt && l.stageUpdatedAt && l.autoDialerQueuedAt >= l.stageUpdatedAt)) breakdown.finished += 1; // dialled; the agent hasn't moved its stage yet
         else breakdown.queuedSoon += 1; // the next sync tick (≤30 s) puts it in the line
       }
-      value.push({ stage, left: freshLeft, active: stage === active, pinned: true, total: inStage.length, breakdown });
+      // waiting first-priority dials held by the 2-hour re-dial gap (redialGuard) — when the next one goes
+      const held = await CallLead.find({ ...waiting, priority: FRESH_PRIORITY, nextAttemptAt: { $gt: new Date() } }).select('nextAttemptAt').sort({ nextAttemptAt: 1 }).lean();
+      value.push({ stage, left: freshLeft, active: stage === active, pinned: true, total: inStage.length, breakdown, held: held.length, nextAt: held.length ? held[0].nextAttemptAt : null });
       continue;
     }
     const notQueued = await Lead.countDocuments(stageLeadFilter(camp, stage));

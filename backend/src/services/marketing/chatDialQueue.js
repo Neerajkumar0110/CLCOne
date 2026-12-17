@@ -39,7 +39,8 @@ async function requeueLead(leadOrId, { contacted, dnc, pool, reason = 'WhatsApp 
   if (p.length !== 10) return { skipped: 'no phone' };
   if (SKIP_STAGES.includes(lead.stage)) return { skipped: lead.stage };
   // a call logged on the lead itself as connected (e.g. from the agent's own mobile) counts as contacted
-  if ((lead.callHistory || []).some((c) => /connect/i.test(c.outcome || ''))) return { skipped: 'contacted' };
+  // (redialGuard.spokeEntry — "Not connected" / a busy line logged as Connected are not a conversation)
+  if ((lead.callHistory || []).some(require('../calling/redialGuard').spokeEntry)) return { skipped: 'contacted' };
   const sync = require('../../jobs/leadPoolSyncTick');
   const dncList = dnc || (await sync.dncPhones());
   if (dncList.includes(p)) return { skipped: 'DNC' };

@@ -9,6 +9,7 @@ import { LeadLnk, AgentLnk } from "../popups/Popups";
 import { CallerDetail, SendProspect, PoolStages } from "../popups/CallPopups";
 import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 import { LoginOutlined } from "@ant-design/icons";
+import UnreachedNew from "./UnreachedNew";
 
 // v3 design — S3AutoDialer. Data (same as before):
 //   calling/lead-pool/status (4 s) · toggle · break/start · stage · connect-mode · line/connect
@@ -403,12 +404,28 @@ export default function AutoDialer() {
             <div className="ch"><div><H3 n="layers">Stages dialled, in order</H3></div>{st?.canSetStage && <button type="button" className="btn sm" onClick={() => setModal({ kind: "stages" })}><Ico n="edit" s={14} /> Change stages</button>}</div>
             <div className="row" style={{ gap: 8 }}>
               {queue.map((q, i) => (
-                <span key={q.stage} className={q.active || i === 0 ? "b tl" : "b gy"} title={q.left != null ? `${q.left} left` : undefined}>
-                  {i + 1} · {q.stage}{q.left != null ? ` ${nf(q.left)}` : ""}
+                // New Lead shows the same number as the Leads page (leads in the stage); the dial line is in the tooltip
+                <span key={q.stage} className={q.active || i === 0 ? "b tl" : "b gy"} title={q.pinned ? `${q.total} in New Lead (same as Leads page) · ${q.left} in the dial line${q.held ? ` · ${q.held} waiting for the 2-hour re-dial gap` : ""}` : q.left != null ? `${q.left} left` : undefined}>
+                  {i + 1} · {q.stage}{q.pinned && q.total != null ? ` ${nf(q.total)}` : q.left != null ? ` ${nf(q.left)}` : ""}
                 </span>
               ))}
             </div>
+            {(() => {
+              const nl = queue.find((q) => q.pinned);
+              if (!nl || !nl.held || !nl.nextAt) return null;
+              const at = new Date(nl.nextAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+              return <p className="mut" style={{ fontSize: 12, margin: "8px 0 0" }}>{nf(nl.held)} new chat lead{nl.held === 1 ? "" : "s"} already rang once — a number rings again only after 2 hours (max 3 a day). Next one at {at}.</p>;
+            })()}
             <p className="mut" style={{ fontSize: 12, margin: "8px 0 0" }}>Dial order: Facebook instant lead → callback due / inbound waiting → these stages.</p>
+            {["owner", "Super Admin", "Admin"].includes(me?.role) && (
+              <div className="sv3-unr">
+                <div>
+                  <b>Called, never reached</b>
+                  <small>New Leads that were called but nobody picked up or spoke — put them back in New Lead to dial first.</small>
+                </div>
+                <button type="button" className="btn sm" onClick={() => setModal({ kind: "unreached" })}><Ico n="phone" s={14} /> Review</button>
+              </div>
+            )}
           </div>
         </div>
       ) : st ? (
@@ -535,6 +552,7 @@ export default function AutoDialer() {
         </Modal>
       )}
       {modal?.kind === "stages" && <PoolStages options={st?.stageOptions || []} current={st?.stages || [st?.stage || "New Lead"]} max={st?.maxStages || 5} saving={busy === "stages"} onClose={() => setModal(null)} onSave={saveStages} />}
+      {modal?.kind === "unreached" && <UnreachedNew onClose={() => setModal(null)} />}
       {modal?.kind === "detail" && <CallerDetail callId={modal.id} title={modal.name} onClose={() => setModal(null)} />}
       {modal?.kind === "send" && <SendProspect call={modal.call} onClose={() => setModal(null)} onSent={() => { setModal(null); message.success("Sent for verification."); }} />}
     </>

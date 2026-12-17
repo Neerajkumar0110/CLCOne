@@ -20,7 +20,8 @@ const REJECT_STOP = 2;
 const IST = 5.5 * 3600 * 1000;
 
 const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
-const variants = (p) => [p, `91${p}`, `+91${p}`, `0${p}`];
+// how a number may be saved on a call (lead.phone is stored as typed)
+const variants = (p) => [p, `91${p}`, `+91${p}`, `0${p}`, `+91 ${p}`, `91 ${p}`, `+91-${p}`, `${p.slice(0, 5)} ${p.slice(5)}`, `+91 ${p.slice(0, 5)} ${p.slice(5)}`];
 
 function istDayStart(t = Date.now()) {
   const key = new Date(t + IST).toISOString().slice(0, 10);
@@ -35,18 +36,56 @@ function wasRejected(r) {
   return !r.agentLegAnswered && (/reject|busy/i.test(name) || /busy|reject/i.test(String(p.HangupCause || '')));
 }
 
-// An agent has EVER spoken to this number (user ask 2026-11-18: "jis customer
-// se ek bar call me baat ho jayegi usko dobara call nahi jana chahiye") — a
-// call the customer answered and the agent joined, any day, either direction.
+// An agent has EVER spoken to this number (user ask 2026-11-18, again
+// 2026-12-17: "jis number par ek baar bhi call me baat ho chuki hai, use auto
+// dialer dobara nahi lagayega") — any day, either direction, however the call
+// was made. A call that was not picked up still gets the normal retries below.
+//
+// Spoken = any of:
+//   - a call the customer answered and the agent joined (cloud / pool calls)
+//   - a call whose outcome an agent saved as a conversation (Qualified, Demo
+//     Booked, Not Interested, Callback … — dispositions.js), any provider
+//   - the lead's call history says so: "Connected" or such an outcome — this
+//     is also where calls from the agent's own mobile are logged
+// "Not connected", "No Answer", "Ringing", "Switch off", Wrong Number … are
+// not a conversation. An old "Connected" row whose remark is a provider
+// hangup code (USER_BUSY …) was a busy line, not a conversation.
+const SPOKE_CATEGORIES = ['sale', 'interested', 'callback', 'not-interested', 'dnc'];
+let _spoke = null;
+function spokeLists() {
+  if (_spoke) return _spoke;
+  const { CALL_DISPOSITIONS } = require('./dispositions');
+  const list = CALL_DISPOSITIONS.filter((d) => SPOKE_CATEGORIES.includes(d.category));
+  _spoke = { codes: list.map((d) => d.code), labels: new Set(['connected', ...list.map((d) => d.label.trim().toLowerCase())]) };
+  return _spoke;
+}
+const PROVIDER_CODE = /^[A-Z][A-Z_]+$/;
+// One lead.callHistory row → was it a conversation?
+function spokeEntry(c) {
+  if (!c) return false;
+  if (!spokeLists().labels.has(String(c.outcome || '').trim().toLowerCase())) return false;
+  return !PROVIDER_CODE.test(String(c.notes || '').trim());
+}
+
 async function everSpoke(phone) {
   const p = last10(phone);
   if (p.length < 8) return false;
-  const hit = await mongoose
+  const { codes } = spokeLists();
+  const call = await mongoose
     .model('CallRecord')
-    .findOne({ phone: { $in: variants(p) }, answeredAt: { $ne: null }, agentLegAnswered: true })
+    .findOne({
+      phone: { $in: variants(p) },
+      $or: [{ answeredAt: { $ne: null }, agentLegAnswered: true }, { disposition: { $in: codes } }],
+    })
     .select('_id')
     .lean();
-  return !!hit;
+  if (call) return true;
+  const leads = await mongoose
+    .model('Lead')
+    .find({ phoneNormalized: p, 'callHistory.0': { $exists: true } })
+    .select('callHistory.outcome callHistory.notes')
+    .lean();
+  return leads.some((l) => (l.callHistory || []).some(spokeEntry));
 }
 
 // → { ok: true } or { ok: false, until: Date, reason, final? }
@@ -71,4 +110,4 @@ async function autoDialCheck(phone, now = Date.now()) {
   return { ok: true };
 }
 
-module.exports = { autoDialCheck, everSpoke, istDayStart, nextDayStart, AUTO_MAX_PER_DAY, AUTO_MIN_GAP_MS };
+module.exports = { autoDialCheck, everSpoke, spokeEntry, istDayStart, nextDayStart, AUTO_MAX_PER_DAY, AUTO_MIN_GAP_MS };

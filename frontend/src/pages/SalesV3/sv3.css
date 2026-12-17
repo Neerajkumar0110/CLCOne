@@ -153,3 +153,13 @@
   .sv3 .fp:not(:has(> .fgrid, > p)) > .row{flex-wrap:wrap}
 }
 .sv3 .sv3-dc-login-ic{font-size:20px;line-height:0}.sv3 .sv3-dc-login-ic svg{fill:currentColor !important;stroke:none !important}
+
+/* Auto Dialer › "Called, never reached" (owner / SA / Admin, 2026-12-17) */
+.sv3 .sv3-unr { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px dashed #99d5cf; background: #f0fdfa; }
+.sv3 .sv3-unr b { display: block; font-size: 14px; color: #134e4a; }
+.sv3 .sv3-unr small { display: block; font-size: 12px; color: #52606d; margin-top: 2px; }
+.sv3 .sv3-unr .btn { flex-shrink: 0; }
+.sv3 tr.sel td { background: #f0fdfa; }
+:root[data-theme='dark'] .sv3 .sv3-unr { background: rgba(20, 184, 166, .08); border-color: #115e59; }
+:root[data-theme='dark'] .sv3 .sv3-unr b { color: #99f6e4; }
+:root[data-theme='dark'] .sv3 tr.sel td { background: rgba(20, 184, 166, .1); }

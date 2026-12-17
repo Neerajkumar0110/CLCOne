@@ -46,6 +46,9 @@ router.route('/lead-pool/stage').post(catchErrors(c.leadPoolSetStage));
 router.route('/lead-pool/break/start').post(catchErrors(c.leadPoolBreakStart));
 router.route('/lead-pool/used-leads').get(catchErrors(c.leadPoolUsedLeads));
 router.route('/lead-pool/stage-stats').get(catchErrors(c.leadPoolStageStats));
+// called, never reached → back to New Lead (owner / Super Admin / Admin, 2026-12-17)
+router.route('/lead-pool/unreached-new').get(catchErrors(c.unreachedNewList));
+router.route('/lead-pool/unreached-new/requeue').post(catchErrors(c.unreachedNewRequeue));
 router.route('/my-calls/:id/detail').get(catchErrors(c.myCallDetail));
 router.route('/my-calls/:id/send-prospect').post(catchErrors(c.sendProspect));
 router.route('/prospect-recipients').get(catchErrors(c.prospectRecipients));

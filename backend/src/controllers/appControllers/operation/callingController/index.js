@@ -72,6 +72,7 @@ module.exports = {
   leadPoolBreakStart: leadPool.breakStart,
   leadPoolUsedLeads: leadPool.usedLeads,
   leadPoolStageStats: leadPool.stageStats,
+  ...require('./unreachedNew'),
   myCallDetail: leadPool.myCallDetail,
   prospectRecipients: prospectSend.recipients,
   sendProspect: prospectSend.send,
