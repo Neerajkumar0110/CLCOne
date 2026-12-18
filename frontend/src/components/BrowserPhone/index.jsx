@@ -183,15 +183,24 @@ export default function BrowserPhone() {
         });
         sdk.client.on("onIncomingCallCanceled", (info) => report("incoming-canceled", info && (info.reason || JSON.stringify(info))));
         sdk.client.on("onMediaPermission", (ev) => report("media-permission", ev && JSON.stringify(ev)));
-        // Plivo's own call-quality warnings: anything about OUR side's audio
-        // (no mic access, mic sending nothing) → MicGuard shows "voice not going"
+        // Plivo's own call-quality warnings → MicGuard tells the agent at once
+        // whose side the problem is on (ours: mic / internet / call server;
+        // customer's: their network / no sound from them).
+        const issue = (kind, active, t, desc) => {
+          window.dispatchEvent(new CustomEvent("clc:call-issue", { detail: { kind, active } }));
+          if (active) report("media-warning", `${kind} ${t} ${desc || ""}`);
+        };
         sdk.client.on("mediaMetrics", (m) => {
           if (!m) return;
           const t = String(m.type || "");
-          const mine = m.stream === "local" || /microphone|no_audio_sent|audio_level/i.test(t);
-          if (!mine || !/audio|microphone/i.test(`${m.group || ""} ${t}`)) return;
-          window.dispatchEvent(new CustomEvent("clc:mic-warning", { detail: { type: t, active: m.active !== false } }));
-          if (m.active !== false) report("media-warning", `${t} ${m.desc || ""}`);
+          const desc = String(m.desc || "");
+          const active = m.active !== false;
+          const remote = m.stream === "remote";
+          if (/ice_connectivity_lost|ice_timeout/i.test(t)) return issue("server", active, t, desc);
+          if (/no_microphone_access/i.test(t) || /no_audio_sent/i.test(desc)) return issue("plivo", active, t, desc);
+          if (/no_audio_received/i.test(desc)) return issue("custsilent", active, t, desc);
+          if (/audio_level/i.test(t)) return issue(remote ? "custsilent" : "plivo", active, t, desc);
+          if (/high_jitter|high_rtt|high_packetloss|low_mos/i.test(t)) return issue(remote ? "custnet" : "weaknet", active, t, desc);
         });
         sdk.client.on("onCallAnswered", () => {
           setState("oncall");
@@ -206,7 +215,9 @@ export default function BrowserPhone() {
         // Connection to Plivo lost → stop saying "ready" right away.
         sdk.client.on("onConnectionChange", (info) => {
           const s = info && (info.state || info);
+          if (s === "connected") window.dispatchEvent(new CustomEvent("clc:call-issue", { detail: { kind: "server", active: false } }));
           if (s === "disconnected" || s === "failed") {
+            window.dispatchEvent(new CustomEvent("clc:call-issue", { detail: { kind: "server", active: true } }));
             report("connection", s);
             request.post({ entity: "calling/browser-phone/ready", jsonData: { ready: false } }).catch(() => {});
           }

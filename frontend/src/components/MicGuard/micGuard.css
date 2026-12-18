@@ -21,3 +21,8 @@
 :root[data-theme='dark'] .mg-card h2 { color: #f1f5f9; }
 :root[data-theme='dark'] .mg-card p, :root[data-theme='dark'] .mg-steps { color: #cbd5e1; }
 :root[data-theme='dark'] .mg-steps { background: #0b1220; border-color: #1f2937; }
+/* customer-side problem: amber, not red — the agent's own setup is fine */
+.mg-warn.cust { background: #fffbeb; border-color: #f59e0b; color: #78350f; box-shadow: 0 12px 30px rgba(120, 53, 15, .18); animation: none; }
+.mg-warn.cust .mg-warn-ic { background: #fef3c7; }
+.mg-warn.cust small, .mg-warn.cust .mg-warn-x { color: #92400e; }
+.mg-warn.cust .mg-warn-x:hover { background: #fef3c7; }

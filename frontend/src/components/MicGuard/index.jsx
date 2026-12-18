@@ -8,11 +8,11 @@ import './micGuard.css';
 //     unblock it when it was blocked, or a note when no mic is plugged in).
 //  2. During a browser-phone call, if no sound at all reaches the mic (muted
 //     headset / wrong mic picked / mic switched off / unplugged) the agent
-//     sees "Aapki awaaz nahi ja rahi" at once, so the customer isn't left
+//     sees "Your side: no sound from your mic" at once, so the customer isn't left
 //     talking to silence. Only a dead-silent mic counts — an agent who is
 //     just listening quietly still has room noise and gets no warning.
-// BrowserPhone sends 'clc:phone-state' (oncall / ready …) and 'clc:mic-warning'
-// (Plivo's own media warnings); ActiveCallModal sends 'clc:call-mute' so a
+// BrowserPhone sends 'clc:phone-state' (oncall / ready …) and 'clc:call-issue'
+// (Plivo media warnings, sorted into our side / customer's side); ActiveCallModal sends 'clc:call-mute' so a
 // muted / held call never warns.
 
 const DEAD_RMS = 0.0015; // below this the mic is giving digital silence
@@ -36,7 +36,9 @@ export default function MicGuard() {
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState('off');
   const [quiet, setQuiet] = useState({ muted: false, onHold: false });
-  const [warn, setWarn] = useState(''); // '' | silent | muted | ended | plivo
+  // active call problems: { silent, muted, ended, plivo, offline, server, weaknet, custnet, custsilent }
+  const [issues, setIssues] = useState({});
+  const flag = useCallback((kind, on) => setIssues((cur) => (!!cur[kind] === !!on ? cur : { ...cur, [kind]: !!on })), []);
   const [hidden, setHidden] = useState(false); // × → hidden for 20 s
 
   const check = useCallback(async () => {
@@ -85,26 +87,32 @@ export default function MicGuard() {
   useEffect(() => {
     const onState = (e) => setPhone((e.detail && e.detail.state) || 'off');
     const onMute = (e) => setQuiet({ muted: !!(e.detail && e.detail.muted), onHold: !!(e.detail && e.detail.onHold) });
-    const onPlivo = (e) => {
+    const onIssue = (e) => {
       const d = e.detail || {};
-      if (d.active === false) setWarn((w) => (w === 'plivo' ? '' : w));
-      else setWarn((w) => w || 'plivo');
+      if (d.kind) flag(d.kind, d.active !== false);
     };
+    const onNet = () => flag('offline', !navigator.onLine);
+    onNet();
     window.addEventListener('clc:phone-state', onState);
     window.addEventListener('clc:call-mute', onMute);
-    window.addEventListener('clc:mic-warning', onPlivo);
+    window.addEventListener('clc:call-issue', onIssue);
+    window.addEventListener('online', onNet);
+    window.addEventListener('offline', onNet);
     return () => {
       window.removeEventListener('clc:phone-state', onState);
       window.removeEventListener('clc:call-mute', onMute);
-      window.removeEventListener('clc:mic-warning', onPlivo);
+      window.removeEventListener('clc:call-issue', onIssue);
+      window.removeEventListener('online', onNet);
+      window.removeEventListener('offline', onNet);
     };
-  }, []);
+  }, [flag]);
 
   // listen to the mic while on a call
   const reported = useRef(false);
   useEffect(() => {
     if (phone !== 'oncall') {
-      setWarn('');
+      // a new call starts clean (internet off / call server down stay until fixed)
+      setIssues((cur) => ({ offline: cur.offline, server: phone === 'off' ? false : cur.server }));
       setQuiet({ muted: false, onHold: false });
       reported.current = false;
       return undefined;
@@ -120,9 +128,9 @@ export default function MicGuard() {
         if (!alive) return;
         const track = stream.getAudioTracks()[0];
         if (track) {
-          track.onmute = () => setWarn('muted');
-          track.onunmute = () => setWarn((w) => (w === 'muted' ? '' : w));
-          track.onended = () => setWarn('ended');
+          track.onmute = () => flag('muted', true);
+          track.onunmute = () => flag('muted', false);
+          track.onended = () => flag('ended', true);
         }
         const AC = window.AudioContext || window.webkitAudioContext;
         ctx = new AC();
@@ -139,14 +147,14 @@ export default function MicGuard() {
           const now = Date.now();
           if (rms < DEAD_RMS) {
             if (!deadSince) deadSince = now;
-            if (now - deadSince >= DEAD_MS) setWarn((w) => w || 'silent');
+            if (now - deadSince >= DEAD_MS) flag('silent', true);
           } else {
             deadSince = 0;
-            setWarn((w) => (w === 'silent' ? '' : w));
+            flag('silent', false);
           }
         }, 250);
       } catch (e) {
-        if (alive) setWarn('ended');
+        if (alive) flag('ended', true);
       }
     })();
     return () => {
@@ -155,23 +163,41 @@ export default function MicGuard() {
       if (stream) stream.getTracks().forEach((t) => t.stop());
       if (ctx) ctx.close().catch(() => {});
     };
-  }, [phone]);
+  }, [phone, flag]);
 
-  const showWarn = phone === 'oncall' && warn && !quiet.muted && !quiet.onHold && !hidden;
+  // most important problem first; mic-silence and customer-silence don't count
+  // while the agent has muted / held the call on purpose
+  const ORDER = ['offline', 'server', 'ended', 'muted', 'silent', 'plivo', 'weaknet', 'custsilent', 'custnet'];
+  const QUIET_OK = { silent: 1, plivo: 1, custsilent: 1 };
+  const onAnyCall = phone === 'oncall';
+  const warn = ORDER.find((k) => {
+    if (!issues[k]) return false;
+    if (k === 'offline') return phone !== 'off';
+    if (!onAnyCall) return false;
+    return !(QUIET_OK[k] && (quiet.muted || quiet.onHold));
+  }) || '';
+  const showWarn = !!warn && !hidden;
 
   // the server log gets it once per call (pm2 logs → [browser-phone] mic-…)
   useEffect(() => {
     if (!showWarn || reported.current) return;
     reported.current = true;
-    request.post({ entity: 'calling/browser-phone/ready', jsonData: { ready: true, event: 'mic-no-voice', detail: warn } }).catch(() => {});
+    request.post({ entity: 'calling/browser-phone/ready', jsonData: { ready: true, event: 'call-issue-shown', detail: warn } }).catch(() => {});
   }, [showWarn, warn]);
 
+  // shown in English at once, telling the agent WHOSE side the problem is on
   const WARN_TEXT = {
-    silent: 'Aapke mic se koi awaaz nahi aa rahi — headset ka mute button, ya sahi mic chuna hai ya nahi, check karein.',
-    muted: 'Aapka mic band (mute) ho gaya hai — headset / laptop ka mic mute button check karein.',
-    ended: 'Mic nikal gaya ya band ho gaya — headset dobara lagayein.',
-    plivo: 'Call me aapki awaaz customer tak nahi pahunch rahi — mic aur internet check karein.',
+    silent: { side: 'mine', ic: '🔇', t: 'Your side: no sound from your mic', d: 'Check the mute button on your headset, and that the right mic is selected.' },
+    muted: { side: 'mine', ic: '🔇', t: 'Your side: your mic is off', d: 'Unmute your mic or plug your headset back in.' },
+    ended: { side: 'mine', ic: '🎧', t: 'Your side: your mic is off', d: 'Your headset was unplugged — plug it back in.' },
+    plivo: { side: 'mine', ic: '🔇', t: "Your side: your voice isn't reaching the customer", d: 'Check your mic and your internet.' },
+    offline: { side: 'mine', ic: '📵', t: 'Your side: your internet is off', d: 'Turn on Wi-Fi or mobile data.' },
+    server: { side: 'mine', ic: '⚠️', t: 'Your side: connection to the call server is lost', d: 'Check your internet — the call may drop.' },
+    weaknet: { side: 'mine', ic: '📶', t: 'Your side: your internet is weak', d: 'Your voice is breaking up. Move closer to the Wi-Fi or stop other downloads.' },
+    custnet: { side: 'cust', ic: '📶', t: "Customer's side: their network is weak", d: 'Your mic and internet are fine.' },
+    custsilent: { side: 'cust', ic: '🔈', t: "Customer's side: no sound from the customer", d: 'Their phone may be on mute or their network dropped. Your mic and internet are fine.' },
   };
+  const W = WARN_TEXT[warn] || WARN_TEXT.silent;
 
   return (
     <>
@@ -215,11 +241,11 @@ export default function MicGuard() {
         </div>
       )}
       {showWarn && (
-        <div className="mg-warn" role="alert">
-          <span className="mg-warn-ic" aria-hidden="true">🔇</span>
+        <div className={`mg-warn ${W.side === 'cust' ? 'cust' : ''}`} role="alert">
+          <span className="mg-warn-ic" aria-hidden="true">{W.ic}</span>
           <div>
-            <b>Aapki awaaz nahi ja rahi hai</b>
-            <small>{WARN_TEXT[warn] || WARN_TEXT.silent}</small>
+            <b>{W.t}</b>
+            <small>{W.d}</small>
           </div>
           <button type="button" className="mg-warn-x" aria-label="Hide for now" onClick={() => {
             setHidden(true);
