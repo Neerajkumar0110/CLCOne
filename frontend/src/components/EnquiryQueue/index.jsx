@@ -52,6 +52,9 @@ import '../TaskTargets/taskTargets.css';
 import './enquiryQueue.css';
 
 const VIEW_ROLES = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Leader'];
+// same window as a Team Leader for these named users (keep in step with
+// EXTRA_USERS in backend/src/services/sales/enquiryQueue.js)
+const EXTRA_USERS = ['ruby.vishwakarma@careerlabconsulting.com'];
 
 const istDay = (d) => new Date(new Date(d).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const when = (d) => {
@@ -213,7 +216,7 @@ function Row({ r, open, onToggle, onCall, onDone, calling }) {
 
 export default function EnquiryQueueButton() {
   const me = useSelector(selectCurrentAdmin);
-  const allowed = !!me && VIEW_ROLES.includes(me.role);
+  const allowed = !!me && (VIEW_ROLES.includes(me.role) || EXTRA_USERS.includes(String(me.email || '').toLowerCase()));
   const [pending, setPending] = useState(0);
   const [night, setNight] = useState(0);
   const [hold, setHold] = useState({ on: false });

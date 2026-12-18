@@ -21,7 +21,12 @@ const VIEW_ROLES = [...CRM_ADMIN_ROLES, 'Sales Manager', 'Team Leader'];
 const HOLD_MIN = Number(process.env.ENQUIRY_TL_HOLD_MIN || 120);
 const OUTCOMES = ['Interested', 'Callback', 'Not interested', 'Not reachable', 'Wrong number', 'Enrolled'];
 
-const canView = (admin) => !!admin && VIEW_ROLES.includes(admin.role);
+// Named users who get the same Enquiry forms window as a Team Leader without
+// that role (user ask 2026-12-18: Rubi). ENQUIRY_EXTRA_USERS (comma-separated
+// emails) replaces this list when set.
+const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'ruby.vishwakarma@careerlabconsulting.com')
+  .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+const canView = (admin) => !!admin && (VIEW_ROLES.includes(admin.role) || EXTRA_USERS.includes(String(admin.email || '').toLowerCase()));
 const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 
 let cache = { at: 0, rows: null };
