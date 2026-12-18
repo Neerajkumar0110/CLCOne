@@ -52,9 +52,9 @@ import '../TaskTargets/taskTargets.css';
 import './enquiryQueue.css';
 
 const VIEW_ROLES = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Leader'];
-// same window as a Team Leader for these named users (keep in step with
-// EXTRA_USERS in backend/src/services/sales/enquiryQueue.js)
-const EXTRA_USERS = ['ruby.vishwakarma@careerlabconsulting.com'];
+// named callers: the forms are split 50 / 50 between them, each sees only
+// their own (keep in step with EXTRA_USERS in backend/src/services/sales/enquiryQueue.js)
+const EXTRA_USERS = ['ruby.vishwakarma@careerlabconsulting.com', 'tanisha.tanu@careerlabconsulting.com'];
 
 const istDay = (d) => new Date(new Date(d).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const when = (d) => {
@@ -146,6 +146,11 @@ function Row({ r, open, onToggle, onCall, onDone, calling }) {
             <span>
               <TagOutlined /> {r.kind === 'form' ? (r.lead ? `Has a lead · ${r.stage || '—'}` : 'Not in Leads') : `Lead · ${r.stage || '—'}`}
             </span>
+            {r.assignedName && (
+              <span title="This form is on this person's list">
+                <UserOutlined /> For {r.assignedName}
+              </span>
+            )}
             {r.outcome && (
               <span className="eq-out">
                 <TrophyOutlined /> Outcome: {r.outcome}
@@ -291,6 +296,8 @@ export default function EnquiryQueueButton() {
       loadCount().then((x) => {
         if (!(e && e.kind === 'new')) return;
         const n = x && x.newest;
+        // a named caller is told only about the forms given to them
+        if (!n || (e.id && n.id !== e.id)) return;
         notification.info({
           key: 'eq-new',
           icon: <BellOutlined style={{ color: '#0e7490' }} />,

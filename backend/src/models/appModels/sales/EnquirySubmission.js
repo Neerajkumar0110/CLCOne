@@ -40,6 +40,9 @@ const schema = new mongoose.Schema({
   doneAt: Date,
   doneBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   doneByName: String,
+  // split between the named callers (EXTRA_USERS in enquiryQueue.js): the
+  // email of the one this form belongs to — only they (and TLs/admins) see it
+  assignedTo: { type: String, index: true },
   created: { type: Date, default: Date.now, index: true },
   updated: { type: Date, default: Date.now },
 });

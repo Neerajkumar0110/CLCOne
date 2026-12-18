@@ -21,12 +21,17 @@ const VIEW_ROLES = [...CRM_ADMIN_ROLES, 'Sales Manager', 'Team Leader'];
 const HOLD_MIN = Number(process.env.ENQUIRY_TL_HOLD_MIN || 120);
 const OUTCOMES = ['Interested', 'Callback', 'Not interested', 'Not reachable', 'Wrong number', 'Enrolled'];
 
-// Named users who get the same Enquiry forms window as a Team Leader without
-// that role (user ask 2026-12-18: Rubi). ENQUIRY_EXTRA_USERS (comma-separated
-// emails) replaces this list when set.
-const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'ruby.vishwakarma@careerlabconsulting.com')
+// Named callers who get the Enquiry forms window without the Team Leader role
+// (user asks 2026-12-18: Rubi, then Tanisha). The forms are SPLIT between them:
+// each form belongs to exactly one (assignedTo, saved on the form), the one
+// with fewer uncalled forms gets the next, so it stays 50 / 50 and the same
+// number never goes to both. They see only their own forms; Team Leaders and
+// admins still see every form. ENQUIRY_EXTRA_USERS (comma-separated emails)
+// replaces this list when set.
+const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'ruby.vishwakarma@careerlabconsulting.com,tanisha.tanu@careerlabconsulting.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 const canView = (admin) => !!admin && (VIEW_ROLES.includes(admin.role) || EXTRA_USERS.includes(String(admin.email || '').toLowerCase()));
+const isSplitUser = (admin) => !!admin && !VIEW_ROLES.includes(admin.role) && EXTRA_USERS.includes(String(admin.email || '').toLowerCase());
 const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
 
 let cache = { at: 0, rows: null };
@@ -114,8 +119,59 @@ async function buildRows() {
     const calls = (byPhone[last10(r.phone)] || []).filter((c) => new Date(c.at).getTime() >= since).slice(0, 20);
     return { ...r, calls, lastCall: calls[0] || null };
   });
+  await assignSplit(result);
   return result;
 }
+
+// the named callers (email → { _id, name }), read at most every 10 min
+let splitCache = { at: 0, users: [] };
+async function splitUsers() {
+  if (!EXTRA_USERS.length) return [];
+  if (Date.now() - splitCache.at < 600e3) return splitCache.users;
+  const found = await mongoose.model('Admin').find({ email: { $in: EXTRA_USERS }, removed: false }).select('name surname email').lean();
+  const users = EXTRA_USERS.map((e) => found.find((a) => String(a.email).toLowerCase() === e))
+    .filter(Boolean)
+    .map((a) => ({ _id: a._id, email: String(a.email).toLowerCase(), name: `${a.name || ''} ${a.surname || ''}`.trim() }));
+  splitCache = { at: Date.now(), users };
+  return users;
+}
+
+// give every uncalled form without an owner to the named caller with fewer
+// uncalled forms (oldest form first) → 50 / 50, one number never on both lists
+async function assignSplit(rows) {
+  const users = await splitUsers();
+  if (!users.length) return;
+  const emails = users.map((u) => u.email);
+  const open = Object.fromEntries(emails.map((e) => [e, 0]));
+  const total = Object.fromEntries(emails.map((e) => [e, 0]));
+  for (const r of rows) {
+    const a = r.assignedTo || (r.enquiryQueue && r.enquiryQueue.assignedTo);
+    r.assignedTo = emails.includes(a) ? a : null;
+    if (r.assignedTo) {
+      total[r.assignedTo] += 1;
+      if (!isCalled(r)) open[r.assignedTo] += 1;
+    }
+  }
+  // only forms still to call are given out (old called ones stay as they were)
+  const todo = rows.filter((r) => !r.assignedTo && !isCalled(r)).sort((x, y) => new Date(x.filledAt) - new Date(y.filledAt));
+  for (const r of todo) {
+    const pick = [...emails].sort((x, y) => open[x] - open[y] || total[x] - total[y])[0];
+    const cond = { _id: r._id };
+    // eslint-disable-next-line no-await-in-loop
+    const res = r.kind === 'lead'
+      ? await mongoose.model('Lead').updateOne({ ...cond, 'enquiryQueue.assignedTo': null }, { $set: { 'enquiryQueue.assignedTo': pick } })
+      : await mongoose.model('EnquirySubmission').updateOne({ ...cond, assignedTo: null }, { $set: { assignedTo: pick } });
+    if (!res.modifiedCount) continue; // someone else just gave it out; next read shows it
+    r.assignedTo = pick;
+    total[pick] += 1;
+    open[pick] += 1;
+  }
+  const nameOf = Object.fromEntries(users.map((u) => [u.email, u.name]));
+  for (const r of rows) r.assignedName = r.assignedTo ? nameOf[r.assignedTo] : undefined;
+}
+
+// what this user may see: Team Leaders / admins every form, a named caller only theirs
+const visibleRows = (admin, rows) => (isSplitUser(admin) ? rows.filter((r) => r.assignedTo === String(admin.email).toLowerCase()) : rows);
 
 const isCalled = (r) => r.status === 'done' || (r.calls && r.calls.length > 0);
 // "night" = filled outside calling hours (before 10:00 / after 20:00 IST)
@@ -134,19 +190,34 @@ function summarise(rows) {
 }
 
 // short cache: the header count is asked by every Team Leader's tab
+let building = null; // one rebuild at a time, so a form is never given out twice
 async function rowsCached(fresh) {
   if (!fresh && cache.rows && Date.now() - cache.at < 8000) return cache.rows;
-  const rows = await buildRows();
-  cache = { at: Date.now(), rows };
-  return rows;
+  if (!building) {
+    building = buildRows()
+      .then((rows) => {
+        cache = { at: Date.now(), rows };
+        return rows;
+      })
+      .finally(() => {
+        building = null;
+      });
+  }
+  return building;
 }
 
 // "Stop auto dialer" (AgentCallState.enquiryHold): every held user's auto
 // dialer starts again by itself once no enquiry form is left uncalled.
 const HOLD_MAX_MIN = Number(process.env.ENQUIRY_DIALER_HOLD_MAX_MIN || 180);
-async function autoResume(pending) {
-  // a stop nobody undid (logged out, forgot) never lasts past HOLD_MAX_MIN
-  const q = pending > 0 ? { enquiryHold: true, enquiryHoldAt: { $lt: new Date(Date.now() - HOLD_MAX_MIN * 60000) } } : { enquiryHold: true };
+async function autoResume(rows) {
+  const pending = summarise(rows).pending;
+  // a stop nobody undid (logged out, forgot) never lasts past HOLD_MAX_MIN;
+  // a named caller is free again once THEIR own forms are all called
+  const users = await splitUsers().catch(() => []);
+  const doneSplit = users.filter((u) => !rows.some((r) => r.assignedTo === u.email && !isCalled(r))).map((u) => u._id);
+  const q = pending > 0
+    ? { enquiryHold: true, $or: [{ enquiryHoldAt: { $lt: new Date(Date.now() - HOLD_MAX_MIN * 60000) } }, { agent: { $in: doneSplit } }] }
+    : { enquiryHold: true };
   const r = await mongoose.model('AgentCallState').updateMany(q, { $set: { enquiryHold: false, enquiryHoldAt: null } });
   if (r.modifiedCount) {
     console.log(`[enquiryQueue] every enquiry form called → auto dialer back on for ${r.modifiedCount} user(s)`);
@@ -161,9 +232,10 @@ async function myHold(adminId) {
 
 async function list(req, res) {
   if (!canView(req.admin)) return res.status(403).json({ success: false, result: null, message: 'Only Team Leaders and admins see enquiry forms.' });
-  const rows = await rowsCached(true);
+  const all = await rowsCached(true);
+  await autoResume(all).catch(() => {});
+  const rows = visibleRows(req.admin, all);
   const sum = summarise(rows);
-  await autoResume(sum.pending).catch(() => {});
   return res.json({ success: true, result: { rows, ...sum, hold: await myHold(req.admin._id), outcomes: OUTCOMES, holdMin: HOLD_MIN } });
 }
 
@@ -188,8 +260,9 @@ async function callsByPhone(phoneList) {
 // GET /api/enquiry-queue/count — forms nobody has called yet (+ night ones)
 async function count(req, res) {
   if (!canView(req.admin)) return res.json({ success: true, result: { pending: 0, night: 0, hold: { on: false } } });
-  const sum = summarise(await rowsCached(false));
-  await autoResume(sum.pending).catch(() => {});
+  const all = await rowsCached(false);
+  await autoResume(all).catch(() => {});
+  const sum = summarise(visibleRows(req.admin, all));
   return res.json({ success: true, result: { ...sum, hold: await myHold(req.admin._id) } });
 }
 
@@ -262,7 +335,7 @@ function start() {
   if (process.env.ENQUIRY_QUEUE_JOBS === '0') return;
   setInterval(() => releaseStale().catch(() => {}), 60000);
   // calls made anywhere (dialer, other screens) also empty the list → resume
-  setInterval(() => rowsCached(true).then((rows) => autoResume(summarise(rows).pending)).catch(() => {}), 30000);
+  setInterval(() => rowsCached(true).then((rows) => autoResume(rows)).catch(() => {}), 30000);
 }
 
 // POST /api/enquiry-queue/:id/called — a Team Leader just dialled it from the

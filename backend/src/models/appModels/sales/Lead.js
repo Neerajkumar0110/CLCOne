@@ -292,6 +292,7 @@ const schema = new mongoose.Schema({
     doneBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
     doneByName: String,
     releasedAt: Date,
+    assignedTo: String, // named enquiry caller this old form belongs to (enquiryQueue.js split)
   },
   metaFormName: String,
   // Where the Facebook lead came from (Meta lead fields): platform fb | ig |
