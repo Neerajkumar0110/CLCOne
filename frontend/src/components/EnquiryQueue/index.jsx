@@ -54,7 +54,7 @@ import './enquiryQueue.css';
 const VIEW_ROLES = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Leader'];
 // named callers: the forms are split 50 / 50 between them, each sees only
 // their own (keep in step with EXTRA_USERS in backend/src/services/sales/enquiryQueue.js)
-const EXTRA_USERS = ['ruby.vishwakarma@careerlabconsulting.com', 'tanisha.tanu@careerlabconsulting.com'];
+const EXTRA_USERS = ['tanisha.tanu@careerlabconsulting.com']; // Rubi removed 2026-12-18 11:40
 
 const istDay = (d) => new Date(new Date(d).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const when = (d) => {

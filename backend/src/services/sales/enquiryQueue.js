@@ -22,13 +22,14 @@ const HOLD_MIN = Number(process.env.ENQUIRY_TL_HOLD_MIN || 120);
 const OUTCOMES = ['Interested', 'Callback', 'Not interested', 'Not reachable', 'Wrong number', 'Enrolled'];
 
 // Named callers who get the Enquiry forms window without the Team Leader role
-// (user asks 2026-12-18: Rubi, then Tanisha). The forms are SPLIT between them:
+// (user asks 2026-12-18: Rubi + Tanisha split 50/50; since 11:40 Tanisha only,
+// Rubi removed and her forms moved to Tanisha). The forms are SPLIT between them:
 // each form belongs to exactly one (assignedTo, saved on the form), the one
 // with fewer uncalled forms gets the next, so it stays 50 / 50 and the same
 // number never goes to both. They see only their own forms; Team Leaders and
 // admins still see every form. ENQUIRY_EXTRA_USERS (comma-separated emails)
 // replaces this list when set.
-const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'ruby.vishwakarma@careerlabconsulting.com,tanisha.tanu@careerlabconsulting.com')
+const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'tanisha.tanu@careerlabconsulting.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 const canView = (admin) => !!admin && (VIEW_ROLES.includes(admin.role) || EXTRA_USERS.includes(String(admin.email || '').toLowerCase()));
 const isSplitUser = (admin) => !!admin && !VIEW_ROLES.includes(admin.role) && EXTRA_USERS.includes(String(admin.email || '').toLowerCase());
@@ -147,31 +148,39 @@ async function assignSplit(rows) {
   for (const r of rows) {
     const a = r.assignedTo || (r.enquiryQueue && r.enquiryQueue.assignedTo);
     r.assignedTo = emails.includes(a) ? a : null;
+    r.wasAssigned = !!a && !r.assignedTo; // its caller was taken off the list → hand it on
     if (r.assignedTo) {
       total[r.assignedTo] += 1;
       if (!isCalled(r)) open[r.assignedTo] += 1;
     }
   }
   // only forms still to call are given out (old called ones stay as they were)
-  const todo = rows.filter((r) => !r.assignedTo && !isCalled(r)).sort((x, y) => new Date(x.filledAt) - new Date(y.filledAt));
+  const todo = rows.filter((r) => !r.assignedTo && (!isCalled(r) || r.wasAssigned)).sort((x, y) => new Date(x.filledAt) - new Date(y.filledAt));
   for (const r of todo) {
     const pick = [...emails].sort((x, y) => open[x] - open[y] || total[x] - total[y])[0];
     const cond = { _id: r._id };
     // eslint-disable-next-line no-await-in-loop
     const res = r.kind === 'lead'
-      ? await mongoose.model('Lead').updateOne({ ...cond, 'enquiryQueue.assignedTo': null }, { $set: { 'enquiryQueue.assignedTo': pick } })
-      : await mongoose.model('EnquirySubmission').updateOne({ ...cond, assignedTo: null }, { $set: { assignedTo: pick } });
+      ? await mongoose.model('Lead').updateOne({ ...cond, 'enquiryQueue.assignedTo': { $nin: emails } }, { $set: { 'enquiryQueue.assignedTo': pick } })
+      : await mongoose.model('EnquirySubmission').updateOne({ ...cond, assignedTo: { $nin: emails } }, { $set: { assignedTo: pick } });
     if (!res.modifiedCount) continue; // someone else just gave it out; next read shows it
     r.assignedTo = pick;
     total[pick] += 1;
-    open[pick] += 1;
+    if (!isCalled(r)) open[pick] += 1;
   }
   const nameOf = Object.fromEntries(users.map((u) => [u.email, u.name]));
-  for (const r of rows) r.assignedName = r.assignedTo ? nameOf[r.assignedTo] : undefined;
+  for (const r of rows) {
+    r.assignedName = r.assignedTo ? nameOf[r.assignedTo] : undefined;
+    delete r.wasAssigned;
+  }
 }
 
 // what this user may see: Team Leaders / admins every form, a named caller only theirs
-const visibleRows = (admin, rows) => (isSplitUser(admin) ? rows.filter((r) => r.assignedTo === String(admin.email).toLowerCase()) : rows);
+// (a single named caller also sees the old, never-assigned forms in History)
+const visibleRows = (admin, rows) =>
+  isSplitUser(admin)
+    ? rows.filter((r) => r.assignedTo === String(admin.email).toLowerCase() || (EXTRA_USERS.length === 1 && !r.assignedTo))
+    : rows;
 
 const isCalled = (r) => r.status === 'done' || (r.calls && r.calls.length > 0);
 // "night" = filled outside calling hours (before 10:00 / after 20:00 IST)
