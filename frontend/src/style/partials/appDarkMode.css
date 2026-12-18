@@ -885,3 +885,637 @@
   background-color: #e2e8f0 !important;
   color: #0f172a !important;
 }
+
+/* ============================================================================
+   STUDENT PANEL DARK MODE (#000000 background + Bold White text + Crisp Borders)
+   Every learner page (/learn/*) renders inside .ld-main-layout > .ld-root.
+   High-specificity overrides keep headings, cards, KPIs, filters, tables,
+   charts, inputs, buttons, chips, badges and modals clearly readable on pure
+   black, even when lazy page stylesheets load after the shared dark theme.
+   ============================================================================ */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout > .ant-layout-content,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .ld-page,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-page,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .tix.spf-tix,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .g-root.spf-growth,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .g-root.spf-growth .g-content {
+  background: #000000 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  font-weight: 600;
+}
+
+/* Shell design tokens: re-declare on the learner root so the default light
+   .ld-root / .spf-page / .g-root / .pol token blocks can never leak dark ink
+   or white surfaces into dark mode. */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-page,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .g-root,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .tix.spf-tix,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .pol {
+  --hub-page-bg: #000000 !important;
+  --hub-surface: #000000 !important;
+  --hub-surface-2: #0d0d0d !important;
+  --hub-bg-soft: #0d0d0d !important;
+  --hub-text: #ffffff !important;
+  --hub-text-soft: #ffffff !important;
+  --hub-muted: #ffffff !important;
+  --hub-border: #404040 !important;
+  --hub-border-strong: #737373 !important;
+  --hub-blue: #a78bfa !important;
+  --hub-blue-dark: #c4b5fd !important;
+  --hub-blue-soft: rgba(167, 139, 250, 0.2) !important;
+  --hub-cyan: #a78bfa !important;
+  --hub-cyan-soft: rgba(167, 139, 250, 0.2) !important;
+  --hub-card-blue: #000000 !important;
+  --hub-card-yellow: #000000 !important;
+  --hub-card-green: #000000 !important;
+  --hub-card-hover: #111111 !important;
+  --hub-card-text: #ffffff !important;
+  --hub-card-muted: #ffffff !important;
+  --lms-accent: #a78bfa !important;
+  --lms-accent-soft: rgba(167, 139, 250, 0.2) !important;
+
+  --spf-bg: #000000 !important;
+  --spf-surface: #000000 !important;
+  --spf-surface-soft: #0d0d0d !important;
+  --spf-border: #404040 !important;
+  --spf-border-strong: #737373 !important;
+  --spf-text: #ffffff !important;
+  --spf-text-soft: #ffffff !important;
+  --spf-muted: #ffffff !important;
+  --spf-accent: #a78bfa !important;
+  --spf-accent-hover: #c4b5fd !important;
+  --spf-accent-soft: rgba(167, 139, 250, 0.2) !important;
+  --spf-shadow: none !important;
+
+  --pol-text: #ffffff !important;
+  --pol-muted: #ffffff !important;
+  --pol-border: #404040 !important;
+  --pol-surface: #000000 !important;
+  --pol-soft: #0d0d0d !important;
+  --pol-accent: #a78bfa !important;
+  --pol-accent-soft: rgba(167, 139, 250, 0.2) !important;
+
+  --bg: #000000 !important;
+  --bg2: #0d0d0d !important;
+  --w: #000000 !important;
+  --ln: #404040 !important;
+  --ink: #ffffff !important;
+  --ink2: #ffffff !important;
+  --sub: #ffffff !important;
+  --mut: #ffffff !important;
+  --fa: #ffffff !important;
+  --pri: #a78bfa !important;
+  --priL: rgba(167, 139, 250, 0.2) !important;
+}
+
+/* Headings, labels & emphasised copy: bold white */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  h1, h2, h3, h4, h5, h6, b, strong, th, dt, legend, summary
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+/* Body copy: white + semibold so nothing fades into the black canvas */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  p, span, label, li, td, small, em, code, div, a, dd, figcaption, blockquote
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  p, span, label, li, td, small, em, code, a, dd
+) {
+  font-weight: 600 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-muted, .ld-empty, .ld-eyebrow, .ld-label, .ant-typography-secondary,
+  .ant-empty-description, .ant-form-item-explain, .ant-statistic-title,
+  [class*='-muted'], [class*='-subtitle'], [class*='-hint'], [class*='-note'],
+  [class*='-meta'], [class*='-caption']
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}
+
+/* Links */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  a, .ld-link, .ant-btn-link, .ant-btn-text
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+  text-decoration-color: #a78bfa !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  a, .ld-link, .ant-btn-link
+):hover {
+  color: #c4b5fd !important;
+  -webkit-text-fill-color: #c4b5fd !important;
+}
+
+/* Icons inherit the crisp white copy colour */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .anticon, .anticon svg, svg
+) {
+  color: #ffffff !important;
+}
+
+/* Surfaces: cards, panels, boxes, tiles, tables, wrappers, banners */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-card, .ld-k, .ld-kv, .ld-soft, .ld-profile-card, .ld-summary-card,
+  .ld-insight-banner, .ld-dashboard-head, .ld-dashboard-overview, .lms-kpi-tile,
+  .pm-cls, .pm-k, .pm-f, .pm-q, .pm-a, .pm-msg, .pm-drop, .pm-mat,
+  .spf-card, .spf-insight, .spf-list-row, .spf-stat,
+  .ant-card, .ant-list, .ant-list-item, .ant-collapse, .ant-collapse-item,
+  .ant-collapse-content, .ant-descriptions, .ant-descriptions-item-label,
+  .ant-descriptions-item-content, .ant-statistic,
+  [class*='-card'], [class*='-panel'], [class*='-surface'], [class*='-box'],
+  [class*='-tile'], [class*='-table'], [class*='-sheet'], [class*='-modal'],
+  [class*='-banner'], [class*='-section'], [class*='-wrapper'], [class*='-kpi'],
+  [class*='-stat'], [class*='Card'], [class*='Panel'], [class*='Surface'],
+  [class*='Card'], [class*='Panel'], [class*='Table']
+) {
+  background: #000000 !important;
+  background-image: none !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  [class*='-card'], [class*='-panel'], [class*='-box'], [class*='-tile']
+):hover {
+  border-color: #737373 !important;
+}
+
+/* Dashboard hero — deep violet/black with bold white copy */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-hero-card {
+  background: linear-gradient(135deg, #1b1035 0%, #120d24 55%, #0b0b14 100%) !important;
+  background-image: linear-gradient(135deg, #1b1035 0%, #120d24 55%, #0b0b14 100%) !important;
+  border: 1px solid #4c3a7a !important;
+  color: #ffffff !important;
+  --hero-a: #1b1035;
+  --hero-b: #120d24;
+  --hero-c: #1b1035;
+  --hero-glow-1: rgba(167, 139, 250, 0.35);
+  --hero-glow-2: rgba(124, 58, 237, 0.28);
+  --hero-orb: rgba(167, 139, 250, 0.32);
+  --hero-border: rgba(167, 139, 250, 0.35);
+  --hero-shadow: rgba(0, 0, 0, 0.5);
+  --hero-ring: #a78bfa;
+  --hero-bar: linear-gradient(90deg, #c4b5fd, #a78bfa);
+  --hero-label: #ffffff;
+  --hero-cta-from: #8b5cf6;
+  --hero-cta-to: #7c3aed;
+  --hero-cta-ink: #ffffff;
+  --hero-av-ring-1: rgba(167, 139, 250, 0.9);
+  --hero-av-ring-2: rgba(124, 58, 237, 0.85);
+  --hero-panel-from: rgba(255, 255, 255, 0.08);
+  --hero-panel-to: rgba(255, 255, 255, 0.03);
+  --hero-panel-line: rgba(167, 139, 250, 0.3);
+  --hero-hole: #0b0b14;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-hero-card :is(
+  h1, h2, h3, p, span, b, strong, small, div, .anticon, svg
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-hero-cta {
+  background: #7c3aed !important;
+  border: 1px solid #a78bfa !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+/* Ant Design inner surfaces (collapse, tabs, descriptions, alerts, lists) */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-card-head, .ant-card-body, .ant-collapse, .ant-collapse-item,
+  .ant-collapse-header, .ant-collapse-content, .ant-collapse-content-box,
+  .ant-tabs, .ant-tabs-nav, .ant-tabs-nav-wrap, .ant-tabs-content-holder,
+  .ant-tabs-tabpane, .ant-descriptions, .ant-descriptions-view,
+  .ant-descriptions-row, .ant-descriptions-item, .ant-descriptions-item-label,
+  .ant-descriptions-item-content, .ant-alert, .ant-empty, .ant-empty-normal,
+  .ant-list-item, .ant-list-header, .ant-list-footer, .ant-table-cell,
+  .ant-table-placeholder, .ant-spin-container, .ant-radio-group,
+  .ant-checkbox-wrapper, .ant-form-item, .ant-form-item-control,
+  table, thead, tbody, tr, th, td
+) {
+  background: #000000 !important;
+  background-image: none !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+}
+
+/* Tables */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-table, .ant-table-container, .ld-table, .g-table, .rcl-table, .cur-table,
+  .tix-table, .hub-table, [class*='-table']
+) {
+  background: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-table-thead > tr > th, .ld-table th, .g-table th, .rcl-th, .tix-th,
+  .cur-row-h, .hub-table thead th, table th
+) {
+  background: #0d0d0d !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-table-tbody > tr > td, .ld-table td, .g-table td, .rcl-tr, .tix-tr,
+  .cur-row, .hub-table tbody td, table td
+) {
+  background: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 600 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-table-tbody > tr:hover > td, .ld-table tbody tr:hover td,
+  .g-table tbody tr:hover td, .rcl-tr:not(.rcl-th):hover, .tix-tr:hover,
+  .hub-table tbody tr:hover td
+) {
+  background: #141414 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur-row.cur {
+  background: #1a1030 !important;
+  box-shadow: inset 3px 0 0 #a78bfa !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur-row.behind {
+  background: #2a1014 !important;
+  box-shadow: inset 3px 0 0 #f87171 !important;
+}
+
+/* Inputs, selects, textareas, date pickers */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-inp, .ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker,
+  .ant-select-selector, .ant-input-number-input, .ant-picker-input > input,
+  select, input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea
+) {
+  background: #0d0d0d !important;
+  border-color: #525252 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-select-selection-item, .ant-select-selection-placeholder,
+  .ant-select-arrow, .ant-picker-suffix, .ant-picker-separator
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  input, textarea, .ld-inp, .ant-input, .ant-select-selection-placeholder
+)::placeholder {
+  color: #d1d5db !important;
+  -webkit-text-fill-color: #d1d5db !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  select, .ld-inp, .ant-select-dropdown
+) option {
+  background: #0d0d0d !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Buttons: dark raised default, violet primary/active */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  button, .ant-btn
+) {
+  background: #141414 !important;
+  background-image: none !important;
+  border: 1px solid #525252 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  button, .ant-btn
+) :is(span, b, strong, .anticon, svg) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  button, .ant-btn
+):hover:not(:disabled):not(.ant-btn-disabled) {
+  background: #1f1f1f !important;
+  border-color: #737373 !important;
+  color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-btn, .ant-btn-primary, .spf-hero-cta, button[class*='primary'],
+  button[class*='Primary']
+):not(:disabled):not(.ant-btn-disabled) {
+  background: #7c3aed !important;
+  border-color: #a78bfa !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-btn, .ant-btn-primary, .spf-hero-cta, button[class*='primary'],
+  button[class*='Primary']
+):not(:disabled):not(.ant-btn-disabled) :is(span, b, strong, .anticon, svg) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  button, .ant-btn
+):disabled,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  button, .ant-btn
+).ant-btn-disabled {
+  background: #0d0d0d !important;
+  border-color: #404040 !important;
+  color: #d1d5db !important;
+  -webkit-text-fill-color: #d1d5db !important;
+  opacity: 0.85 !important;
+}
+
+/* Chips, pills, tags, segmented controls, tabs */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-chip, .ld-pill, .ld-seg, .ld-r, .ld-tab, .ld-stp, .ant-tag,
+  .ant-segmented, .ant-segmented-item, .ant-radio-button-wrapper,
+  .hub-tab, .hub-pill-btn, .spf-tab, .announcement-tab, .rcl-pill,
+  [class*='-chip'], [class*='-badge'], [class*='-tag'], [class*='-pill']
+) {
+  background: #141414 !important;
+  border: 1px solid #525252 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-pill.on, .ld-seg.on, .ld-r.on, .ld-tab.on, .spf-tab.on,
+  .announcement-tab.active, .hub-tab.active, .hub-pill-btn.active,
+  .pagination-button.active, .rcl-pill.on, .ld-stp.on, .ld-stp.done,
+  .ant-segmented-item-selected, .ant-radio-button-wrapper-checked,
+  [class*='-pill'].on, [class*='-pill'].active, [class*='-tab'].active
+) {
+  background: #7c3aed !important;
+  border-color: #a78bfa !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ld-pill.on, .ld-seg.on, .ld-r.on, .ld-tab.on, .spf-tab.on,
+  .announcement-tab.active, .hub-tab.active, .hub-pill-btn.active,
+  .pagination-button.active, .rcl-pill.on, .ld-stp.on, .ld-stp.done,
+  .ant-segmented-item-selected, .ant-radio-button-wrapper-checked,
+  [class*='-pill'].on, [class*='-pill'].active, [class*='-tab'].active
+) :is(span, b, strong, .anticon, svg) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* Progress rings, bars & statistics */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-progress-text, .ant-progress-circle .ant-progress-text,
+  .ant-statistic-content, .ant-statistic-content-value, .ld-big,
+  .cur-ring b, .cur-ring small
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root :is(
+  .ant-progress-circle .ant-progress-inner, .cur-ring-wrap, .ld-track
+) {
+  background-color: #0d0d0d !important;
+  border-color: #404040 !important;
+}
+
+/* Charts & SVG ink */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .g-root svg text,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root svg text {
+  fill: #ffffff !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* ── Student modals & drawers portaled to <body> ───────────────────────── */
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(
+  .ant-modal-content, .ant-modal-header, .ant-modal-body, .ant-modal-footer,
+  .ant-drawer-content, .ant-drawer-header, .ant-drawer-body, .ant-drawer-footer
+) {
+  background: #000000 !important;
+  background-image: none !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(
+  h1, h2, h3, h4, h5, h6, b, strong, p, span, label, li, td, th, small, em,
+  div, a, .ant-modal-title, .ant-drawer-title, .ant-modal-close, .ant-modal-close-x
+) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(h1, h2, h3, h4, h5, h6, b, strong, th, .ant-modal-title, .ant-drawer-title) {
+  font-weight: 800 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(
+  .ant-modal-content, .ant-modal-header, .ant-modal-body, .ant-modal-footer,
+  .ant-drawer-header, .ant-drawer-body, .ant-drawer-footer,
+  [class*='-card'], [class*='-panel'], [class*='-box'], [class*='-section'],
+  [class*='-table'], [class*='-sheet'], [class*='-modal']
+) {
+  background: #000000 !important;
+  background-image: none !important;
+  border-color: #404040 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(
+  .ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker,
+  .ant-select-selector, .ant-input-number-input, .ant-picker-input > input,
+  select, input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea
+) {
+  background: #0d0d0d !important;
+  border-color: #525252 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(button, .ant-btn) {
+  background: #141414 !important;
+  background-image: none !important;
+  border: 1px solid #525252 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(button, .ant-btn) :is(span, b, strong, .anticon, svg) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(.ld-btn, .ant-btn-primary, button.ant-btn-primary) {
+  background: #7c3aed !important;
+  border-color: #a78bfa !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body :is(
+  .ant-modal-root, .ant-drawer, .crud-modal, .lms-cal-modal, .pjl-modal,
+  .sr-modal, .pol-modal, .qr-modal, .pcm-root
+) :is(
+  .ant-table-thead > tr > th, .ant-table-tbody > tr > td, .ld-table th,
+  .ld-table td, .pcm-step, .pcm-text, .pcm-note
+) {
+  background: #000000 !important;
+  border-color: #404040 !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) body .ant-select-dropdown :is(
+  .ant-select-item, .ant-select-item-option-content
+),
+:root:is([data-theme='dark'], [data-circadian='night']) body .ant-picker-dropdown :is(
+  .ant-picker-cell, .ant-picker-header, .ant-picker-content th
+) {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* ── Exceptions: keep coloured/hero headers and status strips transparent ──
+   The broad surface selector '[class*="-stat"]' / '[class*="-badge"]' /
+   '[class*="-pill"]' rules above also match wrappers like .spf-hero-status-row,
+   .cur-spf-header-stats and .cur-spf-stat, painting hard black bars inside the
+   gradient hero headers. Restore the intended glass/transparent look. */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-hero-card .spf-hero-status-row,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-header-stats,
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-qp-stats {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-hero-card .spf-hero-pill {
+  background: rgba(255, 255, 255, 0.1) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .spf-hero-card .spf-hero-pill:first-child {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(110, 231, 183, 0.42) !important;
+  color: #d7fff3 !important;
+  -webkit-text-fill-color: #d7fff3 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-header-badge {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.9) !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-stat {
+  background: rgba(4, 37, 53, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-stat :is(b, span) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* Curriculum "Track overview" panel: cohesive charcoal card on the black canvas */
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-quick-progress {
+  background: #0d0d0d !important;
+  background-image: none !important;
+  border: 1px solid #404040 !important;
+  box-shadow: none !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-quick-progress .cur-spf-qp-stat {
+  background: #141414 !important;
+  border: 1px solid #404040 !important;
+}
+
+:root:is([data-theme='dark'], [data-circadian='night']) #root .ld-main-layout.ld-main-layout .ld-root.ld-root .cur.spf-cur .cur-spf-quick-progress .cur-spf-qp-track {
+  background: #262626 !important;
+}

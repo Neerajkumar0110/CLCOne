@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ic from './icons';
 import { pub } from './api';
-import { Logo } from './shared';
 import { media, camError, screenError, watchCamera, watchLoud, snapCamera, snapScreen, cid as newCid } from './proctor';
 
 // Student flow › Assessment (+ the Submit modal). The timer is the server's:
@@ -663,7 +662,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
 
   return (
     <div className="hp flat" style={{ userSelect: 'none' }}>
-      <header className="hp-top">
+      <header className="hp-top hp-assessment-top">
         <div className="hp-top-id">
           <div className="hp-logo sm" aria-hidden="true">
             CL
@@ -673,7 +672,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
             <span className="s">{attempt.name} · Online proctored</span>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#334155' }}>
+        <div className="hp-question-count">
           <Ic name="clipboard" size={16} />
           Question <b>{cur + 1}</b> / {total}
         </div>
@@ -714,7 +713,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
           </div>
         ) : null}
 
-        <section className="hp-card hp-qcard" aria-labelledby="hp-qtext">
+        <section className="hp-card hp-qcard hp-question-card" aria-labelledby="hp-qtext">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <span className="hp-qno">QUESTION {cur + 1}</span>
             <span style={{ display: 'flex', gap: 8, fontSize: 12, fontWeight: 600, color: '#334155' }}>
@@ -761,7 +760,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
           </div>
         </section>
 
-        <section className="hp-card" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }} aria-label="Question palette">
+        <section className="hp-card hp-palette" aria-label="Question palette">
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <b style={{ fontSize: 14 }}>Questions</b>
             <div className="hp-legend">

@@ -205,53 +205,37 @@ function Success({ email }) {
   return (
     <div className="hp">
       <Brand />
-      <main className="hp-card lg hp-success" aria-labelledby="hp-success-h">
-        <div className="hp-halo">
-          <div>
-            <Ic name="checkCircle" size={32} stroke={2.2} label="Success" />
-          </div>
+      <main className="hp-card lg hp-success hp-success-modern" aria-labelledby="hp-success-h">
+        <div className="hp-success-mark"><Ic name="check" size={34} stroke={2.6} label="Success" /></div>
+        <span className="hp-eyebrow">Registration complete</span>
+        <h1 id="hp-success-h">You’re all set!</h1>
+        <p>Your assessment confirmation has been sent. Open your inbox to begin your assessment journey.</p>
+        <div className="hp-email-status">
+          <span className="hp-email-icon"><Ic name="mailCheck" size={22} /></span>
+          <span><small>Assessment link sent to</small><strong>{email}</strong></span>
+          <span className="hp-status-dot">Sent</span>
         </div>
-        <h1 id="hp-success-h" style={{ fontSize: 28, lineHeight: '36px', fontWeight: 800, letterSpacing: '-0.01em' }}>
-          Registration Successful
-        </h1>
-        <p style={{ maxWidth: 440, fontSize: 15, lineHeight: '24px', color: '#64748B' }}>Thank you for registering. Your assessment link has been sent to your registered email address.</p>
-        <div className="hp-sent">
-          <span className="hp-chip s36">
-            <Ic name="mailCheck" size={18} />
-          </span>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <span style={{ fontSize: 12, fontWeight: 500, color: '#64748B' }}>Sent to</span>
-            <span style={{ fontSize: 14, fontWeight: 600, wordBreak: 'break-all' }}>{email}</span>
-          </span>
+        <div className="hp-next hp-next-modern">
+          <span>What happens next</span>
+          <div><span className="n">1</span><p><strong>Open your email</strong><small>Find the message from Career Lab Consulting.</small></p></div>
+          <div><span className="n">2</span><p><strong>Start your assessment</strong><small>Use the secure link — no login is required.</small></p></div>
+          <div><span className="n">3</span><p><strong>Complete the readiness check</strong><small>Allow camera, microphone and screen sharing.</small></p></div>
         </div>
-        <div className="hp-next">
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#334155' }}>What happens next</span>
-          <div>
-            <span className="n">1</span>Open the email from Career Lab Consulting
-          </div>
-          <div>
-            <span className="n">2</span>Click “Start Your Assessment” — no login needed
-          </div>
-          <div>
-            <span className="n">3</span>Allow camera, microphone and screen sharing when asked
-          </div>
-        </div>
-        <div className="hp-sep" style={{ width: '100%' }} />
-        <p style={{ fontSize: 13, color: '#64748B' }} aria-live="polite">
+        <div className="hp-resend" aria-live="polite">
           {state === 'sent' ? (
-            <>A new link is on its way. It can take a minute to arrive.</>
+            <><Ic name="checkCircle" size={17} /> A new assessment link has been sent.</>
           ) : state === 'error' ? (
-            <span style={{ color: '#B91C1C' }}>{msg}</span>
+            <span className="hp-error-text">{msg}</span>
           ) : (
             <>
-              Didn’t get it? Check your spam folder or{' '}
-              <button type="button" className="hp-link" onClick={resend} disabled={state === 'sending'}>
-                {state === 'sending' ? 'sending…' : 'resend the link'}
+              Didn’t receive the email? Check your spam folder.
+              <button type="button" className="hp-nav h48" onClick={resend} disabled={state === 'sending'}>
+                <Ic name="send" size={16} />
+                {state === 'sending' ? 'Sending…' : 'Resend Assessment Link'}
               </button>
-              .
             </>
           )}
-        </p>
+        </div>
       </main>
     </div>
   );
@@ -335,7 +319,7 @@ export default function Register() {
   };
 
   const today = new Date();
-  const maxDob = isoDate(new Date(today.getFullYear() - 15, today.getMonth(), today.getDate()));
+  const maxDob = isoDate(today);
   const minDob = isoDate(new Date(today.getFullYear() - 45, today.getMonth(), today.getDate()));
 
   const submit = async (e) => {
@@ -380,13 +364,14 @@ export default function Register() {
     <div className="hp">
       <Brand className="reg" />
       <Steps current={0} />
-      <h1 className="hp-h1 reg" style={{ marginTop: 40 }}>
-        Start Your Assessment Journey
-      </h1>
-      <p className="hp-lead reg">Complete your details below to begin your assessment process.</p>
+      <div className="hp-page-heading">
+        <span className="hp-eyebrow">Candidate registration</span>
+        <h1 className="hp-h1 reg">Start Your Assessment Journey</h1>
+        <p className="hp-lead reg">Complete your details to securely create your assessment profile.</p>
+      </div>
 
       <form className="hp-card hp-form" onSubmit={submit} noValidate aria-describedby={formErr ? 'hp-form-err' : undefined}>
-        <section aria-labelledby="hp-sec-personal">
+        <section className="hp-form-section" aria-labelledby="hp-sec-personal">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="user" size={20} />
@@ -429,9 +414,7 @@ export default function Register() {
           </div>
         </section>
 
-        <div className="hp-sep" />
-
-        <section aria-labelledby="hp-sec-academic">
+        <section className="hp-form-section" aria-labelledby="hp-sec-academic">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="cap" size={20} />
@@ -470,9 +453,7 @@ export default function Register() {
           </div>
         </section>
 
-        <div className="hp-sep" />
-
-        <section aria-labelledby="hp-sec-more">
+        <section className="hp-form-section" aria-labelledby="hp-sec-more">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="mapPin" size={20} />
@@ -600,7 +581,7 @@ export default function Register() {
             <Ic name="lock" size={16} />
             Your details are encrypted and used only for this assessment.
           </span>
-          <button type="submit" className={`hp-btn${busy ? ' busy' : ''}`} disabled={busy} aria-busy={busy}>
+          <button type="submit" className={`hp-btn hp-btn-modern${busy ? ' busy' : ''}`} disabled={busy} aria-busy={busy}>
             {busy ? 'Submitting…' : 'Submit & Continue'}
             {!busy ? <Ic name="arrowRight" size={18} /> : null}
           </button>

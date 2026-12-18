@@ -1180,18 +1180,21 @@ export default function Users({
   const EMPTY_F = { q: "", role: "", status: "", team: "", joined: "", from: "", to: "", erp: "", sort: "new" };
   const [f, setF] = useState(EMPTY_F);
   const setFv = (k) => (e) => setF((x) => ({ ...x, [k]: e && e.target ? e.target.value : e }));
-  // Grid / List view + paging (user ask 2026-12-06) — the view is remembered per browser
+  // Grid / List view + paging (user ask 2026-12-06) — the view is remembered per browser.
+  // Grid is the default (2026-12-15) so the Users tab opens as a card grid like
+  // the Deleted Users tab; the key was bumped so any previously remembered
+  // "list" choice doesn't keep forcing the old table view.
   const [view, setViewState] = useState(() => {
     try {
-      return window.localStorage.getItem("um:view") === "grid" ? "grid" : "list";
+      return window.localStorage.getItem("um:view.v2") === "list" ? "list" : "grid";
     } catch (e) {
-      return "list";
+      return "grid";
     }
   });
   const setView = (v) => {
     setViewState(v);
     try {
-      window.localStorage.setItem("um:view", v);
+      window.localStorage.setItem("um:view.v2", v);
     } catch (e) {
       /* storage blocked */
     }
@@ -1214,72 +1217,90 @@ export default function Users({
   // back to the static default, same as before.
   const loadUsers = async () => {
     setLoading(true);
-    const usersRes = await request.list({ entity: "admin" });
+    // Load the user list and both permission-record sets at the same time
+    // instead of one-after-another — one round trip less before any row
+    // can be built (data-load speed, 2026-12-15).
+    const [usersRes, userRecords, roleRecords] = await Promise.all([
+      request.list({ entity: "admin" }),
+      fetchPermissionRecords("user"),
+      fetchPermissionRecords("role"),
+    ]);
     const backendUsers = usersRes?.success ? usersRes.result : [];
 
-    const userRecords = await fetchPermissionRecords("user");
-    const roleRecords = await fetchPermissionRecords("role");
     const byEmail = Object.fromEntries(userRecords.map((r) => [r.key, r]));
     const byRole = Object.fromEntries(roleRecords.map((r) => [r.key, r]));
     const base = defaultMatrix();
 
-    const loaded = [];
-    for (const u of backendUsers) {
-      const resolvedRole =
-        roles.includes(u.role) || KNOWN_NON_SELECTABLE_ROLES.includes(u.role)
-          ? u.role
-          : ROLE_ALIASES[u.role] || DEFAULT_FALLBACK_ROLE;
-      const displayUser = {
-        _id: u._id,
-        name: [u.name, u.surname].filter(Boolean).join(" "),
-        email: u.email,
-        phone: u.phone,
-        role: resolvedRole,
-        subRole: u.subRole,
-        reportsTo: u.reportsTo,
-        businessName: u.businessName,
-        businessSegment: u.businessSegment,
-        enabled: u.enabled,
-        created: u.created,
-        photo: u.photo || "",
-        init: initialsOf([u.name, u.surname].filter(Boolean).join(" ") || u.email),
-        color: colorFor(u.email),
-      };
+    // Build the display list in parallel (small bounded batches so we don't
+    // fire hundreds of permission-save requests at once). Order is preserved
+    // exactly like the old sequential loop.
+    const loaded = new Array(backendUsers.length);
+    const CONCURRENCY = 8;
+    let next = 0;
+    const worker = async () => {
+      while (next < backendUsers.length) {
+        const i = next;
+        next += 1;
+        const u = backendUsers[i];
+        const resolvedRole =
+          roles.includes(u.role) || KNOWN_NON_SELECTABLE_ROLES.includes(u.role)
+            ? u.role
+            : ROLE_ALIASES[u.role] || DEFAULT_FALLBACK_ROLE;
+        const displayUser = {
+          _id: u._id,
+          name: [u.name, u.surname].filter(Boolean).join(" "),
+          email: u.email,
+          phone: u.phone,
+          role: resolvedRole,
+          subRole: u.subRole,
+          reportsTo: u.reportsTo,
+          businessName: u.businessName,
+          businessSegment: u.businessSegment,
+          enabled: u.enabled,
+          created: u.created,
+          photo: u.photo || "",
+          init: initialsOf([u.name, u.surname].filter(Boolean).join(" ") || u.email),
+          color: colorFor(u.email),
+        };
 
-      // One email can hold an LMS + a department account — each has its own
-      // permission record (config/roles.js permissionKeyFor).
-      const permKey = permissionKeyFor({ role: resolvedRole, email: u.email });
-      const existing = byEmail[permKey];
-      if (existing) {
-        const { matrix: filled, changed } = fillMatrixDefaults(existing.matrix, displayUser.role);
-        let permRecordId = existing._id;
-        if (changed) {
+        // One email can hold an LMS + a department account — each has its own
+        // permission record (config/roles.js permissionKeyFor).
+        const permKey = permissionKeyFor({ role: resolvedRole, email: u.email });
+        const existing = byEmail[permKey];
+        if (existing) {
+          const { matrix: filled, changed } = fillMatrixDefaults(existing.matrix, displayUser.role);
+          let permRecordId = existing._id;
+          if (changed) {
+            const saved = await savePermissionRecord({
+              id: existing._id,
+              scope: "user",
+              key: permKey,
+              matrix: filled,
+            });
+            if (saved?.success) permRecordId = saved.result._id;
+          }
+          loaded[i] = { ...displayUser, permissions: filled, permRecordId };
+        } else {
+          const roleRecord = byRole[displayUser.role];
+          const defaultForRole = roleRecord
+            ? fillMatrixDefaults(roleRecord.matrix, displayUser.role).matrix
+            : base[displayUser.role];
           const saved = await savePermissionRecord({
-            id: existing._id,
             scope: "user",
             key: permKey,
-            matrix: filled,
+            matrix: defaultForRole,
           });
-          if (saved?.success) permRecordId = saved.result._id;
+          loaded[i] = {
+            ...displayUser,
+            permissions: defaultForRole,
+            permRecordId: saved?.success ? saved.result._id : undefined,
+          };
         }
-        loaded.push({ ...displayUser, permissions: filled, permRecordId });
-      } else {
-        const roleRecord = byRole[displayUser.role];
-        const defaultForRole = roleRecord
-          ? fillMatrixDefaults(roleRecord.matrix, displayUser.role).matrix
-          : base[displayUser.role];
-        const saved = await savePermissionRecord({
-          scope: "user",
-          key: permKey,
-          matrix: defaultForRole,
-        });
-        loaded.push({
-          ...displayUser,
-          permissions: defaultForRole,
-          permRecordId: saved?.success ? saved.result._id : undefined,
-        });
       }
-    }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, backendUsers.length) }, worker)
+    );
 
     setUsers(loaded);
     setLoading(false);

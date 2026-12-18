@@ -43,13 +43,14 @@ export default function Instructions({ session, onContinue }) {
         <StudentPill student={session.student} />
       </div>
 
-      <h1 className="hp-h1" style={{ marginTop: 48 }}>
-        Before You Begin
-      </h1>
-      <p className="hp-lead">Please read all instructions carefully before starting your assessment.</p>
+      <div className="hp-page-heading hp-page-heading-wide">
+        <span className="hp-eyebrow">Assessment readiness</span>
+        <h1 className="hp-h1">Before You Begin</h1>
+        <p className="hp-lead">Review your assessment details and instructions before continuing.</p>
+      </div>
 
       <div className="hp-wrap" style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <section className="hp-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18 }} aria-labelledby="hp-i1">
+        <section className="hp-card hp-modern-card" aria-labelledby="hp-i1">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="clipboardCheck" size={20} />
@@ -82,7 +83,7 @@ export default function Instructions({ session, onContinue }) {
           </div>
         </section>
 
-        <section className="hp-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18 }} aria-labelledby="hp-i2">
+        <section className="hp-card hp-modern-card" aria-labelledby="hp-i2">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="info" size={20} />
@@ -111,7 +112,7 @@ export default function Instructions({ session, onContinue }) {
           </div>
         </section>
 
-        <section className="hp-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18 }} aria-labelledby="hp-i3">
+        <section className="hp-card hp-modern-card" aria-labelledby="hp-i3">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="shieldCheck" size={20} />
@@ -164,7 +165,7 @@ export default function Instructions({ session, onContinue }) {
           </div>
         </section>
 
-        <section className="hp-card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 20, borderColor: '#BFDBFE' }}>
+        <section className="hp-card hp-modern-card hp-consent-card">
           <label className="hp-consent">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span style={{ fontSize: 14, lineHeight: '22px', color: '#334155' }}>
@@ -187,8 +188,8 @@ export default function Instructions({ session, onContinue }) {
           ) : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 18, borderTop: '1px solid #E2E8F0' }}>
             <span style={{ fontSize: 13, color: '#64748B' }}>Next: a quick check of your camera, microphone, screen, browser and internet.</span>
-            <button type="button" className={`hp-btn${busy ? ' busy' : ''}`} disabled={!agreed || busy} onClick={go}>
-              Continue to System Check
+            <button type="button" className={`hp-btn hp-btn-modern${busy ? ' busy' : ''}`} disabled={!agreed || busy} onClick={go}>
+              Confirm to Begin Check
               {agreed ? <Ic name="arrowRight" size={18} /> : null}
             </button>
           </div>

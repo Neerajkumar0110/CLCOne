@@ -36,6 +36,14 @@ function button(href, label) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:4px auto 18px"><tr><td style="border-radius:12px;background:#1E40AF"><a href="${esc(href)}" style="display:inline-block;padding:15px 32px;font-family:${FONT};font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px">${esc(label)}</a></td></tr></table>`;
 }
 
+function hero({ eyebrow, title, text, tone = '#1E40AF' }) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-radius:16px;background:${tone}"><tr><td style="padding:28px 30px">
+    <div style="font-family:${FONT};font-size:11px;line-height:16px;font-weight:800;letter-spacing:.1em;color:#BFDBFE;text-transform:uppercase">${esc(eyebrow)}</div>
+    <div style="margin-top:8px;font-family:${FONT};font-size:26px;line-height:34px;font-weight:800;color:#ffffff">${esc(title)}</div>
+    ${text ? `<div style="margin-top:8px;font-family:${FONT};font-size:14px;line-height:22px;color:#DBEAFE">${esc(text)}</div>` : ''}
+  </td></tr></table>`;
+}
+
 // a bordered card: heading label + key/value rows (the last row has no line)
 function detailsCard({ label, rows, color = '#1E40AF', border = '#E2E8F0', bg = '#F8FAFC' }) {
   const body = rows
@@ -79,7 +87,7 @@ function documentHtml({ subject, preheader, body, footer }) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F1F5F9;padding:32px 12px">
 <tr><td align="center">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #E2E8F0;border-radius:16px">
-    <tr><td style="padding:28px 40px;border-bottom:1px solid #E2E8F0">
+    <tr><td style="padding:24px 40px;border-bottom:1px solid #E2E8F0;background:#FFFFFF">
       ${LOGO_OK
         ? `<img src="${esc(LOGO_SRC)}" alt="${esc(BRAND())}" width="190" height="44" style="display:block;width:190px;height:44px;border:0">`
         : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
@@ -112,8 +120,9 @@ const fmtIST = (d) => {
 function linkEmail({ name, link, linkExpires, S }) {
   const subject = `Your assessment link — ${BRAND()}`;
   const body = [
+    hero({ eyebrow: 'Assessment confirmation', title: 'Your assessment is ready', text: `Hello ${name}, your secure assessment link has been created.` }),
     hello(name),
-    p(`Thank you for registering with ${esc(BRAND())}. Your assessment has been successfully created.`),
+    p(`Thank you for registering with ${esc(BRAND())}. Review your assessment details below before you begin.`),
     detailsCard({
       label: 'ASSESSMENT DETAILS',
       rows: [
@@ -163,8 +172,9 @@ function scoreEmail({ name, result, link, S }) {
     .map(([k, v], i, a) => `<tr><td style="padding:12px 0;${i < a.length - 1 ? 'border-bottom:1px solid #E2E8F0;' : ''}font-family:${FONT};font-size:14px;color:#64748B">${esc(k)}</td><td align="right" style="padding:12px 0;${i < a.length - 1 ? 'border-bottom:1px solid #E2E8F0;' : ''}font-family:${FONT};font-size:14px;font-weight:700;color:#0F172A">${esc(v)}</td></tr>`)
     .join('');
   const body = [
+    hero({ eyebrow: 'Assessment completed', title: 'Your result is ready', text: `Hello ${name}, your assessment has been evaluated successfully.`, tone: eligible ? '#15803D' : '#1E40AF' }),
     hello(name),
-    p('Thank you for completing the assessment. Your assessment has been evaluated successfully.'),
+    p('Thank you for completing the assessment. Your performance summary is below.'),
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #E2E8F0;border-radius:16px">
       <tr><td style="padding:24px;background:#F8FAFC;border-bottom:1px solid #E2E8F0;border-radius:16px 16px 0 0">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
@@ -190,6 +200,7 @@ function eligibleEmail({ name, result, link, S }) {
   const days = String(S.recruitDays || '').trim();
   const trophy = `<img src="${esc(ICON_URL('trophy'))}" width="52" height="52" alt="" style="display:block;width:52px;height:52px;border:0;margin:0 0 18px">`;
   const body = [
+    hero({ eyebrow: 'Hiring eligibility', title: 'Congratulations!', text: `Hello ${name}, you have met the assessment eligibility criteria.`, tone: '#15803D' }),
     trophy,
     hello(name),
     `<p style="margin:0 0 18px;font-family:${FONT};font-size:22px;line-height:30px;font-weight:800;color:#0F172A">Congratulations!</p>`,
@@ -241,6 +252,7 @@ function programmeEmail({ name, result, unsubscribeUrl, S }) {
     </table>`;
   const phone = (S.contact && S.contact.phone) || '';
   const body = [
+    hero({ eyebrow: 'Learning & career development', title: 'Build your job-ready skills', text: `Hello ${name}, here is a learning path based on your assessment performance.` }),
     hello(name),
     p('Thank you for taking the time to complete our assessment. Your assessment has been successfully evaluated.'),
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #E2E8F0;border-radius:14px;background:#F8FAFC"><tr>

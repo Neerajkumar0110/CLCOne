@@ -37,10 +37,10 @@ export function Result({ token, onReview }) {
   return (
     <div className="hp">
       <Brand />
-      <div style={{ marginTop: 44, width: 56, height: 56, borderRadius: 999, background: '#F0FDF4', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="hp-result-icon">
         <Ic name="checkCircle" size={28} stroke={2.2} />
       </div>
-      <h1 className="hp-h1" style={{ marginTop: 16, fontSize: 36, lineHeight: '44px' }}>
+      <h1 className="hp-h1 hp-result-title">
         Assessment Completed
       </h1>
       <p className="hp-lead" style={{ marginTop: 8 }}>
@@ -191,13 +191,13 @@ export function Review({ token, onBack }) {
           Read-only — answers can’t be changed
         </span>
       </div>
-      <div style={{ width: '100%', maxWidth: 880, marginTop: 28, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="hp-review-heading">
         <h1 style={{ fontSize: 32, lineHeight: '40px', fontWeight: 800, letterSpacing: '-0.02em' }}>Review Answers</h1>
         <p style={{ fontSize: 15, color: '#64748B' }}>
           Score {r.score} / {r.total} · {c.correct} correct · {c.incorrect} incorrect · {c.unanswered} unanswered
         </p>
       </div>
-      <div role="tablist" aria-label="Filter answers" style={{ width: '100%', maxWidth: 880, marginTop: 20, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div role="tablist" aria-label="Filter answers" className="hp-review-tabs">
         {TABS.map(([k, label]) => (
           <button
             key={k}

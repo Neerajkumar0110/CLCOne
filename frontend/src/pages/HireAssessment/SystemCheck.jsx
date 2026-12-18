@@ -174,13 +174,14 @@ export default function SystemCheck({ token, onBack, onStart }) {
   return (
     <div className="hp">
       <Brand />
-      <h1 className="hp-h1" style={{ marginTop: 44 }}>
-        System Check
-      </h1>
-      <p className="hp-lead">Let’s make sure your device is ready before starting.</p>
+      <div className="hp-page-heading hp-page-heading-wide">
+        <span className="hp-eyebrow">Device readiness</span>
+        <h1 className="hp-h1">System Check</h1>
+        <p className="hp-lead">Complete all checks to ensure a smooth, secure assessment experience.</p>
+      </div>
 
       <div style={{ width: '100%', maxWidth: 1040, marginTop: 32, display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'flex-start' }}>
-        <section className="hp-card" style={{ flex: '999 1 560px', minWidth: 0, overflow: 'hidden' }} aria-labelledby="hp-sc-h">
+        <section className="hp-card hp-system-card" aria-labelledby="hp-sc-h">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 20px', borderBottom: '1px solid #E2E8F0' }}>
             <b id="hp-sc-h" style={{ fontSize: 16 }}>
               Device checks
@@ -264,7 +265,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
         </section>
 
         <aside style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div className="hp-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="hp-card hp-preview-card">
             <b style={{ fontSize: 15 }}>Camera preview</b>
             <div className="hp-preview" role="img" aria-label={camOk ? 'Camera preview of you' : 'Camera is off'}>
               {camOk ? <video ref={videoRef} muted playsInline autoPlay /> : <Ic name="user" size={56} stroke={1.5} />}
@@ -284,7 +285,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
               </div>
             </div>
           </div>
-          <div className="hp-card" style={{ padding: 18, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          <div className="hp-card hp-security-card">
             <Ic name="shield" size={20} color="#1E40AF" style={{ flex: 'none' }} />
             <span style={{ fontSize: 13, lineHeight: '20px', color: '#334155' }}>Video and audio are checked in your browser only to keep this assessment fair. If a rule is broken, a camera photo and a screenshot are taken. The assessment opens in full screen when you start.</span>
           </div>
@@ -301,8 +302,8 @@ export default function SystemCheck({ token, onBack, onStart }) {
         <button type="button" className="hp-link" style={{ fontSize: 14, textDecoration: 'none' }} onClick={onBack}>
           ← Back to instructions
         </button>
-        <button type="button" className={`hp-btn${busy ? ' busy' : ''}`} disabled={!allOk || busy} onClick={start}>
-          {busy ? 'Starting…' : 'Start Assessment'}
+        <button type="button" className={`hp-btn hp-btn-modern${busy ? ' busy' : ''}`} disabled={!allOk || busy} onClick={start}>
+          {busy ? 'Starting…' : 'Continue to Assessment'}
           {allOk && !busy ? <Ic name="arrowRight" size={18} /> : null}
         </button>
       </div>
