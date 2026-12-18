@@ -22,14 +22,14 @@ const HOLD_MIN = Number(process.env.ENQUIRY_TL_HOLD_MIN || 120);
 const OUTCOMES = ['Interested', 'Callback', 'Not interested', 'Not reachable', 'Wrong number', 'Enrolled'];
 
 // Named callers who get the Enquiry forms window without the Team Leader role
-// (user asks 2026-12-18: Rubi + Tanisha split 50/50; since 11:40 Tanisha only,
-// Rubi removed and her forms moved to Tanisha). The forms are SPLIT between them:
+// (user asks 2026-12-18: Rubi + Tanisha split 50/50; 11:40–13:10 Tanisha only;
+// since 13:10 Rubi back, split 50/50 again). The forms are SPLIT between them:
 // each form belongs to exactly one (assignedTo, saved on the form), the one
 // with fewer uncalled forms gets the next, so it stays 50 / 50 and the same
 // number never goes to both. They see only their own forms; Team Leaders and
 // admins still see every form. ENQUIRY_EXTRA_USERS (comma-separated emails)
 // replaces this list when set.
-const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'tanisha.tanu@careerlabconsulting.com')
+const EXTRA_USERS = String(process.env.ENQUIRY_EXTRA_USERS || 'tanisha.tanu@careerlabconsulting.com,ruby.vishwakarma@careerlabconsulting.com')
   .split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 const canView = (admin) => !!admin && (VIEW_ROLES.includes(admin.role) || EXTRA_USERS.includes(String(admin.email || '').toLowerCase()));
 const isSplitUser = (admin) => !!admin && !VIEW_ROLES.includes(admin.role) && EXTRA_USERS.includes(String(admin.email || '').toLowerCase());
