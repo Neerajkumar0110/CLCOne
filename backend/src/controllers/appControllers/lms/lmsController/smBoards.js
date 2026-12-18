@@ -54,6 +54,23 @@ async function rosterMap() {
   return new Map(rows.map((r) => [lc(r.email), r]));
 }
 
+// who handed the ticket to its current owner, when, and from whom — read from
+// the ticket history, so it works for every ticket, old ones too (user ask
+// 2026-12-18: "kisne transfer kiya" was only kept for transfers to management)
+const ownerFromNote = (n) =>
+  String(n || '')
+    .replace(/^(Owner|Department|Transferred to):?\s*/i, '')
+    .replace(/\s*\(auto-assigned\)\s*$/i, '')
+    .trim();
+function handoverOf(t) {
+  const steps = (t.history || []).filter((h) => h && h.action === 'assigned');
+  const last = steps[steps.length - 1];
+  if (!last) return null;
+  const prev = steps[steps.length - 2];
+  const auto = /^System/i.test(last.byName || '');
+  return { by: auto ? '' : last.byName || '', at: last.at || null, from: prev ? ownerFromNote(prev.note) : '', auto };
+}
+
 function ticketRow(t, roster) {
   const r = roster && roster.get(lc(t.raisedByEmail));
   return {
@@ -93,6 +110,7 @@ function ticketRow(t, roster) {
     toMgmt: !!t.toManagement,
     raisedByRole: t.toManagement ? t.raisedByRole || 'Support' : null,
     transferred: t.transferredToMgmt ? { by: t.transferredByName || '', at: t.transferredAt || null } : null,
+    handover: handoverOf(t),
     area: t.area || '',
     links: t.links || [],
     createdById: t.createdBy ? String(t.createdBy) : null,
@@ -1242,7 +1260,7 @@ async function teacherRequests(req, res) {
   return ok(res, {
     rows: rows.map((t) => ({ ...ticketRow(t, null), mgmt: mgmtAnswer(t, supportNames) })),
     people: people.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
-    forMe: forMe.map((t) => ({ ...ticketRow(t, null), raisedBy: t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })),
+    forMe: forMe.map((t) => ({ ...ticketRow(t, null), raisedBy: (handoverOf(t) || {}).by || t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })),
   });
 }
 
@@ -1254,7 +1272,7 @@ async function assignedTickets(req, res) {
   if (req.admin.role === 'Student') return bad(res, 403, 'Staff only.');
   const dept = require('../../../../config/roles').departmentOfRole(req.admin.role);
   const rows = await M('Ticket').find({ removed: false, createdBy: { $ne: req.admin._id }, $or: [{ owner: req.admin._id }, { ownerDept: dept }] }).sort({ created: -1 }).limit(200).lean();
-  return ok(res, { forMe: rows.map((t) => ({ ...ticketRow(t, null), raisedBy: t.transferredByName || t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })) });
+  return ok(res, { forMe: rows.map((t) => ({ ...ticketRow(t, null), raisedBy: (handoverOf(t) || {}).by || t.transferredByName || t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })) });
 }
 
 async function teacherAssignedUpdate(req, res) {

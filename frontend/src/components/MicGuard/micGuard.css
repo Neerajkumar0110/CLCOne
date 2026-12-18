@@ -1,0 +1,23 @@
+/* MicGuard (2026-12-18): mic permission gate at login + "voice not going" alert */
+.mg-gate { position: fixed; inset: 0; z-index: 2100; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .55); backdrop-filter: blur(3px); }
+.mg-card { width: min(440px, 100%); background: #fff; border-radius: 18px; padding: 28px 26px 24px; text-align: center; box-shadow: 0 24px 60px rgba(15, 23, 42, .25); }
+.mg-ic { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: #e0f2fe; box-shadow: 0 0 0 8px #f0f9ff; }
+.mg-ic.bad { background: #fee2e2; box-shadow: 0 0 0 8px #fef2f2; }
+.mg-card h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; color: #0f172a; }
+.mg-card p { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: #475569; }
+.mg-steps { text-align: left; margin: -6px 0 18px; padding: 12px 14px 12px 32px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; font-size: 13.5px; line-height: 1.7; color: #334155; }
+.mg-btn { width: 100%; height: 44px; border: 0; border-radius: 12px; background: #0e7490; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .15s; }
+.mg-btn:hover:not(:disabled) { background: #155e75; }
+.mg-btn:disabled { opacity: .7; cursor: wait; }
+.mg-warn { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 2050; display: flex; align-items: center; gap: 12px; width: min(560px, calc(100vw - 32px)); padding: 12px 14px; border-radius: 14px; background: #fef2f2; border: 1.5px solid #f87171; color: #7f1d1d; box-shadow: 0 12px 30px rgba(127, 29, 29, .22); animation: mg-pulse 1.4s ease-in-out infinite; }
+.mg-warn-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; background: #fee2e2; }
+.mg-warn div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mg-warn b { font-size: 15px; }
+.mg-warn small { font-size: 12.5px; line-height: 1.4; color: #991b1b; }
+.mg-warn-x { flex: none; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #991b1b; font-size: 20px; line-height: 1; cursor: pointer; }
+.mg-warn-x:hover { background: #fee2e2; }
+@keyframes mg-pulse { 0%, 100% { box-shadow: 0 12px 30px rgba(127, 29, 29, .22); } 50% { box-shadow: 0 12px 30px rgba(220, 38, 38, .45); } }
+:root[data-theme='dark'] .mg-card { background: #111827; }
+:root[data-theme='dark'] .mg-card h2 { color: #f1f5f9; }
+:root[data-theme='dark'] .mg-card p, :root[data-theme='dark'] .mg-steps { color: #cbd5e1; }
+:root[data-theme='dark'] .mg-steps { background: #0b1220; border-color: #1f2937; }

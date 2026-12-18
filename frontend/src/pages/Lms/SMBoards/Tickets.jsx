@@ -296,6 +296,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDelete
             {t.batch && <span>🎓 {t.batch}</span>}
             <span>🕒 Raised {fmtDayTime(t.created)}</span>
             {t.owner && <span>🧑‍💼 {t.owner}</span>}
+            {t.handover && t.handover.by && <span title="Who transferred this ticket">↪ Transferred by {t.handover.by}{t.handover.from && t.handover.from !== t.owner && t.handover.from !== t.handover.by ? ` from ${t.handover.from}` : ''}{t.handover.at ? ` · ${fmtDayTime(t.handover.at)}` : ''}</span>}
           </div>
         </div>
         <div className="tk-head-side">
@@ -646,6 +647,33 @@ const CARDS = [
   ['wait', 'c-wait', 'Waiting', 'on the learner or tech — SLA paused', (t) => !isDone(t) && !!t.waiting],
   ['done', 'c-done', 'Resolved', 'answered or closed', (t) => isDone(t)],
 ];
+
+// "Assigned to": the owner, then who handed it to them, from whom and when
+// (user ask 2026-12-18: a transferred ticket must say who transferred it)
+const ROLE_TAG = { Department: 'Department', owner: 'Owner', 'Super Admin': 'Super Admin', Admin: 'Admin', Support: 'Support', Teacher: 'Teacher' };
+function AssignedCell({ t }) {
+  if (!t.owner) return <span className="tq-asg-none">Nobody yet</span>;
+  const h = t.handover;
+  const role = t.ownerDept ? 'Department' : t.ownerRole;
+  const from = h && h.from && h.from !== t.owner && h.from !== h.by ? h.from : '';
+  return (
+    <div className="tq-asg">
+      <div className="tq-asg-top">
+        <i className="tq-av" aria-hidden="true">{String(t.owner).trim().charAt(0).toUpperCase()}</i>
+        <div className="tq-asg-id">
+          <b title={t.owner}>{t.owner}</b>
+          {role && <small>{ROLE_TAG[role] || role}</small>}
+        </div>
+      </div>
+      {h && h.by && (
+        <div className="tq-xfer" title={`Transferred by ${h.by}${from ? ` from ${from}` : ''}${h.at ? ` · ${fmtDayTime(h.at)}` : ''}`}>
+          <span>Transferred by <b>{h.by}</b>{from ? <> from <b>{from}</b></> : null}</span>
+          {h.at && <time>{fmtDayTime(h.at)}</time>}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function SlaCell({ sla, withName }) {
   const now = useNow(1000);
@@ -1006,7 +1034,7 @@ export default function SMTickets() {
               <table className="tq-table">
                 {filter === 'req'
                   ? <colgroup><col style={{ width: '34%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /><col style={{ width: '36%' }} /></colgroup>
-                  : <colgroup><col style={{ width: '38%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} /></colgroup>}
+                  : <colgroup><col style={{ width: '34%' }} /><col style={{ width: '17%' }} /><col style={{ width: '17%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /></colgroup>}
                 <thead>
                   {filter === 'req'
                     ? <tr><th>Ticket</th><th>How it went</th><th>With</th><th>Admin response</th></tr>
@@ -1044,7 +1072,7 @@ export default function SMTickets() {
                             {t.waiting && !isDone(t) && <small>{WAIT_LABEL[t.waiting] || `Waiting · ${t.waiting}`}</small>}
                           </div>
                         </td>
-                        <td>{t.owner || <span className="ld-muted">Nobody yet</span>}</td>
+                        <td><AssignedCell t={t} /></td>
                         <td><div className="tq-tl"><SlaCell sla={t.sla} withName={t.slaWith} />{canDelete(me) && <DeleteTicket t={t} small onDone={reloadAll} />}</div></td>
                       </tr>
                     );

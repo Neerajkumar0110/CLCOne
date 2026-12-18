@@ -641,6 +641,11 @@ export default function ActiveCallModal() {
     }
   };
 
+  // MicGuard: a muted / held call must not say "your voice is not going"
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("clc:call-mute", { detail: { muted, onHold } }));
+  }, [muted, onHold]);
+
   // In-call audio actions
   const toggleMute = async () => {
     if (!callData) return;

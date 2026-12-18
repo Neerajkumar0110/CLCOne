@@ -22,6 +22,7 @@ import storePersist from '@/redux/storePersist';
 import ActiveCallModal from '@/components/ActiveCallModal';
 import InstantLeadAlert from '@/components/InstantLeadAlert';
 import BrowserPhone from '@/components/BrowserPhone';
+import MicGuard from '@/components/MicGuard';
 import useActivityTracker from '@/hooks/useActivityTracker';
 import usePhoneTab from '@/hooks/usePhoneTab';
 import { lazy, Suspense } from 'react';
@@ -85,6 +86,8 @@ export default function ErpCrmApp() {
       <ActiveCallModal />
       <InstantLeadAlert />
       <BrowserPhone />
+      {/* Sales: mic permission first, then "your voice is not going" during calls (2026-12-18) */}
+      {DEPARTMENT_ROLES.Sales.includes(role) && <MicGuard />}
     </>
   ) : null;
 

@@ -183,6 +183,16 @@ export default function BrowserPhone() {
         });
         sdk.client.on("onIncomingCallCanceled", (info) => report("incoming-canceled", info && (info.reason || JSON.stringify(info))));
         sdk.client.on("onMediaPermission", (ev) => report("media-permission", ev && JSON.stringify(ev)));
+        // Plivo's own call-quality warnings: anything about OUR side's audio
+        // (no mic access, mic sending nothing) → MicGuard shows "voice not going"
+        sdk.client.on("mediaMetrics", (m) => {
+          if (!m) return;
+          const t = String(m.type || "");
+          const mine = m.stream === "local" || /microphone|no_audio_sent|audio_level/i.test(t);
+          if (!mine || !/audio|microphone/i.test(`${m.group || ""} ${t}`)) return;
+          window.dispatchEvent(new CustomEvent("clc:mic-warning", { detail: { type: t, active: m.active !== false } }));
+          if (m.active !== false) report("media-warning", `${t} ${m.desc || ""}`);
+        });
         sdk.client.on("onCallAnswered", () => {
           setState("oncall");
           report("answered");
@@ -246,6 +256,11 @@ export default function BrowserPhone() {
       }
     };
   }, [wanted, gen, me?._id]);
+
+  // MicGuard (components/MicGuard) listens to the mic while this phone is on a call
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("clc:phone-state", { detail: { state } }));
+  }, [state]);
 
   if (state === "off") return null;
   const color = { starting: "#d97706", ready: "#16a34a", oncall: "#2563eb", error: "#dc2626", "other-tab": "#64748b" }[state];

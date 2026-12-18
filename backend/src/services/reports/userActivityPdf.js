@@ -66,7 +66,7 @@ const clean = (s) =>
 
 class Report {
   constructor(title, subtitle) {
-    this.doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: title, Author: 'Career Lab Consulting CRM' } });
+    this.doc = new PDFDocument({ size: 'A4', margin: 40, bufferPages: true, info: { Title: title, Author: 'CLC One' } });
     if (REG) this.doc.registerFont('reg', REG);
     if (BOLD) this.doc.registerFont('bold', BOLD);
     if (DEVA) this.doc.registerFont('deva', DEVA);

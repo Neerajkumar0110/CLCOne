@@ -319,7 +319,7 @@ function GeneralSection() {
     <SectionShell title="General Settings" description="Basic workspace preferences">
       <div className="hub-form-row">
         <label>Workspace Name</label>
-        <input className="hub-input" defaultValue="Career Lab Consulting CRM" />
+        <input className="hub-input" defaultValue="CLC One" />
       </div>
       <ToggleRow label="Enable dark sidebar" description="Applies to the main navigation only" defaultOn />
       <ToggleRow label="Compact table rows" description="Show more rows per screen in list views" />

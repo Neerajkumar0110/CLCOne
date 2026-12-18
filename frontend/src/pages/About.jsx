@@ -63,7 +63,7 @@ export default function About() {
 
         <div style={{ flex: 1, minWidth: 240, position: "relative", zIndex: 1 }}>
           <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.3px" }}>
-            Career Lab Consulting CRM
+            CLC One
           </div>
           <div style={{ fontSize: 13, color: "#94a3b8", marginTop: 4, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <CheckCircleOutlined style={{ color: "#4ade80" }} /> Version {info?.version ?? "…"} · Built for sales, calls, and lead management
