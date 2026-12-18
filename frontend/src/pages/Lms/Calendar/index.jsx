@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Button, Select, Modal, Empty, Tag, Skeleton, Tooltip, InputNumber, Input, Checkbox, DatePicker, Table, Alert, message } from 'antd';
 import { LeftOutlined, RightOutlined, CalendarOutlined, ClockCircleOutlined, ReadOutlined, MoreOutlined, EditOutlined, CheckOutlined, CloseOutlined, LeftOutlined as BackOutlined, GiftOutlined, CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
@@ -94,6 +94,7 @@ export default function LmsCalendar() {
   const [postponeStep, setPostponeStep] = useState('pick'); // 'pick' | 'days'
   const [customDays, setCustomDays] = useState(null);
   const [posting, setPosting] = useState(false);
+  const postingRef = useRef(false);
 
   // Rename a class (e.g. an auto-generated "Extra class" filler past the
   // original curriculum — see recurrence.js's month-end extension — renamed
@@ -189,6 +190,9 @@ export default function LmsCalendar() {
 
   const submitPostpone = async (days) => {
     if (!postponeIds.length || !days || days < 1) return;
+    // a double click must not postpone twice (14 Dec 2026: Aug batch moved 2 days)
+    if (postingRef.current) return;
+    postingRef.current = true;
     setPosting(true);
     // Sequential, not Promise.all: each postpone also shifts the rest of
     // that batch's schedule server-side, so firing them together would
@@ -197,7 +201,7 @@ export default function LmsCalendar() {
     try {
       for (const id of postponeIds) {
         // eslint-disable-next-line no-await-in-loop
-        const res = await lmsApi.liveClassPostpone(id, days).catch((e) => ({ success: false, message: e?.message }));
+        const res = await lmsApi.liveClassPostpone(id, days, postponeDayKey).catch((e) => ({ success: false, message: e?.message }));
         if (!res || !res.success) failed.push((res && res.message) || 'failed');
       }
       const moved = postponeIds.length - failed.length;
@@ -206,6 +210,7 @@ export default function LmsCalendar() {
       closePostpone();
       reload(true);
     } finally {
+      postingRef.current = false;
       setPosting(false);
     }
   };

@@ -7,6 +7,7 @@ import { usePermission } from '@/context/permissionContext';
 import { useTickets } from '@/context/ticketsContext';
 import { useMessages } from '@/context/messagesContext';
 import { request } from '@/request';
+import { getSocket } from '@/socket';
 import { MODULE_NAV_KEY } from '@/config/permissionModules';
 import { FEATURE_SECTIONS, OPEN_TABS, isOpenTab } from '@/config/featureSections';
 import useWhatsAppAccess from '@/pages/WhatsApp/useWhatsAppAccess';
@@ -47,6 +48,8 @@ import {
   CodeOutlined,
   MessageOutlined,
   AppstoreOutlined,
+  CheckSquareOutlined,
+  CustomerServiceOutlined,
 } from '@ant-design/icons';
 // Same list as apps/Header/ChatChannels.jsx (who sees the ad-chat inbox).
 const SUPER_ADMIN_ROLES = ['owner', 'Super Admin', 'Admin']; // owner / Super Admin / Admin see the same CRM (2026-12-13)
@@ -122,6 +125,49 @@ function Sidebar({ collapsible, isMobile = false }) {
   const [unassignedCount, setUnassignedCount] = useState(0);
   // Messenger › WhatsApp shows only for users an admin has given WhatsApp access.
   const whatsApp = useWhatsAppAccess();
+  // Live sidebar counts for owner / Super Admin / Admin (user ask 2026-12-18):
+  // first numbers from GET /nav-counts, then the server pushes 'nav:counts'
+  // over the websocket the moment one changes (services/navCounts.js). A slow
+  // poll stays as a safety net if the socket drops.
+  const [navCounts, setNavCounts] = useState({});
+  const isCrmAdmin = SUPER_ADMIN_ROLES.includes(role);
+  useEffect(() => {
+    if (!isCrmAdmin) return undefined;
+    let cancelled = false;
+    const load = () =>
+      request
+        .get({ entity: 'nav-counts' })
+        .then((res) => {
+          if (!cancelled && res && res.success && res.result) setNavCounts(res.result);
+        })
+        .catch(() => {});
+    load();
+    const iv = setInterval(() => !document.hidden && load(), 120000);
+    const sock = getSocket();
+    const onCounts = (c) => c && setNavCounts(c);
+    if (sock) {
+      sock.on('nav:counts', onCounts);
+      sock.on('connect', load); // reconnect → catch up at once
+    }
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+      if (sock) {
+        sock.off('nav:counts', onCounts);
+        sock.off('connect', load);
+      }
+    };
+  }, [isCrmAdmin]);
+  // label + red count bubble (same look as Messenger's unread badge)
+  const withCount = (text, n, title) =>
+    n > 0 ? (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }} title={title}>
+        {text}
+        <Badge count={n} overflowCount={999} size="small" className="hub-nav-badge" />
+      </span>
+    ) : (
+      text
+    );
   useEffect(() => {
     let cancelled = false;
     const poll = () => {
@@ -163,6 +209,8 @@ function Sidebar({ collapsible, isMobile = false }) {
     communication: '/communication',
     franchisex: '/franchisex',
     'website-enquiries': '/website-enquiries',
+    tasks: '/tasks',
+    tickets: '/tickets',
     // Analytics
     performance: '/performance',
     reports: '/reports',
@@ -214,6 +262,8 @@ function Sidebar({ collapsible, isMobile = false }) {
     // Support Manager tabs on the same data as an LMS tab (`dupOf`) are left
     // out for whoever already sees that LMS tab — one tab per data (2026-12-03)
     if (section.key === 'support-mgr') {
+      // owner / Super Admin / Admin have Tickets as its own sidebar tab (2026-12-17)
+      if (SUPER_ADMIN_ROLES.includes(role)) tabs = tabs.filter((t) => t.key !== 'tickets');
       const lmsSeen = new Set(((FEATURE_SECTIONS.find((s) => s.key === 'lms') || {}).tabs || []).filter(roleOk).map((t) => t.key));
       tabs = tabs.filter((t) => !t.dupOf || !lmsSeen.has(t.dupOf));
     }
@@ -301,7 +351,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     // (full-screen app) in a new browser tab (user ask 2026-11-20).
     if (canSales) {
       const Ic = section.Icon;
-      return { key: 'sales-v3', icon: Ic ? <Ic /> : undefined, label, salesMenu: true };
+      return { key: 'sales-v3', icon: Ic ? <Ic /> : undefined, label: isCrmAdmin ? withCount(label, navCounts.salesNewLeads, 'Leads in the New Lead stage') : label, salesMenu: true };
     }
     const tab = (k) => {
       const t = canSales && section.tabs.find((x) => x.key === k);
@@ -349,6 +399,10 @@ function Sidebar({ collapsible, isMobile = false }) {
       icon: <DashboardOutlined />,
       label: translate('dashboard'),
     },
+    // owner / Super Admin / Admin: Tasks and Tickets as their own tabs, not
+    // inside HRMS / Support Manager screens (user ask 2026-12-17)
+    { key: 'tasks', icon: <CheckSquareOutlined />, label: withCount('Tasks', navCounts.tasks, 'Tasks submitted, waiting for your review') },
+    { key: 'tickets', icon: <CustomerServiceOutlined />, label: withCount('Tickets', navCounts.tickets, 'Open and in-progress tickets') },
 
     // ---- New business sections ---- (Sales now carries Leads / Customers
     // as sub-tabs — see config/featureSections.js. Calling is its own
@@ -363,13 +417,13 @@ function Sidebar({ collapsible, isMobile = false }) {
     {
       key: 'franchisex',
       icon: <ShopOutlined />,
-      label: 'FranchiseX',
+      label: isCrmAdmin ? withCount('FranchiseX', navCounts.franchisex, 'New FranchiseX forms (consultation, investor, brand listing)') : 'FranchiseX',
     },
     // Contact Us messages from the CLC corporate website (owner / Super Admin / Admin)
     {
       key: 'website-enquiries',
       icon: <GlobalOutlined />,
-      label: 'Website Enquiries',
+      label: withCount('Website Enquiries', navCounts.websiteEnquiries, 'New website enquiries'),
     },
 
     // ---- Analytics: Reports ▸ (Overview + Performance) ----
@@ -452,6 +506,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     // …and for everyone who has Support Manager › Tickets (owner / admins) — same tickets
     .filter((item) => !(item.key === 'support' && (role === 'Support' || (canView('LMS') && roleOk(FEATURE_SECTIONS.find((s) => s.key === 'support-mgr') || {})))))
     .filter((item) => item.key !== 'website-enquiries' || ['owner', 'Super Admin', 'Admin'].includes(role))
+    .filter((item) => !['tasks', 'tickets'].includes(item.key) || SUPER_ADMIN_ROLES.includes(role))
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
       if (item.salesMenu) return item.children ? item.children.length > 0 : true;

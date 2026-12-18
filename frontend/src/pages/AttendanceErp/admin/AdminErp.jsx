@@ -2,6 +2,11 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import api from '../api';
 import { Ic, Skeleton, ToastProvider, useErpLive, useNow, clock } from '../ui';
 import '../erp.css';
+import { useSelector } from 'react-redux';
+import { selectCurrentAdmin } from '@/redux/auth/selectors';
+
+// owner / Super Admin / Admin open Task Manager from its own sidebar tab (/tasks, 2026-12-17)
+const OWN_TASKS_TAB = ['owner', 'Super Admin', 'Admin'];
 
 // HRMS › Work & Leave Tracker › Attendance ERP — the ONE admin tab of the
 // Attendance & Leave ERP (design A1–A14). Its sub-tabs live here; Notifications
@@ -45,11 +50,13 @@ const TABS = [...GROUPS.flat(), ['settings', 'Settings', 'gear']];
 const KEY = 'erp.adminTab';
 
 export default function AdminErp({ initialTab }) {
+  const me = useSelector(selectCurrentAdmin);
+  const noTasks = OWN_TASKS_TAB.includes(me && me.role);
   const [tab, setTabState] = useState(() => {
-    if (initialTab && TABS.some(([k]) => k === initialTab)) return initialTab;
+    if (initialTab && TABS.some(([k]) => k === initialTab) && !(noTasks && initialTab === 'tasks')) return initialTab;
     try {
       const t = localStorage.getItem(KEY);
-      return TABS.some(([k]) => k === t) ? t : 'dashboard'; // old 'notifications'/'audit' → dashboard
+      return TABS.some(([k]) => k === t) && !(noTasks && t === 'tasks') ? t : 'dashboard'; // old 'notifications'/'audit' → dashboard
     } catch (e) {
       return 'dashboard';
     }
@@ -147,7 +154,7 @@ export default function AdminErp({ initialTab }) {
             </a>
           </div>
           <nav className="e-subtabs" aria-label="Attendance ERP sections">
-            {GROUPS.map((g, gi) => (
+            {GROUPS.map((g) => (noTasks ? g.filter(([k]) => k !== 'tasks') : g)).filter((g) => g.length).map((g, gi) => (
               <React.Fragment key={gi}>
                 {gi > 0 && <i className="sep" aria-hidden="true" />}
                 {g.map(([k, l, icon]) => (
@@ -174,7 +181,7 @@ export default function AdminErp({ initialTab }) {
               {tab === 'leaves' && <Leaves {...shared} onChanged={loadBadges} />}
               {tab === 'calendar' && <Calendar {...shared} />}
               {tab === 'reports' && <Reports {...shared} />}
-              {tab === 'tasks' && <TaskManager {...shared} />}
+              {tab === 'tasks' && !noTasks && <TaskManager {...shared} />}
               {tab === 'employees' && <Employees {...shared} />}
               {tab === 'settings' && <Settings {...shared} onSaved={(s) => setSettings(s)} onAudit={() => setBell(true)} />}
             </>

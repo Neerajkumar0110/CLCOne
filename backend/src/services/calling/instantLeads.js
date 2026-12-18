@@ -123,7 +123,7 @@ async function dispatchInstantLeads(provider) {
     // Every free user with the dialer on, whichever campaign — longest free
     // first. (The connect mode isn't a filter here: plivoAnswer rings the
     // mobile for anyone whose line / browser phone isn't ready.)
-    const states = await AgentCallState.find({ status: 'Available', awaitingOutcome: null })
+    const states = await AgentCallState.find({ status: 'Available', awaitingOutcome: null, enquiryHold: { $ne: true } })
       .select('agent since')
       .sort({ since: 1 })
       .lean();

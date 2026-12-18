@@ -94,7 +94,8 @@ const stagesOf = (camp) => {
 function stageLeadFilter(camp, stage) {
   // A fresh Facebook lead waiting for / on its instant call
   // (services/calling/instantLeads.js) is not the pool's to dial.
-  const and = [{ 'instantDispatch.status': { $nin: ['pending', 'calling'] } }];
+  // …nor an enquiry-form lead still waiting for a Team Leader (services/sales/enquiryQueue.js)
+  const and = [{ 'instantDispatch.status': { $nin: ['pending', 'calling', 'held'] } }, { 'enquiryQueue.status': { $ne: 'pending' } }];
   if (stage === FRESH_STAGE) {
     // Not tied to the pick: queued once each time it lands in New Lead
     // (re-dials of an unreached one are CallLead retries, not re-queues).

@@ -791,7 +791,7 @@ function istDow(d) {
 // shift would land a session on a Saturday/Sunday, it's nudged forward to
 // the following Monday instead — classes don't run on weekends here.
 // Teacher or manager, only before the class has started.
-async function postponeSession(id, admin, { days } = {}) {
+async function postponeSession(id, admin, { days, from } = {}) {
   const session = await loadFull(id);
   if (!session) return { error: 404, message: 'Live class not found.' };
   const role = await resolveRole(session, admin);
@@ -802,6 +802,14 @@ async function postponeSession(id, admin, { days } = {}) {
   const n = Number(days);
   if (!Number.isInteger(n) || n < 1 || n > 90) {
     return { error: 400, message: 'Postpone by 1–90 days.' };
+  }
+
+  // The screen showed this class on `from` (IST "YYYY-MM-DD"). If it has
+  // moved since (an earlier postpone the screen hadn't caught up with), stop —
+  // on 14 Dec 2026 a stale calendar postponed Aug264530PM a second time and
+  // pushed its 80 classes two days instead of one.
+  if (from && /^\d{4}-\d{2}-\d{2}$/.test(String(from)) && istDay(session.scheduledStart) !== String(from)) {
+    return { error: 409, message: `This class has already moved to ${istDay(session.scheduledStart)} — refresh the calendar before postponing again.` };
   }
 
   const shiftMs = n * 24 * 60 * 60 * 1000;
@@ -818,13 +826,44 @@ async function postponeSession(id, admin, { days } = {}) {
       }).sort({ scheduledStart: 1 })
     : [session];
 
+  // One postpone per series at a time: a second one within 15 minutes is
+  // almost always a double click / stale screen, never meant (14 Dec 2026).
+  try {
+    const recent = await mongoose.model('AuditLog').findOne({
+      action: 'postpone',
+      entityId: { $in: series.map((x) => x._id) },
+      created: { $gte: new Date(Date.now() - 15 * 60000) },
+    }).select('created').lean();
+    if (recent) {
+      const mins = Math.max(1, Math.round((Date.now() - new Date(recent.created).getTime()) / 60000));
+      return { error: 409, message: `This batch's classes were already postponed ${mins} min ago. Refresh and check the new dates first — wait 15 minutes to postpone them again.` };
+    }
+  } catch (e) {
+    /* audit unavailable — don't block the postpone */
+  }
+
+  // Class days skip weekends AND holidays (batch + organisation calendar),
+  // same as the generated schedule — a postpone used to land classes on 25 Dec.
+  const holidays = new Set();
+  try {
+    const y = new Date(originalStart).getUTCFullYear();
+    const orgSet = await require('./holidayCalendar').holidayDateSet(y, y + 2);
+    for (const d of orgSet) holidays.add(d);
+    const b = await mongoose.model('Batch').findById(session.batch).select('holidays').lean();
+    for (const d of (b && b.holidays) || []) if (d) holidays.add(d);
+  } catch (e) {
+    /* no holiday calendar — weekends only */
+  }
+
   const shifted = [];
   let lastEnd = null; // latest scheduledEnd across the whole shifted series
+  let prevDay = null; // IST day of the previous moved class — never two on one day
   for (const s of series) {
     let newStart = new Date(new Date(s.scheduledStart).getTime() + shiftMs);
-    while (istDow(newStart) === 0 || istDow(newStart) === 6) {
+    while (istDow(newStart) === 0 || istDow(newStart) === 6 || holidays.has(istDay(newStart)) || (prevDay && istDay(newStart) <= prevDay)) {
       newStart = new Date(newStart.getTime() + 24 * 60 * 60 * 1000);
     }
+    prevDay = istDay(newStart);
     const appliedShiftMs = newStart.getTime() - new Date(s.scheduledStart).getTime();
     s.scheduledStart = newStart;
     s.scheduledEnd = new Date(new Date(s.scheduledEnd).getTime() + appliedShiftMs);
@@ -905,7 +944,7 @@ async function postponeSession(id, admin, { days } = {}) {
 
 // Add a student to a running batch: link/create the Student roster row, enrol
 // into the Moodle course (if mapped), email them the class link + schedule.
-async function addStudentToBatch({ batchId, email, name, crmUserId } = {}, admin) {
+async function addStudentToBatch({ batchId, email, name, phone, crmUserId } = {}, admin) {
   const Batch = mongoose.model('Batch');
   const batch = await Batch.findById(batchId);
   if (!batch) return { error: 404, message: 'Batch not found.' };
@@ -944,8 +983,15 @@ async function addStudentToBatch({ batchId, email, name, crmUserId } = {}, admin
       await studentDoc.save();
     }
   } else if (cleanEmail) {
+    // A brand-new candidate account needs Full Name, Email AND Phone (user ask 2026-12-18)
+    const cleanName = String(name || (crmUser && crmUser.name) || '').trim();
+    const cleanPhone = String(phone || (crmUser && crmUser.phone) || '').trim();
+    if (!cleanName || cleanPhone.replace(/\D/g, '').length < 10) {
+      return { error: 400, message: 'A new candidate needs Full Name, Email and Phone Number.' };
+    }
     studentDoc = await new Student({
-      name: name || (crmUser && crmUser.name) || cleanEmail.split('@')[0],
+      name: cleanName,
+      phone: cleanPhone,
       email: cleanEmail,
       course: batch.course,
       batch: batch.name,
@@ -1762,6 +1808,23 @@ async function writeAttendanceMirror(session, p) {
 }
 
 /* ───────────────────────── join ───────────────────────── */
+// Is a host — the trainer, Support, Admin, Super Admin or owner (all join BBB
+// as MODERATOR, see resolveRole) — in the class's BBB room right now?
+// A room that is not running has no host. On 17 Dec 2026 (DEC262330PM) a
+// closed room answered "null" to the attendee list, the old check let the
+// learners through, their join re-opened the room and BBB recorded 28 s of
+// learners alone; the CRM then ended it for having no host.
+async function hostInRoom(session) {
+  const provider = getMeetingProvider();
+  if (provider.name !== 'bigbluebutton') return true;
+  const people = await provider.getParticipants(session).catch(() => null);
+  if (Array.isArray(people)) return people.some((x) => x.role === 'MODERATOR');
+  const running = await provider.isRunning(session).catch(() => null);
+  // running === false: room closed, nobody in it. null: BBB could not be
+  // asked at all — don't lock the class out over a BBB hiccup.
+  return running !== false;
+}
+
 async function issueJoin(id, admin, { embed = false } = {}) {
   const session = await loadFull(id);
   if (!session) return { error: 404, message: 'Live class not found.' };
@@ -1839,8 +1902,7 @@ async function issueJoin(id, admin, { embed = false } = {}) {
   // first person in the room — BBB makes the first arrival the Presenter.
   // If BBB can't be asked (null), don't lock the class out over it.
   if (role !== 'teacher' && session.meetingProvider === 'bigbluebutton') {
-    const people = await getMeetingProvider().getParticipants(session).catch(() => null);
-    if (Array.isArray(people) && !people.some((x) => x.role === 'MODERATOR')) {
+    if (!(await hostInRoom(session))) {
       return { error: 409, waitForHost: true, message: "Your trainer hasn't joined yet — you can enter as soon as they do." };
     }
   }
@@ -1906,11 +1968,17 @@ async function redeemTicket(ticketStr) {
   if (!t || t.used || t.exp < now) {
     return { error: 410, message: 'This join link has expired — click Join again.', sessionId: session._id, crmUser: t && t.crmUser };
   }
+  const provider = getMeetingProvider();
+  // A learner's link never opens (or re-opens) the room — only a host's
+  // does, so the recording starts with the host and never with learners
+  // alone (17 Dec 2026). The ticket stays unused: Join again once they're in.
+  if (t.role !== 'moderator' && provider.name === 'bigbluebutton' && !(await hostInRoom(session))) {
+    return { error: 409, message: "Your trainer hasn't joined yet — go back and press Join again as soon as they do.", sessionId: session._id, crmUser: t.crmUser };
+  }
   t.used = true;
   await session.save();
 
   const user = await mongoose.model('Admin').findById(t.crmUser);
-  const provider = getMeetingProvider();
   // Last-mile safety net: this is the actual point the real BBB join URL
   // gets built, and it's possible for BBB to have dropped the meeting on
   // its own (idle timeout, everyone left) without the CRM ever hearing
@@ -1921,7 +1989,7 @@ async function redeemTicket(ticketStr) {
   // here too costs nothing when everything's fine and prevents the same
   // "already been forcibly ended" error in the one case ensureProviderRoom
   // isn't already guaranteed to have run fresh (see startSession).
-  if (provider.name !== 'mock') {
+  if (provider.name !== 'mock' && t.role === 'moderator') {
     await ensureProviderRoom(session);
     await session.save();
   }
@@ -2046,8 +2114,19 @@ async function handleBbbEvent(evt) {
   return { ok: true };
 }
 
+// A recording shorter than this is a stray piece (learners alone before the
+// host, a restart) — never kept as a class's recording (user ask 2026-12-18).
+const MIN_RECORDING_MIN = 3;
+
 async function applyRecordingReady(session, { recordingId, playbackUrl, downloadUrl, durationMin, sizeBytes }) {
   const RecModel = mongoose.model('LiveRecording');
+  if (durationMin != null && durationMin < MIN_RECORDING_MIN) return; // the poll picks the real one
+  // A class restarted mid-way makes several BBB recordings in the same room.
+  // Keep the longest one: on 17 Dec 2026 a 28-second piece, published while
+  // the class was still running, became the class recording and the full
+  // 64-minute one was never linked.
+  const have = await RecModel.findOne({ liveSession: session._id }).select('status recordingId durationMin').lean();
+  if (have && have.status === 'AVAILABLE' && have.recordingId && recordingId && have.recordingId !== recordingId && (have.durationMin || 0) >= (durationMin || 0)) return;
   session.recordingStatus = 'AVAILABLE';
   session.status = 'recording_available';
   // Students see it the moment it's ready — the old "2h after the class
@@ -2230,6 +2309,9 @@ async function pollRecordings() {
     $or: [
       { status: 'recording_processing' },
       { status: 'ended', recordingStatus: 'FAILED', recordingEnabled: { $ne: false }, actualEnd: { $gte: new Date(Date.now() - 3 * 864e5) } },
+      // already has a recording, ended in the last day: a restarted class may
+      // have a longer part published after the first short one (17 Dec 2026)
+      { status: { $in: ['ended', 'recording_available'] }, recordingStatus: 'AVAILABLE', actualEnd: { $gte: new Date(Date.now() - 864e5) } },
     ],
   })
     .select('+moderatorPW +attendeePW')
@@ -2239,7 +2321,10 @@ async function pollRecordings() {
   for (const session of pending) {
     try {
       const recs = await provider.getRecordings(session);
-      if (!recs || !recs.length) continue;
+      // An empty list is a real answer (nothing was ever recorded in this
+      // room) — fall through so the class can be given up on below instead
+      // of sitting in "processing" for ever (Dec268930PM Day 1, 14 Dec 2026).
+      if (!recs) continue;
       // Every class in a batch shares one BBB meetingID (the persistent
       // batch room — see ensureProviderRoom), so getRecordings() here
       // returns every recording ever made in that room, not just this
@@ -2269,7 +2354,21 @@ async function pollRecordings() {
           r.startTime >= sessionStart - 10 * 60000 &&
           r.startTime <= sessionEnd + 60000
       );
-      const ready = candidates.find((r) => r.state === 'published' || r.published);
+      // the LONGEST published part, not the first (a restarted class has several)
+      const published = candidates.filter((r) => r.state === 'published' || r.published);
+      const ready = published
+        .filter((r) => (r.durationMin || 0) >= MIN_RECORDING_MIN)
+        .sort((a, b) => (b.durationMin || 0) - (a.durationMin || 0) || (b.startTime || 0) - (a.startTime || 0))[0];
+      if (session.recordingStatus === 'AVAILABLE') {
+        // already linked: only swap in a longer part, never give up or re-notify
+        const cur = await LiveRecording.findOne({ liveSession: session._id }).select('recordingId durationMin').lean();
+        if (ready && cur && ready.recordID !== cur.recordingId && (ready.durationMin || 0) > (cur.durationMin || 0)) {
+          await applyRecordingReady(session, { recordingId: ready.recordID, playbackUrl: ready.playbackUrl, downloadUrl: ready.downloadUrl, durationMin: ready.durationMin, sizeBytes: ready.sizeBytes });
+          session.notifiedRecording = true; // learners were already told about this class's recording
+          await session.save();
+        }
+        continue;
+      }
       const sinceEnd = session.actualEnd ? Date.now() - new Date(session.actualEnd).getTime() : 0;
       const giveUp = async (reason) => {
         if (session.recordingStatus === 'FAILED') return; // already given up; just keep re-checking
@@ -2283,6 +2382,11 @@ async function pollRecordings() {
       // too, so a class BBB is still working on never lands here.
       if (!ready && !candidates.length && sinceEnd > 6 * 3600000) {
         await giveUp('No recording was made for this class.');
+        continue;
+      }
+      // Only stray pieces under MIN_RECORDING_MIN, all published, an hour on.
+      if (!ready && candidates.length && published.length === candidates.length && sinceEnd > 3600000) {
+        await giveUp(`Only a piece shorter than ${MIN_RECORDING_MIN} minutes was recorded — not kept.`);
         continue;
       }
       // BBB has it but hasn't published it in 2 days: its processing failed.

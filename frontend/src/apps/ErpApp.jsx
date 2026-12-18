@@ -78,7 +78,9 @@ export default function ErpCrmApp() {
   const isSalesV3 = pathname === '/sales-v3' || pathname.startsWith('/sales-v3/');
   // Only one tab (CRM or Sales One Place) runs the phone + call popups.
   const phoneTab = usePhoneTab();
-  const phone = phoneTab ? (
+  // never on the Employee Portal: it is not a calling screen (QA BUG-006 — its
+  // browser-phone login came back 403 there)
+  const phone = phoneTab && !pathname.startsWith('/employee') ? (
     <>
       <ActiveCallModal />
       <InstantLeadAlert />

@@ -102,7 +102,7 @@ function Profile({ email }) {
   return (
     <>
       <h1 style={{ marginTop: -4 }}>Learner 360 · {l.name}</h1>
-      <div className="pm-g" style={{ display: 'grid', gridTemplateColumns: '340px minmax(0, 1fr) 320px', gap: 14, flex: 1, minHeight: 0 }}>
+      <div className="pm-g pm-l360" style={{ display: 'grid', gridTemplateColumns: '340px minmax(0, 1fr) 320px', gap: 14, flex: 1, minHeight: 0 }}>
         <section className="ld-card" aria-label="Profile">
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <div className="pm-av">{initials(l.name)}</div>

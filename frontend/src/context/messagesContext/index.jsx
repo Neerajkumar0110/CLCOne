@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { getSocket } from '@/socket';
 import { useSelector } from "react-redux";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { request } from "@/request";
@@ -11,7 +12,9 @@ import { startPoll } from "@/utils/poll";
 // (Vercel serverless) — see context/socketContext. Polling is paused while
 // the tab is hidden (see startPoll), so this only runs when someone is
 // actually looking at the app.
-const POLL_INTERVAL_MS = 10000;
+// QA VERIFY-03: new DMs now arrive over the socket ('message:new'), so the
+// list poll is only a slow safety net (was every 10 s → ~5 calls / 30 s).
+const POLL_INTERVAL_MS = 60000;
 
 // Single source of truth for "who's in my directory, and how many unread
 // messages from each" — shared by the sidebar's Communication badge, the
@@ -61,7 +64,26 @@ export function MessagesProvider({ children }) {
     if (!currentAdmin?._id) return undefined;
     prevUnreadRef.current = null;
     // startPoll fires the first call itself and pauses while the tab is hidden.
-    return startPoll(refreshConversations, POLL_INTERVAL_MS);
+    const stopPoll = startPoll(refreshConversations, POLL_INTERVAL_MS);
+    const sock = getSocket();
+    let t = null;
+    // a burst of messages → one refresh
+    const onNew = () => {
+      clearTimeout(t);
+      t = setTimeout(refreshConversations, 400);
+    };
+    if (sock) {
+      sock.on('message:new', onNew);
+      sock.on('connect', onNew); // catch up after a reconnect
+    }
+    return () => {
+      stopPoll();
+      clearTimeout(t);
+      if (sock) {
+        sock.off('message:new', onNew);
+        sock.off('connect', onNew);
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentAdmin?._id]);
 

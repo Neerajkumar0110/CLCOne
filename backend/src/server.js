@@ -154,6 +154,10 @@ if (!RUN_BACKGROUND_JOBS) {
   startLeadPoolSyncTick();
   // Not Interested leads nobody ever spoke to → Fresh Leads, every 15 min (2026-12-17)
   require('./jobs/notInterestedToFresh')();
+  // live sidebar counts → 'admins' socket room every 10 s when they change (2026-12-18)
+  require('./services/navCounts').start();
+  // enquiry-form leads not taken by a Team Leader in time → normal dialling (2026-12-18)
+  require('./services/sales/enquiryQueue').start();
 
   // Facebook leads: a contacted one goes to the user who spoke to it; one
   // still unassigned 24h after it came in moves to Fresh Leads. See

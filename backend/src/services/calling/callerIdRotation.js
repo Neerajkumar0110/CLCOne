@@ -16,15 +16,15 @@ function callerIdPool() {
   return list.length ? list : [callingConfig.cloud.callerId].filter(Boolean);
 }
 
-// With the customer number given, that customer always sees the SAME one of
-// our numbers (user ask 2026-11-17): repeat calls from 3 different unknown
-// numbers looked like spam and got rejected. Different customers still
-// spread over all the numbers.
+// Strict turn by turn over ALL the numbers (user ask 2026-12-18): call 1
+// from number 1, call 2 from number 2 … call 5 from number 5, then number 1
+// again — every number carries the same share and no number takes two calls
+// in a row. (2026-11-17 to 12-18 a customer was pinned to one number; that
+// rule is gone. `customerPhone` is kept in the signature for the callers.)
+// eslint-disable-next-line no-unused-vars
 function nextCallerId(customerPhone) {
   const list = callerIdPool();
   if (!list.length) return callingConfig.cloud.callerId || undefined;
-  const p = String(customerPhone || '').replace(/\D/g, '').slice(-10);
-  if (p.length === 10) return list[Number(p) % list.length];
   const id = list[turn % list.length];
   turn = (turn + 1) % 1e9;
   return id;

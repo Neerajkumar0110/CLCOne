@@ -1989,3 +1989,25 @@ select.ld-inp option { font-weight: 500; color: #0f172a; background: #fff; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay button[title^="Save"] { color: #ffffff !important; background: #0e639c !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay button[title^="Reload"] { color: #cccccc !important; background: transparent !important; }
 :root[data-theme='light']:root .ld-root:not(.ld-certificates-route) .ce-overlay .ce-saved { color: #7ee787 !important; }
+
+/* QA LMS-UI-001: Learner 360 (profile | timeline | doubts) squeezed the
+   Timeline to a sliver when the sidebar was expanded. Size by the space the
+   page really has (container query), not the window width. */
+.ld-page.pm { container-type: inline-size; }
+@container (max-width: 1240px) {
+  .pm-g.pm-l360 { grid-template-columns: minmax(0, 320px) minmax(0, 1fr) !important; }
+  .pm-g.pm-l360 > section[aria-label='Doubts and notes'] { grid-column: 1 / -1; }
+}
+/* every PM board grid: one column once the page is really narrow */
+@container (max-width: 900px) {
+  .pm-g { grid-template-columns: minmax(0, 1fr) !important; }
+}
+.pm-ev > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+/* QA LMS-UI-002: Projects setup — Milestones / date / rubric inputs ran past
+   the card with the sidebar expanded. Grid items default to min-width:auto
+   (their content), so "1fr" columns could never shrink; let them. */
+.pm-g > *,
+.pm-rr > *,
+.pm-g .ld-label { min-width: 0; }
+.pm-g .ld-inp { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pm-rr input[type='date'] { width: 100%; }

@@ -230,7 +230,7 @@ async function claimLeadPoolAgent(campaignId, callRecordId) {
 
   for (let i = 0; i < 10; i++) {
     const { getConnectMode, eligibleAgentFilter } = require('../../../../services/calling/connectModes');
-    const query = { campaign: campaignId, status: 'Available', awaitingOutcome: null, ...eligibleAgentFilter(await getConnectMode()) };
+    const query = { campaign: campaignId, status: 'Available', awaitingOutcome: null, enquiryHold: { $ne: true }, ...eligibleAgentFilter(await getConnectMode()) };
     if (skip.length) query.agent = { $nin: skip };
 
     const state = await AgentCallState.findOneAndUpdate(

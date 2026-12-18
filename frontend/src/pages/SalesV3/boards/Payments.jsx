@@ -346,7 +346,7 @@ export default function Payments() {
       if (!live) return;
       if (r?.success) setPay({ rows: r.result || [], count: r.pagination?.count || 0, loading: false, error: false });
       else if (retry) setTimeout(() => live && loadList(false), 2500);
-      else setPay({ rows: [], count: 0, loading: false, error: true });
+      else setPay({ rows: [], count: 0, loading: false, error: (r && r.message) || true }); // keep the server's reason (QA VERIFY-11)
     }).catch(() => (retry ? setTimeout(() => live && loadList(false), 2500) : live && setPay({ rows: [], count: 0, loading: false, error: true })));
     loadList(true);
     paymentsApi.financeList({ teamView: tv, ...who }).then((r) => live && setFin(r?.success ? { rows: r.result || [], loading: false, error: false } : { rows: [], loading: false, error: true })).catch(() => live && setFin({ rows: [], loading: false, error: true }));
@@ -528,7 +528,7 @@ export default function Payments() {
           </tbody>
         </table>
       </div>
-      {!loading && error && <Fail onRetry={reload.current} text="Couldn’t load the payments." />}
+      {!loading && error && <Fail onRetry={reload.current} text={typeof error === "string" ? `Couldn’t load the payments — ${error}` : "Couldn’t load the payments."} />}
       {!loading && !error && list.length === 0 && <Empty />}
       {list.length > 0 && <Pager page={page} pages={pages} count={list.length} per={per} pers={[10, 20, 50, 100]} onPer={(n) => { setPer(n); setPage(1); }} onPage={setPage} noun="payments" />}
       {view !== "fin" && pay.count > LIMIT && <p className="mut" style={{ fontSize: 12.5 }}>Showing the newest {nf(LIMIT)} of {nf(pay.count)} links.</p>}

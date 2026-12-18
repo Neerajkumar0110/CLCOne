@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Drawer, Select, Spin, List, Tag, Button, Popconfirm, Empty, message } from 'antd';
+import { Drawer, Select, Spin, List, Tag, Button, Popconfirm, Empty, Input, message } from 'antd';
 import { UserOutlined, DeleteOutlined } from '@ant-design/icons';
 import lmsApi from '../api';
 
@@ -61,7 +61,7 @@ export default function BatchStudentsPanel({ open, onClose, batchId, batchName }
         }));
         const emailLike = /.+@.+\..+/.test(term);
         if (emailLike && !found.some((s) => s.email === term.toLowerCase())) {
-          opts.push({ value: term, data: { email: term, name: '' }, label: `Add "${term}" as a new candidate` });
+          opts.push({ value: term, data: { email: term, name: '', isNew: true }, label: `Add "${term}" as a new candidate` });
         }
         setOptions(opts);
       } finally {
@@ -70,17 +70,35 @@ export default function BatchStudentsPanel({ open, onClose, batchId, batchName }
     }, 300);
   };
 
+  // A brand-new candidate needs Full Name, Email AND Phone (user ask 2026-12-18)
+  const [newCand, setNewCand] = useState(null); // { email, name, phone }
   const onPick = async (value, option) => {
     const s = (option && option.data) || { email: value };
+    if (s.isNew) {
+      setNewCand({ email: s.email, name: '', phone: '' });
+      setOptions([]);
+      return;
+    }
+    return addCandidate(s);
+  };
+  const addNew = () => {
+    const n = newCand || {};
+    if (!n.name.trim() || !n.email.trim() || !n.phone.trim()) return message.warning('Full Name, Email and Phone Number are required.');
+    if (n.phone.replace(/\D/g, '').length < 10) return message.warning('Enter a valid phone number (at least 10 digits).');
+    return addCandidate({ email: n.email.trim(), name: n.name.trim(), phone: n.phone.trim() }).then((ok) => ok && setNewCand(null));
+  };
+  const addCandidate = async (s) => {
     setAdding(true);
     try {
-      const res = await lmsApi.addBatchStudent(batchId, { email: s.email, name: s.name, crmUserId: s.crmUserId });
+      const res = await lmsApi.addBatchStudent(batchId, { email: s.email, name: s.name, phone: s.phone, crmUserId: s.crmUserId });
       if (res && res.success === false) {
         message.warning(res.message || 'Could not add the candidate.');
+        return false;
       } else {
         message.success(res && res.result && res.result.emailed ? 'Candidate added — class link emailed.' : 'Candidate added to the batch.');
         setOptions([]);
         loadRoster();
+        return true;
       }
     } catch (e) {
       message.error('Could not add the candidate.');
@@ -118,6 +136,18 @@ export default function BatchStudentsPanel({ open, onClose, batchId, batchName }
           disabled={adding}
           style={{ width: '100%' }}
         />
+        {newCand && (
+          <div style={{ marginTop: 10, padding: 12, border: '1px solid var(--hub-border, #e5e7eb)', borderRadius: 10, display: 'grid', gap: 8 }}>
+            <div style={{ fontSize: 12, fontWeight: 700 }}>New candidate — all fields required</div>
+            <Input placeholder="Full Name *" value={newCand.name} onChange={(e) => setNewCand({ ...newCand, name: e.target.value })} />
+            <Input placeholder="Email *" value={newCand.email} onChange={(e) => setNewCand({ ...newCand, email: e.target.value })} />
+            <Input placeholder="Phone Number *" value={newCand.phone} onChange={(e) => setNewCand({ ...newCand, phone: e.target.value })} />
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <Button onClick={() => setNewCand(null)}>Cancel</Button>
+              <Button type="primary" loading={adding} onClick={addNew}>Add candidate</Button>
+            </div>
+          </div>
+        )}
         <p style={{ fontSize: 11.5, color: 'var(--hub-muted)', marginTop: 6, marginBottom: 0 }}>
           Searches both the LMS candidate roster and User Management accounts. The candidate is emailed this batch's
           class link + schedule.

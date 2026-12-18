@@ -17,6 +17,7 @@ import ChatChannels from './ChatChannels';
 import WhatsAppButton from './WhatsAppButton';
 import WorkdayWidget from '@/components/Workday';
 import TargetsButton from '@/components/TaskTargets';
+import EnquiryQueueButton from '@/components/EnquiryQueue';
 import AssignedTickets from '@/components/AssignedTickets';
 import PhotoReminder from '@/components/PhotoReminder';
 
@@ -189,6 +190,8 @@ export default function HeaderContent() {
 
       {/* Sales targets set on tasks (2026-12-14) — shows only when the user has one */}
       <TargetsButton />
+      {/* enquiry-form leads — Sales Team Leaders call first (2026-12-18) */}
+      <EnquiryQueueButton />
       {/* tickets Support gave this person — any department (2026-12-15) */}
       <AssignedTickets />
 

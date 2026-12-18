@@ -46,7 +46,7 @@ const lmsApi = {
   liveClassUpdate: (id, patch) => request.patch({ entity: `lms/live-classes/${id}`, jsonData: patch }),
   // teacher / support / manager: push a class (and every later not-yet-started
   // class in its recurring series) forward by N days — class is running late.
-  liveClassPostpone: (id, days) => request.post({ entity: `lms/live-classes/${id}/postpone`, jsonData: { days } }),
+  liveClassPostpone: (id, days, from) => request.post({ entity: `lms/live-classes/${id}/postpone`, jsonData: { days, from } }),
   // manager / Support: delete one not-yet-started class; switch a batch's
   // daily classes off / on, and list the batches that are off.
   liveClassDelete: (id) => request.post({ entity: `lms/live-classes/${id}/delete`, jsonData: {} }),

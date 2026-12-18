@@ -911,15 +911,25 @@ export default function LiveClasses() {
       )}
 
       <Modal
+        className="crud-modal"
+        width={520}
         open={!!editFor}
-        title={editFor ? `Edit class time — ${editFor.title}` : ''}
+        title={
+          <span className="crud-modal-title">
+            <span className="crud-modal-title-icon"><FieldTimeOutlined /></span>
+            <span>
+              <span className="crud-modal-title-kicker">Edit class time</span>
+              <span className="crud-modal-title-main">{editFor ? editFor.title : ''}</span>
+            </span>
+          </span>
+        }
         onCancel={() => setEditFor(null)}
         onOk={submitEdit}
         okText="Save time"
         confirmLoading={editBusy}
         destroyOnClose
       >
-        <p style={{ marginTop: 0, color: 'rgba(0,0,0,0.45)' }}>
+        <p style={{ marginTop: 0, color: '#64748b' }}>
           The class link stays the same — only the scheduled start and length change.
         </p>
         <Form form={editForm} layout="vertical" preserve={false}>
@@ -964,7 +974,22 @@ export default function LiveClasses() {
         batchName={addFor && addFor.batchName}
       />
 
-      <Modal open={!!attFor} title={attFor ? `Attendance — ${attFor.title}` : ''} footer={null} onCancel={() => setAttFor(null)} width={680}>
+      <Modal
+        className="crud-modal"
+        open={!!attFor}
+        title={
+          <span className="crud-modal-title">
+            <span className="crud-modal-title-icon"><TeamOutlined /></span>
+            <span>
+              <span className="crud-modal-title-kicker">Attendance</span>
+              <span className="crud-modal-title-main">{attFor ? attFor.title : ''}</span>
+            </span>
+          </span>
+        }
+        footer={null}
+        onCancel={() => setAttFor(null)}
+        width={680}
+      >
         <Table
           size="small"
           rowKey={(x) => x.email || x.name}

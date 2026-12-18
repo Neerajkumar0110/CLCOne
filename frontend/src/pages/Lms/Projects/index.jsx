@@ -132,6 +132,16 @@ function ManageProjects() {
   // teachers by, so picking a batch (and deriving the course from it) is
   // what actually matches what a teacher is allowed to assign into.
   const [batches, setBatches] = useState([]);
+  // QA LMS register #08: "One candidate" = pick from the batch's learners,
+  // searchable by the start of the name or email (was a bare email box)
+  const [roster, setRoster] = useState({ batch: null, rows: [], loading: false });
+  const loadRoster = async (batchId) => {
+    if (!batchId) return setRoster({ batch: null, rows: [], loading: false });
+    setRoster({ batch: batchId, rows: [], loading: true });
+    const res = await lmsApi.listBatchStudents(batchId).catch(() => null);
+    setRoster({ batch: batchId, rows: (res && res.result) || [], loading: false });
+    return null;
+  };
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const growthOk = GROWTH_ROLES.includes(admin.role);
@@ -314,7 +324,16 @@ function ManageProjects() {
         >
           <div className="crud-form-grid">
             <Form.Item name="batch" label={<Lbl icon={<TeamOutlined />}>Batch</Lbl>} rules={[{ required: true, message: 'Batch is required' }]}>
-              <Select options={batches} showSearch optionFilterProp="label" placeholder="Select a batch…" />
+              <Select
+                options={batches}
+                showSearch
+                optionFilterProp="label"
+                placeholder="Select a batch…"
+                onChange={(v) => {
+                  form.setFieldsValue({ studentEmail: undefined });
+                  loadRoster(v);
+                }}
+              />
             </Form.Item>
             <Form.Item name="assignTo" label={<Lbl icon={<UserOutlined />}>Assign to</Lbl>}>
               <Radio.Group optionType="button" buttonStyle="solid">
@@ -322,16 +341,34 @@ function ManageProjects() {
                 <Radio.Button value="one">One candidate</Radio.Button>
               </Radio.Group>
             </Form.Item>
-            <Form.Item noStyle shouldUpdate={(prev, cur) => prev.assignTo !== cur.assignTo}>
+            <Form.Item noStyle shouldUpdate={(prev, cur) => prev.assignTo !== cur.assignTo || prev.batch !== cur.batch}>
               {() =>
                 form.getFieldValue('assignTo') === 'one' && (
                   <Form.Item
                     name="studentEmail"
                     label={<Lbl icon={<MailOutlined />}>Candidate email</Lbl>}
-                    rules={[{ required: true, type: 'email', message: 'A valid email is required' }]}
+                    rules={[{ required: true, type: 'email', message: 'Pick the candidate' }]}
                     className="crud-form-full"
                   >
-                    <Input placeholder="candidate@example.com" />
+                    <Select
+                      showSearch
+                      allowClear
+                      loading={roster.loading}
+                      placeholder={form.getFieldValue('batch') ? 'Type the start of a name or email…' : 'Pick a batch first'}
+                      disabled={!form.getFieldValue('batch')}
+                      notFoundContent={roster.loading ? 'Loading…' : 'No learner in this batch matches'}
+                      // prefix match on any word of the name, or on the email
+                      filterOption={(input, o) => {
+                        const t = String(input || '').trim().toLowerCase();
+                        if (!t) return true;
+                        const name = String(o.name || '').toLowerCase();
+                        return name.startsWith(t) || name.split(/\s+/).some((w) => w.startsWith(t)) || String(o.value || '').toLowerCase().startsWith(t);
+                      }}
+                      options={roster.rows
+                        // one option per email (a learner can sit in the roster twice)
+                        .filter((x, i, all) => x.email && all.findIndex((y) => String(y.email).toLowerCase() === String(x.email).toLowerCase()) === i)
+                        .map((x) => ({ value: String(x.email).toLowerCase(), name: x.name, label: `${x.name || '—'} · ${x.email}` }))}
+                    />
                   </Form.Item>
                 )
               }
@@ -362,16 +399,17 @@ function ManageProjects() {
                 <Form.List name="milestones">
                   {(fields, { add, remove }) => (
                     <>
-                      {fields.map((f) => (
-                        <Space key={f.key} align="baseline" wrap>
+                      {fields.map(({ key, ...f }) => (
+                        // QA LMS-UI-002: fluid row — never wider than the form
+                        <div key={key} className="pj-row">
                           <Form.Item {...f} name={[f.name, 'title']} rules={[{ required: true, message: 'Title' }]} style={{ marginBottom: 8 }}>
-                            <Input placeholder="Milestone title" style={{ width: 280 }} />
+                            <Input placeholder="Milestone title" />
                           </Form.Item>
                           <Form.Item {...f} name={[f.name, 'dueDate']} style={{ marginBottom: 8 }}>
-                            <DatePicker placeholder="Due" format="DD MMM YYYY" />
+                            <DatePicker placeholder="Due" format="DD MMM YYYY" style={{ width: '100%' }} />
                           </Form.Item>
                           <Button danger type="text" onClick={() => remove(f.name)}>Remove</Button>
-                        </Space>
+                        </div>
                       ))}
                       <Button type="dashed" icon={<PlusOutlined />} onClick={() => add()}>Add milestone</Button>
                     </>
@@ -388,16 +426,16 @@ function ManageProjects() {
                 <Form.List name="rubric">
                   {(fields, { add, remove }) => (
                     <>
-                      {fields.map((f) => (
-                        <Space key={f.key} align="baseline" wrap>
+                      {fields.map(({ key, ...f }) => (
+                        <div key={key} className="pj-row">
                           <Form.Item {...f} name={[f.name, 'criterion']} rules={[{ required: true, message: 'Criterion' }]} style={{ marginBottom: 8 }}>
-                            <Input placeholder="Criterion" style={{ width: 260 }} />
+                            <Input placeholder="Criterion" />
                           </Form.Item>
                           <Form.Item {...f} name={[f.name, 'maxMarks']} style={{ marginBottom: 8 }}>
-                            <InputNumber min={1} placeholder="Max marks" />
+                            <InputNumber min={1} placeholder="Max marks" style={{ width: '100%' }} />
                           </Form.Item>
                           <Button danger type="text" onClick={() => remove(f.name)}>Remove</Button>
-                        </Space>
+                        </div>
                       ))}
                       <Button type="dashed" icon={<PlusOutlined />} onClick={() => add()}>Add criterion</Button>
                     </>

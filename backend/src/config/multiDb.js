@@ -20,6 +20,7 @@ const DB_MAP = {
   // ---- salesDb ----
   Client: 'salesDb',
   Lead: 'salesDb',
+  EnquirySubmission: 'salesDb', // public enquiry form answers — Team Leaders call first (2026-12-18)
   LeadImportBatch: 'salesDb',
   Product: 'salesDb',
   SalesCost: 'salesDb',

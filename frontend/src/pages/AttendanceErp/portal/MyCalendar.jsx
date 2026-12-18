@@ -69,7 +69,7 @@ export default function MyCalendar() {
                   return (
                     <div key={d.dayKey} className={`e-day${d.weeklyOff ? ' off' : ''}`} style={{ minHeight: 104, ...(d.dayKey === tk ? { boxShadow: 'inset 0 0 0 2px var(--e-pri)' } : {}) }}>
                       <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--e-ink2)' }}>{Number(d.dayKey.slice(8))}</span>
-                      {t && <span style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 6, background: t[1], color: t[2], border: t[3] || 'none', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t[0]}</span>}
+                      {t && <span title={t[0]} style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 500, padding: '2px 7px', borderRadius: 6, background: t[1], color: t[2], border: t[3] || 'none', maxWidth: '100%', lineHeight: 1.3, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{t[0]}</span>}
                       {showHrs && <span style={{ fontSize: 11, color: 'var(--e-mut)' }}>{hm(d.work)}</span>}
                     </div>
                   );
@@ -87,7 +87,7 @@ export default function MyCalendar() {
               {[
                 ['rgba(22,163,74,.13)', 'Present (8h done)'],
                 ['rgba(245,158,11,.15)', 'Late login'],
-                ['rgba(220,38,38,.1)', 'Short / Half day / Absent'],
+                ['rgba(220,38,38,.1)', 'Short / Half day / Absent / Needs review'],
                 ['rgba(37,99,235,.13)', 'Approved leave'],
                 ['var(--e-card)', 'Pending leave', '1px dashed #F59E0B'],
                 ['rgba(124,58,237,.13)', 'Holiday'],

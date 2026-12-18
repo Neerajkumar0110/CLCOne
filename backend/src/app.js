@@ -42,6 +42,9 @@ const fileUpload = require('express-fileupload');
 // create our Express app
 const app = express();
 
+// every download name made header-safe (QA BUG-003: em-dash enrollment ids → 500)
+app.use(require('./utils/safeContentDisposition').safeContentDisposition);
+
 // Behind a reverse proxy (Nginx on the VPS, or Vercel's edge) the client IP
 // arrives in X-Forwarded-For. Trust the first hop so express-rate-limit keys
 // on the real IP instead of the proxy's, and req.protocol reflects https.
@@ -159,6 +162,14 @@ app.use('/api/attendance-erp', adminAuth.isValidAuthToken, erpApi.router);
 app.use('/api/hire', adminAuth.isValidAuthToken, hireApi.adminRouter);
 app.use('/api/franchisex', adminAuth.isValidAuthToken, franchisexApi.adminRouter);
 app.use('/api/website-admin', adminAuth.isValidAuthToken, websiteApi.adminRouter);
+// sidebar counts for owner / Super Admin / Admin (live updates: socket 'nav:counts')
+// enquiry-form leads → Sales Team Leaders first (header panel)
+app.get('/api/enquiry-queue', adminAuth.isValidAuthToken, (req, res) => require('./services/sales/enquiryQueue').list(req, res));
+app.get('/api/enquiry-queue/count', adminAuth.isValidAuthToken, (req, res) => require('./services/sales/enquiryQueue').count(req, res));
+app.post('/api/enquiry-queue/:id/done', adminAuth.isValidAuthToken, (req, res) => require('./services/sales/enquiryQueue').done(req, res));
+app.post('/api/enquiry-queue/:id/called', adminAuth.isValidAuthToken, (req, res) => require('./services/sales/enquiryQueue').called(req, res));
+app.post('/api/enquiry-queue/hold', adminAuth.isValidAuthToken, (req, res) => require('./services/sales/enquiryQueue').setHold(req, res));
+app.get('/api/nav-counts', adminAuth.isValidAuthToken, (req, res) => require('./services/navCounts').route(req, res));
 app.use('/api/erp-agent', adminAuth.isValidAuthToken, erpApi.agentAuthed);
 app.use('/api/whatsapp', adminAuth.isValidAuthToken, whatsappApi.router);
 app.use('/api/email-center', adminAuth.isValidAuthToken, emailCenterApi);

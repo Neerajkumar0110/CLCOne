@@ -36,7 +36,6 @@ const NAV = [
   ['calendar', 'Calendar', 'cal'],
   ['profile', 'Profile', 'user'],
 ];
-const TITLES = { tasks: 'My tasks', dashboard: null, attendance: 'My attendance', leaves: 'My leaves', 'apply-leave': 'Apply leave', calendar: 'My calendar', profile: 'Profile', notifications: 'Notifications', agent: 'Desktop agent' };
 
 export default function EmployeePortal() {
   const me = useSelector(selectCurrentAdmin);
@@ -251,7 +250,15 @@ export default function EmployeePortal() {
                     </div>
                   </>
                 ) : (
-                  <div style={{ fontSize: 17, fontWeight: 700 }}>{TITLES[seg] || 'Employee Portal'}</div>
+                  // the page itself shows its big heading — the bar shows where you are
+                  // instead of the same title twice (QA EMP-UI-002)
+                  <>
+                    <div style={{ fontSize: 15, fontWeight: 700 }}>Employee Portal</div>
+                    <div style={{ fontSize: 12, color: 'var(--e-mut)' }}>
+                      {new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                      {today && today.settings && ` · General shift ${today.settings.workStart}–${today.settings.workEnd}`}
+                    </div>
+                  </>
                 )}
               </div>
               {pill && (

@@ -284,7 +284,13 @@ async function endOtherSessions(userId, keepToken) {
   }
 }
 
+// the live io (null until initSocket / on serverless) — services/navCounts.js
+function getIo() {
+  return io;
+}
+
 module.exports = {
+  getIo,
   emitLeadEvent,
   endOtherSessions,
   initSocket,

@@ -63,6 +63,10 @@ const Support = lazy(() => import('@/pages/Support'));
 const GitManagement = lazy(() => import('@/pages/GitManagement'));
 const FranchiseX = lazy(() => import('@/pages/FranchiseX'));
 const WebsiteEnquiries = lazy(() => import('@/pages/WebsiteEnquiries'));
+// owner / Super Admin / Admin: Tasks and Tickets as their own sidebar tabs (2026-12-17)
+const AdminTasks = lazy(() => import('@/pages/AdminTasks'));
+const SM_SECTION = FEATURE_SECTIONS.find((s) => s.key === 'support-mgr');
+const SM_TICKETS = SM_SECTION && SM_SECTION.tabs.find((t) => t.key === 'tickets');
 const VercelManagement = lazy(() => import('@/pages/VercelManagement'));
 const CodeEditor = lazy(() => import('@/pages/CodeEditor'));
 
@@ -183,6 +187,18 @@ let routes = {
     {
       path: '/website-enquiries',
       element: <WebsiteEnquiries />,
+    },
+    {
+      path: '/tasks',
+      element: <AdminTasks />,
+    },
+    {
+      path: '/tickets',
+      element: (
+        <RequirePermission module="LMS">
+          <SectionHub section={SM_SECTION} tab={SM_TICKETS} />
+        </RequirePermission>
+      ),
     },
     {
       path: '/git-management',

@@ -145,41 +145,37 @@ const submitEnquiry = async (req, res) => {
   ].filter(Boolean);
   const summary = `[Enquiry form ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}] ${extra.join(' · ')}`.slice(0, 1800);
 
-  // which lead: the chat this link was sent in → same phone → new
+  // Since 2026-12-18 (user ask) the form does NOT go into Leads: the answers are
+  // saved as an EnquirySubmission for the Sales Team Leaders, who call first
+  // (header "Enquiry forms", services/sales/enquiryQueue.js). A lead that already
+  // exists for this person (the chat this link was sent in, or the same number)
+  // is only linked and held back from auto dialling — its data is not touched.
   let lead = null;
   const fromChat = leadIdFromToken(b.c);
   if (fromChat) lead = await Lead.findOne({ _id: fromChat, removed: false }).exec();
   const phoneKey = Lead.normalizePhone ? Lead.normalizePhone(phone) : phone;
   if (!lead) lead = await Lead.findOne({ removed: false, phoneNormalized: phoneKey }).exec();
 
-  if (lead) {
-    // their own answers fill what the CRM doesn't know yet — an agent's entry is never overwritten
-    for (const [k, v] of Object.entries(fields)) if (v && !lead[k]) lead[k] = v;
-    if (!lead.phone) lead.phone = phone;
-    if (/^(Messenger|Instagram|WhatsApp) user$/i.test(lead.name || '') || !lead.name) lead.name = name;
-    lead.message = [summary, lead.message].filter(Boolean).join('\n').slice(0, 4000);
-    lead.enquiryAt = new Date();
-    await lead.save();
-  } else {
-    const ATTR = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid'];
-    const at = {};
-    ATTR.forEach((k) => {
-      if (clean(b[k])) at[k.replace(/_(\w)/g, (_, c) => c.toUpperCase())] = clean(b[k], 120);
-    });
-    lead = await new Lead({
-      name,
-      phone,
-      ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v)),
-      source: clean(b.utm_source, 60) || clean(b.source, 60) || 'Enquiry Form',
-      message: summary,
-      enquiryAt: new Date(),
-      attribution: { ...at, landingPage: clean(b.landing_page, 300) || undefined, referrer: req.get('referer') || undefined },
-      // a fresh campaign lead is called before any auto-dialer / imported
-      // lead — first free user, right away (services/calling/instantLeads.js;
-      // every campaign since 2026-11-25, was Facebook + WhatsApp only)
-      ...(phone ? { instantDispatch: { status: 'pending', at: new Date() } } : {}),
-    }).save();
-  }
+  const ATTR = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid'];
+  const at = {};
+  ATTR.forEach((k) => {
+    if (clean(b[k])) at[k.replace(/_(\w)/g, (_, c) => c.toUpperCase())] = clean(b[k], 120);
+  });
+  const sub = await mongoose.model('EnquirySubmission').create({
+    name,
+    phone,
+    phoneNormalized: phoneKey,
+    ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v)),
+    details: extra,
+    source: clean(b.utm_source, 60) || clean(b.source, 60) || 'Enquiry Form',
+    attribution: { ...at, landingPage: clean(b.landing_page, 300) || undefined, referrer: req.get('referer') || undefined },
+    lead: lead ? lead._id : undefined,
+    status: 'pending',
+  });
+  void summary;
+  const enquiryQueue = require('../../services/sales/enquiryQueue');
+  if (lead) await enquiryQueue.hold(lead).catch(() => {});
+  enquiryQueue.emitChange('new', sub);
 
   // curriculum: shown on the thank-you screen, and sent in their WhatsApp chat (services/whatsapp/autoReply.js)
   const autoReply = require('../../services/whatsapp/autoReply');
@@ -189,14 +185,14 @@ const submitEnquiry = async (req, res) => {
   } catch (_) {
     /* no config yet */
   }
-  autoReply.onEnquiry(lead, { program: fields.programInterest, callTime: b.callTime, consent: !!b.consent }).catch(() => {});
+  if (lead) autoReply.onEnquiry(lead, { program: fields.programInterest, callTime: b.callTime, consent: !!b.consent }).catch(() => {});
 
-  try {
+  if (lead) try {
     require('../../socket').emitLeadEvent('lead:chat', { kind: 'updated', id: String(lead._id), name: lead.name, channel: lead.chatChannel, hasPhone: !!lead.phone, text: 'Filled the enquiry form', at: new Date() });
   } catch (_) {
     /* no socket in scripts */
   }
-  return res.status(200).json({ success: true, result: { id: lead._id, curriculumUrl: curriculumUrl || null }, message: 'Thank you!' });
+  return res.status(200).json({ success: true, result: { id: sub._id, curriculumUrl: curriculumUrl || null }, message: 'Thank you!' });
 };
 
 // ── the page ───────────────────────────────────────────────────────────────

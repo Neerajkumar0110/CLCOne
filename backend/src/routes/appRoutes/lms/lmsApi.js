@@ -617,7 +617,20 @@ router.post(
     // only ever read text, never the PDF (2026-11-27)
     // PDF (text layer, else OCR of scanned pages), DOCX and DOC all come back as
     // text with a clear status — LMS gaps PDF 2026-12-13 #02
-    const x = await require('../../../services/lms/docText').extractFile(req.file.path, req.file.originalname);
+    // QA LMS register #05: a scanned PDF's OCR once ran past the proxy limit
+    // (504 → "upload not working"). The FILE is already saved — never let
+    // reading its text hold the answer back for more than 50 s.
+    const EXTRACT_MS = 50000;
+    let timer;
+    const x = await Promise.race([
+      require('../../../services/lms/docText')
+        .extractFile(req.file.path, req.file.originalname)
+        .catch((e) => ({ text: '', status: 'error', method: 'ocr', message: `Could not read the text (${String((e && e.message) || e).slice(0, 100)}). Type or paste it.` })),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ text: '', status: 'slow', method: 'ocr', message: 'Reading the text is taking too long (large scanned PDF) — type or paste the policy text.' }), EXTRACT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
     return res.status(200).json({
       success: true,
       result: { url: `${base}/public/uploads/policies/${req.file.filename}`, name: req.file.originalname, text: x.text, textStatus: x.status, textMethod: x.method, textMessage: x.message },

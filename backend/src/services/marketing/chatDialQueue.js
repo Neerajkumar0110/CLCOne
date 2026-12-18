@@ -38,6 +38,8 @@ async function requeueLead(leadOrId, { contacted, dnc, pool, reason = 'WhatsApp 
   const p = last10(lead.phone);
   if (p.length !== 10) return { skipped: 'no phone' };
   if (SKIP_STAGES.includes(lead.stage)) return { skipped: lead.stage };
+  // filled the enquiry form → a Team Leader calls it first (services/sales/enquiryQueue.js)
+  if (lead.enquiryQueue && lead.enquiryQueue.status === 'pending') return { skipped: 'enquiry — Team Leader first' };
   // a call logged on the lead itself as connected (e.g. from the agent's own mobile) counts as contacted
   // (redialGuard.spokeEntry — "Not connected" / a busy line logged as Connected are not a conversation)
   if ((lead.callHistory || []).some(require('../calling/redialGuard').spokeEntry)) return { skipped: 'contacted' };

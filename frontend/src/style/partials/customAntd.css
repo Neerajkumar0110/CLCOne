@@ -477,3 +477,23 @@ h6 {
 .ant-menu-inline-collapsed-tooltip .ant-tooltip-inner .anticon {
   color: inherit !important;
 }
+
+/* QA CRM-UI-001: the table page-size picker read "10 / pa" — the selector was
+   squeezed (padded/rounded selectors in this theme are wider than antd's own
+   default width). Give it room for "100 / page" everywhere. */
+.ant-pagination .ant-pagination-options .ant-select {
+  min-width: 112px;
+}
+.ant-pagination .ant-pagination-options .ant-select .ant-select-selection-item {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* QA LMS-UI-001/002 + LMS register #11 #17 #35: with the sidebar EXPANDED the
+   page content overflowed instead of shrinking (a flex child's default
+   min-width is its content width). Let the main column shrink; wide content
+   (tables, kanban) scrolls inside it instead of pushing past the screen. */
+.ant-layout-has-sider > .ant-layout,
+.ant-layout-content {
+  min-width: 0;
+}

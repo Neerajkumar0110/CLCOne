@@ -148,7 +148,7 @@ async function runCallbackTick() {
       if (!usableAdmin(owner)) continue;
       candidates = [owner._id];
     } else {
-      const free = await AgentCallState.find({ status: 'Available', awaitingOutcome: null }).sort({ since: 1 }).select('agent').lean();
+      const free = await AgentCallState.find({ status: 'Available', awaitingOutcome: null, enquiryHold: { $ne: true } }).sort({ since: 1 }).select('agent').lean();
       candidates = free.map((s) => s.agent);
     }
     // Free right now? CallRecord as well as presence catches a manual or

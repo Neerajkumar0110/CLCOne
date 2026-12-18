@@ -41,6 +41,12 @@ const schema = new mongoose.Schema({
   // set, they stay in Wrapup and no dialer / pool / Facebook lead call is
   // given to them (callingShared.reserveAgent, CloudCallProvider.tick).
   awaitingOutcome: { type: mongoose.Schema.ObjectId, ref: 'CallRecord', default: null },
+  // Header › Enquiry forms "Stop auto dialer" (2026-12-18): while true no
+  // automatic call (pool / Facebook / callback / inbound / campaign) is given
+  // to this user; manual dials still work. Cleared by the user, or by
+  // services/sales/enquiryQueue.js once every enquiry form has been called.
+  enquiryHold: { type: Boolean, default: false },
+  enquiryHoldAt: Date,
 
   since: { type: Date, default: Date.now },
   lastSeenAt: { type: Date, default: Date.now },

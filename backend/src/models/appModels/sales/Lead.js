@@ -270,7 +270,8 @@ const schema = new mongoose.Schema({
   // and the call is on; done → call over (owner kept only if they spoke);
   // expired → nobody active for 24h, left to the normal pipeline.
   instantDispatch: {
-    status: { type: String, enum: ['pending', 'calling', 'done', 'expired'], index: true },
+    // held = an enquiry-form lead waiting for a Team Leader (enquiryQueue)
+    status: { type: String, enum: ['pending', 'calling', 'done', 'expired', 'held'], index: true },
     agent: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
     agentName: String,
     at: Date,
@@ -280,6 +281,17 @@ const schema = new mongoose.Schema({
     // lead back to pending with the next try at nextAt — see
     // instantLeads.RETRY_GAPS_MIN.
     nextAt: Date,
+  },
+  // Enquiry form → Sales Team Leaders first (services/sales/enquiryQueue.js, 2026-12-18):
+  // pending = in the TLs' header panel, no auto dialling; done = a TL handled it;
+  // released = nobody took it in time → normal dialling.
+  enquiryQueue: {
+    status: { type: String, enum: ['pending', 'done', 'released'], index: true },
+    at: Date,
+    doneAt: Date,
+    doneBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
+    doneByName: String,
+    releasedAt: Date,
   },
   metaFormName: String,
   // Where the Facebook lead came from (Meta lead fields): platform fb | ig |

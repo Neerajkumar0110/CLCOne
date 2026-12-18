@@ -158,7 +158,7 @@ async function pickNext(rec) {
   //    waiting — anyone who frees up and hasn't been rung yet gets it)
   if (kinds('free') < MAX_FREE || (rec.inbound.waiting && rec.inbound.waiting.kind)) {
     const states = await State()
-      .find({ status: 'Available', campaign: { $ne: null }, agent: { $nin: [...tried].map((x) => new mongoose.Types.ObjectId(x)) } })
+      .find({ status: 'Available', enquiryHold: { $ne: true }, campaign: { $ne: null }, agent: { $nin: [...tried].map((x) => new mongoose.Types.ObjectId(x)) } })
       .sort({ since: 1 })
       .limit(10)
       .select('agent')

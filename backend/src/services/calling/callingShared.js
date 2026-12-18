@@ -69,7 +69,7 @@ async function reserveAgent({ agentIds, campaignId }) {
   return mongoose.model('AgentCallState').findOneAndUpdate(
     // awaitingOutcome: never while their last call's outcome is unsubmitted,
     // even if something flipped them back to Available.
-    { agent: { $in: agentIds }, status: 'Available', awaitingOutcome: null },
+    { agent: { $in: agentIds }, status: 'Available', awaitingOutcome: null, enquiryHold: { $ne: true } },
     {
       $set: {
         status: 'Ringing',

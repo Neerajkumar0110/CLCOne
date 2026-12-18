@@ -790,6 +790,8 @@ class CloudCallProvider extends CallingProvider {
           campaign: camp._id,
           status: 'Available',
           awaitingOutcome: null,
+          // a Team Leader calling enquiry forms has their auto dialer stopped
+          enquiryHold: { $ne: true },
           ...eligibleAgentFilter(await getConnectMode()),
         })
           .select('agent')

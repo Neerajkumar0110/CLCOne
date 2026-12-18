@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { FieldTimeOutlined, RiseOutlined } from "@ant-design/icons";
 // Shared modal look (lv-close, wm-modal, keyframes) + this page's styles — Sales 360° uses them.
 import "@/components/Workday/workday.css";
@@ -26,6 +28,7 @@ const KEY = "workTracker.tab";
 export default function WorkTracker() {
   const { search } = useLocation();
   const erpTab = new URLSearchParams(search).get("erp");
+  const me = useSelector(selectCurrentAdmin);
   const [tab, setTabState] = useState(() => {
     if (erpTab) return "erp";
     try {
@@ -49,6 +52,10 @@ export default function WorkTracker() {
     setLastDeepLink(erpTab);
     setTabState("erp");
   }
+
+  // owner / Super Admin / Admin have Task Manager as its own sidebar tab now
+  // (2026-12-17) — old task notification links (?erp=tasks) go there
+  if (erpTab === "tasks" && ["owner", "Super Admin", "Admin"].includes(me && me.role)) return <Navigate to="/tasks" replace />;
 
   return (
     <div className="hub-stack">

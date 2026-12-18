@@ -943,7 +943,7 @@ export const FEATURE_SECTIONS = [
             // Required — this is also the email a real login account gets
             // auto-provisioned to (OTP-based, no password) on create.
             EM('email', 'Email', { required: true }),
-            TEL('phone', 'Phone'),
+            TEL('phone', 'Phone', { required: true }), // a candidate needs name + email + phone (2026-12-18)
             TEL('altPhone', 'Alt phone'),
             T('city', 'City', { table: false }),
             T('enrollmentId', 'Enrollment ID', {

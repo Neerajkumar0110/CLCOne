@@ -512,7 +512,10 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
   };
 
   const submit = async () => {
-    if (!name.trim() || !email.trim() || !phone.trim()) return;
+    // Full Name, Email and Phone are all required (user ask 2026-12-18)
+    if (!name.trim() || !email.trim() || !phone.trim()) return setFormError("Full Name, Email and Phone Number are required.");
+    if (!/.+@.+\..+/.test(email.trim())) return setFormError("Enter a valid email address.");
+    if (phone.replace(/\D/g, "").length < 10) return setFormError("Enter a valid phone number (at least 10 digits).");
     if (teamChoice === NEW_TEAM && !newTeamName.trim()) return;
     if (!businessName) return setFormError("Please select a Business Name.");
     if (isSalesDept(role) && !businessSegment) return setFormError("Please select a Business Segment.");
@@ -589,17 +592,17 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
       )}
 
       <div className="hub-form-row">
-        <label>Full Name</label>
+        <label>Full Name<span style={{ color: "#ef4444" }}> *</span></label>
         <input className="hub-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Rohan Malhotra" />
       </div>
 
       <div className="hub-form-row">
-        <label>Email</label>
+        <label>Email<span style={{ color: "#ef4444" }}> *</span></label>
         <input className="hub-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@careerlabconsulting.com" />
       </div>
 
       <div className="hub-form-row">
-        <label>Phone Number</label>
+        <label>Phone Number<span style={{ color: "#ef4444" }}> *</span></label>
         <input className="hub-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
       </div>
 
@@ -748,7 +751,15 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
   const effectiveTeamChoice = isNoTeamRole ? NO_TEAM : isManagerRole ? (ledTeam ? ledTeam.name : teamChoice) : teamChoice;
 
   const submit = async () => {
-    if (!isProtectedRole && (!name.trim() || !email.trim())) return;
+    if (!isProtectedRole) {
+      // a candidate's (LMS) account needs Full Name, Email AND Phone (user ask 2026-12-18)
+      const needPhone = user.role === "Student";
+      if (!name.trim() || !email.trim() || (needPhone && !phone.trim())) {
+        return setFormError(needPhone ? "Full Name, Email and Phone Number are required." : "Full Name and Email are required.");
+      }
+      if (!/.+@.+\..+/.test(email.trim())) return setFormError("Enter a valid email address.");
+      if (needPhone && phone.replace(/\D/g, "").length < 10) return setFormError("Enter a valid phone number (at least 10 digits).");
+    }
     setSubmitting(true);
     setFormError("");
 
@@ -831,11 +842,11 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
       ) : (
         <>
           <div className="hub-form-row">
-            <label>Full Name</label>
+            <label>Full Name<span style={{ color: "#ef4444" }}> *</span></label>
             <input className="hub-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Rohan Malhotra" />
           </div>
           <div className="hub-form-row">
-            <label>Email</label>
+            <label>Email<span style={{ color: "#ef4444" }}> *</span></label>
             <input className="hub-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@careerlabconsulting.com" />
             {user.role === "Student" && email.trim() !== (user.email || "") && (
               <span style={{ fontSize: 11.5, color: "#8c8c8c" }}>
@@ -844,7 +855,7 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
             )}
           </div>
           <div className="hub-form-row">
-            <label>Phone Number</label>
+            <label>Phone Number{user.role === "Student" && <span style={{ color: "#ef4444" }}> *</span>}</label>
             <input className="hub-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
           </div>
         </>

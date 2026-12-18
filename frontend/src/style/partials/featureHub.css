@@ -3149,16 +3149,17 @@
 }
 .crud-modal .ant-modal-body {
   padding: 16px 24px 10px;
-  max-height: 66vh;
+  /* QA LMS register #09 / #13: on a 14-inch screen the form ran below the
+     window and the HIDDEN scrollbar gave no hint there was more — size to
+     the real window height and show a thin scrollbar. */
+  max-height: min(66vh, calc(100vh - 230px));
   overflow-y: auto;
-  /* hidden scrollbar — still scrolls */
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
 .crud-modal .ant-modal-body::-webkit-scrollbar {
-  width: 0;
-  height: 0;
-  display: none;
+  width: 8px;
+  height: 8px;
 }
 .crud-modal .ant-modal-footer {
   margin: 0;
@@ -3579,3 +3580,9 @@
 .crud-urlf b { font-weight: 700; }
 .crud-urlf .hub-btn { height: 32px; }
 :root[data-theme='dark'] .crud-urlf { background: rgba(37, 99, 235, .14); border-color: rgba(96, 165, 250, .35); color: #bfdbfe; }
+
+/* short screens (14-inch laptops ~ 720-800px tall): modals sit higher */
+@media (max-height: 820px) {
+  .crud-modal.ant-modal { top: 24px; padding-bottom: 24px; }
+}
+.crud-modal .ant-modal-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }

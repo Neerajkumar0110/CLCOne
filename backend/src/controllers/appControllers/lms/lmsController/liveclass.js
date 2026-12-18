@@ -118,7 +118,7 @@ async function pausedBatches(req, res) {
 
 // POST /api/lms/liveclasses/:id/postpone  { days }
 async function postpone(req, res) {
-  return send(res, await liveClassService.postponeSession(req.params.id, req.admin, { days: (req.body || {}).days }));
+  return send(res, await liveClassService.postponeSession(req.params.id, req.admin, { days: (req.body || {}).days, from: (req.body || {}).from }));
 }
 
 // POST /api/lms/batches/:id/rename  { name } — manager/Support only (route-
@@ -140,7 +140,7 @@ async function removeHoliday(req, res) {
 // POST /api/lms/batches/:id/students  { email, name?, crmUserId? }
 async function addStudent(req, res) {
   const b = req.body || {};
-  return send(res, await liveClassService.addStudentToBatch({ batchId: req.params.id, email: b.email, name: b.name, crmUserId: b.crmUserId }, req.admin));
+  return send(res, await liveClassService.addStudentToBatch({ batchId: req.params.id, email: b.email, name: b.name, phone: b.phone, crmUserId: b.crmUserId }, req.admin));
 }
 
 // GET /api/lms/students/search?q=

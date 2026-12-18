@@ -28,19 +28,24 @@ const QUOTE_B = { Draft: "b gy", "Pending Approval": "b or", Sent: "b or", Accep
 const money = (n) => inr(n || 0);
 const day = (d) => (d ? dayjs(d).format("D MMM") : "—");
 
+// error = the server's own reason (no access / server error) so the page says
+// WHY it couldn't load (QA BUG-001/002 only ever saw the generic text), + retry.
+const failText = (r) =>
+  r && r.status === 403 ? "You don't have access to deals — ask an admin for the Sales permission." : (r && r.message) || "Couldn’t load this.";
 function useList(entity, tick) {
   const [s, setS] = useState({ rows: [], loading: true, error: false });
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let live = true;
     setS((x) => ({ ...x, loading: true, error: false }));
     // The generic listAll answers 203 "Collection is Empty" (success:false) when the caller has no rows —
     // that is an empty list, not a failure (an agent with no deals saw an error / endless loading).
-    request.listAll({ entity }).then((r) => live && setS(Array.isArray(r?.result) && (r.success || /collection is empty/i.test(r.message || "")) ? { rows: r.result, loading: false, error: false } : { rows: [], loading: false, error: true })).catch(() => live && setS({ rows: [], loading: false, error: true }));
+    request.listAll({ entity }).then((r) => live && setS(Array.isArray(r?.result) && (r.success || /collection is empty/i.test(r.message || "")) ? { rows: r.result, loading: false, error: false } : { rows: [], loading: false, error: failText(r) })).catch(() => live && setS({ rows: [], loading: false, error: "Couldn’t reach the server." }));
     return () => {
       live = false;
     };
-  }, [entity, tick]);
-  return s;
+  }, [entity, tick, again]);
+  return { ...s, retry: () => setAgain((n) => n + 1) };
 }
 
 // New / edit — every field the old form had, grouped like before.
@@ -105,7 +110,7 @@ function Pipeline({ deals, openEdit }) {
   return (
     <>
       <div className="kpis">{tile("Open deals", nf(open.length))}{tile("Pipeline value", money(value))}{tile("Weighted value", money(weighted))}{tile("Win rate", `${winRate}%`)}{tile("Avg deal age", `${avgAge} d`)}</div>
-      {deals.error ? <Fail /> : deals.loading ? <Skel h={260} /> : !deals.rows.length ? <Empty /> : (
+      {deals.error ? <Fail text={deals.error} onRetry={deals.retry} /> : deals.loading ? <Skel h={260} /> : !deals.rows.length ? <Empty /> : (
         <div className="sv3-kb">
           {KB.map((st) => {
             const list = deals.rows.filter((d) => (d.stage || "Qualification") === st);
@@ -190,7 +195,7 @@ function DealsTable({ deals, openEdit, openDel }) {
           </tbody>
         </table>
       </div>
-      {!deals.loading && deals.error && <Fail />}
+      {!deals.loading && deals.error && <Fail text={deals.error} onRetry={deals.retry} />}
       {!deals.loading && !deals.error && !rows.length && <Empty action={<button type="button" className="btn sm" onClick={() => apply(BL)}>Reset filters</button>} />}
       {rows.length > 0 && <Pager page={page} pages={Math.max(1, Math.ceil(rows.length / per))} count={rows.length} per={per} pers={[10, 25, 50]} onPer={(n) => { setPer(n); setPage(1); }} onPage={setPage} noun="deals" />}
     </>
@@ -222,7 +227,7 @@ function QuotesTable({ quotes, openEdit, openDel }) {
           </tbody>
         </table>
       </div>
-      {!quotes.loading && quotes.error && <Fail />}
+      {!quotes.loading && quotes.error && <Fail text={quotes.error} onRetry={quotes.retry} />}
       {!quotes.loading && !quotes.error && !rows.length && <Empty />}
       {rows.length > 0 && <Pager page={page} pages={Math.max(1, Math.ceil(rows.length / per))} count={rows.length} per={per} pers={[10, 25, 50]} onPer={(n) => { setPer(n); setPage(1); }} onPage={setPage} noun="quotes" />}
     </>
