@@ -11,6 +11,7 @@ import { useLite } from './shared';
 import { TASK_ST_C, PRIORITY_C, uid, useTasks, progressOf, todayIst, TASK_ST, isClosed, reviewTask, canReview, DEMO_ROLES, roleName, closeDemo } from '../portal/tasksStore';
 import api from '../api';
 import TASK_TEMPLATES from './taskTemplates';
+import { formOf, deptDetails } from './deptTaskForms';
 import { TargetRows } from '@/components/TaskTargets';
 import { KeyOutlined } from '@ant-design/icons';
 
@@ -63,12 +64,33 @@ const cleanTargets = (t) => Object.fromEntries(Object.entries(t || {}).filter(([
 // accounts, the panel field is "Project / area" and a new one can be added
 // (earlier custom names are offered again: customPanels).
 // leader: a Team Leader's form (2026-12-14) — always the Sales view, their team only
-function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false }) {
+function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false, heads = {}, onHeadChange }) {
   const [f, setF] = useState(EMPTY);
+  const [headEdit, setHeadEdit] = useState(false);
   useEffect(() => {
     // a target task opens in the Sales view again
     if (open) setF({ ...EMPTY, ...(initial || {}), dept: (initial && initial.dept) || (initial && initial.kind === 'target' ? 'Sales' : '') });
+    if (open) setHeadEdit(false);
   }, [open, initial]);
+  // department picked → its own task types + fields, and the task goes to its head (2026-12-18)
+  const form = !teacher && !leader ? formOf(f.dept) : null;
+  const head = f.dept ? heads[f.dept] : null;
+  const pickDept = (d) => setF((x) => {
+    const fm = formOf(d);
+    const h = d ? heads[d] : null;
+    return {
+      ...x,
+      dept: d,
+      assigneeId: h ? h.id : '',
+      taskType: fm ? fm.types[0] : '',
+      deptFields: {},
+      ...(d === 'Sales' ? { panel: 'Sales One Place', sheet: 'work', tplId: '' } : {}),
+      ...(fm && fm.panel ? { panel: fm.panel } : {}),
+      ...(d && d !== 'IT' && d !== 'Sales' ? { sheet: 'work', tplId: '' } : {}),
+      ...(!d && x.dept === 'Sales' ? { panel: 'CRM' } : {}),
+    };
+  });
+  const setField = (k) => (e) => { const v = e.target.value; setF((x) => ({ ...x, deptFields: { ...(x.deptFields || {}), [k]: v } })); };
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e && e.target ? e.target.value : e }));
   const timeMin = (Number(f.hours) || 0) * 60 + (Number(f.mins) || 0);
   const ok = f.title.trim() && f.assigneeId && timeMin > 0 && (f.panel !== 'Other' || f.panelOther.trim());
@@ -80,6 +102,10 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
   const isSales = leader || f.dept === 'Sales' || (who && who.dept === 'Sales');
   // Sales picked at the top → only what a Sales task needs: task, person, due date, priority, target
   const salesMode = !teacher && (f.dept === 'Sales' || leader);
+  // a department other than IT → the task always goes to its head: no Assign to / Panel fields (2026-12-19)
+  const toHead = !!form && f.dept !== 'IT';
+  // new task: keep it on the head (also when the head is changed or the heads load late)
+  useEffect(() => { if (open && toHead && head && !(initial && initial.id) && String(f.assigneeId) !== String(head.id)) setF((x) => ({ ...x, assigneeId: head.id })); }, [open, toHead, head && head.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const nTargets = Object.values(f.targets || {}).filter((v) => Number(v) > 0).length;
   return (
     <Modal open={open} onClose={onClose} label="Assign task" wide>
@@ -90,12 +116,43 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
             <span><AppstoreOutlined /> Department</span>
             <div className="tm-dept-seg" role="group" aria-label="Department">
               {['', ...depts].map((d) => (
-                <button key={d || 'all'} type="button" className={f.dept === d ? 'on' : ''} onClick={() => setF((x) => ({ ...x, dept: d, assigneeId: '', ...(d === 'Sales' ? { panel: 'Sales One Place', sheet: 'work', tplId: '' } : {}) }))}>{d || 'All'}</button>
+                <button key={d || 'all'} type="button" className={f.dept === d ? 'on' : ''} onClick={() => pickDept(d)}>{d || 'All'}</button>
               ))}
             </div>
           </div>
         )}
-        {!teacher && !salesMode && !(initial && initial.id) && (
+        {form && (
+          <div className="tm-f full tm-dform" style={{ '--dc': form.color }}>
+            <div className="tm-dhead">
+              <span className="tm-dhead-av">{head ? head.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '?'}</span>
+              <div className="tm-dhead-tx">
+                <small>{f.dept} head · the task goes to them</small>
+                {headEdit ? (
+                  <select
+                    className="e-fld"
+                    autoFocus
+                    value={head ? head.id : ''}
+                    onChange={(e) => { const id = e.target.value; setHeadEdit(false); if (id && onHeadChange) onHeadChange(f.dept, id).then((h) => h && setF((x) => ({ ...x, assigneeId: h.id }))); }}
+                    onBlur={() => setHeadEdit(false)}
+                  >
+                    {!head && <option value="">Choose the head…</option>}
+                    {inDept.map((p) => <option key={p._id} value={p._id}>{p.name}{p.role ? ` · ${p.role}` : ''}</option>)}
+                  </select>
+                ) : (
+                  <b>{head ? <>{head.name} <em>{head.role}</em></> : `No one in ${f.dept} yet`}</b>
+                )}
+              </div>
+              {!headEdit && inDept.length > 0 && <button type="button" className="tm-dhead-btn" onClick={() => setHeadEdit(true)}>Change head</button>}
+            </div>
+            <div className="tm-dtypes">
+              <span>{f.dept} task type</span>
+              <div className="tm-seg">
+                {form.types.map((t) => <button key={t} type="button" className={f.taskType === t ? 'on' : ''} style={{ '--c': form.color }} onClick={() => setF((x) => ({ ...x, taskType: t }))}>{t}</button>)}
+              </div>
+            </div>
+          </div>
+        )}
+        {!teacher && !salesMode && !(initial && initial.id) && (!f.dept || f.dept === 'IT') && (
           <label className="tm-f full tm-tpl"><span><TableOutlined /> Start from a template</span>
             <select
               className="e-fld"
@@ -112,17 +169,37 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
             {f.tplId && <em className="tm-tpl-note">Title, details, panel, time, priority and all {(TASK_TEMPLATES.find((x) => x.id === f.tplId) || { rows: [] }).rows.length} sheet rows are filled — just choose the employee and the due date.</em>}
           </label>
         )}
-        <label className="tm-f full"><span>Task</span><input className="e-fld" value={f.title} onChange={set('title')} placeholder="e.g. Test the LMS login flow" maxLength={140} /></label>
+        <label className="tm-f full"><span>Task</span><input className="e-fld" value={f.title} onChange={set('title')} placeholder={form && form.ph ? form.ph : "e.g. Test the LMS login flow"} maxLength={140} /></label>
         <label className="tm-f full"><span>Details</span><textarea className="e-fld" rows={3} value={f.desc} onChange={set('desc')} placeholder="What exactly needs doing…" maxLength={2000} style={{ padding: '10px 12px' }} /></label>
-        <label className="tm-f"><span><UserOutlined /> Assign to</span>
+        {form && form.fields.length > 0 && (
+          <div className="tm-f full tm-dfields" style={{ '--dc': form.color }}>
+            <span>{f.dept} details <em>(optional)</em></span>
+            <div className="tm-dgrid">
+              {form.fields.map((fd) => (
+                <label key={fd.key} className="tm-dfld">
+                  <small>{fd.label}</small>
+                  {fd.type === 'select' ? (
+                    <select className="e-fld" value={(f.deptFields || {})[fd.key] || ''} onChange={setField(fd.key)}>
+                      <option value="">—</option>
+                      {fd.options.map((o) => <option key={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <input className="e-fld" type={fd.type === 'date' ? 'date' : fd.type === 'number' || fd.type === 'money' ? 'number' : 'text'} min={fd.type === 'number' || fd.type === 'money' ? 0 : undefined} value={(f.deptFields || {})[fd.key] || ''} onChange={setField(fd.key)} placeholder={fd.ph || ''} maxLength={fd.type === 'text' ? 120 : undefined} />
+                  )}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        {!toHead && <label className="tm-f"><span><UserOutlined /> {head ? 'Assign to (head by default)' : 'Assign to'}</span>
           <select className="e-fld" value={f.assigneeId} onChange={set('assigneeId')}>
             <option value="">{people ? 'Choose an employee…' : 'Loading…'}</option>
             {leader && !(initial && initial.id) && inDept.length > 1 && <option value="all:your team">{`Whole team (${inDept.length}) — one task each`}</option>}
             {!leader && f.dept && !(initial && initial.id) && inDept.length > 1 && <option value={`all:${f.dept}`}>{`Everyone in ${f.dept} (${inDept.length}) — one task each`}</option>}
-            {inDept.map((p) => <option key={p._id} value={p._id}>{p.name}{p.role ? ` · ${p.role}` : p.department ? ` · ${p.department}` : ''}</option>)}
+            {inDept.map((p) => <option key={p._id} value={p._id}>{p.name}{head && String(head.id) === String(p._id) ? ' · Head' : p.role ? ` · ${p.role}` : p.department ? ` · ${p.department}` : ''}</option>)}
           </select>
-        </label>
-        {salesMode ? null : teacher ? (
+        </label>}
+        {salesMode || toHead ? null : teacher ? (
           <label className="tm-f"><span><AppstoreOutlined /> Project / area</span>
             <select className="e-fld" value={f.panel} onChange={set('panel')}>
               {PANELS.filter((p) => p !== 'Other').map((p) => <option key={p} value={p}>{p}</option>)}
@@ -173,7 +250,7 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
         <div className="tm-f"><span>Priority</span>
           <div className="tm-seg">{['Low', 'Medium', 'High'].map((p) => <button key={p} type="button" className={f.priority === p ? 'on' : ''} style={{ '--c': PRIORITY_C[p] }} onClick={() => setF((x) => ({ ...x, priority: p }))}>{p}</button>)}</div>
         </div>
-        {!salesMode && !(initial && initial.id) && (
+        {!salesMode && !(initial && initial.id) && (!form || f.dept === 'IT') && (
           <div className="tm-f"><span><TableOutlined /> Sheet</span>
             <div className="tm-seg">{(teacher ? [['testing', 'Testing — only test'], ['work', 'Work — do the work']] : [['testing', 'Testing cases'], ['work', 'Work items']]).map(([k, l]) => <button key={k} type="button" className={f.sheet === k ? 'on' : ''} style={{ '--c': '#4F46E5' }} onClick={() => setF((x) => ({ ...x, sheet: k }))}>{l}</button>)}</div>
           </div>
@@ -206,9 +283,9 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
         )}
       </div>
       <div className="tm-acts">
-        <span>{ok ? <>Goes to <b>{toAll ? `everyone in ${f.assigneeId.slice(4)} (${inDept.length})` : who ? who.name : ''}</b> · <b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('c:') ? f.panel.slice(2) : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> {salesMode ? <> · due <b>{fmtDue(f.due)}</b></> : <> · <b>{fmtTime(timeMin)}</b></>}</> : salesMode ? 'Fill the task and pick who does it' : 'Fill the task, employee, panel and time'}</span>
+        <span>{ok ? <>Goes to <b>{toAll ? `everyone in ${f.assigneeId.slice(4)} (${inDept.length})` : who ? who.name : ''}</b>{head && who && String(head.id) === String(who._id) ? ` (${f.dept} head)` : ''}{form && f.taskType ? <> · <b>{f.taskType}</b></> : null} ·<b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('c:') ? f.panel.slice(2) : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> {salesMode ? <> · due <b>{fmtDue(f.due)}</b></> : <> · <b>{fmtTime(timeMin)}</b></>}</> : toHead ? (head ? `Fill the task — it goes to ${head.name} (${f.dept} head)` : `Choose a ${f.dept} head first`) : salesMode ? 'Fill the task and pick who does it' : 'Fill the task, employee, panel and time'}</span>
         <button type="button" className="e-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="e-btn p" disabled={!ok} onClick={() => onSave({ ...f, ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.dept || who.department : '', targets: isSales ? cleanTargets(f.targets) : {}, toPeople: toAll ? inDept : null })}>
+        <button type="button" className="e-btn p" disabled={!ok} onClick={() => onSave({ ...f, ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.dept || who.department : '', targets: isSales ? cleanTargets(f.targets) : {}, toPeople: toAll ? inDept : null, ...(form ? { dept: f.dept, taskType: f.taskType || '', deptFields: Object.fromEntries(Object.entries(f.deptFields || {}).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, String(v).trim()])), viaHead: !!(head && String(head.id) === String(f.assigneeId)) } : { dept: '', taskType: '', deptFields: {}, viaHead: false }) })}>
           <CheckSquareOutlined /> {initial && initial.id ? 'Save' : 'Assign task'}
         </button>
       </div>
@@ -222,6 +299,17 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   const toast = useToast();
   const lite = useLite({ forTasks: true });
   const people = lite && lite.list;
+  // department heads (2026-12-18) — the server picks one per department; owner / SA / Admin may change it
+  const [headOver, setHeadOver] = useState({});
+  const heads = { ...((lite && lite.heads) || {}), ...headOver };
+  const changeHead = async (dept, id) => {
+    const r = await api.put('admin/dept-heads', { dept, id });
+    toast.res(r, r && r.message);
+    if (!r || !r.success) return null;
+    const h = { id: r.result.id, name: r.result.name, role: r.result.role, saved: true };
+    setHeadOver((o) => ({ ...o, [dept]: h }));
+    return h;
+  };
   const [tasks, setTasks, tq] = useTasks('all');
   const [tickets, setTickets] = useState(null);
   const [openTicket, setOpenTicket] = useState(null);
@@ -319,7 +407,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
     const panel = demoRole ? `Login as ${roleName(demoRole)}` : x.panel === 'Other' ? x.panelOther.trim() : x.panel;
     if (x.id) {
       const old = tasks.find((t) => t.id === x.id) || {};
-      const next = { ...old, title: x.title.trim(), desc: x.desc.trim(), assigneeId: String(x.assigneeId), assigneeName: x.assigneeName, assigneeDept: x.assigneeDept, panel, demoRole, timeMin: x.timeMin, due: x.due, priority: x.priority, targets: x.targets || {}, targetFrom: x.targetFrom || old.targetFrom, kind: Object.keys(x.targets || {}).length ? 'target' : old.kind === 'target' ? '' : old.kind };
+      const next = { ...old, title: x.title.trim(), desc: x.desc.trim(), assigneeId: String(x.assigneeId), assigneeName: x.assigneeName, assigneeDept: x.assigneeDept, panel, demoRole, timeMin: x.timeMin, due: x.due, priority: x.priority, targets: x.targets || {}, targetFrom: x.targetFrom || old.targetFrom, dept: x.dept || '', taskType: x.taskType || '', deptFields: x.deptFields || {}, viaHead: !!x.viaHead, kind: Object.keys(x.targets || {}).length ? 'target' : old.kind === 'target' ? '' : old.kind };
       if (!demoRole) { delete next.demoUrl; }
       setTasks((list) => list.map((t) => (t.id === x.id ? next : t)));
       // demo link follows the task: new role / person / time / due → new link; no role → closed
@@ -342,6 +430,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           id, demoRole, title: x.title.trim(), desc: x.desc.trim(), from: me ? `${me.name || ''} ${me.surname || ''}`.trim() || 'Admin' : 'Admin',
           assigneeId: p.id, assigneeName: p.name, assigneeDept: p.dept, assigneeRole: p.role || '',
           panel, timeMin: x.timeMin, due: x.due, priority: x.priority, status: 'Assigned', assignedAt: new Date().toISOString(),
+          dept: x.dept || '', taskType: x.taskType || '', deptFields: x.deptFields || {}, viaHead: !!x.viaHead && !(x.toPeople && x.toPeople.length),
           ticketId: x.ticketId || '', ticketLabel: x.ticketLabel || '', ...(panel === 'Sales One Place' || hasTarget ? {} : { sheet: { cols, rows: sheetRows.map((r) => ({ ...r, id: uid() })) } }),
           ...(hasTarget ? { kind: 'target', targets, targetFrom: x.targetFrom || ist(0) } : {}),
         };
@@ -444,7 +533,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
                     const nT = t.targets ? Object.keys(t.targets).length : 0;
                     return (
                       <tr key={t.id} className={isOver(t) ? 'over' : t.status === 'Done' ? 'done' : ''}>
-                        <td><div className="tm-task"><b>{t.title}</b><span>{t.desc ? t.desc.slice(0, 90) : `by ${t.from}`}</span></div></td>
+                        <td><div className="tm-task"><b>{t.title}</b>{t.taskType && <i className="tm-ttype" style={{ "--c": (formOf(t.dept) || {}).color || "#64748B" }} title={deptDetails(t).map((d) => `${d.label}: ${d.value}`).join(" · ")}>{t.dept} · {t.taskType}{t.viaHead ? " · via head" : ""}</i>}<span>{t.desc ? t.desc.slice(0, 90) : `by ${t.from}`}</span></div></td>
                         <td><div className="tm-who"><span className="tm-av">{(t.assigneeName || '?').slice(0, 1).toUpperCase()}</span><span><b>{t.assigneeName}</b><small>{roleOf(t) || 'Sales'}</small></span></div>{leader && !mine(t) && <small className="tm-given">Given to you by {t.from || 'Admin'}</small>}</td>
                         <td>
                           <span className={`tm-due${isOver(t) ? ' late' : ''}`}>
@@ -507,6 +596,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
                       <td>
                         <div className="tm-task">
                           <b>{t.title}</b>
+                          {t.taskType && <i className="tm-ttype" style={{ "--c": (formOf(t.dept) || {}).color || "#64748B" }} title={deptDetails(t).map((d) => `${d.label}: ${d.value}`).join(" · ")}>{t.dept} · {t.taskType}{t.viaHead ? " · via head" : ""}</i>}
                           <span>{t.ticketLabel ? <><CustomerServiceOutlined /> {t.ticketLabel}</> : t.desc ? t.desc.slice(0, 80) : `by ${t.from}`}</span>
                         </div>
                       </td>
@@ -608,7 +698,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           </div>
         </Modal>
       )}
-      <AssignModal open={!!modal} onClose={() => setModal(null)} people={people} initial={modal && modal.initial} onSave={save} teacher={teacher} leader={leader} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
+      <AssignModal open={!!modal} onClose={() => setModal(null)} people={people} heads={teacher || leader ? {} : heads} onHeadChange={changeHead} initial={modal && modal.initial} onSave={save} teacher={teacher} leader={leader} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
     </div>
   );
 }

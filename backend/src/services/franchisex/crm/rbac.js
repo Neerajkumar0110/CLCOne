@@ -67,6 +67,27 @@ async function soleStates(user, districts) {
   return owners.filter((o) => o.owners.length === 1 && String(o.owners[0]) === String(user._id)).map((o) => o._id);
 }
 
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const stateRx = (states) => states.map((s) => new RegExp(`^${escapeRe(s)}$`, 'i'));
+
+/** States a franchisor covers: the states of their districts + their own state. */
+async function franchisorStates(user, districts) {
+  if (roleOf(user) !== 'franchisor') return [];
+  const ds = districts || (await myDistricts(user));
+  return [...new Set([...ds.map((d) => d.state), user.state].filter(Boolean))];
+}
+
+/**
+ * Every franchisee of the franchisor's state(s) — a franchisor sees and manages
+ * all franchisees of their state, linked to them or not (user ask 2026-12-18).
+ */
+async function stateFranchiseeIds(user, districts) {
+  const states = await franchisorStates(user, districts);
+  if (!states.length) return [];
+  const rows = await User().find({ accountType: 'franchisee', removed: false, role: 'user', state: { $in: stateRx(states) } }).select('_id').lean();
+  return rows.map((r) => r._id);
+}
+
 /** Mongo filter for the candidates this user may see (submitted ones). */
 async function candidateScope(user) {
   const base = { removed: false, draft: false };
@@ -77,6 +98,8 @@ async function candidateScope(user) {
     const sole = await soleStates(user, districts);
     const or = [{ franchisor: user._id }, { referrer: user._id }];
     if (sole.length) or.push({ state: { $in: sole }, franchisor: null });
+    const fids = await stateFranchiseeIds(user, districts);
+    if (fids.length) or.push({ franchisee: { $in: fids } });
     return { ...base, $or: or };
   }
   if (role === 'franchisee') return { ...base, $or: [{ franchisee: user._id }, { referrer: user._id }] };
@@ -92,6 +115,8 @@ async function instalmentScope(user) {
     const sole = await soleStates(user, districts);
     const or = [{ franchisor: user._id }, { referrer: user._id }];
     if (sole.length) or.push({ state: { $in: sole }, franchisor: null });
+    const fids = await stateFranchiseeIds(user, districts);
+    if (fids.length) or.push({ franchisee: { $in: fids } });
     return { $or: or };
   }
   if (role === 'franchisee') return { $or: [{ franchisee: user._id }, { referrer: user._id }] };
@@ -109,6 +134,8 @@ async function partnerScope(user, type) {
     const inMine = districts.map((d) => ({ state: d.state, district: d.name }));
     const or = [{ franchisor: user._id }];
     if (inMine.length) or.push({ accountType: { $in: ['franchisee', 'collaborator'] }, $or: inMine });
+    const states = await franchisorStates(user, districts);
+    if (states.length) or.push({ accountType: 'franchisee', state: { $in: stateRx(states) } });
     return { ...base, accountType: type || { $in: ['franchisee', 'collaborator'] }, $or: or };
   }
   throw forbid();
@@ -127,4 +154,4 @@ async function userName(id) {
   return u ? u.businessName || u.fullName : '';
 }
 
-module.exports = { roleOf, isAdmin, can, need, forbid, PERMS, myDistricts, soleStates, candidateScope, instalmentScope, partnerScope, districtOwner, userName };
+module.exports = { roleOf, isAdmin, can, need, forbid, PERMS, myDistricts, soleStates, franchisorStates, stateFranchiseeIds, stateRx, candidateScope, instalmentScope, partnerScope, districtOwner, userName };

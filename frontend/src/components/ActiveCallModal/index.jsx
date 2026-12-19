@@ -646,6 +646,24 @@ export default function ActiveCallModal() {
     window.dispatchEvent(new CustomEvent("clc:call-mute", { detail: { muted, onHold } }));
   }, [muted, onHold]);
 
+  // MicGuard's call problem ("Your side: …" / "Customer's side: …") is shown at
+  // the TOP of this call window; while the window is open the floating banner hides.
+  const [callAlert, setCallAlert] = useState(() => (typeof window !== "undefined" && window.__clcCallAlert) || null);
+  useEffect(() => {
+    const on = (e) => setCallAlert(e.detail || null);
+    window.addEventListener("clc:call-alert", on);
+    return () => window.removeEventListener("clc:call-alert", on);
+  }, []);
+  const callWindowShown = (isOpen || !!(callData && ["connected", "onhold", "ringing", "dialing"].includes(callData.status))) && !isMinimized;
+  useEffect(() => {
+    window.__clcCallWindow = callWindowShown;
+    window.dispatchEvent(new CustomEvent("clc:call-window", { detail: { open: callWindowShown } }));
+    return () => {
+      window.__clcCallWindow = false;
+      window.dispatchEvent(new CustomEvent("clc:call-window", { detail: { open: false } }));
+    };
+  }, [callWindowShown]);
+
   // In-call audio actions
   const toggleMute = async () => {
     if (!callData) return;
@@ -744,6 +762,11 @@ export default function ActiveCallModal() {
         <PhoneOutlined style={{ fontSize: 16, color: "#34d399" }} />
         <span className="incall-pill-name">{contactName || "Active Call"}</span>
         <span className="incall-pill-timer">{timerText}</span>
+        {isCallLive && (muted || onHold || callAlert) && (
+          <span className={`incall-pill-flag ${callAlert && callAlert.side !== "cust" ? "bad" : "warn"}`}>
+            {callAlert ? callAlert.short : onHold ? "On hold" : "Muted"}
+          </span>
+        )}
         <Tooltip title="Expand Call Window">
           <FullscreenOutlined style={{ fontSize: 14, color: "#94a3b8" }} />
         </Tooltip>
@@ -755,6 +778,30 @@ export default function ActiveCallModal() {
   return (
     <div className="incall-overlay">
       <div className="incall-modal">
+        {/* Mic / mute / call-problem status — always on top of the call window */}
+        {isCallLive && (
+          <div className={`incall-voice ${callAlert ? (callAlert.side === "cust" ? "cust" : "bad") : muted || onHold ? "warn" : "ok"}`} role="status" aria-live="assertive">
+            <span className="incall-voice-ic" aria-hidden="true">
+              {callAlert ? callAlert.ic : onHold ? "⏸" : muted ? "🔇" : "🎤"}
+            </span>
+            <span className="incall-voice-txt">
+              <b>
+                {callAlert
+                  ? callAlert.t
+                  : onHold
+                  ? "Call on hold — the customer can't hear you"
+                  : muted
+                  ? "You are muted — the customer can't hear you"
+                  : "Mic on — the customer can hear you"}
+              </b>
+              {callAlert ? <small>{callAlert.d}</small> : muted || onHold ? <small>Press {onHold ? "Resume" : "Unmute"} to talk again.</small> : null}
+            </span>
+            {callAlert && (muted || onHold) && <span className="incall-voice-chip">{onHold ? "On hold" : "Muted"}</span>}
+            {muted && !onHold && (
+              <button type="button" className="incall-voice-btn" onClick={toggleMute}>Unmute</button>
+            )}
+          </div>
+        )}
         {/* Header Bar */}
         <div className="incall-header">
           <div className="incall-header-left">

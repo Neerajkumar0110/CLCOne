@@ -176,7 +176,14 @@ export default function MicGuard() {
     if (!onAnyCall) return false;
     return !(QUIET_OK[k] && (quiet.muted || quiet.onHold));
   }) || '';
-  const showWarn = !!warn && !hidden;
+  // the open call window shows the problem at its own top — no second banner then
+  const [callWin, setCallWin] = useState(() => !!window.__clcCallWindow);
+  useEffect(() => {
+    const on = (e) => setCallWin(!!(e.detail && e.detail.open));
+    window.addEventListener('clc:call-window', on);
+    return () => window.removeEventListener('clc:call-window', on);
+  }, []);
+  const showWarn = !!warn && !hidden && !callWin;
 
   // the server log gets it once per call (pm2 logs → [browser-phone] mic-…)
   useEffect(() => {
@@ -187,17 +194,24 @@ export default function MicGuard() {
 
   // shown in English at once, telling the agent WHOSE side the problem is on
   const WARN_TEXT = {
-    silent: { side: 'mine', ic: '🔇', t: 'Your side: no sound from your mic', d: 'Check the mute button on your headset, and that the right mic is selected.' },
-    muted: { side: 'mine', ic: '🔇', t: 'Your side: your mic is off', d: 'Unmute your mic or plug your headset back in.' },
-    ended: { side: 'mine', ic: '🎧', t: 'Your side: your mic is off', d: 'Your headset was unplugged — plug it back in.' },
-    plivo: { side: 'mine', ic: '🔇', t: "Your side: your voice isn't reaching the customer", d: 'Check your mic and your internet.' },
-    offline: { side: 'mine', ic: '📵', t: 'Your side: your internet is off', d: 'Turn on Wi-Fi or mobile data.' },
-    server: { side: 'mine', ic: '⚠️', t: 'Your side: connection to the call server is lost', d: 'Check your internet — the call may drop.' },
-    weaknet: { side: 'mine', ic: '📶', t: 'Your side: your internet is weak', d: 'Your voice is breaking up. Move closer to the Wi-Fi or stop other downloads.' },
-    custnet: { side: 'cust', ic: '📶', t: "Customer's side: their network is weak", d: 'Your mic and internet are fine.' },
-    custsilent: { side: 'cust', ic: '🔈', t: "Customer's side: no sound from the customer", d: 'Their phone may be on mute or their network dropped. Your mic and internet are fine.' },
+    silent: { short: 'No mic sound', side: 'mine', ic: '🔇', t: 'Your side: no sound from your mic', d: 'Check the mute button on your headset, and that the right mic is selected.' },
+    muted: { short: 'Mic off', side: 'mine', ic: '🔇', t: 'Your side: your mic is off', d: 'Unmute your mic or plug your headset back in.' },
+    ended: { short: 'Mic unplugged', side: 'mine', ic: '🎧', t: 'Your side: your mic is off', d: 'Your headset was unplugged — plug it back in.' },
+    plivo: { short: 'Voice not going', side: 'mine', ic: '🔇', t: "Your side: your voice isn't reaching the customer", d: 'Check your mic and your internet.' },
+    offline: { short: 'Internet off', side: 'mine', ic: '📵', t: 'Your side: your internet is off', d: 'Turn on Wi-Fi or mobile data.' },
+    server: { short: 'Server lost', side: 'mine', ic: '⚠️', t: 'Your side: connection to the call server is lost', d: 'Check your internet — the call may drop.' },
+    weaknet: { short: 'Weak internet', side: 'mine', ic: '📶', t: 'Your side: your internet is weak', d: 'Your voice is breaking up. Move closer to the Wi-Fi or stop other downloads.' },
+    custnet: { short: 'Customer network weak', side: 'cust', ic: '📶', t: "Customer's side: their network is weak", d: 'Your mic and internet are fine.' },
+    custsilent: { short: 'No customer sound', side: 'cust', ic: '🔈', t: "Customer's side: no sound from the customer", d: 'Their phone may be on mute or their network dropped. Your mic and internet are fine.' },
   };
   const W = WARN_TEXT[warn] || WARN_TEXT.silent;
+
+  // tell the call window (ActiveCallModal) what to show at its top
+  useEffect(() => {
+    const d = warn ? { key: warn, ...WARN_TEXT[warn] } : null;
+    window.__clcCallAlert = d;
+    window.dispatchEvent(new CustomEvent('clc:call-alert', { detail: d }));
+  }, [warn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>

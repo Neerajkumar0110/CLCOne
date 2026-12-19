@@ -88,7 +88,7 @@ router.get('/me/targets', tWrap(async (req) => {
     // eslint-disable-next-line no-await-in-loop
     const pg = TT.targetsOf(t).length ? await TT.progress(t) : null;
     if (pg) await TT.autoDone(t, pg); // eslint-disable-line no-await-in-loop
-    rows.push({ id: t.id, title: t.title, desc: t.desc || '', due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg });
+    rows.push({ id: t.id, title: t.title, desc: t.desc || '', dept: t.dept || '', taskType: t.taskType || '', deptFields: t.deptFields || {}, viaHead: !!t.viaHead, due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg });
   }
   return { rows };
 }));
@@ -163,6 +163,7 @@ router.get('/admin/reports/monthly', catchErrors(ad.reportMonthly));
 router.get('/admin/export', catchErrors(ad.exportFile));
 router.get('/admin/employees', catchErrors(ad.employees));
 router.get('/admin/employees-lite', catchErrors(ad.employeesLite));
+router.put('/admin/dept-heads', catchErrors(ad.deptHeadSet));
 router.put('/admin/employees/:id', catchErrors(ad.employeeUpdate));
 router.post('/admin/invite/:id', catchErrors(ad.invite));
 router.get('/admin/invites', catchErrors(ad.invites));

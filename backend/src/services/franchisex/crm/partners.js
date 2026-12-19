@@ -79,19 +79,23 @@ async function list(user, query) {
   ]);
   const frName = new Map(frs.map((f) => [String(f._id), f.businessName || f.fullName]));
   const dm = new Map(dcount.map((d) => [String(d._id), d]));
-  const isMine = (u) => R.isAdmin(user) || String(u.franchisor) === String(user._id);
+  // a franchisor's list is already limited to their state, so they see its money too
+  const isMine = (u) => R.isAdmin(user) || R.roleOf(user) === 'franchisor' || String(u.franchisor) === String(user._id);
   return {
     items: rows.map((u) =>
       view(u, isMine(u) ? stats.get(String(u._id)) : { ...(stats.get(String(u._id)) || {}), collected: null }, {
         franchisor: u.franchisor ? frName.get(String(u.franchisor)) || '' : '',
         districts: dm.get(String(u._id))?.n || 0,
         districtNames: (dm.get(String(u._id))?.names || []).slice(0, 12),
+        linked: String(u.franchisor || '') === String(user._id),
       })
     ),
     total,
     page: p,
     limit: l,
     canManage: R.can(user, 'partners.manage'),
+    // a franchisor manages the franchisees of their state (limited fields)
+    canManageFranchisee: R.roleOf(user) === 'franchisor',
     canChangeRole: R.roleOf(user) === 'superadmin',
   };
 }
@@ -106,9 +110,55 @@ async function getOne(user, id) {
   return view(u, stats);
 }
 
+// What a franchisor may change on a franchisee of their state.
+const FR_FIELDS = ['partnerStatus', 'enabled', 'fullName', 'businessName', 'phone', 'district', 'linkToMe'];
+
+async function franchisorUpdate(user, id, body, { ip } = {}) {
+  if (!mongoose.isValidObjectId(id)) throw fail(404, 'Not found.');
+  const u = await User().findOne({ $and: [await R.partnerScope(user, 'franchisee'), { _id: id }] });
+  if (!u) throw fail(404, 'Not found.');
+  const extra = Object.keys(body).filter((k) => !FR_FIELDS.includes(k));
+  if (extra.length) throw R.forbid('You can change only the status, sign-in, name, phone and district of a franchisee.');
+  const before = { fullName: u.fullName, businessName: u.businessName || '', phone: u.phone || '', district: u.district || '', enabled: u.enabled, partnerStatus: u.partnerStatus, franchisor: u.franchisor ? String(u.franchisor) : '' };
+  const errors = {};
+  if (body.partnerStatus !== undefined) {
+    if (!['Onboarding', 'Active', 'Inactive'].includes(body.partnerStatus)) errors.partnerStatus = 'Unknown status';
+    else u.partnerStatus = body.partnerStatus;
+  }
+  if (body.enabled !== undefined) u.enabled = Boolean(body.enabled);
+  if (body.fullName !== undefined) {
+    const v = clean(body.fullName, 120);
+    if (!v) errors.fullName = 'Enter a name';
+    else u.fullName = v;
+  }
+  if (body.businessName !== undefined) u.businessName = clean(body.businessName, 120);
+  if (body.phone !== undefined) {
+    const v = clean(body.phone, 30);
+    if (v && !/^[+()\d\s-]{7,30}$/.test(v)) errors.phone = 'Enter a valid phone number';
+    else u.phone = v;
+  }
+  if (body.district !== undefined) {
+    const v = clean(body.district, 80);
+    if (v && !(await District().exists({ state: u.state, name: v, removed: false }))) errors.district = `Choose a district of ${u.state || 'their state'}`;
+    else u.district = v;
+  }
+  if (body.linkToMe === true) u.franchisor = user._id;
+  if (Object.keys(errors).length) throw fail(400, 'Please fix the highlighted fields.', errors);
+  await u.save();
+  if (before.enabled && !u.enabled) {
+    await mongoose.model('FranchiseXSession').updateMany({ user: u._id, revokedAt: null }, { $set: { revokedAt: new Date(), revokedReason: 'user-disabled' } });
+  }
+  await N.audit(user, 'partner.update.by-franchisor', { target: u.email, detail: { before, after: { fullName: u.fullName, businessName: u.businessName || '', phone: u.phone || '', district: u.district || '', enabled: u.enabled, partnerStatus: u.partnerStatus, franchisor: u.franchisor ? String(u.franchisor) : '' } }, ip });
+  return getOne(user, id);
+}
+
 /** Admin edits: status, enabled, type, franchisor, area, role (Super Admin only). */
-async function update(user, id, body, { ip } = {}) {
-  if (!R.can(user, 'partners.manage')) throw R.forbid();
+async function update(user, id, body, meta = {}) {
+  if (!R.can(user, 'partners.manage')) {
+    if (R.roleOf(user) === 'franchisor') return franchisorUpdate(user, id, body, meta);
+    throw R.forbid();
+  }
+  const { ip } = meta;
   if (!mongoose.isValidObjectId(id)) throw fail(404, 'Not found.');
   const u = await User().findOne({ _id: id, removed: false });
   if (!u) throw fail(404, 'Not found.');

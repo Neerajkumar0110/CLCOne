@@ -113,7 +113,8 @@ module.exports = function crmRouter({ requireUser, wrap, ok }) {
   // ── partners (user management) ────────────────────────────────────────────
   r.get('/partners', need('partners.read'), wrap(async (req, res) => ok(res, await P.list(req.fxUser, req.query))));
   r.get('/partners/:id', need('partners.read'), wrap(async (req, res) => ok(res, await P.getOne(req.fxUser, req.params.id))));
-  r.patch('/partners/:id', need('partners.manage'), wrap(async (req, res) => ok(res, await P.update(req.fxUser, req.params.id, req.body || {}, meta(req)), 'Saved')));
+  // admins: any partner; a franchisor: their state's franchisees (checked in P.update)
+  r.patch('/partners/:id', need('partners.read'), wrap(async (req, res) => ok(res, await P.update(req.fxUser, req.params.id, req.body || {}, meta(req)), 'Saved')));
 
   // ── reports ───────────────────────────────────────────────────────────────
   r.get('/reports/summary', need('reports.read'), wrap(async (req, res) => ok(res, await Rep.summary(req.fxUser, req.query))));

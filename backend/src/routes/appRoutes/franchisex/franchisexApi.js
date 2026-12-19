@@ -76,6 +76,15 @@ publicRouter.get('/pincode/:code', wrap(async (req, res) => {
   return ok(res, { pincode: r.pincode, city: r.city, district: r.district, state: r.state });
 }));
 
+// Sign-up map: which franchisors already cover a state (name + districts only, no
+// contact details). No franchisor → the visitor may ask to become one.
+const lookupLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false, message: limitMsg });
+publicRouter.get('/state-franchisors', lookupLimit, wrap(async (req, res) => {
+  const state = String(req.query.state || '').trim().slice(0, 80);
+  const list = state ? await F.franchisorsInState(state) : [];
+  return ok(res, { state, franchisors: list.map(({ name, districts }) => ({ name, districts })) });
+}));
+
 // Sign up and sign in by email OTP (no passwords). "Resend code" = call send-otp again
 // (60 s gap, 5 codes per 10 min). A right code starts a session: access token in the
 // body + refresh token cookie.

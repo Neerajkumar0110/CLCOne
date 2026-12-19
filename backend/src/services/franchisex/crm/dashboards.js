@@ -213,8 +213,9 @@ async function admin(user, query) {
 async function franchisor(user, query) {
   if (!R.can(user, 'dashboard.franchisor')) throw R.forbid();
   const mine = await R.myDistricts(user);
-  const myStates = [...new Set(mine.map((d) => d.state))];
-  const state = myStates.includes(query.state) ? query.state : myStates[0] || user.state || '';
+  const myStates = await R.franchisorStates(user, mine); // district states + own state
+  const state = myStates.includes(query.state) ? query.state : myStates[0] || '';
+  const months = lastMonths(6);
   const scope = await R.candidateScope(user);
   const iscope = await R.instalmentScope(user);
   const mStart = monthStart();
@@ -223,16 +224,25 @@ async function franchisor(user, query) {
   const owners = await User().find({ _id: { $in: ownerIds } }).select('fullName businessName').lean();
   const ownerName = new Map(owners.map((o) => [String(o._id), o.businessName || o.fullName]));
   const stateMatch = { removed: false, draft: false, state };
-  const [kMe, kState, fee, frStats, myFranchisees, perOwner, perOwnerFr, myDistrictAdm] = await Promise.all([
+  // every franchisee of the state, linked to this franchisor or not (user ask 2026-12-18)
+  const stateFrWhere = { accountType: 'franchisee', removed: false, role: 'user', state: { $in: R.stateRx([state].filter(Boolean)) } };
+  const [kMe, kState, fee, myFranchisees, perOwner, perOwnerFr, myDistrictAdm, monthly, monthlyAdm] = await Promise.all([
     candidateKpis(scope),
     candidateKpis(stateMatch),
     feeKpis(iscope),
-    User().aggregate([{ $match: { accountType: 'franchisee', franchisor: user._id, removed: false, role: 'user' } }, { $group: { _id: null, n: { $sum: 1 }, month: { $sum: { $cond: [{ $gte: ['$createdAt', mStart] }, 1, 0] } } } }]),
-    User().find({ accountType: 'franchisee', franchisor: user._id, removed: false, role: 'user' }).select('fullName businessName district partnerStatus').lean(),
+    state
+      ? User().find(stateFrWhere).select('fullName businessName email phone district partnerStatus enabled franchisor createdAt lastLoginAt').sort({ createdAt: -1 }).lean()
+      : [],
     Candidate().aggregate([{ $match: { ...stateMatch, franchisor: { $ne: null } } }, { $group: { _id: '$franchisor', referred: { $sum: 1 }, admitted: { $sum: { $cond: [{ $eq: ['$stage', 'Admitted'] }, 1, 0] } } } }]),
     User().aggregate([{ $match: { accountType: 'franchisee', removed: false, role: 'user', franchisor: { $in: ownerIds.map((x) => new mongoose.Types.ObjectId(x)) } } }, { $group: { _id: '$franchisor', n: { $sum: 1 } } }]),
     Candidate().aggregate([{ $match: { ...scope, stage: 'Admitted' } }, { $group: { _id: '$district', n: { $sum: 1 } } }]),
+    monthlyReferrals(scope, months),
+    monthlyAdmissions(scope, months),
   ]);
+  // franchisor accounts of this state + district owners (counted once)
+  const stateFrIds = state ? (await User().find({ accountType: 'franchisor', removed: false, enabled: true, role: 'user', state: { $in: R.stateRx([state]) } }).select('_id').lean()).map((x) => String(x._id)) : [];
+  const frInState = new Set([...ownerIds, ...stateFrIds]).size;
+  const frStats = [{ n: myFranchisees.length, month: myFranchisees.filter((f) => f.createdAt >= mStart).length }];
   const frStatsMap = await require('./partners').statsFor(myFranchisees.map((f) => f._id), 'franchisee');
   const po = new Map(perOwner.map((p) => [String(p._id), p]));
   const pf = new Map(perOwnerFr.map((p) => [String(p._id), p.n]));
@@ -260,12 +270,12 @@ async function franchisor(user, query) {
     role: 'franchisor',
     state,
     states: myStates,
-    sole: ownerIds.length === 1 && ownerIds[0] === String(user._id),
+    sole: new Set([...ownerIds, ...stateFrIds]).size <= 1,
     kpis: {
       districtsInState: stateDistricts.length,
       assignedInState: stateDistricts.filter((d) => d.franchisor).length,
       unassignedInState: unassigned.length,
-      franchisorsInState: ownerIds.length,
+      franchisorsInState: frInState,
       myDistricts: mine.filter((d) => d.state === state).length,
       myFranchisees: frStats[0]?.n || 0,
       myFranchiseesThisMonth: frStats[0]?.month || 0,
@@ -279,8 +289,27 @@ async function franchisor(user, query) {
     allocation,
     unassigned,
     franchisees: myFranchisees
-      .map((f) => ({ id: String(f._id), name: f.businessName || f.fullName, owner: f.fullName, district: f.district || '', status: f.partnerStatus || 'Onboarding', ...(frStatsMap.get(String(f._id)) || { referred: 0, admitted: 0, collected: 0 }) }))
-      .sort((a, b) => b.referred - a.referred),
+      .map((f) => ({
+        id: String(f._id),
+        name: f.businessName || f.fullName,
+        owner: f.fullName,
+        fullName: f.fullName,
+        businessName: f.businessName || '',
+        email: f.email,
+        phone: f.phone || '',
+        district: f.district || '',
+        status: f.partnerStatus || 'Onboarding',
+        enabled: f.enabled !== false,
+        linked: String(f.franchisor || '') === String(user._id),
+        joinedAt: f.createdAt,
+        lastLoginAt: f.lastLoginAt || null,
+        ...(frStatsMap.get(String(f._id)) || { referred: 0, admitted: 0, month: 0, collected: 0 }),
+      }))
+      .sort((a, b) => b.referred - a.referred || new Date(b.joinedAt) - new Date(a.joinedAt)),
+    districtNames: stateDistricts.map((d) => d.name).sort(),
+    monthly,
+    monthlyAdm,
+    me: { name: user.businessName || user.fullName, since: user.createdAt },
     myDistricts: mine.filter((d) => d.state === state).map((d) => ({ district: d.name, admissions: adm.get(d.name) || 0, hasFranchisee: myFranchisees.some((f) => f.district === d.name) })).sort((a, b) => b.admissions - a.admissions),
   };
 }
@@ -292,17 +321,18 @@ async function franchisee(user) {
   const iscope = await R.instalmentScope(user);
   const months = lastMonths(6);
   const st = await settings.get();
-  const [k, fee, monthly, dues, fr] = await Promise.all([
+  const [k, fee, monthly, dues, fr, monthlyAdm] = await Promise.all([
     candidateKpis(scope),
     feeKpis(iscope),
     monthlyReferrals(scope, months),
     F.dues(user, { show: 'due', limit: 6 }),
     user.franchisor ? User().findById(user.franchisor).select('fullName businessName').lean() : null,
+    monthlyAdmissions(scope, months),
   ]);
   const rate = st.commission.franchisee || 0;
   return {
     role: 'franchisee',
-    profile: { name: user.businessName || user.fullName, owner: user.fullName, district: user.district || '', state: user.state || '', franchisor: fr ? fr.businessName || fr.fullName : '' },
+    profile: { name: user.businessName || user.fullName, owner: user.fullName, district: user.district || '', state: user.state || '', franchisor: fr ? fr.businessName || fr.fullName : '', status: user.partnerStatus || 'Onboarding', since: user.createdAt },
     kpis: {
       referrals: k.total,
       referralsThisMonth: k.thisMonth,
@@ -318,6 +348,7 @@ async function franchisee(user) {
       revenue: Math.round((fee.collected * rate) / 100),
     },
     monthly,
+    monthlyAdm,
     dues: dues.items,
   };
 }

@@ -176,7 +176,7 @@ async function registerSendOtp(body, { ip } = {}) {
   if (body.accountType !== undefined && body.accountType !== '' && !ACCOUNT_TYPES.includes(body.accountType)) {
     throw fail(400, 'Choose Franchisor, Franchisee or Collaborator.', { accountType: 'Not available' });
   }
-  const accountType = body.accountType || 'franchisee';
+  let accountType = body.accountType || 'franchisee';
   const pincode = cleanPin(body.pincode);
 
   const errors = {};
@@ -201,8 +201,17 @@ async function registerSendOtp(body, { ip } = {}) {
       area = {};
     }
   }
+  // One franchisor per state at sign-up: if the state already has one, the person
+  // joins as a franchisee under them (user ask 2026-12-18). The state comes from the
+  // PIN code on the server; the typed state is used only when the lookup is down.
+  if (accountType === 'franchisor') {
+    const st = area.state || clean(body.state, 80);
+    if (!st) throw fail(400, 'Enter your PIN code so we can check your state.', { pincode: 'Required' });
+    if ((await franchisorsInState(st)).length) accountType = 'franchisee';
+    if (!area.state) area.state = st;
+  }
   const pending = { fullName, username, phone, accountType, pincode, location: clean(body.location, 120), ...area };
-  return issueOtp({ email, purpose: 'register', name: fullName, pending, ip });
+  return { ...(await issueOtp({ email, purpose: 'register', name: fullName, pending, ip })), accountType };
 }
 
 // Sign up step 2: email + code → account created, signed in.
@@ -211,6 +220,7 @@ async function registerVerifyOtp(body) {
   if (!EMAIL_RE.test(email)) throw fail(400, 'Enter a valid email', { email: 'Enter a valid email' });
   const row = await checkOtp({ email, purpose: 'register', otp: body.otp });
   const p = row.pending || {};
+  if (p.accountType === 'franchisor' && (!p.state || (await franchisorsInState(p.state)).length)) p.accountType = 'franchisee';
   let user;
   try {
     user = await User().create({
@@ -234,12 +244,41 @@ async function registerVerifyOtp(body) {
   return { user };
 }
 
-// A new franchisee belongs to the franchisor who owns their district.
+// Franchisors who cover a state: franchisor accounts whose own state it is, plus
+// the owners of its districts. Returns [{ id, name, districts }] (id stays server-side).
+async function franchisorsInState(stateName) {
+  const state = clean(stateName, 80);
+  if (!state) return [];
+  const rx = new RegExp(`^${escapeRe(state)}$`, 'i');
+  const districts = await mongoose.model('FranchiseXDistrict').find({ state: rx, removed: false, franchisor: { $ne: null } }).select('name franchisor').lean();
+  const owners = [...new Set(districts.map((d) => String(d.franchisor)))];
+  const users = await User()
+    .find({ removed: false, enabled: true, accountType: 'franchisor', $or: [{ state: rx }, { _id: { $in: owners } }] })
+    .select('fullName businessName state district')
+    .sort({ createdAt: 1 })
+    .lean();
+  return users.map((u) => {
+    const own = districts.filter((d) => String(d.franchisor) === String(u._id)).map((d) => d.name);
+    if (u.district && rx.test(u.state || '')) own.push(u.district);
+    return { id: String(u._id), name: u.businessName || u.fullName, districts: [...new Set(own)].sort() };
+  });
+}
+
+// A new franchisee belongs to the franchisor who owns their district; if no one
+// owns it, to their state's franchisor when the state has exactly one.
 async function linkFranchisor(user) {
-  if (user.accountType !== 'franchisee' || user.franchisor || !user.state || !user.district) return;
-  const d = await mongoose.model('FranchiseXDistrict').findOne({ state: user.state, name: user.district, removed: false }).select('franchisor').lean();
-  if (d?.franchisor) {
-    user.franchisor = d.franchisor;
+  if (user.accountType !== 'franchisee' || user.franchisor || !user.state) return;
+  let owner = null;
+  if (user.district) {
+    const d = await mongoose.model('FranchiseXDistrict').findOne({ state: user.state, name: user.district, removed: false }).select('franchisor').lean();
+    owner = d?.franchisor || null;
+  }
+  if (!owner) {
+    const list = await franchisorsInState(user.state);
+    if (list.length === 1) owner = list[0].id;
+  }
+  if (owner) {
+    user.franchisor = owner;
     await user.save();
   }
 }
@@ -537,6 +576,7 @@ module.exports = {
   userFromToken,
   publicUser,
   registerSendOtp,
+  franchisorsInState,
   registerVerifyOtp,
   loginSendOtp,
   loginVerifyOtp,

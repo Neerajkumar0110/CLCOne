@@ -1,0 +1,6 @@
+/* department details on a task (My Tasks, task sheet, Sales target card) */
+.dti { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.dti-dept { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; color: #fff; background: var(--c); }
+.dti-kv { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border-radius: 8px; font-size: 12px; background: color-mix(in srgb, var(--c) 9%, #fff); border: 1px solid color-mix(in srgb, var(--c) 22%, #e2e8f0); }
+.dti-kv small { font-size: 11px; color: #64748b; font-weight: 600; }
+.dti-kv b { color: #0f172a; font-weight: 700; }

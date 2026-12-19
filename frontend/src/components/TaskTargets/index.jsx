@@ -10,6 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { request } from '@/request';
 import erpApi from '@/pages/AttendanceErp/api';
 import './taskTargets.css';
+import DeptTaskInfo from '@/pages/AttendanceErp/admin/DeptTaskInfo';
 
 const nf = (n) => Number(n || 0).toLocaleString('en-IN');
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -85,6 +86,7 @@ function TaskCard({ t, onChanged }) {
         <span className={`tt-st ${p && p.done ? 'green' : p && p.missed && t.status !== 'Done' ? 'red' : ST_CLS[t.status] || ''}`}>{p && p.done ? 'Done · all targets reached' : p && p.missed && t.status !== 'Done' ? 'Overdue · target missed' : t.status}</span>
       </div>
       {t.desc && <p className="tt-desc">{t.desc}</p>}
+      <DeptTaskInfo task={t} />
       {p && <div className={`tt-sum${p.missed && !p.done ? ' missed' : ''}`}><b>{p.reached} of {p.total}</b> target{p.total === 1 ? '' : 's'} reached · <b>{p.overall}%</b>{p.done ? '' : p.missed ? ` — the period ended on ${fmtDay(p.to)}, so the task is overdue` : ' — the task turns Done when every target is reached'}</div>}
       {p && <TargetRows progress={p} />}
       <div className="tt-card-ft">

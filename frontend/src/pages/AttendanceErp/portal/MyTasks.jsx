@@ -12,6 +12,7 @@ import { KeyOutlined } from '@ant-design/icons';
 import api, { erpPreview } from '../api';
 import { PlayCircleOutlined, PauseCircleOutlined, HourglassOutlined } from '@ant-design/icons';
 import { AppstoreOutlined, FieldTimeOutlined as TimeIc } from '@ant-design/icons';
+import DeptTaskInfo from '../admin/DeptTaskInfo';
 
 const fmtTime = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
 const fmtLeft = (min) => {
@@ -137,6 +138,7 @@ export default function MyTasks() {
                     <ExportOutlined className="tk-ext" />
                   </div>
                   {t.desc && <p>{t.desc}</p>}
+                  <DeptTaskInfo task={t} />
                   {t.status === 'Changes needed' && t.reviewNote && <p className="tk-back">↩ Sent back by {t.reviewedBy}: {t.reviewNote}</p>}
                   <div className="tk-meta">
                     <span><UserOutlined /> {t.from}</span>

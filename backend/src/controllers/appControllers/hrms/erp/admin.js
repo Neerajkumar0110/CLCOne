@@ -1069,7 +1069,50 @@ const employeesLiteBody = async (req, res) => {
   }
   // dept = the department by role (Sales / Support / IT …) for the Task Manager's department picker (2026-12-14)
   const { departmentOfRole } = require('../../../../config/roles');
-  return ok(res, { list: list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: departmentOfRole(e.role), employeeCode: e.employeeCode })), departments: S.departments, leaveTypes: E.LEAVE_TYPES });
+  const rows = list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: departmentOfRole(e.role), employeeCode: e.employeeCode }));
+  // department heads (2026-12-18): a task given to a department goes to its head
+  const heads = everyone ? deptHeads(rows, list, S.deptHeads) : {};
+  return ok(res, { list: rows, heads, departments: S.departments, leaveTypes: E.LEAVE_TYPES });
+};
+
+// Head of each department (2026-12-18). Saved choice (ERP settings deptHeads)
+// when that person is still in the department; otherwise the highest role there
+// (Sales Manager first, then down the Sales ladder; Web Developer before AI
+// Intern), skipping QA test accounts.
+const HEAD_ORDER = ['Sales Manager', 'Team Manager', 'Team Leader', 'Assistant Team Leader', 'Senior Executive', 'Executive', 'Sales Intern', 'Web Developer', 'AI Intern', 'Teacher', 'Finance', 'HR', 'Support'];
+const isTestAccount = (e) => /(^|[.\s_-])qa([.\s_-]|$)|qa test|test account/i.test(`${e.name || ''} ${e.email || ''}`);
+function deptHeads(rows, full, saved = {}) {
+  const email = new Map(full.map((e) => [String(e._id), e.email || '']));
+  const out = {};
+  const depts = [...new Set(rows.map((r) => r.dept))].filter((d) => d && d !== 'Admin' && d !== 'CRM');
+  for (const d of depts) {
+    const inD = rows.filter((r) => r.dept === d);
+    const pick = saved && saved[d] && inD.find((r) => String(r._id) === String(saved[d]));
+    if (pick) {
+      out[d] = { id: String(pick._id), name: pick.name, role: pick.role, saved: true };
+      continue;
+    }
+    const rank = (r) => (HEAD_ORDER.includes(r.role) ? HEAD_ORDER.indexOf(r.role) : 99) + (isTestAccount({ name: r.name, email: email.get(String(r._id)) }) ? 1000 : 0);
+    const best = [...inD].sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)))[0];
+    if (best) out[d] = { id: String(best._id), name: best.name, role: best.role, saved: false };
+  }
+  return out;
+}
+
+// PUT /admin/dept-heads { dept, id } — owner / Super Admin / Admin set who heads a department (2026-12-18)
+const deptHeadSet = async (req, res) => {
+  if (!req.admin || req.admin.demoAccount || !['owner', 'Super Admin', 'Admin'].includes(req.admin.role)) return bad(res, 'Only the owner, Super Admin or Admin can set a department head.', 403);
+  const dept = String((req.body && req.body.dept) || '').trim();
+  const id = String((req.body && req.body.id) || '');
+  const { departmentOfRole, DEPARTMENT_ROLES } = require('../../../../config/roles');
+  if (!DEPARTMENT_ROLES[dept] || dept === 'Admin') return bad(res, 'Unknown department.', 400);
+  const u = mongoose.isValidObjectId(id) ? await mongoose.model('Admin').findOne({ _id: id, removed: false, enabled: true }).select('name surname role').lean() : null;
+  if (!u || departmentOfRole(u.role) !== dept) return bad(res, `Pick someone from ${dept}.`, 400);
+  const S = await E.getSettings(true);
+  const before = (S.deptHeads || {})[dept] || '';
+  await E.saveSettings({ deptHeads: { ...(S.deptHeads || {}), [dept]: String(u._id) } }, E.fullName(req.admin));
+  await E.audit(req, { action: 'Department head set', employee: u._id, employeeName: E.fullName(u), oldValue: before, newValue: `${dept} head`, reason: '' }).catch(() => {});
+  return ok(res, { dept, id: String(u._id), name: E.fullName(u), role: u.role }, `${E.fullName(u)} is now the ${dept} head.`);
 };
 const employeesLite = async (req, res) => (req.admin && ['Teacher', 'Team Leader'].includes(req.admin.role) ? employeesLiteBody(req, res) : guard(employeesLiteBody)(req, res));
 
@@ -1092,6 +1135,7 @@ module.exports = {
   employees,
   employeeUpdate,
   employeesLite,
+  deptHeadSet,
   auditList,
   notifications,
   notificationsReadAll,
