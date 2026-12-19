@@ -89,7 +89,7 @@ function documentHtml({ subject, preheader, body, footer }) {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #E2E8F0;border-radius:16px">
     <tr><td style="padding:24px 40px;border-bottom:1px solid #E2E8F0;background:#FFFFFF">
       ${LOGO_OK
-        ? `<img src="${esc(LOGO_SRC)}" alt="${esc(BRAND())}" width="190" height="44" style="display:block;width:190px;height:44px;border:0">`
+        ? `<img src="${esc(LOGO_SRC)}" alt="${esc(BRAND())}" width="190" height="47" style="display:block;width:190px;height:47px;border:0">`
         : `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
         <td style="width:34px;vertical-align:middle">${require('../mail/layout').markImg(34, esc(BRAND()))}</td>
         <td style="padding-left:10px;font-family:${FONT};font-size:15px;font-weight:700;color:#0F172A;vertical-align:middle">${esc(BRAND())}</td>
@@ -242,23 +242,55 @@ function programmeEmail({ name, result, unsubscribeUrl, S }) {
       ([k, label, v], i) => `<tr><td valign="top" style="width:46px;padding:14px 0;${i < items.length - 1 ? 'border-bottom:1px solid #E2E8F0;' : ''}"><img src="${esc(ICON_URL(k))}" width="34" height="34" alt="" style="display:block;width:34px;height:34px;border:0"></td><td style="padding:14px 0;${i < items.length - 1 ? 'border-bottom:1px solid #E2E8F0;' : ''}font-family:${FONT}"><b style="display:block;font-size:14px;color:#0F172A">${esc(label)}</b><span style="font-size:13px;line-height:20px;color:#64748B">${esc(v)}</span></td></tr>`
     )
     .join('');
-  const block = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #E2E8F0;border-radius:16px">
-      <tr><td style="padding:20px 22px;background:#0F172A;border-radius:16px 16px ${items.length ? '0 0' : '16px 16px'}">
-        <div style="font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.06em;color:#93C5FD">OUR PROGRAMME</div>
-        <div style="margin-top:6px;font-family:${FONT};font-size:20px;font-weight:800;color:#ffffff">${esc(P.name || 'Learning & Career Development Programme')}</div>
-        <div style="margin-top:4px;font-family:${FONT};font-size:13px;color:#CBD5E1">${esc(P.blurb || 'For final-year students and fresh graduates who want an industry-ready start.')}</div>
+  const block = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #BBD7FF;border-radius:16px">
+      <tr><td style="padding:20px 22px;background:#155BC7;border-radius:16px 16px ${items.length ? '0 0' : '16px 16px'}">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td style="font-family:${FONT}">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.06em;color:#BFDBFE">YOUR PROGRAMME</div>
+            <div style="margin-top:6px;font-size:20px;line-height:27px;font-weight:800;color:#ffffff">${esc(P.name || 'Learning & Career Development Programme')}</div>
+            <div style="margin-top:4px;font-size:13px;line-height:20px;color:#E5F0FF">${esc(P.blurb || 'For final-year students and fresh graduates who want an industry-ready start.')}</div>
+          </td>
+          <td align="right" valign="middle" style="width:58px;padding-left:10px"><img src="${esc(ICON_URL('trophy'))}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border:0"></td>
+        </tr></table>
       </td></tr>
       ${items.length ? `<tr><td style="padding:4px 22px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemRows}</table></td></tr>` : ''}
     </table>`;
   const phone = (S.contact && S.contact.phone) || '';
+  const scoreCard = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #CFE1F8;border-radius:16px;background:#F7FBFF">
+      <tr><td style="padding:20px 22px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td valign="middle" style="width:128px;padding-right:18px">
+            <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="width:112px;height:112px;border:8px solid #2D9CFF;border-radius:60px;background:#FFFFFF">
+              <tr><td align="center" valign="middle" style="font-family:${FONT}">
+                <div style="font-size:11px;color:#526B8B">YOUR SCORE</div>
+                <div style="font-size:30px;line-height:34px;font-weight:800;color:#10346B">${esc(result.pct)}%</div>
+              </td></tr>
+            </table>
+          </td>
+          <td valign="middle" style="font-family:${FONT}">
+            <div style="font-size:24px;line-height:30px;font-weight:800;color:#174A9E">Great job!</div>
+            <div style="margin-top:4px;font-size:14px;line-height:21px;color:#334155">You scored ${esc(result.pct)}% in the assessment.</div>
+          </td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="padding:0 16px 16px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="8"><tr>
+          <td align="center" style="padding:12px 6px;border:1px solid #CBE8D9;border-radius:12px;background:#EFFBF5;font-family:${FONT}">
+            <div style="font-size:20px;font-weight:800;color:#14814A">${esc(result.correct)}</div><div style="font-size:11px;color:#526B8B">Correct answers</div>
+          </td>
+          <td align="center" style="padding:12px 6px;border:1px solid #F3D0D4;border-radius:12px;background:#FFF5F5;font-family:${FONT}">
+            <div style="font-size:20px;font-weight:800;color:#C43D4B">${esc(result.incorrect)}</div><div style="font-size:11px;color:#526B8B">Incorrect answers</div>
+          </td>
+          <td align="center" style="padding:12px 6px;border:1px solid #DCE5F0;border-radius:12px;background:#F5F8FC;font-family:${FONT}">
+            <div style="font-size:20px;font-weight:800;color:#63748B">${esc(result.unanswered)}</div><div style="font-size:11px;color:#526B8B">Unanswered</div>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>`;
   const body = [
-    hero({ eyebrow: 'Learning & career development', title: 'Build your job-ready skills', text: `Hello ${name}, here is a learning path based on your assessment performance.` }),
     hello(name),
-    p('Thank you for taking the time to complete our assessment. Your assessment has been successfully evaluated.'),
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #E2E8F0;border-radius:14px;background:#F8FAFC"><tr>
-      <td style="padding:18px 20px;font-family:${FONT};font-size:14px;color:#64748B">Your score</td>
-      <td align="right" style="padding:18px 20px;font-family:${FONT};font-size:28px;font-weight:800;color:#0F172A">${esc(result.pct)}%</td>
-    </tr></table>`,
+    p('Thank you for taking the time to complete your assessment. Your result has been evaluated successfully.'),
+    scoreCard,
     p('While your current score does not meet the eligibility criteria for the current hiring opportunity, we would like to introduce you to our learning and career development programme — built to take you from where you are today to job-ready.'),
     block,
     button(P.url, 'Explore Our Program'),

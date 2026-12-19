@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import Ic from './icons';
 import './hire.css';
+import './portal.css';
 import markUrl from './clc-mark.png';
-// the original Career Lab Consulting wordmark (same artwork as the CRM login
-// logo, lettering in dark navy so it reads on the portal's light pages)
+// the original Career Lab Consulting wordmark (kept for older pages)
 import wordmarkUrl from './clc-logo.png';
 
 // the company mark (colour "C" of the Career Lab Consulting logo)
@@ -39,12 +39,70 @@ export function useTitle(title) {
   }, [title]);
 }
 
-export function Brand({ className = '' }) {
+// Career Lab Consulting official lockup: colour "C" mark + serif wordmark,
+// optionally with a tagline, divider and a right-hand label.
+export function Brand({ className = '', tagline = '', sub = '', dark = false }) {
   return (
-    <div className={`hp-brand ${className}`}>
-      <img className="hp-wordmark" src={wordmarkUrl} alt="Career Lab Consulting" width={186} height={46} />
-      <span className="hp-brand-divider" aria-hidden="true" />
-      <span className="hp-brand-sub">Talent Assessment</span>
+    <div className={`hs-brand${dark ? ' dark' : ''} ${className}`}>
+      <div className="hs-brand-lock">
+        <img className="hs-brand-wordmark" src={wordmarkUrl} alt="Career Lab Consulting" />
+        {tagline ? <span className="hs-brand-tag">{tagline}</span> : null}
+      </div>
+      {sub ? (
+        <>
+          <span className="hs-brand-div" aria-hidden="true" />
+          <span className="hs-brand-sub">{sub}</span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// decorative blue waves + dot grid used behind the new student screens
+export function Backdrop({ vivid = false, className = '' }) {
+  return (
+    <div className={`hs-bg${vivid ? ' vivid' : ''} ${className}`} aria-hidden="true">
+      <span className="hs-dots hs-dots-a" />
+      <span className="hs-dots hs-dots-b" />
+      <svg className="hs-wave" viewBox="0 0 1440 220" preserveAspectRatio="none">
+        <path className="w1" d="M0 122 C 220 32 430 194 720 132 C 1020 68 1240 24 1440 112 L1440 220 L0 220 Z" />
+        <path className="w2" d="M0 164 C 260 94 480 222 800 162 C 1100 106 1280 72 1440 152 L1440 220 L0 220 Z" />
+        <path className="w3" d="M0 198 C 300 152 560 232 900 192 C 1150 162 1320 152 1440 188 L1440 220 L0 220 Z" />
+      </svg>
+    </div>
+  );
+}
+
+// small student identity pill (name + college/course, chevron like the design)
+export function StudentPill({ student, compact = false }) {
+  if (!student) return null;
+  const sub = [student.college, [student.course, student.specialization].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  return (
+    <div className={`hs-student${compact ? ' compact' : ''}`}>
+      <span className="hs-student-av" aria-hidden="true">
+        <Ic name="user" size={14} stroke={2.4} />
+      </span>
+      <span className="hs-student-tx">
+        <b>{student.name}</b>
+        {sub ? <small>{sub}</small> : null}
+      </span>
+      <Ic name="chevronDown" size={13} className="hs-student-caret" />
+    </div>
+  );
+}
+
+export function PortalArtwork({ icon = 'brainCircuit', label = 'AI assessment', className = '' }) {
+  return (
+    <div className={`hp-artwork ${className}`} aria-hidden="true">
+      <span className="hp-artwork-grid" />
+      <span className="hp-artwork-orbit" />
+      <div className="hp-artwork-core">
+        <Ic name={icon} size={64} stroke={1.5} />
+      </div>
+      <span className="hp-artwork-tag">{label}</span>
+      <span className="hp-artwork-node camera"><Ic name="camera" size={18} /></span>
+      <span className="hp-artwork-node mic"><Ic name="mic" size={18} /></span>
+      <span className="hp-artwork-node screen"><Ic name="screenShare" size={18} /></span>
     </div>
   );
 }
@@ -73,7 +131,7 @@ export function Steps({ current = 0 }) {
 
 export function Loading({ label = 'Loading…' }) {
   return (
-    <div className="hp" role="status" aria-live="polite">
+    <div className="hp">
       <Brand />
       <div style={{ marginTop: 120, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, color: '#64748B', fontSize: 14 }}>
         <span className="hp-spin" aria-hidden="true" />
@@ -86,8 +144,8 @@ export function Loading({ label = 'Loading…' }) {
 // a full-page message (invalid / expired link, mobile notice, errors)
 export function StatePage({ icon = 'info', tone = '', title, children, actions }) {
   return (
-    <div className="hp">
-      <Brand />
+    <div className="hp hs-state-page">
+      <Brand stack sub="Talent Assessment" />
       <main className="hp-card lg hp-state">
         <div className={`big ${tone}`}>
           <Ic name={icon} size={34} stroke={1.8} />

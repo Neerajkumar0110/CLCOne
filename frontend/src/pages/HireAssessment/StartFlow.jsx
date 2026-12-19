@@ -2,16 +2,100 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Ic from './icons';
 import { pub } from './api';
-import { Loading, StatePage, isMobileDevice, canShareScreen, fmtDateTime, usePortalFont, useTitle } from './shared';
+import { Loading, StatePage, isMobileDevice, canShareScreen, fmtDateTime, usePortalFont, useTitle, Brand } from './shared';
 import Instructions from './Instructions';
 import SystemCheck from './SystemCheck';
 import Assessment from './Assessment';
-import { Result, Review } from './Result';
+import { Result, Review, ResultSummary } from './Result';
+import allsetHeadUrl from './assets/allset-head.png';
 
 // /assessment/start/:token        — the link in the student's email
 // /assessment/start/:token/review — Review Answers
 // The server says which step the student is on (session.step); this page
 // shows that step. Instructions → System check → Assessment → Result.
+
+// Landing view shown when the student opens the link from the email
+// (screenshot 2 — "You're all set, Ramu!" / Assessment details).
+function Landing({ session, onBegin }) {
+  const st = session.student || {};
+  const a = session.assessment || {};
+  const first = String(st.name || '').split(/\s+/).filter(Boolean)[0] || 'there';
+  const rows = [
+    ['clipboard', 'Assessment', a.title || 'Talent Assessment'],
+    ['list', 'Number of questions', `${a.questionCount} questions`],
+    ['timer', 'Duration', `${a.durationMin} minutes`],
+    ['laptop', 'Assessment type', 'Online proctored MCQ'],
+    ['calendar', 'Link valid until', session.linkExpires ? fmtDateTime(session.linkExpires) : '—'],
+  ];
+  const before = [
+    'Keep your camera and microphone on during the assessment.',
+    'Share your entire screen when asked — the assessment runs in full screen.',
+    'Stay in the assessment window; switching tabs or windows is recorded.',
+    'Complete the assessment independently — no phones, notes or outside help.',
+    'Keep a stable internet connection and your laptop charged.',
+    'The assessment is timed; it submits automatically when the time is up.',
+  ];
+  return (
+    <div className="hs-page hs-landing">
+      <div className="hs-landing-top">
+        <Brand />
+      </div>
+      <div className="hs-landing-hero">
+        <div className="hs-landing-hero-in">
+          <div className="hs-landing-copy">
+            <span className="hs-hero-pill">
+              <Ic name="checkCircle" size={11} stroke={2.6} />
+              ASSESSMENT REGISTRATION CONFIRMED
+            </span>
+            <h1>
+              You’re all set, <span>{first}!</span>
+            </h1>
+            <p>Thank you for confirming your details. Your assessment is ready — review the details below and start when you’re comfortable.</p>
+          </div>
+          <img className="hs-landing-art" src={allsetHeadUrl} alt="" aria-hidden="true" />
+        </div>
+      </div>
+      <main className="hs-landing-main">
+        <section className="hs-details-card" aria-labelledby="hs-details-h">
+          <span className="hs-dark-pill" id="hs-details-h">
+            Assessment Details
+          </span>
+          {rows.map(([ic, k, v]) => (
+            <div key={k} className="hs-detail-row">
+              <span className="ic">
+                <Ic name={ic} size={13} />
+              </span>
+              <span className="k">{k}</span>
+              <b>{v}</b>
+            </div>
+          ))}
+        </section>
+        <div className="hs-landing-cta">
+          <button type="button" className="hs-btn lg" onClick={onBegin}>
+            Start Your Assessment
+            <Ic name="arrowRight" size={15} />
+          </button>
+        </div>
+        <p className="hs-landing-note">
+          You can start whenever you’re ready. Make sure you’re in a quiet place with a stable internet connection.
+          <br />
+          The assessment will open in full screen and requires camera, microphone and screen sharing.
+        </p>
+        <div className="hs-before">
+          <span className="hs-dark-pill">Before you start</span>
+          <ul>
+            {before.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </div>
+      </main>
+      <footer className="hs-landing-foot">
+        <b>Career Lab Consulting</b>
+      </footer>
+    </div>
+  );
+}
 
 function MobileNotice({ token, session }) {
   const [state, setState] = useState('idle');
@@ -55,11 +139,13 @@ export default function StartFlow() {
   const parts = location.pathname.split('/').filter(Boolean);
   const token = decodeURIComponent(parts[2] || '');
   const isReview = parts[3] === 'review';
+  const isSummary = parts[3] === 'summary';
 
   const [session, setSession] = useState(null);
   const [error, setError] = useState(null);
   const [step, setStep] = useState(null);
   const [attempt, setAttempt] = useState(null);
+  const [begun, setBegun] = useState(false);
 
   const load = useCallback(
     async (open) => {
@@ -85,7 +171,7 @@ export default function StartFlow() {
   }, [step, token]);
 
   const titles = { instructions: 'Before you begin', system: 'System check', test: 'Assessment', result: 'Your result', ended: 'Assessment ended' };
-  useTitle(isReview ? 'Review answers' : titles[step] || 'Assessment');
+  useTitle(isReview ? 'Review answers' : isSummary ? 'Result summary' : step === 'instructions' && !begun ? 'Assessment registration confirmed' : titles[step] || 'Assessment');
 
   const onDone = useCallback(async () => {
     setAttempt(null);
@@ -160,7 +246,10 @@ export default function StartFlow() {
         </StatePage>
       );
     }
-    return isReview ? <Review token={token} onBack={() => navigate(`/assessment/start/${encodeURIComponent(token)}`)} /> : <Result token={token} onReview={() => navigate(`/assessment/start/${encodeURIComponent(token)}/review`)} />;
+    const base = `/assessment/start/${encodeURIComponent(token)}`;
+    if (isReview) return <Review token={token} onBack={() => navigate(base)} />;
+    if (isSummary) return <ResultSummary token={token} onBack={() => navigate(base)} />;
+    return <Result token={token} onReview={() => navigate(`${base}/review`)} onSummary={() => navigate(`${base}/summary`)} />;
   }
 
   if (step === 'expired') {
@@ -176,6 +265,18 @@ export default function StartFlow() {
       <StatePage icon="lock" tone="warn" title="This assessment has already been taken">
         <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Each student can take the assessment once. Contact us if you think something went wrong.</p>
       </StatePage>
+    );
+  }
+
+  if (step === 'instructions' && !begun) {
+    return (
+      <Landing
+        session={session}
+        onBegin={() => {
+          setBegun(true);
+          window.scrollTo(0, 0);
+        }}
+      />
     );
   }
 
@@ -208,6 +309,7 @@ export default function StartFlow() {
     return (
         <SystemCheck
           token={token}
+          student={session.student}
           onBack={() => {
             setStep('instructions');
             window.scrollTo(0, 0);

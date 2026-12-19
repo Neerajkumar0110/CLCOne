@@ -148,7 +148,7 @@ async function sendLink(doc, token) {
 // ── registration ─────────────────────────────────────────────────────────────
 const COURSES = ['B.Tech', 'B.E.', 'BCA', 'MCA', 'B.Sc', 'M.Sc', 'M.Tech', 'BBA', 'MBA', 'B.Com', 'Diploma', 'Other'];
 const YEARS = ['1st year', '2nd year', '3rd year', '4th year', 'Final year', 'Graduated'];
-const SEMESTERS = ['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4', 'Semester 5', 'Semester 6', 'Semester 7', 'Semester 8', 'Semester 9', 'Semester 10', 'Completed'];
+const SEMESTERS = ['Semester 1', 'Semester 2', 'Semester 3', 'Semester 4', 'Semester 5', 'Semester 6', 'Semester 7', 'Semester 8', 'Completed'];
 const GENDERS = ['Female', 'Male', 'Other', 'Prefer not to say'];
 const STATES = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
@@ -936,6 +936,9 @@ async function result(token) {
   if (step !== 'result') throw err(409, 'Your result is not ready yet.', { code: step });
   return {
     name: doc.name,
+    college: doc.college || '',
+    course: doc.course || '',
+    specialization: doc.specialization || '',
     title: S.title,
     passPct: S.passPct,
     result: doc.result,
@@ -973,7 +976,7 @@ async function review(token, { filter = 'all', page = 1 } = {}) {
   const size = 10;
   const pages = Math.max(1, Math.ceil(list.length / size));
   const p = Math.min(pages, Math.max(1, Number(page) || 1));
-  return { counts, filter: f, page: p, pages, total: list.length, items: list.slice((p - 1) * size, p * size), result: doc.result };
+  return { counts, filter: f, page: p, pages, total: list.length, items: list.slice((p - 1) * size, p * size), result: doc.result, name: doc.name };
 }
 
 async function unsubscribe(token) {
