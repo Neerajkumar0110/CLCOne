@@ -16,12 +16,12 @@ export const THEMES = {
     emoji: '🔵',
     mode: 'light',
     tokens: {
-      cardBg: '#FFFFFF',
-      pageBg: '#FFFFFF',
+      cardBg: '#F8FBFD',
+      pageBg: '#EAF1F6',
       textPrimary: '#0F172A',
       textSecondary: '#64748B',
       accent: '#3B82F6',
-      border: '#E0E7FF',
+      border: '#D5E3EE',
     },
   },
 
@@ -61,12 +61,12 @@ export const THEMES = {
     emoji: '🟣',
     mode: 'light',
     tokens: {
-      cardBg: '#FFFFFF',
-      pageBg: '#F6F2FF',
+      cardBg: '#FAF7FF',
+      pageBg: '#F3ECFF',
       textPrimary: '#21143F',
       textSecondary: '#625774',
       accent: '#7C3AED',
-      border: '#DDD1F5',
+      border: '#D8C8F8',
     },
   },
 

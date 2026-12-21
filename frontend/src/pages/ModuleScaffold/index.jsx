@@ -19,6 +19,7 @@ import CandidateDetailModal from '@/pages/Lms/components/CandidateDetailModal';
 import lmsApi from '@/pages/Lms/api';
 import { request } from '@/request';
 import SalesTheme from '@/components/SalesTheme';
+import HrmsTheme from '@/components/HrmsTheme';
 import LmsUi from '@/components/LmsUi';
 import '@/pages/Lms/SMBoards/learners.css';
 
@@ -234,6 +235,8 @@ export default function SectionHub({ section: sectionProp, tab: tabProp }) {
   // Sales screens wear the Sales One Place design (look only); the LMS /
   // Support / Admin & Ops screens wear the LMS design system (look only).
   if (section.key === 'sales') return <SalesTheme>{page}</SalesTheme>;
+  // HRMS screens wear the people-ops design layer (look only) across every tab.
+  if (section.key === 'hr') return <HrmsTheme>{page}</HrmsTheme>;
   return LMS_UI_SECTIONS.includes(section.key) ? <LmsUi>{page}</LmsUi> : page;
 }
 

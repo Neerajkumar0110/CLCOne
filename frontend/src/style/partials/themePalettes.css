@@ -6,6 +6,104 @@
    `blueLight` == the base :root palette, so it needs no override here.
    ========================================================================= */
 
+/* ---- Blue Light 🔵 (Sky Smoke canvas + Liquid Glass UI) ---- */
+:root[data-palette='blueLight'] {
+  --hub-surface: rgba(255, 255, 255, 0.72);
+  --hub-surface-2: rgba(248, 251, 253, 0.56);
+  --hub-bg-soft: rgba(227, 237, 245, 0.65);
+  --hub-page-bg: #eaf1f6;
+  --hub-border: rgba(255, 255, 255, 0.84);
+  --hub-border-strong: rgba(184, 205, 224, 0.85);
+  --hub-card-hover: rgba(230, 240, 248, 0.82);
+}
+
+:root[data-palette='blueLight'] body,
+:root[data-palette='blueLight'] body:has(.dashboard),
+:root[data-palette='blueLight'] #root .admin-panel-shell,
+:root[data-palette='blueLight'] #root .ant-layout,
+:root[data-palette='blueLight'] #root .ant-layout-content,
+:root[data-palette='blueLight'] #root .dashboard,
+:root[data-palette='blueLight'] #root .hub-page:not([data-section='hr']),
+:root[data-palette='blueLight'] #root .sales-dashboard-ui,
+:root[data-palette='blueLight'] #root .dash-shell {
+  background:
+    radial-gradient(920px 480px at 8% -6%, rgba(125, 211, 252, 0.28), transparent 62%),
+    radial-gradient(840px 460px at 96% 4%, rgba(147, 197, 253, 0.24), transparent 62%),
+    radial-gradient(760px 440px at 80% 102%, rgba(186, 230, 253, 0.3), transparent 64%),
+    linear-gradient(180deg, #eaf1f6 0%, #eff5fa 55%, #e5eef5 100%) !important;
+}
+
+:root[data-palette='blueLight'] #root .topbar {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(241, 246, 250, 0.72) 100%) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 8px 24px -16px rgba(15, 23, 42, 0.14), inset 0 -1px 0 rgba(213, 227, 238, 0.7) !important;
+}
+
+:root[data-palette='blueLight'] #root :is(.hub-card, .dash-header, .dash-filter-card, .dash-ratio, .dash-chart-card, .dash-chart-card > .hub-card, .ant-card, .kpi-card) {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 251, 253, 0.56) 56%, rgba(241, 246, 250, 0.7) 100%) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.86) !important;
+  box-shadow:
+    0 12px 32px -16px rgba(15, 23, 42, 0.15),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.12) !important;
+}
+
+:root[data-palette='blueLight'] #root :is(.hub-kpi, .dash-kpi, .sales-dashboard-ui .dash-kpi) {
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(125, 211, 252, 0.18), transparent 62%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(243, 248, 252, 0.64) 100%) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    0 10px 26px -14px rgba(14, 116, 144, 0.2),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98) !important;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+:root[data-palette='blueLight'] #root :is(.hub-kpi:hover, .dash-kpi:hover, .hub-card:hover, .dash-chart-card > .hub-card:hover, .dash-ratio:hover) {
+  border-color: rgba(147, 197, 253, 0.85) !important;
+  box-shadow:
+    0 18px 36px -16px rgba(59, 130, 246, 0.22),
+    0 4px 10px rgba(15, 23, 42, 0.05),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1) !important;
+}
+
+:root[data-palette='blueLight'] #root :is(.ant-table, .ant-table-container, .ant-table-tbody > tr > td) {
+  background: rgba(255, 255, 255, 0.52) !important;
+  border-color: rgba(213, 227, 238, 0.7) !important;
+}
+
+:root[data-palette='blueLight'] #root :is(.ant-table-thead > tr > th, .hub-table thead th) {
+  background: rgba(241, 246, 250, 0.72) !important;
+  border-color: rgba(213, 227, 238, 0.85) !important;
+}
+
+:root[data-palette='blueLight'] #root :is(.ant-table-tbody > tr:hover > td, .hub-table tbody tr:hover td) {
+  background: rgba(224, 242, 254, 0.45) !important;
+}
+
+:root[data-palette='blueLight'] :is(.ant-modal-content, .ant-drawer-content, .ant-popover-inner, .ant-dropdown-menu, .ant-select-dropdown, .ant-picker-panel-container) {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(241, 246, 250, 0.82) 100%) !important;
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.9) !important;
+  box-shadow: 0 22px 48px -18px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+}
+
+:root[data-palette='blueLight'] :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select-selector, .hub-input, .hub-select) {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(203, 219, 232, 0.85) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
 /* ---- Green Fresh 🟢 ---- */
 :root[data-palette='greenFresh'] {
   --hub-surface: #f0fdf4;
@@ -30,25 +128,33 @@
 }
 /* ---- Purple Gradient 🟣 ---- */
 :root[data-palette='purpleGradient'] {
-  --hub-surface: #ffffff;
-  --hub-surface-2: #f8f5ff;
-  --hub-bg-soft: #f1eaff;
-  --hub-page-bg: #f6f2ff;
+  --hub-surface: #faf7ff;
+  --hub-surface-2: #f4eeff;
+  --hub-bg-soft: #ede4ff;
+  --hub-page-bg: #f3ecff;
   --hub-text: #21143f;
   --hub-text-soft: #3c2a61;
   --hub-muted: #625774;
-  --hub-border: #ddd1f5;
+  --hub-border: #d8c8f8;
   --hub-border-strong: #bda7e8;
   --hub-blue: #7c3aed;
   --hub-blue-dark: #6d28d9;
   --hub-blue-soft: #ede9fe;
-  --hub-focus-ring: 0 0 0 4px rgba(124, 58, 237, 0.2);
+  --hub-focus-ring: 0 0 0 4px rgba(124, 58, 237, 0.22);
   --hub-card-blue: #f1eaff;
-  --hub-card-yellow: #fff8dc;
-  --hub-card-green: #edfbed;
+  --hub-card-yellow: #f9f3ff;
+  --hub-card-green: #f3edff;
   --hub-card-hover: #ede9fe;
   --hub-card-text: #211844;
-  --hub-card-muted: rgba(33, 24, 68, 0.4);
+  --hub-card-muted: rgba(33, 24, 68, 0.52);
+
+  --nav-bg: #1a0b38;
+  --nav-bg-elevated: #281254;
+  --nav-border: #4c1d95;
+  --nav-text: #e9d5ff;
+  --nav-text-muted: #a78bfa;
+  --nav-accent: #7c3aed;
+  --nav-accent-soft: rgba(124, 58, 237, 0.28);
 }
 
 /* ---- Orange Warm 🟠 ---- */
@@ -218,6 +324,128 @@
   background: var(--hub-surface) !important;
   border-color: var(--hub-border) !important;
   color: var(--hub-text) !important;
+}
+
+/* Full-app Purple Gradient coverage: shell, sidebar, header, backgrounds, cards, KPIs, tables, modals */
+:root[data-palette='purpleGradient'] body,
+:root[data-palette='purpleGradient'] body:has(.dashboard),
+:root[data-palette='purpleGradient'] #root .admin-panel-shell,
+:root[data-palette='purpleGradient'] #root .ant-layout,
+:root[data-palette='purpleGradient'] #root .ant-layout-content,
+:root[data-palette='purpleGradient'] #root .dashboard,
+:root[data-palette='purpleGradient'] #root .hub-page:not([data-section='hr']),
+:root[data-palette='purpleGradient'] #root .sales-dashboard-ui,
+:root[data-palette='purpleGradient'] #root .dash-shell {
+  background: linear-gradient(180deg, #f3ecff 0%, #f7f3ff 52%, #efe6ff 100%) !important;
+  color: var(--hub-text);
+}
+
+:root[data-palette='purpleGradient'] .navigation,
+:root[data-palette='purpleGradient'] .navigation.ant-layout-sider,
+:root[data-palette='purpleGradient'] .navigation .ant-layout-sider-children,
+:root[data-palette='purpleGradient'] .navigation-drawer .ant-drawer-content {
+  background: linear-gradient(165deg, #1a0b38 0%, #2e1065 48%, #4c1d95 85%, #1e103c 100%) !important;
+  border-right-color: rgba(167, 139, 250, 0.25) !important;
+}
+
+:root[data-palette='purpleGradient'] .navigation .ant-menu-item-selected {
+  background: linear-gradient(135deg, #7c3aed 0%, #9333ea 100%) !important;
+  box-shadow: 0 6px 18px rgba(124, 58, 237, 0.45) !important;
+}
+
+:root[data-palette='purpleGradient'] .navigation .ant-menu-item:hover {
+  background: rgba(167, 139, 250, 0.2) !important;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25) !important;
+}
+
+:root[data-palette='purpleGradient'] .app-header {
+  background: linear-gradient(100deg, #1e103c 0%, #3b1778 55%, #2e1065 100%) !important;
+  border-bottom: 1px solid rgba(196, 181, 253, 0.22) !important;
+}
+
+:root[data-palette='purpleGradient'] #root .topbar {
+  background: linear-gradient(180deg, #faf7ff 0%, #f3ecff 100%) !important;
+  border-bottom-color: var(--hub-border) !important;
+}
+
+:root[data-palette='purpleGradient'] #root .hub-card,
+:root[data-palette='purpleGradient'] #root .dash-header,
+:root[data-palette='purpleGradient'] #root .dash-filter-card,
+:root[data-palette='purpleGradient'] #root .dash-ratio,
+:root[data-palette='purpleGradient'] #root .dash-chart-card,
+:root[data-palette='purpleGradient'] #root .dash-chart-card > .hub-card,
+:root[data-palette='purpleGradient'] #root .ant-card,
+:root[data-palette='purpleGradient'] #root .kpi-card {
+  background: linear-gradient(155deg, #ffffff 0%, #f8f3ff 65%, #f2e9ff 100%) !important;
+  border-color: var(--hub-border) !important;
+  color: var(--hub-text) !important;
+  box-shadow: 0 8px 24px -12px rgba(109, 40, 217, 0.16), 0 2px 6px rgba(33, 20, 63, 0.04) !important;
+}
+
+:root[data-palette='purpleGradient'] #root .hub-kpi,
+:root[data-palette='purpleGradient'] #root .dash-kpi,
+:root[data-palette='purpleGradient'] #root .sales-dashboard-ui .dash-kpi {
+  background: linear-gradient(145deg, #ffffff 0%, #f3ebff 58%, #eadcff 100%) !important;
+  border: 1px solid #d4c0fa !important;
+  color: var(--hub-text) !important;
+  box-shadow: 0 10px 24px -14px rgba(124, 58, 237, 0.25) !important;
+}
+
+:root[data-palette='purpleGradient'] #root .hub-kpi:hover,
+:root[data-palette='purpleGradient'] #root .dash-kpi:hover,
+:root[data-palette='purpleGradient'] #root .hub-card:hover,
+:root[data-palette='purpleGradient'] #root .dash-chart-card > .hub-card:hover,
+:root[data-palette='purpleGradient'] #root .dash-ratio:hover {
+  border-color: #a78bfa !important;
+  box-shadow: 0 14px 30px -14px rgba(124, 58, 237, 0.34) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.hub-kpi-value, .dash-kpi-value, .dash-ratio-value, .dash-header h2, .hub-card-header h3, .topbar h1) {
+  color: #21143f !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.hub-kpi-label, .dash-kpi-label, .dash-ratio-label, .dash-header p, .dash-scope-note, .topbar p) {
+  color: #625774 !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ant-table, .ant-table-container, .ant-table-tbody > tr > td) {
+  background: #faf7ff !important;
+  border-color: #e5dafc !important;
+  color: var(--hub-text) !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ant-table-thead > tr > th, .hub-table thead th) {
+  background: #efe7ff !important;
+  border-color: #d8c8f8 !important;
+  color: #3c2a61 !important;
+}
+
+:root[data-palette='purpleGradient'] #root :is(.ant-table-tbody > tr:hover > td, .hub-table tbody tr:hover td) {
+  background: #f3ecff !important;
+}
+
+:root[data-palette='purpleGradient'] .ant-modal-content,
+:root[data-palette='purpleGradient'] .ant-modal-header,
+:root[data-palette='purpleGradient'] .ant-drawer-content,
+:root[data-palette='purpleGradient'] .ant-popover-inner,
+:root[data-palette='purpleGradient'] .ant-dropdown-menu,
+:root[data-palette='purpleGradient'] .ant-select-dropdown,
+:root[data-palette='purpleGradient'] .ant-picker-panel-container {
+  background: #faf7ff !important;
+  border-color: #d8c8f8 !important;
+  color: #21143f !important;
+}
+
+:root[data-palette='purpleGradient'] .ant-input,
+:root[data-palette='purpleGradient'] .ant-input-affix-wrapper,
+:root[data-palette='purpleGradient'] .ant-input-number,
+:root[data-palette='purpleGradient'] .ant-picker,
+:root[data-palette='purpleGradient'] .ant-select-selector,
+:root[data-palette='purpleGradient'] .hub-input,
+:root[data-palette='purpleGradient'] .hub-select {
+  background: #ffffff !important;
+  border-color: #d8c8f8 !important;
+  color: #21143f !important;
 }
 :root[data-palette] .hub-input::placeholder,
 :root[data-palette] .hub-select::placeholder,

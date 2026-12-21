@@ -39,3 +39,6 @@
 :root[data-theme='dark'] .ss-pop { --ss-bg: #0f172a; --ss-ink: #e2e8f0; --ss-muted: #94a3b8; --ss-line: #334155; --ss-hi: #1e293b; --ss-sel: rgba(34, 211, 238, .12); --ss-acc: #22d3ee; box-shadow: 0 18px 40px rgba(0, 0, 0, .5); }
 :root[data-theme='dark'] .ss-opt.sel.hi { background: rgba(34, 211, 238, .2); }
 :root[data-theme='dark'] .ss-list::-webkit-scrollbar-thumb { background: #475569; }
+
+:root[data-palette='purpleGradient'] .ss-pop { --ss-bg: #faf7ff; --ss-ink: #21143f; --ss-muted: #625774; --ss-line: #d8c8f8; --ss-hi: #f3ecff; --ss-sel: #ede9fe; --ss-acc: #7c3aed; box-shadow: 0 18px 40px rgba(109, 40, 217, .2), 0 2px 6px rgba(33, 20, 63, .06); }
+:root[data-palette='purpleGradient'] .ss-opt.sel.hi { background: #ddd6fe; }

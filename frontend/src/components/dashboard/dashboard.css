@@ -149,15 +149,15 @@
   font-weight: 700 !important;
 }
 
-:root[data-theme='light'] .sales-dashboard-ui .dash-header h2,
-:root[data-theme='light'] .sales-dashboard-ui .dash-kpi-value,
-:root[data-theme='light'] .sales-dashboard-ui .dash-ratio-value {
+:root[data-theme='light']:not([data-palette='purpleGradient']) .sales-dashboard-ui .dash-header h2,
+:root[data-theme='light']:not([data-palette='purpleGradient']) .sales-dashboard-ui .dash-kpi-value,
+:root[data-theme='light']:not([data-palette='purpleGradient']) .sales-dashboard-ui .dash-ratio-value {
   color: #111827 !important;
 }
 
-:root[data-theme='light'] .sales-dashboard-ui .dash-header p,
-:root[data-theme='light'] .sales-dashboard-ui .dash-kpi-label,
-:root[data-theme='light'] .sales-dashboard-ui .dash-ratio-label {
+:root[data-theme='light']:not([data-palette='purpleGradient']) .sales-dashboard-ui .dash-header p,
+:root[data-theme='light']:not([data-palette='purpleGradient']) .sales-dashboard-ui .dash-kpi-label,
+:root[data-theme='light']:not([data-palette='purpleGradient']) .sales-dashboard-ui .dash-ratio-label {
   color: #6b7280 !important;
 }
 
