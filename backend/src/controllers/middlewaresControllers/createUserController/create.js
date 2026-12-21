@@ -5,6 +5,8 @@ const Joi = require('joi');
 const {
   ROLES,
   FINANCE_SUB_ROLES,
+  SUB_ROLES,
+  ALL_SUB_ROLES,
   BUSINESS_NAMES,
   BUSINESS_SEGMENTS,
   SUPER_ADMIN_ROLES,
@@ -37,8 +39,8 @@ const create = async (userModel, req, res) => {
       .valid(...ROLES.filter((r) => r !== 'owner'))
       .required(),
     subRole: Joi.string()
-      .valid(...FINANCE_SUB_ROLES)
-      .when('role', { is: 'Finance', then: Joi.optional(), otherwise: Joi.forbidden() }),
+      .valid(...ALL_SUB_ROLES)
+      .when('role', { is: Joi.valid(...Object.keys(SUB_ROLES)), then: Joi.optional(), otherwise: Joi.forbidden() }),
     // Sales org-chart "reports to" — see Admin.js's reportsTo comment. Only
     // meaningful for the sales hierarchy roles; harmless to accept (and
     // leave unset) for any other role.
@@ -116,7 +118,7 @@ const create = async (userModel, req, res) => {
       email,
       phone,
       role,
-      subRole: role === 'Finance' ? subRole : undefined,
+      subRole: SUB_ROLES[role] && SUB_ROLES[role].includes(subRole) ? subRole : undefined,
       reportsTo: reportsTo && mongoose.isValidObjectId(reportsTo) ? reportsTo : undefined,
       businessName: businessName || undefined,
       // Segment is a Sales-only concept — dropped for every other department.

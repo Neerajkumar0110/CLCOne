@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
-const { ROLES, FINANCE_SUB_ROLES, BUSINESS_NAMES, BUSINESS_SEGMENTS } = require('../../config/roles');
+const { ROLES, FINANCE_SUB_ROLES, ALL_SUB_ROLES, BUSINESS_NAMES, BUSINESS_SEGMENTS } = require('../../config/roles');
 
 const adminSchema = new Schema({
   removed: {
@@ -58,7 +58,7 @@ const adminSchema = new Schema({
   // ("Finance Manager" / "Finance Executive" / "Finance Support") this user holds.
   subRole: {
     type: String,
-    enum: FINANCE_SUB_ROLES,
+    enum: ALL_SUB_ROLES,
   },
   // Business line this user works for (Add/Edit User). businessSegment is
   // only set for Sales-department roles.

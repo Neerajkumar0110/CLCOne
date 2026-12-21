@@ -19,6 +19,8 @@ import WorkdayWidget from '@/components/Workday';
 import TargetsButton from '@/components/TaskTargets';
 import EnquiryQueueButton from '@/components/EnquiryQueue';
 import AssignedTickets from '@/components/AssignedTickets';
+import TeamTasksButton from '@/components/TeamTasksButton';
+import RaiseTicketButton from '@/components/RaiseTicketButton';
 import PhotoReminder from '@/components/PhotoReminder';
 
 export default function HeaderContent() {
@@ -194,6 +196,8 @@ export default function HeaderContent() {
       <EnquiryQueueButton />
       {/* tickets Support gave this person — any department (2026-12-15) */}
       <AssignedTickets />
+      <TeamTasksButton />
+      <RaiseTicketButton />
 
       {/* Leftmost (the header is row-reverse): Login / breaks / leave. */}
       <WorkdayWidget />

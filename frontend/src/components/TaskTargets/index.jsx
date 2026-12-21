@@ -4,13 +4,14 @@
 // and what is left — counted by the server from the same Sales 360 data the
 // dashboards use.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, Skeleton, Empty } from 'antd';
-import { AimOutlined, CheckSquareOutlined, CalendarOutlined, FieldTimeOutlined, ArrowRightOutlined, UserOutlined, AppstoreOutlined } from '@ant-design/icons';
+import { Modal, Skeleton, Empty, message } from 'antd';
+import { AimOutlined, CheckSquareOutlined, CalendarOutlined, FieldTimeOutlined, ArrowRightOutlined, UserOutlined, AppstoreOutlined, TeamOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { request } from '@/request';
 import erpApi from '@/pages/AttendanceErp/api';
 import './taskTargets.css';
 import DeptTaskInfo from '@/pages/AttendanceErp/admin/DeptTaskInfo';
+import useHeadDept from '@/components/TeamTasksButton/useHeadDept';
 
 const nf = (n) => Number(n || 0).toLocaleString('en-IN');
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -55,9 +56,36 @@ export function TargetRows({ progress }) {
   );
 }
 
-function TaskCard({ t, onChanged }) {
+// team: a department head's people (2026-12-21) → "Give to my team" on a task given to them
+function TaskCard({ t, onChanged, team = null, learner = false }) {
   const p = t.progress;
   const [busy, setBusy] = useState(false);
+  const [passOpen, setPassOpen] = useState(false);
+  const [toId, setToId] = useState('');
+  const [note, setNote] = useState('');
+  // one click → the task is complete (2026-12-21)
+  const markDone = async () => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm(`Mark "${t.title}" as done?`)) return;
+    setBusy(true);
+    const r = await erpApi.put(`tasks/${t.id}`, { status: 'Done' }).catch(() => null);
+    setBusy(false);
+    if (r && r.success) {
+      message.success('Task done ✓');
+      onChanged();
+    } else message.error((r && r.message) || 'Could not mark it done.');
+  };
+  const passOn = async () => {
+    if (!toId) return;
+    setBusy(true);
+    const r = await erpApi.post(`me/tasks/${t.id}/pass`, { toId, note }).catch(() => null);
+    setBusy(false);
+    if (r && r.success) {
+      message.success(`Given to ${(team.find((x) => String(x._id) === String(toId)) || {}).name || 'your team'}`);
+      setPassOpen(false);
+      onChanged();
+    } else message.error((r && r.message) || 'Could not pass it on.');
+  };
   // a Sales task has no sheet — the person submits it from here when it is done
   const submit = async () => {
     setBusy(true);
@@ -94,22 +122,42 @@ function TaskCard({ t, onChanged }) {
         {t.priority && <span className={`tt-chip pri ${String(t.priority).toLowerCase()}`}>{t.priority} priority</span>}
         {!p && t.timeMin > 0 && <span className="tt-chip"><FieldTimeOutlined /> {fmtTime(t.timeMin)}</span>}
         {p && <span className="tt-chip">{fmtDay(p.from)} – {fmtDay(p.to)}</span>}
-        {t.sales ? (
-          !closed && <button type="button" className="tt-open" disabled={busy} onClick={submit}>{busy ? 'Submitting…' : <>Mark done & submit <ArrowRightOutlined /></>}</button>
-        ) : (
-          <a className="tt-open" href={`/employee/tasks/${t.id}`} target="_blank" rel="noopener noreferrer">Open task <ArrowRightOutlined /></a>
-        )}
+        <span className="tt-acts">
+          {!t.sales && !closed && <button type="button" className="tt-done" disabled={busy} onClick={markDone}><CheckCircleOutlined /> Done</button>}
+          {team && team.length > 0 && !closed && <button type="button" className="tt-pass" onClick={() => setPassOpen((v) => !v)} aria-expanded={passOpen}><TeamOutlined /> Give to my team</button>}
+          {t.sales ? (
+            !closed && <button type="button" className="tt-open" disabled={busy} onClick={submit}>{busy ? 'Submitting…' : <>Mark done & submit <ArrowRightOutlined /></>}</button>
+          ) : learner ? null : (
+            <a className="tt-open" href={`/employee/tasks/${t.id}`} target="_blank" rel="noopener noreferrer">{team && team.length > 0 && !closed ? 'Do it myself' : 'Open task'} <ArrowRightOutlined /></a>
+          )}
+        </span>
       </div>
+      {passOpen && (
+        <div className="tt-passbox">
+          <span className="tt-passbox-t"><TeamOutlined /> Who in your team does it?</span>
+          <div className="tt-people">
+            {team.map((x) => (
+              <button key={x._id} type="button" className={String(toId) === String(x._id) ? 'on' : ''} onClick={() => setToId(x._id)} title={`${x.name}${x.role ? ` · ${x.role}` : ''}`}>
+                <i>{String(x.name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</i>
+                <span><b>{x.name}</b><small>{x.role || ''}</small></span>
+              </button>
+            ))}
+          </div>
+          <div className="tt-passbox-row">
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="A note for them (optional)" />
+            <button type="button" className="tt-open" disabled={!toId || busy} onClick={passOn}>{busy ? 'Giving…' : <>Give task <ArrowRightOutlined /></>}</button>
+          </div>
+          <small className="tt-passbox-n">{t.from ? `${t.from} still reviews it` : 'The one who gave it still reviews it'} — you can follow it under Given by me.</small>
+        </div>
+      )}
     </article>
   );
 }
 
-export default function TargetsButton() {
+// my tasks: loaded now, every 5 min, when the tab comes back, every minute while shown
+export function useMyTasks(live = false) {
   const [data, setData] = useState(null);
-  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const location = useLocation();
-  const navigate = useNavigate();
   const load = useCallback(async () => {
     setLoading(true);
     const r = await request.get({ entity: 'attendance-erp/me/targets' }).catch(() => null);
@@ -123,30 +171,75 @@ export default function TargetsButton() {
     document.addEventListener('visibilitychange', onBack);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onBack); };
   }, [load]);
+  // while My tasks is open: fresh numbers every minute (a lead stage changed → it shows here)
+  useEffect(() => {
+    if (!live) return undefined;
+    const id = setInterval(() => load(), 60 * 1000);
+    return () => clearInterval(id);
+  }, [live, load]);
+  const rows = (data && data.rows) || [];
+  const openRows = rows.filter((r) => r.status !== 'Done');
+  const withT = openRows.filter((r) => r.progress);
+  const overall = withT.length ? Math.round(withT.reduce((a, r) => a + r.progress.overall, 0) / withT.length) : null;
+  return { data, loading, load, rows, openRows, withT, overall };
+}
+
+// the inside of the My tasks window — also the "Given to me" tab of a head's Tasks window
+// learner (2026-12-21): a candidate's tasks from the Teacher — no Employee Portal sheet, just Done
+export function MyTasksBody({ my, compactHead = false, listOnly = false, team = null, learner = false }) {
+  const { data, loading, load, rows, openRows, withT, overall } = my;
+  const today = openRows.filter((r) => r.due && dayDiff(r.due) === 0).length;
+  const late = openRows.filter((r) => r.due && dayDiff(r.due) < 0).length;
+  const doneN = rows.length - openRows.length;
+  const sorted = [...rows].sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || String(a.due || '9').localeCompare(String(b.due || '9')));
+  const list = loading && !data ? <Skeleton active paragraph={{ rows: 6 }} /> : rows.length ? (
+    <div className="tt-list">{sorted.map((t) => <TaskCard key={t.id} t={t} onChanged={load} team={team} />)}</div>
+  ) : <Empty description="No task given to you right now." />;
+  if (listOnly) return list;
+  return (
+    <>
+      {!compactHead && (
+        <div className="tt-head">
+          <span className="tt-head-ic">{withT.length ? <AimOutlined /> : <CheckSquareOutlined />}</span>
+          <div>
+            <h3>My tasks{withT.length ? ' & targets' : ''}</h3>
+            <p>{learner ? 'Work your Project Manager gave you — do it and press Done when it is finished.' : withT.length ? 'Lead targets count from your Lead Stages, calls and payments from your records — in each task’s period. Every target reached → the task is Done.' : 'Work given to you — open it, do it and submit it.'}</p>
+          </div>
+        </div>
+      )}
+      <div className="tt-kpis">
+        <div><b>{openRows.length}</b><span>Open</span></div>
+        <div className={today ? 'amber' : ''}><b>{today}</b><span>Due today</span></div>
+        <div className={late ? 'red' : ''}><b>{late}</b><span>Overdue</span></div>
+        {withT.length > 0 ? <div className={tone(overall)}><b>{overall}%</b><span>Target done</span></div> : <div><b>{doneN}</b><span>Done (7 days)</span></div>}
+      </div>
+      {loading && !data ? <Skeleton active paragraph={{ rows: 6 }} /> : rows.length ? (
+        <div className="tt-list">{sorted.map((t) => <TaskCard key={t.id} t={t} onChanged={load} learner={learner} />)}</div>
+      ) : <Empty description="No task given to you right now." />}
+    </>
+  );
+}
+
+export default function TargetsButton() {
+  const [open, setOpen] = useState(false);
+  const my = useMyTasks(open);
+  const { load, rows, withT, overall, openRows } = my;
+  // a department head gets one Tasks window (Given to me + Given by me) — TeamTasksButton (2026-12-21)
+  const headDept = useHeadDept();
+  const location = useLocation();
+  const navigate = useNavigate();
   // a Sales task's bell links to ?mytasks=1 → open My tasks right here (2026-12-14)
   useEffect(() => {
+    if (headDept !== null) return; // a head (or still asking): TeamTasksButton handles it
     const q = new URLSearchParams(location.search);
     if (q.get('mytasks') !== '1') return;
     setOpen(true);
     load();
     q.delete('mytasks');
     navigate({ pathname: location.pathname, search: q.toString() ? `?${q}` : '' }, { replace: true });
-  }, [location.search]); // eslint-disable-line react-hooks/exhaustive-deps
-  // while My tasks is open: fresh numbers every minute (a lead stage changed → it shows here)
-  useEffect(() => {
-    if (!open) return undefined;
-    const id = setInterval(() => load(), 60 * 1000);
-    return () => clearInterval(id);
-  }, [open, load]);
-  const rows = (data && data.rows) || [];
+  }, [location.search, headDept]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (headDept) return null;
   if (!rows.length && !open) return null;
-  const openRows = rows.filter((r) => r.status !== 'Done');
-  const withT = openRows.filter((r) => r.progress);
-  const overall = withT.length ? Math.round(withT.reduce((a, r) => a + r.progress.overall, 0) / withT.length) : null;
-  const today = openRows.filter((r) => r.due && dayDiff(r.due) === 0).length;
-  const late = openRows.filter((r) => r.due && dayDiff(r.due) < 0).length;
-  const doneN = rows.length - openRows.length;
-  const sorted = [...rows].sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || String(a.due || '9').localeCompare(String(b.due || '9')));
   return (
     <>
       <button type="button" className={`tt-btn ${overall == null ? 'plain' : tone(overall)}`} onClick={() => { setOpen(true); load(); }} title="My tasks and targets">
@@ -155,22 +248,7 @@ export default function TargetsButton() {
         <b>{overall != null ? `${overall}%` : openRows.length}</b>
       </button>
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} width={780} centered rootClassName="tt-modal" title={null}>
-        <div className="tt-head">
-          <span className="tt-head-ic">{withT.length ? <AimOutlined /> : <CheckSquareOutlined />}</span>
-          <div>
-            <h3>My tasks{withT.length ? ' & targets' : ''}</h3>
-            <p>{withT.length ? 'Lead targets count from your Lead Stages, calls and payments from your records — in each task’s period. Every target reached → the task is Done.' : 'Work given to you — open it, do it and submit it.'}</p>
-          </div>
-        </div>
-        <div className="tt-kpis">
-          <div><b>{openRows.length}</b><span>Open</span></div>
-          <div className={today ? 'amber' : ''}><b>{today}</b><span>Due today</span></div>
-          <div className={late ? 'red' : ''}><b>{late}</b><span>Overdue</span></div>
-          {withT.length > 0 ? <div className={tone(overall)}><b>{overall}%</b><span>Target done</span></div> : <div><b>{doneN}</b><span>Done (7 days)</span></div>}
-        </div>
-        {loading && !data ? <Skeleton active paragraph={{ rows: 6 }} /> : rows.length ? (
-          <div className="tt-list">{sorted.map((t) => <TaskCard key={t.id} t={t} onChanged={load} />)}</div>
-        ) : <Empty description="No task right now." />}
+        <MyTasksBody my={my} />
       </Modal>
     </>
   );

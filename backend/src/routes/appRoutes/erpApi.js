@@ -76,6 +76,8 @@ const tWrap = (fn) => async (req, res) => {
   }
 };
 router.get('/me/tasks', tWrap((req) => T.list(req.admin, { mine: true })));
+// GET /me/head — the department this user heads (2026-12-21): the header shows them "Team tasks"
+router.get('/me/head', tWrap(async (req) => ({ dept: await T.headDept(req.admin) })));
 // Sales targets on tasks (2026-12-14) — services/hr/taskTargets.js
 // GET /me/targets: my tasks for the header (open, or done in the last 7 days); target tasks with achieved / left
 router.get('/me/targets', tWrap(async (req) => {
@@ -111,6 +113,8 @@ router.get('/tasks-progress', tWrap(async (req) => {
 }));
 router.get('/tasks/:key/targets', tWrap(async (req) => require('../../services/hr/taskTargets').progress(await T.get(req.admin, req.params.key))));
 router.post('/me/tasks/:key/start', tWrap((req) => T.startTask(req.admin, req.params.key)));
+// a department head passes a task given to them on to their team (2026-12-21)
+router.post('/me/tasks/:key/pass', tWrap((req) => T.pass(req.admin, req.params.key, req.body)));
 router.get('/tasks-recipients', tWrap((req) => T.recipients(req.query.task)));
 // Teacher → send a submitted task on to the owner / Super Admin / Admin (2026-12-07)
 router.post('/tasks/:key/forward', tWrap((req) => T.forward(req.admin, req.params.key, req.body)));

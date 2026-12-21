@@ -92,3 +92,27 @@
 .at-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 14px; margin: 0 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
 .at-btn:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
 .at-btn b { min-width: 22px; text-align: center; padding: 2px 7px; border-radius: 999px; font-size: 12px; background: #dc2626; color: #fff; }
+
+/* actions on a card: Do it myself / Give to my team (department heads, 2026-12-21) */
+.tt-acts { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tt-acts .tt-open { margin-left: 0; }
+.tt-pass { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 10px; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .15s; }
+.tt-pass:hover, .tt-pass[aria-expanded="true"] { background: #e0e7ff; }
+.tt-passbox { margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px solid #c7d2fe; background: #f8faff; display: flex; flex-direction: column; gap: 10px; }
+.tt-passbox-t { font-size: 13px; font-weight: 800; color: #3730a3; display: inline-flex; gap: 6px; align-items: center; }
+.tt-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-people button { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; font: inherit; cursor: pointer; text-align: left; transition: border-color .15s, box-shadow .15s; }
+.tt-people button i { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+.tt-people button span { display: flex; flex-direction: column; line-height: 1.15; }
+.tt-people button b { font-size: 13px; }
+.tt-people button small { font-size: 11px; color: #64748b; }
+.tt-people button.on { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.15); background: #eef2ff; }
+.tt-passbox-row { display: flex; gap: 8px; }
+.tt-passbox-row input { flex: 1; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #e2e8f0; font: inherit; font-size: 13px; outline: none; }
+.tt-passbox-row input:focus { border-color: #6366f1; }
+.tt-passbox-row .tt-open { margin-left: 0; height: 36px; }
+.tt-passbox-n { font-size: 11.5px; color: #64748b; }
+.tt-done { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 10px; border: 1px solid #bbf7d0; background: #f0fdf4; color: #15803d; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; transition: background .15s, transform .15s; }
+.tt-done:hover { background: #dcfce7; transform: translateY(-1px); }
+.tt-done:disabled { opacity: .6; cursor: default; }
+.tt-done .anticon { color: inherit !important; }

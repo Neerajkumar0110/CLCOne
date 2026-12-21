@@ -21,6 +21,7 @@
 // =============================================================================
 
 import dayjs from 'dayjs';
+import { hr360Tabs } from './hr360Nav';
 import {
   RiseOutlined,
   DatabaseOutlined,
@@ -1398,7 +1399,7 @@ export const FEATURE_SECTIONS = [
     route: '/hr',
     Icon: IdcardOutlined,
     blurb: 'People, hiring, attendance, leave, payroll and performance.',
-    tabs: [
+    tabs: hr360Tabs([
       {
         key: 'overview',
         label: 'Overview',
@@ -1977,7 +1978,7 @@ export const FEATURE_SECTIONS = [
           ]),
         ],
       },
-    ],
+    ]),
   },
 
   // ===========================================================================

@@ -17,5 +17,10 @@ module.exports = mongoose.model(
     { name: 'confidential', type: 'Boolean', default: false },
     { name: 'uploadedBy', type: 'String' },
     { name: 'notes', type: 'String' },
+    // HRMS 360 › Document vault (2026-12-20): version label, who verifies it,
+    // and the person it belongs to ('a:<adminId>' / 'e:<employeeId>', services/hr360/people.js)
+    { name: 'version', type: 'String' },
+    { name: 'verifier', type: 'String' },
+    { name: 'personKey', type: 'String' },
   ])
 );

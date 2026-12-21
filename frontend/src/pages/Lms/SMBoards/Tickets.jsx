@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, DatePicker, Image, Modal, Popconfirm, message } from 'antd';
+import { Alert, DatePicker, Image, Modal, Popconfirm, Popover, message } from 'antd';
 import dayjs from 'dayjs';
 import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
@@ -8,6 +8,7 @@ import lmsApi from '../api';
 import { request } from '@/request';
 import { SMPage, useLoad, Loading, res, fmtDayTime, shortName, errText } from './shared';
 import './tickets.css';
+import { DeptStrip, TicketReport, deptOfTicket } from './TicketInsights';
 import LinkedMessages from '@/pages/Communication/LinkedMessages';
 
 // S3 — ticket queue with SLA: filter pills (open / SLA at risk / unassigned
@@ -214,6 +215,99 @@ function DeleteTicket({ t, onDone, small }) {
   );
 }
 
+// Support → Teacher transfer waits for owner / Super Admin / Admin approval (2026-12-21)
+const APPROVERS = ['owner', 'Super Admin', 'Admin'];
+
+// owner / Super Admin / Admin comments — everyone who opens the ticket reads them,
+// a new comment moves the ticket to the top of the list (2026-12-21)
+export function TicketComments({ t, onSaved, pop }) {
+  const me = useSelector(selectCurrentAdmin) || {};
+  const can = APPROVERS.includes(me.role);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const list = t.comments || [];
+  if (!can && !list.length) return null;
+  const post = async () => {
+    if (!text.trim()) return;
+    setBusy(true);
+    const r = await lmsApi.smTicketComment(t.id, text.trim()).catch((e) => ({ success: false, message: errText(e, 'Could not save the comment.') }));
+    setBusy(false);
+    if (!r || r.success === false) return message.error((r && r.message) || 'Could not save the comment.');
+    message.success(r.message || 'Comment added.');
+    setText('');
+    return onSaved && onSaved();
+  };
+  return (
+    <section className={`tk-box tk-cm${pop ? ' pop' : ''}`} aria-label="Comments" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div className="tk-cap">💬 Comments{list.length ? ` · ${list.length}` : ''}</div>
+      {list.length > 0 && (
+        <div className="tk-cm-list">
+          {[...list].reverse().slice(0, pop ? 4 : 20).map((c, k) => (
+            <div key={k} className="tk-cm-item">
+              <i aria-hidden="true">{String(c.by || '?').trim().charAt(0).toUpperCase()}</i>
+              <div><b>{c.by}</b>{c.role && <span className="tk-cm-role">{c.role}</span>}<small>{fmtDayTime(c.at)}</small><p>{c.text}</p></div>
+            </div>
+          ))}
+        </div>
+      )}
+      {can && (
+        <div className="tk-cm-new">
+          <textarea className="ld-inp" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Write a comment — the person who has this ticket gets a bell notice" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) post(); }} />
+          <button type="button" className="ld-btn" disabled={busy || !text.trim()} onClick={post}>{busy ? 'Saving…' : 'Comment'}</button>
+        </div>
+      )}
+    </section>
+  );
+}
+function CommentButton({ t, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const n = (t.comments || []).length;
+  return (
+    <Popover open={open} onOpenChange={setOpen} trigger="click" placement="leftTop" destroyTooltipOnHide overlayClassName="tk-cm-popover" content={<TicketComments t={t} pop onSaved={() => { setOpen(false); if (onSaved) onSaved(); }} />}>
+      <button type="button" className={`tq-cmbtn${n ? ' has' : ''}`} title="Comment on this ticket" aria-label={`Comment on ticket ${t.code}`} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>
+        {n > 0 && <span>{n}</span>}
+      </button>
+    </Popover>
+  );
+}
+export function PendingTransfer({ t, onSaved }) {
+  const me = useSelector(selectCurrentAdmin) || {};
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState('');
+  const p = t.pendingTransfer;
+  if (!p) return null;
+  const can = APPROVERS.includes(me.role);
+  const decide = async (approve) => {
+    setBusy(approve ? 'ok' : 'no');
+    const r = await lmsApi.smTransferDecide(t.id, { approve, note: note.trim() }).catch((e) => ({ success: false, message: errText(e, 'Could not save.') }));
+    setBusy('');
+    if (!r || r.success === false) return message.error((r && r.message) || 'Could not save.');
+    message.success(r.message || 'Saved.');
+    setNote('');
+    return onSaved && onSaved();
+  };
+  return (
+    <section className="tk-appr" aria-label="Transfer waiting for approval">
+      <div className="tk-appr-hd">
+        <span className="tk-appr-ic" aria-hidden="true">⏳</span>
+        <div>
+          <b>Transfer to {p.toName} (Teacher) is waiting for approval</b>
+          <small>Asked by {p.by || 'Support'}{p.at ? ` · ${fmtDayTime(p.at)}` : ''} — the ticket stays where it is until the owner, Super Admin or Admin approves.</small>
+          {p.note && <em>“{p.note}”</em>}
+        </div>
+      </div>
+      {can ? (
+        <div className="tk-appr-acts">
+          <input className="ld-inp" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Note (optional)" />
+          <button type="button" className="ld-btn2 tk-appr-no" disabled={!!busy} onClick={() => decide(false)}>{busy === 'no' ? 'Saving…' : '✖ Turn down'}</button>
+          <button type="button" className="ld-btn tk-appr-ok" disabled={!!busy} onClick={() => decide(true)}>{busy === 'ok' ? 'Saving…' : `✓ Approve — give it to ${p.toName}`}</button>
+        </div>
+      ) : <div className="tk-appr-wait">You will get a bell notice when it is approved or turned down.</div>}
+    </section>
+  );
+}
+
 function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDeleted }) {
   const me = useSelector(selectCurrentAdmin);
   const [f, setF] = useState({});
@@ -313,9 +407,12 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDelete
           </div>
         ))}
       </div>
+      <Journey t={t} />
+      <PendingTransfer t={t} onSaved={onSaved} />
 
       <div className="tk-grid">
         <div className="tk-col">
+          <TicketComments t={t} onSaved={onSaved} />
           <section className="tk-box">
             <div className="tk-cap">{t.toMgmt ? `Request from ${t.learner} (${t.raisedByRole || 'Support'})` : "Learner's issue"}</div>
             {t.area && <div className="tq-area">Part of the page: <b>{t.area}</b></div>}
@@ -395,7 +492,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDelete
             <div className="tk-cap">Ticket details</div>
             <label className="ld-label">Category<select className="ld-inp" value={f.category || ''} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([t.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="ld-label">Priority<select className="ld-inp" value={f.priority || ''} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{/* every department, grouped (2026-12-15) */}{ownerList.some((o) => o.dept) ? [...new Set(ownerList.map((o) => o.dept))].map((d) => <optgroup key={d} label={d}>{ownerList.filter((o) => o.dept === d).map((o) => <option key={o.id} value={o.id}>{o.role === 'Department' ? o.name : `${o.name} (${o.role})`}</option>)}</optgroup>) : ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select></label>
+            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{/* every department, grouped (2026-12-15) */}{ownerList.some((o) => o.dept) ? [...new Set(ownerList.map((o) => o.dept))].map((d) => <optgroup key={d} label={d}>{ownerList.filter((o) => o.dept === d).map((o) => <option key={o.id} value={o.id}>{o.role === 'Department' ? o.name : `${o.name} (${o.role})`}</option>)}</optgroup>) : ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select>{isSupport && !t.toMgmt && f.ownerId && f.ownerId !== t.ownerId && (ownerList.find((o) => o.id === f.ownerId) || {}).role === 'Teacher' && <small className="tk-appr-hint">⏳ A Teacher gets it after the owner, Super Admin or Admin approves.</small>}</label>
             <label className="ld-label">
               Next action due
               <DatePicker
@@ -479,6 +576,75 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDelete
   );
 }
 
+// Ticket journey (2026-12-21): who held the ticket, when it came to them, how long
+// it stayed, who handed it on — the current holder's time keeps running
+const span = (ms) => {
+  const m = Math.max(0, Math.round(ms / 60000));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+};
+export function Journey({ t }) {
+  const now = useNow(30000);
+  const [open, setOpen] = useState(false);
+  const list = t.journey || [];
+  if (!list.length) return null;
+  const total = (list[list.length - 1].to ? new Date(list[list.length - 1].to).getTime() : now) - new Date(list[0].from).getTime();
+  const longest = Math.max(...list.map((x) => (x.to ? new Date(x.to).getTime() : now) - new Date(x.from).getTime()));
+  const msOf = (x) => (x.to ? new Date(x.to).getTime() : now) - new Date(x.from).getTime();
+  return (
+    <section className={`tk-jr${open ? ' open' : ' mini'}`} aria-label="Ticket journey">
+      <header>
+        <b>Ticket journey</b>
+        <small>{list.length === 1 ? 'Still with the first holder' : `${list.length} hands`} · {t.journey[list.length - 1].to ? 'closed after' : 'open for'} <b>{span(total)}</b></small>
+        {!open && (
+          <span className="tk-jr-chain">
+            {list.map((x, k) => (
+              <span key={k} className={`tk-jr-chip${!x.to ? ' live' : ''}${msOf(x) === longest && list.length > 1 ? ' slow' : ''}`} title={`${x.who} · came ${fmtDayTime(x.from)}${x.by ? ` · by ${x.by}` : ''}`}>
+                {k > 0 && <em aria-hidden="true">→</em>}
+                <b>{shortName(String(x.who || '').replace(/\s*\([^)]*\)?/g, ' ').trim() || x.who)}</b> {span(msOf(x))}
+              </span>
+            ))}
+          </span>
+        )}
+        <button type="button" className="tk-jr-tog" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? 'Hide details ▲' : 'Details ▼'}</button>
+      </header>
+      {open && <ol>
+        {list.map((x, k) => {
+          const ms = (x.to ? new Date(x.to).getTime() : now) - new Date(x.from).getTime();
+          const live = !x.to;
+          const slow = ms === longest && list.length > 1;
+          return (
+            <li key={k} className={`${live ? 'live' : ''}${slow ? ' slow' : ''}${x.queue ? ' queue' : ''}`}>
+              {k > 0 && (
+                <span className="tk-jr-arrow" title={x.by ? `Transferred by ${x.by}` : x.auto ? 'Auto-assigned' : ''}>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  <small>{x.auto ? 'auto' : x.by ? `by ${shortName(x.by)}` : ''}</small>
+                </span>
+              )}
+              <div className="tk-jr-card">
+                <div className="tk-jr-top">
+                  <i>{String(x.who).trim().charAt(0).toUpperCase()}</i>
+                  <span><b title={x.who}>{x.who}</b><small>{k === 0 ? (x.how === 'raised' ? `Raised by ${x.by || t.learner}` : x.auto ? 'Auto-assigned' : `Assigned by ${x.by || '—'}`) : x.auto ? 'Auto-assigned' : `From ${list[k - 1].who}`}</small></span>
+                </div>
+                <div className="tk-jr-time">
+                  <span><em>Came</em>{fmtDayTime(x.from)}</span>
+                  <span><em>{live ? 'Now' : 'Left'}</em>{live ? 'still with them' : fmtDayTime(x.to)}</span>
+                </div>
+                <div className="tk-jr-dur">
+                  <b>{span(ms)}</b>
+                  <small>{live ? 'with them so far' : 'held it'}{slow ? ' · longest' : ''}</small>
+                  <span className="tk-jr-bar"><i style={{ width: `${Math.max(4, (ms / Math.max(1, total)) * 100)}%` }} /></span>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ol>}
+    </section>
+  );
+}
+
 function LinkList({ links }) {
   return (
     <ul className="tq-links">
@@ -533,8 +699,10 @@ export function RequestView({ t, onSaved, addNote, replyLabel = 'Reply from mana
           </div>
         ))}
       </div>
+      <Journey t={t} />
       <div className="tk-grid">
         <div className="tk-col">
+          <TicketComments t={t} onSaved={onSaved} />
           {t.resolutionNote && (
             <section className="tk-box tq-reply">
               <div className="tk-cap">{replyLabel}</div>
@@ -603,24 +771,63 @@ const supportViewer = () => {
     return false;
   }
 };
-function SlaBadge({ sla, withName }) {
+// SLA timer (2026-12-21 redesign): a 48 h window from when the ticket came in
+// (waiting time not counted). When it runs out the ticket is Overdue — it moves
+// to the Overdue card on its own, the clock then counts how late it is.
+const clockParts = (ms) => {
+  const sec = Math.floor(Math.abs(ms) / 1000);
+  const d = Math.floor(sec / 86400);
+  return [...(d ? [[d, 'd']] : []), [p2(Math.floor((sec % 86400) / 3600)), 'h'], [p2(Math.floor((sec % 3600) / 60)), 'm'], [p2(sec % 60), 's']];
+};
+const SLA_IC = {
+  ok: 'M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
+  risk: 'M12 6v6l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
+  breached: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
+  paused: 'M10 4H6v16h4ZM18 4h-4v16h4Z',
+  done: 'M20 6 9 17l-5-5',
+};
+function SlaIcon({ st }) {
+  return <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SLA_IC[st] || SLA_IC.ok} /></svg>;
+}
+// compact "watch" (2026-12-21): a ring that fills over the 48 h, the clock beside it,
+// Delete sits in the same row
+function SlaRing({ pct, st }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="tk-ring" aria-hidden="true">
+      <svg viewBox="0 0 36 36" width="36" height="36">
+        <circle cx="18" cy="18" r={r} className="bg" />
+        <circle cx="18" cy="18" r={r} className="fg" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
+      </svg>
+      <SlaIcon st={st} />
+    </span>
+  );
+}
+export function SlaBadge({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
-  if (withName && supportViewer() && v.state !== 'done') {
+  const st = withName && supportViewer() && v.state !== 'done' ? 'paused' : v.state || 'ok';
+  if (st === 'paused' || st === 'done' || !v.dueAt) {
+    const cap = withName && supportViewer() && v.state !== 'done' ? 'Timer moved' : st === 'done' ? 'Solved' : 'Paused';
+    const txt = withName && supportViewer() && v.state !== 'done' ? `With ${withName}` : st === 'done' ? (v.label === 'confirmed' ? 'Confirmed' : 'Awaiting confirm') : 'Clock stopped';
     return (
-      <div className="tk-sla paused" role="status">
-        <span className="tk-sla-cap">⏱ Timer moved</span>
-        <span className="tk-sla-v" style={{ fontSize: 16 }}>With {withName}</span>
+      <div className={`tk-sla3 ${st}`} role="status">
+        <SlaRing pct={100} st={st} />
+        <span className="tk-sla3-tx"><small>{cap}</small><b className="sm">{txt}</b></span>
       </div>
     );
   }
-  const text = String(v.label || '');
-  const main = text.replace(/^Breached\s+/, '').replace(/\s+left$/, '');
-  const cap = v.state === 'breached' ? 'SLA breached' : v.state === 'paused' ? 'SLA paused' : v.state === 'done' ? 'SLA' : v.state === 'risk' ? 'SLA at risk · left' : 'SLA · time left';
+  const left = new Date(v.dueAt).getTime() - now;
+  const used = Math.min(100, Math.max(0, ((SLA_TOTAL_MS - left) / SLA_TOTAL_MS) * 100));
+  const parts = clockParts(left);
   return (
-    <div className={`tk-sla ${v.state || 'ok'}`} role="timer" aria-live="off">
-      <span className="tk-sla-cap">⏱ {cap}</span>
-      <span className="tk-sla-v">{main}</span>
+    <div className={`tk-sla3 ${st}`} role="timer" aria-live="off" title={st === 'breached' ? `48 h SLA — was due ${fmtDayTime(v.dueAt)}, now Overdue` : `48 h SLA — due ${fmtDayTime(v.dueAt)} · ${Math.round(used)}% used`}>
+      <SlaRing pct={st === 'breached' ? 100 : used} st={st} />
+      <span className="tk-sla3-tx">
+        <small>{st === 'breached' ? 'Overdue by' : st === 'risk' ? 'Due soon' : 'Time left'}</small>
+        <b>{parts.map(([n, u], k) => <React.Fragment key={u}>{k ? <i className="sep">{u === 'h' && parts[0][1] === 'd' ? ' ' : ':'}</i> : null}{n}{u === 'd' ? <i>d</i> : null}</React.Fragment>)}</b>
+      </span>
     </div>
   );
 }
@@ -640,7 +847,7 @@ const CARDS = [
   ['mine', 'c-mine', 'My tickets', 'assigned to me, open', (t, myId) => !isDone(t) && !!myId && t.ownerId === myId],
   // tickets I raised myself, open or solved (user ask 2026-12-15)
   ['raised', 'c-raised', 'Raised by me', 'tickets you raised', (t, myId) => !!myId && t.createdById === myId],
-  ['late', 'c-late', 'Overdue', 'reply time (SLA) crossed', (t) => !isDone(t) && t.live.state === 'breached'],
+  ['late', 'c-late', 'Overdue', '48 h passed, not solved', (t) => !isDone(t) && t.live.state === 'breached'],
   ['ackm', 'c-late', 'Not acknowledged', 'owner has not acted in time', (t) => !isDone(t) && t.ackState === 'missed'],
   ['soon', 'c-soon', 'Due soon', 'SLA ends in the next few hours', (t) => !isDone(t) && t.live.state === 'risk'],
   ['unas', 'c-unas', 'Not assigned', 'nobody owns it yet', (t) => !isDone(t) && !t.owner],
@@ -652,7 +859,8 @@ const CARDS = [
 // (user ask 2026-12-18: a transferred ticket must say who transferred it)
 const ROLE_TAG = { Department: 'Department', owner: 'Owner', 'Super Admin': 'Super Admin', Admin: 'Admin', Support: 'Support', Teacher: 'Teacher' };
 function AssignedCell({ t }) {
-  if (!t.owner) return <span className="tq-asg-none">Nobody yet</span>;
+  const pend = t.pendingTransfer ? <div className="tq-pend" title={`Asked by ${t.pendingTransfer.by || 'Support'} — waiting for owner / Super Admin / Admin`}>⏳ To <b>{t.pendingTransfer.toName}</b> · waiting approval</div> : null;
+  if (!t.owner) return <>{<span className="tq-asg-none">Nobody yet</span>}{pend}</>;
   const h = t.handover;
   const role = t.ownerDept ? 'Department' : t.ownerRole;
   const from = h && h.from && h.from !== t.owner && h.from !== h.by ? h.from : '';
@@ -666,24 +874,32 @@ function AssignedCell({ t }) {
         </div>
       </div>
       {h && h.by && (
-        <div className="tq-xfer" title={`Transferred by ${h.by}${from ? ` from ${from}` : ''}${h.at ? ` · ${fmtDayTime(h.at)}` : ''}`}>
-          <span>Transferred by <b>{h.by}</b>{from ? <> from <b>{from}</b></> : null}</span>
-          {h.at && <time>{fmtDayTime(h.at)}</time>}
+        <div className="tq-xfer2" title={`Transferred by ${h.by}${from ? ` from ${from}` : ''}${h.at ? ` · ${fmtDayTime(h.at)}` : ''}`}>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 10l5 5-5 5" /><path d="M4 4v7a4 4 0 0 0 4 4h12" /></svg>
+          <span>Transferred by <b>{h.by}</b>{from ? <> · from {from}</> : null}{h.at ? <> · {dayjs(h.at).format('D MMM')}</> : null}</span>
         </div>
       )}
+      {pend}
     </div>
   );
 }
 
-function SlaCell({ sla, withName }) {
+export function SlaCell({ sla, withName }) {
   const now = useNow(1000);
   const v = liveSla(sla, now) || {};
-  if (withName && supportViewer() && v.state !== 'done') return <span className="tq-sla paused" title="Transferred — the SLA timer runs for them">With {withName}</span>;
-  if (v.state === 'done') return <span className="tq-sla done">—</span>;
-  if (v.state === 'paused') return <span className="tq-sla paused">Paused</span>;
+  if (withName && supportViewer() && v.state !== 'done') return <span className="tq-sla3 paused" title="Transferred — the 48 h timer runs for them"><SlaRing pct={100} st="paused" /><span className="tq-sla3-tx"><small>Timer with</small><b className="sm">{withName}</b></span></span>;
+  if (v.state === 'done') return <span className="tq-sla3 done"><SlaRing pct={100} st="done" /><span className="tq-sla3-tx"><small>Status</small><b className="sm">Solved</b></span></span>;
+  if (v.state === 'paused') return <span className="tq-sla3 paused"><SlaRing pct={100} st="paused" /><span className="tq-sla3-tx"><small>Clock</small><b className="sm">Paused</b></span></span>;
   // two units are enough to read ("8d 03h", "23m 10s") and keep the column narrow
   const text = String(v.label || '').replace(/^Breached\s+/, '').replace(/\s+left$/, '').split(/\s+/).slice(0, 2).join(' ');
-  return <span className={`tq-sla ${v.state || ''}`}>{v.state === 'breached' ? `Late by ${text}` : `${text} left`}</span>;
+  const used = v.dueAt ? Math.min(100, Math.max(0, ((SLA_TOTAL_MS - (new Date(v.dueAt).getTime() - now)) / SLA_TOTAL_MS) * 100)) : 0;
+  const st = v.state || 'ok';
+  return (
+    <span className={`tq-sla3 ${st}`} title={v.dueAt ? `48 h SLA — ${st === 'breached' ? 'was due' : 'due'} ${fmtDayTime(v.dueAt)}` : undefined}>
+      <SlaRing pct={st === 'breached' ? 100 : used} st={st} />
+      <span className="tq-sla3-tx"><small>{st === 'breached' ? 'Overdue' : st === 'risk' ? 'Due soon' : 'Left'}</small><b>{text}</b></span>
+    </span>
+  );
 }
 
 // one ticket's detail in a modal, loaded by id — opened from outside the
@@ -878,8 +1094,13 @@ export default function SMTickets() {
   const [page, setPage] = useState(1);
   const [per, setPer] = useState(10);
   const [routing, setRouting] = useState(false);
+  // ticket management (2026-12-21): department, assigned-to and raised-by filters + a report view
+  const [dept, setDept] = useState('');
+  const [ownerF, setOwnerF] = useState('');
+  const [raiser, setRaiser] = useState('');
+  const [view, setView] = useState('list');
   // any filter / search change starts again at page 1
-  useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState, period, custom]);
+  useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState, period, custom, dept, ownerF, raiser]);
   const now = useNow(30000); // card counts follow the live SLA clock
   const me = useSelector(selectCurrentAdmin);
   const isSupport = !!me && me.role === 'Support';
@@ -907,8 +1128,13 @@ export default function SMTickets() {
   const rows = isSupport ? allRows.filter((t) => !t.toMgmt) : allRows;
   const reqKindRows = reqRows.filter((t) => reqKind === 'all' || (reqKind === 'raised' ? t.toMgmt : !t.toMgmt));
   const reqCount = (st) => reqKindRows.filter((t) => st === 'all' || answerOf(t) === st).length;
-  const cardRows = (k) => (k === 'raised' ? allRows : rows);
-  const base = filter === 'req' ? reqKindRows.filter((t) => reqState === 'all' || answerOf(t) === reqState) : cardRows(filter);
+  const who = (t) => (!dept || deptOfTicket(t) === dept) && (!ownerF || t.ownerId === ownerF) && (!raiser || (t.email || t.learner) === raiser);
+  const cardRows = (k) => (k === 'raised' ? allRows : rows).filter(who);
+  const periodRows = rows.filter((t) => !range || inRange(t.created, range));
+  const ownerOpts = [...new Map(rows.filter((t) => t.ownerId && (!dept || deptOfTicket(t) === dept)).map((t) => [t.ownerId, t.owner])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const raiserOpts = [...new Map(rows.map((t) => [t.email || t.learner, t.learner])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const apprRows = rows.filter((t) => t.pendingTransfer).filter(who);
+  const base = filter === 'appr' ? apprRows : filter === 'req' ? reqKindRows.filter((t) => reqState === 'all' || answerOf(t) === reqState).filter(who) : cardRows(filter);
   const cats = [...new Set(rows.map((t) => t.category).filter(Boolean))].sort();
   const card = CARDS.find((c) => c[0] === filter);
   const needle = q.trim().toLowerCase();
@@ -919,8 +1145,8 @@ export default function SMTickets() {
     .filter((t) => !pri || t.priority === pri)
     .filter((t) => !src || (src === 'student' ? t.source === 'student' : t.source !== 'student'))
     .filter((t) => !needle || [t.code, t.subject, t.learner, t.email, t.batch, t.category, t.owner].some((x) => String(x || '').toLowerCase().includes(needle)))
-    // newest ticket on top, in every view (user ask 2026-12-15)
-    .sort((a, b) => new Date(b.created) - new Date(a.created));
+    // a ticket with a new admin comment goes on top (latest comment first), then newest ticket (2026-12-21)
+    .sort((a, b) => (b.lastCommentAt ? new Date(b.lastCommentAt).getTime() : 0) - (a.lastCommentAt ? new Date(a.lastCommentAt).getTime() : 0) || new Date(b.created) - new Date(a.created));
   const pages = Math.max(1, Math.ceil(list.length / per));
   const pg = Math.min(page, pages);
   const shown = list.slice((pg - 1) * per, pg * per);
@@ -930,7 +1156,9 @@ export default function SMTickets() {
     setSel(id);
     setOpen(true);
   };
-  const filtered = !!(q || cat || pri || src);
+  const filtered = !!(q || cat || pri || src || dept || ownerF || raiser);
+  const clearAll = () => { setQ(''); setCat(''); setPri(''); setSrc(''); setDept(''); setOwnerF(''); setRaiser(''); };
+  const goList = (fn) => (v) => { fn(v); setView('list'); };
   return (
     <SMPage title="Tickets">
       <div className="tq">
@@ -965,7 +1193,8 @@ export default function SMTickets() {
           </div>
         ) : (
         <>
-        <p className="tq-intro">Every ticket raised by learners and staff, in one list. Click a card to filter, click a ticket to reply, assign or resolve it.</p>
+        <p className="tq-intro">Every ticket raised by learners and staff, in one list. Pick a department, click a card to filter, click a ticket to reply, assign or resolve it.</p>
+        <DeptStrip rows={periodRows} dept={dept} onPick={(d) => { setDept(d); setOwnerF(''); }} />
         <div className="tq-cards nine" role="tablist" aria-label="Ticket filters">
           {CARDS.map(([k, cls, label, help, fn]) => (
             <button key={k} type="button" role="tab" aria-selected={filter === k} className={`tq-card ${cls}${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>
@@ -991,6 +1220,10 @@ export default function SMTickets() {
             />
           )}
           {range && <span className="ld-muted tq-period-lbl">{range[0].format('DD MMM YYYY')} – {range[1].format('DD MMM YYYY')}</span>}
+          <div className="tq-seg tk-view" role="tablist" aria-label="View">
+            <button type="button" role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>☰ Ticket list</button>
+            <button type="button" role="tab" aria-selected={view === 'report'} className={view === 'report' ? 'on' : ''} onClick={() => { setView('report'); if (filter === 'prb' || filter === 'req') setFilter('open'); }}>📊 Report</button>
+          </div>
         </div>
         {range && <PeriodCounts rows={rows} range={range} />}
         </>
@@ -1011,7 +1244,15 @@ export default function SMTickets() {
             <option value="student">Learners</option>
             <option value="crm">Staff</option>
           </select>
-          {filtered && <button type="button" className="ld-btn2" onClick={() => { setQ(''); setCat(''); setPri(''); setSrc(''); }}>Clear</button>}
+          <select className="ld-inp" aria-label="Assigned to" value={ownerF} onChange={(e) => setOwnerF(e.target.value)}>
+            <option value="">Anyone assigned</option>
+            {ownerOpts.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+          </select>
+          <select className="ld-inp" aria-label="Raised by person" value={raiser} onChange={(e) => setRaiser(e.target.value)}>
+            <option value="">Raised by anyone</option>
+            {raiserOpts.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          </select>
+          {filtered && <button type="button" className="ld-btn2" onClick={clearAll}>Clear</button>}
           <button type="button" className={`ld-pill${filter === 'prb' ? ' on' : ''}`} onClick={() => setFilter(filter === 'prb' ? 'open' : 'prb')} title="One root cause behind many tickets — answer them all at once">
             Repeated problems · {openPrb}{prb.data && prb.data.suggestions.length ? ' · ⚠ new' : ''}
           </button>
@@ -1021,12 +1262,19 @@ export default function SMTickets() {
               <i>{reqRows.filter((t) => answerOf(t) === 'wait').length} waiting</i>
             </button>
           )}
+          {apprRows.length > 0 && (
+            <button type="button" className={`tq-apprbtn${filter === 'appr' ? ' on' : ''}`} onClick={() => setFilter(filter === 'appr' ? 'open' : 'appr')} title="Support asked to give these tickets to a Teacher — owner, Super Admin or Admin approves">
+              ⏳ Teacher transfers <i>{apprRows.length} waiting</i>
+            </button>
+          )}
           {filter !== 'prb' && filter !== 'req' && <button type="button" className="ld-btn2" onClick={() => setRouting(true)} title="Initial owner, owner by category, acknowledge and overdue hours">⚙ Routing &amp; SLA</button>}
           {filter !== 'prb' && filter !== 'req' && list.length > 0 && <button type="button" className="ld-btn2" onClick={() => exportCsv(list)} title="Download this list (with acknowledgement and delay split) as CSV">⬇ Export</button>}
           {filter !== 'prb' && <span className="tq-count">{list.length !== base.length ? `${list.length} of ${base.length}` : `${list.length} ${list.length === 1 ? 'ticket' : 'tickets'}`}</span>}
         </div>
 
-        {filter === 'prb' ? (
+        {view === 'report' && filter !== 'prb' && filter !== 'req' ? (
+          <TicketReport rows={periodRows.filter(who)} onDept={goList((d) => { setDept(d); setOwnerF(''); })} onOwner={goList(setOwnerF)} onRaiser={goList(setRaiser)} />
+        ) : filter === 'prb' ? (
           <Problems data={prb.data || { rows: [], suggestions: [] }} reload={reloadAll} />
         ) : (
           <section className="ld-card" aria-label={`${card ? card[2] : ''} tickets`} style={{ padding: 0, overflow: 'hidden' }}>
@@ -1034,7 +1282,7 @@ export default function SMTickets() {
               <table className="tq-table">
                 {filter === 'req'
                   ? <colgroup><col style={{ width: '34%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /><col style={{ width: '36%' }} /></colgroup>
-                  : <colgroup><col style={{ width: '34%' }} /><col style={{ width: '17%' }} /><col style={{ width: '17%' }} /><col style={{ width: '18%' }} /><col style={{ width: '14%' }} /></colgroup>}
+                  : <colgroup><col style={{ width: '31%' }} /><col style={{ width: '15%' }} /><col style={{ width: '16%' }} /><col style={{ width: '18%' }} /><col style={{ width: '20%' }} /></colgroup>}
                 <thead>
                   {filter === 'req'
                     ? <tr><th>Ticket</th><th>How it went</th><th>With</th><th>Admin response</th></tr>
@@ -1055,6 +1303,7 @@ export default function SMTickets() {
                             <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}{t.restricted ? ' · 🔒 restricted' : ''}{t.escalatedTo ? ` · ⚠ escalated to ${t.escalatedTo}` : ''}</span>
                             <b>{t.subject || '(no subject)'}</b>
                             {t.description && <span className="tq-desc">{t.description}</span>}
+                            {(t.comments || []).length > 0 && (() => { const c = t.comments[t.comments.length - 1]; return <span className="tq-lastcm" title={c.text}>💬 <b>{shortName(c.by)}</b> · {fmtDayTime(c.at)}: {c.text}</span>; })()}
                           </div>
                         </td>
                         <td>
@@ -1073,7 +1322,7 @@ export default function SMTickets() {
                           </div>
                         </td>
                         <td><AssignedCell t={t} /></td>
-                        <td><div className="tq-tl"><SlaCell sla={t.sla} withName={t.slaWith} />{canDelete(me) && <DeleteTicket t={t} small onDone={reloadAll} />}</div></td>
+                        <td><div className="tq-tl"><SlaCell sla={t.sla} withName={t.slaWith} />{APPROVERS.includes((me || {}).role) && <CommentButton t={t} onSaved={reloadAll} />}{canDelete(me) && <DeleteTicket t={t} small onDone={reloadAll} />}</div></td>
                       </tr>
                     );
                   })}

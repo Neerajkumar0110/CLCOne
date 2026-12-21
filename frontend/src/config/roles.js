@@ -73,6 +73,16 @@ export const KNOWN_NON_SELECTABLE_ROLES = ["owner", "Super Admin"];
 
 // Shown as a second dropdown only when the selected role is "Finance".
 export const FINANCE_SUB_ROLES = ["Finance Manager", "Finance Executive", "Finance Support"];
+// Support and HR get the same three positions (user ask 2026-12-21). Mirrors backend/src/config/roles.js.
+export const SUB_ROLES = {
+  Finance: FINANCE_SUB_ROLES,
+  Support: ["Support Manager", "Support Executive", "Support Staff"],
+  HR: ["HR Manager", "HR Executive", "HR Support"],
+};
+// the sub-position to save for a role (keeps the picked one if it belongs to the role)
+export const subRoleFor = (role, picked) => (SUB_ROLES[role] ? (SUB_ROLES[role].includes(picked) ? picked : SUB_ROLES[role][0]) : undefined);
+// "Support Manager" → "Manager" in the picker
+export const subRoleLabel = (role, r) => String(r).replace(new RegExp(`^${role}\\s+`), "") || r;
 
 // Business line picked on Add/Edit User; Sales users also pick a segment.
 // Mirrors backend/src/config/roles.js.

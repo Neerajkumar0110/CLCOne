@@ -13,7 +13,9 @@ export const TICKET_PRIORITY = ["Low", "Medium", "High", "Urgent"];
 // A Sales user raises a ticket TO a department (user ask 2026-12-15) — only
 // departments in their list, not the CRM modules.
 export const TICKET_DEPARTMENTS = ["Support", "IT", "Finance", "HR", "Admin", "Sales", "LMS"];
-const isSalesUser = (role) => (DEPARTMENT_ROLES.Sales || []).includes(role);
+// every employee / head picks a department too (2026-12-21); owner / admins and Support keep the module list
+const NOT_DEPT = ["owner", "Super Admin", "Admin", "Support", "Teacher", "Student"];
+const isSalesUser = (role) => (DEPARTMENT_ROLES.Sales || []).includes(role) || (!!role && !NOT_DEPT.includes(role));
 
 // Shared by Dashboard's "+ Raise Ticket" button, User Management > Support,
 // and the Support page's per-module tabs — all write into the same

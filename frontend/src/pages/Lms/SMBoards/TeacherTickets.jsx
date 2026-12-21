@@ -6,6 +6,8 @@
 // the "reply on your request" notification).
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, message } from 'antd';
+import { useSelector } from 'react-redux';
+import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import lmsApi from '../api';
 import { SupportRequestModal } from './SupportRequest';
 import { RequestView } from './Tickets';
@@ -63,7 +65,7 @@ export default function TeacherTickets() {
 
   return (
     <>
-      <div className="tt-head" role="group" aria-label="Tickets">
+      <div className="tkt-hdr" role="group" aria-label="Tickets">
         <button type="button" className="tt-raise" onClick={() => setRaise(true)}>
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
           Raise a ticket
@@ -116,8 +118,8 @@ function MyTickets({ data, reload, onRaise, onClose }) {
           <RequestView t={{ ...cur, internalNotes: cur.internalNotes || [], history: cur.history || [], attachments: cur.attachments || [], links: cur.links || [] }} addNote={lmsApi.teacherRequestNote} onSaved={reload} />
         </div>
       ) : (
-        <div className="tt-list">
-          <header className="tt-list-hd">
+        <div className="tkt-list">
+          <header className="tkt-list-hd">
             <div>
               <h2>My tickets</h2>
               <p>Tickets you raised to owner, Super Admin or Admin — click one to see the answer.</p>
@@ -135,20 +137,20 @@ function MyTickets({ data, reload, onRaise, onClose }) {
           {!data ? <div className="tq-empty">Loading…</div> : shown.length === 0 ? (
             <div className="tq-empty"><b>{rows.length ? 'Nothing in this list.' : 'You have not raised a ticket yet.'}</b>{rows.length ? 'Pick another filter.' : 'Use “Raise a ticket” when you need help from the admin team.'}</div>
           ) : (
-            <ul className="tt-rows">
+            <ul className="tkt-rows">
               {shown.map((t) => {
                 const a = answerOf(t);
                 const m = t.mgmt || {};
                 const text = a === 'wait' ? '' : String(m.text || m.note || '').trim();
                 return (
                   <li key={t.id}>
-                    <button type="button" className="tt-row" onClick={() => setSel(t.id)}>
-                      <span className="tt-row-main">
+                    <button type="button" className="tkt-row" onClick={() => setSel(t.id)}>
+                      <span className="tkt-row-main">
                         <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}</span>
                         <b>{t.subject}</b>
                         <small>Sent {fmtDayTime(t.created)} · {t.owner ? `with ${t.owner}` : 'with owner, Super Admin & Admin'}</small>
                       </span>
-                      <span className="tt-row-ans">
+                      <span className="tkt-row-ans">
                         <span className={`tq-ans-st ${ANSWER[a][1]}`}>{ANSWER[a][2]} {ANSWER[a][0]}</span>
                         {text && <span className="tq-ans-txt">“{text.length > 110 ? `${text.slice(0, 110)}…` : text}”</span>}
                         {a !== 'wait' && m.by && <small>by {m.by}{m.at ? ` · ${fmtDayTime(m.at)}` : ''}</small>}
@@ -194,8 +196,8 @@ export function TicketsForMe({ data, reload, onClose }) {
           />
         </div>
       ) : (
-        <div className="tt-list">
-          <header className="tt-list-hd">
+        <div className="tkt-list">
+          <header className="tkt-list-hd">
             <div>
               <h2>Tickets for me</h2>
               <p>Tickets the Support team sent to you — open one to reply or mark it resolved.</p>
@@ -209,19 +211,19 @@ export function TicketsForMe({ data, reload, onClose }) {
           {!data ? <div className="tq-empty">Loading…</div> : shown.length === 0 ? (
             <div className="tq-empty"><b>{rows.length ? 'Nothing in this list.' : 'No tickets for you.'}</b>{rows.length ? 'Pick another filter.' : 'When Support sends you a ticket it shows here.'}</div>
           ) : (
-            <ul className="tt-rows">
+            <ul className="tkt-rows">
               {shown.map((t) => {
                 const done = isDone(t);
                 const replied = !done && !!t.resolutionNote;
                 return (
                   <li key={t.id}>
-                    <button type="button" className="tt-row" onClick={() => setSel(t.id)}>
-                      <span className="tt-row-main">
+                    <button type="button" className="tkt-row" onClick={() => setSel(t.id)}>
+                      <span className="tkt-row-main">
                         <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}</span>
                         <b>{t.subject}</b>
                         <small>From {t.raisedBy || 'Support'} · {fmtDayTime(t.created)} · {t.priority}</small>
                       </span>
-                      <span className="tt-row-ans">
+                      <span className="tkt-row-ans">
                         <span className={`tq-ans-st ${done ? 'done' : replied ? 'rep' : 'wait'}`}>{done ? '✓ Resolved' : replied ? '💬 You replied' : t.stage === 'In progress' ? '⏳ In progress' : '⏳ Needs your answer'}</span>
                         {t.resolutionNote && <span className="tq-ans-txt">“{t.resolutionNote.length > 110 ? `${t.resolutionNote.slice(0, 110)}…` : t.resolutionNote}”</span>}
                       </span>
@@ -237,7 +239,8 @@ export function TicketsForMe({ data, reload, onClose }) {
   );
 }
 
-function AnswerBox({ t, onSaved }) {
+export function AnswerBox({ t, onSaved }) {
+  const isTeacher = (useSelector(selectCurrentAdmin) || {}).role === 'Teacher';
   const [reply, setReply] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
@@ -269,6 +272,59 @@ function AnswerBox({ t, onSaved }) {
         <textarea className="ld-inp tk-ta sm" maxLength={1000} placeholder="Ask for more detail, a learner name, a screenshot…" value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div><button type="button" className="ld-btn2" disabled={!!busy || !note.trim()} onClick={() => send('note', { note: note.trim() })}>{busy === 'note' ? 'Adding…' : 'Add note'}</button></div>
+      {isTeacher && !done && t.toMe !== false && <PassOn t={t} onSaved={onSaved} />}
     </section>
+  );
+}
+
+// a Teacher passes a ticket they hold on to anyone — a person or a whole
+// department (user ask 2026-12-21: after Support's transfer is approved)
+function PassOn({ t, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(null);
+  const [toId, setToId] = useState('');
+  const [q, setQ] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open || list) return;
+    lmsApi.transferPeople().then((r) => setList(r && r.success ? r.result : { people: [], depts: [] })).catch(() => setList({ people: [], depts: [] }));
+  }, [open, list]);
+  const go = async () => {
+    if (!toId) return;
+    setBusy(true);
+    const r = await lmsApi.teacherTransfer(t.id, { toId, note: note.trim() }).catch((e) => ({ success: false, message: (e && e.message) || 'Could not pass it on.' }));
+    setBusy(false);
+    if (!(r && r.success)) return message.error((r && r.message) || 'Could not pass it on.');
+    message.success(r.message || 'Passed on.');
+    setOpen(false);
+    return onSaved();
+  };
+  const needle = q.trim().toLowerCase();
+  const people = ((list && list.people) || []).filter((x) => !needle || `${x.name} ${x.role} ${x.dept}`.toLowerCase().includes(needle));
+  const groups = [...new Set(people.map((x) => x.dept))].sort();
+  return (
+    <div className="tk-pass">
+      {!open ? (
+        <button type="button" className="ld-btn2 tk-pass-btn" onClick={() => setOpen(true)}>↪ Pass it on to someone else</button>
+      ) : (
+        <>
+          <b className="tk-pass-t">↪ Pass this ticket on — to anyone</b>
+          <div className="tk-pass-row">
+            <input className="ld-inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a name, role or department…" />
+            <select className="ld-inp" value={toId} onChange={(e) => setToId(e.target.value)}>
+              <option value="">{list ? 'Choose who gets it…' : 'Loading…'}</option>
+              {list && list.depts.length > 0 && <optgroup label="A whole department">{list.depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
+              {groups.map((g) => <optgroup key={g} label={g}>{people.filter((x) => x.dept === g).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.role})</option>)}</optgroup>)}
+            </select>
+          </div>
+          <input className="ld-inp" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Why / what they should do (optional)" />
+          <div className="tk-pass-row">
+            <button type="button" className="ld-btn" disabled={!toId || busy} onClick={go}>{busy ? 'Passing…' : 'Pass it on'}</button>
+            <button type="button" className="ld-btn2" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

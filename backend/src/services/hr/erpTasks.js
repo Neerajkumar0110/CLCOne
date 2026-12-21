@@ -12,9 +12,15 @@ const isAdmin = (u) => !!u && !u.demoAccount && ADMIN_ROLES.includes(u.role);
 // Team Leader (2026-12-14): the same, for their own Sales team only (checked in put)
 const MANAGER_ROLES = ['Teacher', 'Team Leader'];
 const isManager = (u) => !!u && !u.demoAccount && MANAGER_ROLES.includes(u.role);
+// Department heads (2026-12-21, user ask): every head is a manager too — gives
+// tasks to the people of their own department, manages the tasks they created.
+const H = () => require('./deptHead');
+const headDept = (u) => (!u || u.demoAccount || isAdmin(u) ? Promise.resolve(null) : H().headDeptOf(u).catch(() => null));
+const canManage = async (u) => isManager(u) || !!(await headDept(u));
 const createdByMe = (d, me) => !!d && String(d.createdBy || '') === String(me._id);
 const CLOSED = ['Submitted', 'Done'];
-const EMPLOYEE_STATUS = ['Assigned', 'In progress', 'Submitted'];
+// Done (2026-12-21, user ask): the person marks their own task complete in one click
+const EMPLOYEE_STATUS = ['Assigned', 'In progress', 'Submitted', 'Done'];
 const MAX_BYTES = 1.8 * 1024 * 1024; // under the 2 MB request limit (app.js); uploaded images make sheets big
 
 const err = (status, message) => Object.assign(new Error(message), { status });
@@ -41,7 +47,7 @@ async function recipients(taskKey) {
   if (taskKey) {
     const t = await M().findOne({ key: String(taskKey), removed: false }).select('createdBy').lean();
     const creator = t && t.createdBy ? await mongoose.model('Admin').findOne({ _id: t.createdBy, removed: false }).select('name surname email role photo').lean() : null;
-    if (creator && MANAGER_ROLES.includes(creator.role)) {
+    if (creator && (MANAGER_ROLES.includes(creator.role) || (await headDept(creator)))) {
       return [{ id: String(creator._id), name: fullName(creator), role: recipientLabel(creator.role), photo: creator.photo || null }];
     }
   }
@@ -76,12 +82,12 @@ function salesLine(a) {
   const n = a.targets ? Object.keys(a.targets).filter((k) => Number(a.targets[k]) > 0).length : 0;
   return [n ? `${n} target${n === 1 ? '' : 's'}` : 'Sales task', a.targetFrom && a.due ? `${a.targetFrom} → ${a.due}` : a.due && `due ${a.due}`].filter(Boolean).join(' · ');
 }
-function afterSave(me, before, after, teacherId) {
+function afterSave(me, before, after, teacherId, creatorRole) {
   const b = before || {};
   const a = after || {};
   const title = a.title || 'Task';
   const sales = isSalesTask(a);
-  const myLink = sales ? SALES_LINK : '/employee/tasks';
+  const myLink = sales ? SALES_LINK : a.assigneeRole === 'Student' ? '/learn/my-tasks' : '/employee/tasks';
   // given to someone (new task, or moved to another person)
   if (a.assigneeId && String(a.assigneeId) !== String(b.assigneeId || '')) {
     tell(a.assigneeId, me, 'task.assigned', `New task: ${title}`, sales ? salesLine(a) : [a.panel, fmtMin(a.timeMin) && `time ${fmtMin(a.timeMin)}`, a.due && `due ${a.due}`].filter(Boolean).join(' · '), myLink);
@@ -93,7 +99,7 @@ function afterSave(me, before, after, teacherId) {
     const body = `${fullName(me)} submitted "${title}"${a.submitNote ? ` — ${a.submitNote}` : ''}`;
     if (teacherId) {
       // the creator reviews it: a Team Leader in Sales › Team Tasks, a Teacher in their Task Manager
-      tell(teacherId, me, 'task.submitted', 'Task submitted for review', body, sales ? '/sales-v3/tasks' : '/teacher/task-manager');
+      tell(teacherId, me, 'task.submitted', 'Task submitted for review', body, sales || creatorRole === 'Team Leader' ? '/sales-v3/tasks' : creatorRole === 'Teacher' ? '/teacher/task-manager' : '?teamtasks=1');
       ids.filter((id) => String(id) !== String(teacherId)).forEach((id) => tell(id, me, 'task.submitted', 'Task submitted for review', body, ADMIN_LINK));
     } else if (ids.length) ids.forEach((id) => tell(id, me, 'task.submitted', 'Task submitted for review', body, ADMIN_LINK));
     else require('../../notify').notify({ audience: 'admins', actorId: me._id, actorName: fullName(me), module: 'HRMS', type: 'task.submitted', title: 'Task submitted for review', body, link: ADMIN_LINK });
@@ -106,7 +112,8 @@ function afterSave(me, before, after, teacherId) {
 
 async function list(me, { mine = false } = {}) {
   const q = { removed: false };
-  if (!mine && isManager(me)) q.$or = [{ assignee: me._id }, { createdBy: me._id }];
+  // a head also sees the tasks they passed on to their team (2026-12-21)
+  if (!mine && (await canManage(me))) q.$or = [{ assignee: me._id }, { createdBy: me._id }, { 'data.passedById': String(me._id) }];
   else if (mine || !isAdmin(me)) q.assignee = me._id;
   // clocks first: end a task whose time is used up, start the next waiting one
   const who = q.assignee ? [me._id] : await M().distinct('assignee', { removed: false, 'clock.state': 'running', ...(q.$or ? { $or: q.$or } : {}) });
@@ -118,7 +125,7 @@ async function list(me, { mine = false } = {}) {
 async function get(me, key) {
   const d = await M().findOne({ key: String(key), removed: false }).lean();
   if (!d) throw err(404, 'Task not found.');
-  if (!isAdmin(me) && String(d.assignee) !== String(me._id) && !(isManager(me) && createdByMe(d, me))) throw err(403, 'This task is not yours.');
+  if (!isAdmin(me) && String(d.assignee) !== String(me._id) && !((createdByMe(d, me) || String((d.data || {}).passedById || '') === String(me._id)) && (await canManage(me)))) throw err(403, 'This task is not yours.');
   if (d.assignee) await C().advance(d.assignee).catch(() => {});
   const fresh = await M().findOne({ _id: d._id }).lean();
   return (await withClocks([fresh]))[0];
@@ -134,10 +141,22 @@ async function put(me, key, body) {
   if (Buffer.byteLength(JSON.stringify(t)) > MAX_BYTES) throw err(413, 'This task is too big (over 2 MB with uploaded images) — use image links instead of uploads.');
   const cur = await M().findOne({ key: String(key) });
   // a Teacher manages a task they create, or one they created earlier
-  if (isAdmin(me) || (isManager(me) && (!cur || createdByMe(cur, me)))) {
+  const myDept = isAdmin(me) ? null : await headDept(me);
+  if (isAdmin(me) || ((isManager(me) || myDept) && (!cur || createdByMe(cur, me)))) {
     const assignee = oid(t.assigneeId);
+    // a department head (not a Teacher / Team Leader) gives tasks inside their department only;
+    // a Teacher or Team Leader who heads a department may also give to that department
+    const inMyDept = myDept && assignee ? (await H().deptMemberIds(myDept)).includes(String(assignee)) : false;
+    if (myDept && !isManager(me) && assignee && !inMyDept && String(assignee) !== String(me._id)) throw err(403, `You can give tasks only to the ${myDept} team.`);
+    // a Teacher gives tasks to themself, a candidate of a batch, or the IT head (2026-12-21)
+    if (!isAdmin(me) && me.role === 'Teacher' && assignee && String(assignee) !== String(me._id) && !(cur && String(cur.assignee || '') === String(assignee))) {
+      const ev = await H().everyone();
+      const itHead = ev.heads && ev.heads.IT ? String(ev.heads.IT.id) : '';
+      const learner = (await require('./taskLearners').batches()).ids.has(String(assignee));
+      if (String(assignee) !== itHead && !learner) throw err(403, 'A teacher gives tasks to themself, to candidates of a batch, or to the IT head.');
+    }
     // a Team Leader gives tasks to their own team (or themself) only
-    if (!isAdmin(me) && me.role === 'Team Leader' && assignee) {
+    if (!isAdmin(me) && me.role === 'Team Leader' && assignee && !inMyDept) {
       const ids = (await require('../access/salesScope').teamLeaderIds(me)) || [String(me._id)];
       if (!ids.includes(String(assignee))) throw err(403, 'You can give tasks only to your own team.');
     }
@@ -180,6 +199,13 @@ async function put(me, key, body) {
       next.submittedToIds = Array.isArray(t.submittedToIds) ? t.submittedToIds.filter(oid).slice(0, 20) : [];
       next.submittedAt = new Date().toISOString();
     }
+    if (t.status === 'Done') {
+      const at = new Date().toISOString();
+      next.doneAt = at;
+      next.reviewedBy = fullName(me);
+      next.reviewNote = String(t.reviewNote || 'Marked done by the person who did it').slice(0, 500);
+      next.history = [...(was.history || []), { at, by: fullName(me), status: 'Done', note: 'Marked done' }];
+    }
   }
   cur.data = next;
   cur.status = next.status;
@@ -190,7 +216,11 @@ async function put(me, key, body) {
   // submitted: its clock stops and the next waiting task starts
   if (next.status !== was.status) await C().advance(me._id).catch((e) => console.error('[task-clock]', e.message));
   const creator = cur.createdBy ? await mongoose.model('Admin').findById(cur.createdBy).select('role').lean() : null;
-  afterSave(me, was, next, creator && MANAGER_ROLES.includes(creator.role) ? String(cur.createdBy) : null);
+  if (next.status === 'Done' && was.status !== 'Done' && cur.createdBy && String(cur.createdBy) !== String(me._id)) {
+    tell(String(cur.createdBy), me, 'task.done', `Task done: ${was.title || 'Task'}`, `${fullName(me)} marked it done`, creator && creator.role === 'Teacher' ? '/teacher/task-manager' : creator && creator.role === 'Team Leader' ? '/sales-v3/tasks' : creator && !ADMIN_ROLES.includes(creator.role) ? '?teamtasks=1' : ADMIN_LINK);
+    return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
+  }
+  afterSave(me, was, next, creator && (MANAGER_ROLES.includes(creator.role) || (await headDept(creator))) ? String(cur.createdBy) : null, creator && creator.role);
   return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
 }
 
@@ -198,7 +228,7 @@ async function put(me, key, body) {
 // Admin for the final review (2026-12-07). The task stays "Submitted" — it now
 // shows as "Sent to Admin" and lands in the admins' Task Manager + bell.
 async function forward(me, key, body = {}) {
-  if (!isManager(me)) throw err(403, 'Only a Teacher can send a task on to the admins.');
+  if (!(await canManage(me))) throw err(403, 'Only a Teacher or a department head can send a task on to the admins.');
   const cur = await M().findOne({ key: String(key), removed: false });
   if (!cur) throw err(404, 'Task not found.');
   if (!createdByMe(cur, me)) throw err(403, 'You can send on only the tasks you created.');
@@ -238,6 +268,50 @@ async function forward(me, key, body = {}) {
   return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
 }
 
+// A department head passes a task given to THEM on to someone in their
+// department (user ask 2026-12-21): "do it myself" or "give it to my team".
+// The giver (createdBy) stays the reviewer; the head can follow it in Given by me.
+async function pass(me, key, body = {}) {
+  const myDept = await headDept(me);
+  if (!myDept) throw err(403, 'Only a department head can pass a task on.');
+  const cur = await M().findOne({ key: String(key), removed: false });
+  if (!cur) throw err(404, 'Task not found.');
+  if (String(cur.assignee) !== String(me._id)) throw err(403, 'You can pass on only a task given to you.');
+  const was = cur.data || {};
+  if (CLOSED.includes(was.status)) throw err(409, 'This task is already submitted or done.');
+  const toId = oid(body && body.toId);
+  if (!toId || toId === String(me._id)) throw err(400, 'Pick someone from your team.');
+  if (!(await H().deptMemberIds(myDept)).includes(toId)) throw err(403, `You can pass it only to the ${myDept} team.`);
+  const to = await mongoose.model('Admin').findOne({ _id: toId, removed: false, enabled: true }).select('name surname role').lean();
+  if (!to) throw err(404, 'That person is not active.');
+  const note = String((body && body.note) || '').slice(0, 500);
+  const at = new Date().toISOString();
+  cur.data = {
+    ...was,
+    assigneeId: toId,
+    assigneeName: fullName(to),
+    assigneeRole: to.role,
+    status: 'Assigned',
+    passedById: String(me._id),
+    passedBy: fullName(me),
+    passedAt: at,
+    passedNote: note,
+    history: [...(was.history || []), { at, by: fullName(me), status: 'Assigned', note: `Passed to ${fullName(to)} by ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}` }],
+  };
+  cur.assignee = toId;
+  cur.status = 'Assigned';
+  cur.updatedBy = me._id;
+  cur.updated = new Date();
+  cur.markModified('data');
+  await cur.save();
+  await C().reset(cur.key);
+  await C().advance(me._id).catch(() => {});
+  const sales = isSalesTask(cur.data);
+  tell(toId, me, 'task.assigned', `New task: ${was.title || 'Task'}`, `From ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}`, sales ? SALES_LINK : '/employee/tasks');
+  if (cur.createdBy && String(cur.createdBy) !== String(me._id)) tell(String(cur.createdBy), me, 'task.passed', `Task passed on: ${was.title || 'Task'}`, `${fullName(me)} gave it to ${fullName(to)}`, ADMIN_LINK);
+  return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
+}
+
 async function startTask(me, key) {
   await C().start(me, key);
   return get(me, key);
@@ -247,7 +321,7 @@ async function remove(me, key) {
   // a Team Leader never deletes a task — not one they got, not one they gave (2026-12-14)
   if (me && me.role === 'Team Leader') throw err(403, 'A Team Leader cannot delete tasks — ask an admin.');
   if (!isAdmin(me)) {
-    const d = isManager(me) ? await M().findOne({ key: String(key) }).select('createdBy').lean() : null;
+    const d = (await canManage(me)) ? await M().findOne({ key: String(key) }).select('createdBy').lean() : null;
     if (!createdByMe(d, me)) throw err(403, 'You can delete only the tasks you created.');
   }
   const r = await M().updateOne({ key: String(key) }, { $set: { removed: true, updated: new Date(), updatedBy: me._id } });
@@ -256,10 +330,10 @@ async function remove(me, key) {
 
 async function removeAll(me) {
   if (me && me.role === 'Team Leader') throw err(403, 'A Team Leader cannot delete tasks — ask an admin.');
-  if (!isAdmin(me) && !isManager(me)) throw err(403, 'Only an admin can delete tasks.');
+  if (!isAdmin(me) && !(await canManage(me))) throw err(403, 'Only an admin can delete tasks.');
   // a Teacher clears only the tasks they created
   const r = await M().updateMany(isAdmin(me) ? { removed: false } : { removed: false, createdBy: me._id }, { $set: { removed: true, updated: new Date(), updatedBy: me._id } });
   return { removed: r.modifiedCount || 0 };
 }
 
-module.exports = { list, get, put, remove, removeAll, isAdmin, isManager, recipients, startTask, forward };
+module.exports = { list, get, put, remove, removeAll, isAdmin, isManager, canManage, headDept, recipients, startTask, forward, pass };

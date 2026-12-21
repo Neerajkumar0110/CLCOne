@@ -71,6 +71,36 @@ function handoverOf(t) {
   return { by: auto ? '' : last.byName || '', at: last.at || null, from: prev ? ownerFromNote(prev.note) : '', auto };
 }
 
+// the ticket's journey (user ask 2026-12-21): who held it, from when to when,
+// who handed it on — from the full history (the row's history is cut to 12)
+function journeyOf(t) {
+  const steps = (t.history || []).filter((h) => h && h.action === 'assigned' && h.at).sort((a, b) => new Date(a.at) - new Date(b.at));
+  const created = new Date(t.created);
+  const done = ['Resolved', 'Closed'].includes(stageOf(t));
+  const end = done ? t.resolvedAt || t.updated || null : null;
+  const whoOf = (note) => {
+    const raw = String(note || '');
+    const name = ownerFromNote(raw).replace(/^Sent to\s*/i, '').trim();
+    return /^Department:/i.test(raw) ? `${name} team` : name || 'Someone';
+  };
+  const out = [];
+  let cur = { who: t.toManagement ? 'Management' : 'Support queue', queue: true, from: created, by: t.raisedByName || '', how: 'raised' };
+  steps.forEach((h) => {
+    const at = new Date(h.at);
+    const next = { who: whoOf(h.note), from: at, by: /^System/i.test(h.byName || '') ? '' : h.byName || '', auto: /^System/i.test(h.byName || ''), how: out.length || !cur.queue ? 'transferred' : 'assigned' };
+    // given an owner the moment it was raised → no separate queue step
+    if (cur.queue && !out.length && at - cur.from < 60000) {
+      cur = { ...next, from: cur.from, how: 'assigned' };
+      return;
+    }
+    if (next.who === cur.who) return; // same holder saved again
+    out.push({ ...cur, to: at });
+    cur = next;
+  });
+  out.push({ ...cur, to: end });
+  return out.map((x) => ({ who: x.who, by: x.by || '', auto: !!x.auto, how: x.how, queue: !!x.queue, from: x.from, to: x.to || null }));
+}
+
 function ticketRow(t, roster) {
   const r = roster && roster.get(lc(t.raisedByEmail));
   return {
@@ -110,7 +140,12 @@ function ticketRow(t, roster) {
     toMgmt: !!t.toManagement,
     raisedByRole: t.toManagement ? t.raisedByRole || 'Support' : null,
     transferred: t.transferredToMgmt ? { by: t.transferredByName || '', at: t.transferredAt || null } : null,
+    pendingTransfer: t.pendingTransfer && t.pendingTransfer.toId ? { toId: t.pendingTransfer.toId, toName: t.pendingTransfer.toName, by: t.pendingTransfer.byName, at: t.pendingTransfer.at, note: t.pendingTransfer.note || '' } : null,
+    transferApproved: t.transferApproved && t.transferApproved.at ? t.transferApproved : null,
     handover: handoverOf(t),
+    journey: journeyOf(t),
+    comments: (t.comments || []).slice(-20).map((c) => ({ at: c.at, by: c.byName || '', role: c.byRole || '', text: c.text || '' })),
+    lastCommentAt: t.lastCommentAt || null,
     area: t.area || '',
     links: t.links || [],
     createdById: t.createdBy ? String(t.createdBy) : null,
@@ -241,7 +276,17 @@ async function ticketUpdate(req, res) {
     if (b.category === RESTRICTED_TICKET_CATEGORY && !canSeeRestricted(req.admin)) return bad(res, 403, 'Only admins can file into that category.');
     t.category = String(b.category).slice(0, 80);
   }
-  if (b.ownerId !== undefined) {
+  // Support → a Teacher: waits for owner / Super Admin / Admin approval (2026-12-21)
+  const teacherAsk = b.ownerId && req.admin.role === 'Support' && !t.toManagement && mongoose.isValidObjectId(b.ownerId) && String(t.owner || '') !== String(b.ownerId)
+    ? await M('Admin').findOne({ _id: b.ownerId, removed: false, enabled: true, role: 'Teacher' }).select('name surname role').lean()
+    : null;
+  if (b.ownerId !== undefined && teacherAsk) {
+    t.pendingTransfer = { toId: String(teacherAsk._id), toName: nameOf(teacherAsk), byId: String(req.admin._id), byName: by, at: new Date(), note: String(b.transferNote || '').slice(0, 500) };
+    t.pendingTransferAt = new Date();
+    t.markModified('pendingTransfer');
+    hist('note', t.status, `Transfer to ${nameOf(teacherAsk)} (Teacher) sent for approval`);
+    require('../../../../notify').notify({ audience: 'admins', actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.transfer-approval', title: `Approve transfer: ${t.subject}`, body: `${by} (Support) wants to give it to ${nameOf(teacherAsk)} (Teacher)`, link: '/support-mgr/tickets' });
+  } else if (b.ownerId !== undefined) {
     if (b.ownerId && String(b.ownerId).startsWith('dept:')) {
       // a whole department (2026-12-15): everyone in it sees it under "Tickets for me"
       const dept = String(b.ownerId).slice(5);
@@ -266,6 +311,7 @@ async function ticketUpdate(req, res) {
       }
     } else if (b.ownerId) {
       t.ownerDept = undefined;
+      if (t.pendingTransfer) { t.pendingTransfer = undefined; t.pendingTransferAt = undefined; }
       // a learner / staff ticket may go to anyone in any department (2026-12-15); a request to management stays with management
       const ownerQ = t.toManagement ? { role: { $in: CRM_ADMIN_ROLES } } : { role: { $in: [...CRM_ADMIN_ROLES, 'Teacher', 'Support'] } };
       const o = mongoose.isValidObjectId(b.ownerId) ? await M('Admin').findOne({ _id: b.ownerId, removed: false, ...ownerQ }).lean() : null;
@@ -1271,8 +1317,157 @@ async function teacherRequests(req, res) {
 async function assignedTickets(req, res) {
   if (req.admin.role === 'Student') return bad(res, 403, 'Staff only.');
   const dept = require('../../../../config/roles').departmentOfRole(req.admin.role);
-  const rows = await M('Ticket').find({ removed: false, createdBy: { $ne: req.admin._id }, $or: [{ owner: req.admin._id }, { ownerDept: dept }] }).sort({ created: -1 }).limit(200).lean();
-  return ok(res, { forMe: rows.map((t) => ({ ...ticketRow(t, null), raisedBy: (handoverOf(t) || {}).by || t.transferredByName || t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })) });
+  // ?raised=1 (Support page for every department, 2026-12-21): also the tickets I raised
+  const [rows, raised] = await Promise.all([
+    M('Ticket').find({ removed: false, createdBy: { $ne: req.admin._id }, $or: [{ owner: req.admin._id }, ...(dept ? [{ ownerDept: dept }] : [])] }).sort({ created: -1 }).limit(300).lean(),
+    req.query.raised ? M('Ticket').find({ removed: false, createdBy: req.admin._id }).sort({ created: -1 }).limit(200).lean() : [],
+  ]);
+  const me = String(req.admin._id);
+  return ok(res, {
+    dept: dept || null,
+    forMe: rows.map((t) => ({ ...ticketRow(t, null), toMe: String(t.owner || '') === me, raisedBy: (handoverOf(t) || {}).by || t.transferredByName || t.raisedByName || t.raisedByEmail || 'Support', raisedByRole: t.raisedByRole || 'Support' })),
+    ...(req.query.raised ? { raised: raised.map((t) => ticketRow(t, null)) } : {}),
+  });
+}
+
+// hand a ticket to one person or a department — shared by the approval and the
+// Teacher's own transfer (2026-12-21)
+async function handTicket(t, target, byName, actorId, label) {
+  const now = new Date();
+  const hist = (action, note) => t.history.push({ at: now, action, status: t.status, byName, note });
+  if (!t.history) t.history = [];
+  const notify = require('../../../../notify');
+  const moveSla = async (who) => {
+    if (['Resolved', 'Closed'].includes(stageOf(t))) return;
+    const { getRouting } = require('../../../../services/support/ticketRouting');
+    const hours = (await getRouting()).resolveHours || 48;
+    t.slaMovedAt = now;
+    t.slaDueAt = new Date(now.getTime() + hours * HOUR);
+    hist('note', `SLA timer moved to ${who} — ${hours} h from now`);
+  };
+  if (target.dept) {
+    t.owner = undefined;
+    t.ownerDept = target.dept;
+    t.ownerName = `${target.dept} team`;
+    t.ownerRole = 'Department';
+    t.transferredToMgmt = undefined;
+    if (target.dept !== 'Support') await moveSla(t.ownerName);
+    else t.slaMovedAt = undefined;
+    hist('assigned', `Department: ${target.dept}${label ? ` — ${label}` : ''}`);
+    const people = await M('Admin').find({ removed: false, enabled: true, role: { $in: DEPARTMENT_ROLES[target.dept] || [] }, _id: { $ne: actorId } }).select('_id role').lean();
+    people.forEach((u) => Promise.resolve(notify.notifyUser({ recipient: u._id, actorId, actorName: byName, module: 'Support', type: 'ticket.assigned', title: `Ticket for the ${target.dept} team: ${t.subject}`, body: `${byName} gave it to your department · ${t.category}`, link: LMS_FULL_ACCESS_ROLES.includes(u.role) ? '/support-mgr/tickets' : u.role === 'Teacher' ? '/teacher?forme=1' : '?forme=1' })).catch(() => {}));
+    return;
+  }
+  const o = target.person;
+  t.ownerDept = undefined;
+  t.owner = o._id;
+  t.ownerName = nameOf(o);
+  t.ownerRole = o.role;
+  t.transferredToMgmt = CRM_ADMIN_ROLES.includes(o.role) ? true : undefined;
+  if (o.role !== 'Support') await moveSla(t.ownerName);
+  else t.slaMovedAt = undefined;
+  hist('assigned', `Owner: ${t.ownerName}${label ? ` — ${label}` : ''}`);
+  if (String(o._id) !== String(actorId)) {
+    Promise.resolve(notify.notifyUser({ recipient: o._id, actorId, actorName: byName, module: 'Support', type: 'ticket.assigned', title: `Ticket assigned to you: ${t.subject}`, body: `${byName} gave it to you · ${t.category}`, link: LMS_FULL_ACCESS_ROLES.includes(o.role) ? '/support-mgr/tickets' : o.role === 'Teacher' ? '/teacher?forme=1' : '?forme=1' })).catch(() => {});
+  }
+}
+
+// POST /api/lms/admin/sm/tickets/:id/transfer-approval { approve: bool, note? }
+// owner / Super Admin / Admin approve or turn down Support's transfer to a Teacher
+async function ticketTransferDecide(req, res) {
+  if (!CRM_ADMIN_ROLES.includes(req.admin.role)) return bad(res, 403, 'Only owner, Super Admin or Admin approve a transfer.');
+  if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Ticket not found.');
+  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false });
+  if (!t) return bad(res, 404, 'Ticket not found.');
+  const p = t.pendingTransfer;
+  if (!p || !p.toId) return bad(res, 409, 'There is no transfer waiting on this ticket.');
+  const b = req.body || {};
+  const by = nameOf(req.admin);
+  const note = String(b.note || '').trim().slice(0, 500);
+  if (!t.history) t.history = [];
+  const notify = require('../../../../notify');
+  if (b.approve) {
+    const o = await M('Admin').findOne({ _id: p.toId, removed: false, enabled: true }).select('name surname role').lean();
+    if (!o) return bad(res, 400, `${p.toName || 'That teacher'} is no longer active — turn it down instead.`);
+    t.history.push({ at: new Date(), action: 'note', status: t.status, byName: by, note: `Transfer to ${p.toName} approved${note ? ` — ${note}` : ''}` });
+    // the hand-over is Support's (they asked) — history shows who asked and who approved
+    await handTicket(t, { person: o }, p.byName || by, req.admin._id, `approved by ${by}`);
+    t.transferApproved = { at: new Date(), byName: by };
+  } else {
+    t.history.push({ at: new Date(), action: 'note', status: t.status, byName: by, note: `Transfer to ${p.toName} turned down${note ? ` — ${note}` : ''}` });
+  }
+  if (p.byId) notify.notifyUser({ recipient: p.byId, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.transfer-approval', title: `${b.approve ? '✅ Transfer approved' : '✖ Transfer turned down'}: ${t.subject}`, body: `To ${p.toName}${note ? ` — ${note}` : ''}`, link: '/support-mgr/tickets' });
+  t.pendingTransfer = undefined;
+  t.pendingTransferAt = undefined;
+  t.markModified('pendingTransfer');
+  t.updated = new Date();
+  await t.save();
+  return ok(res, ticketRow(t.toObject(), null), b.approve ? `Approved — the ticket is now with ${p.toName}.` : 'Turned down — the ticket stays where it was.');
+}
+
+// POST /api/lms/admin/sm/tickets/:id/comment { text } — owner / Super Admin / Admin
+// comment on a ticket; the ticket jumps to the top of the list; holder + raiser get a bell (2026-12-21)
+async function ticketComment(req, res) {
+  if (!CRM_ADMIN_ROLES.includes(req.admin.role)) return bad(res, 403, 'Only owner, Super Admin or Admin comment here.');
+  if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Ticket not found.');
+  const text = String((req.body || {}).text || '').trim().slice(0, 1000);
+  if (!text) return bad(res, 400, 'Write a comment first.');
+  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false });
+  if (!t) return bad(res, 404, 'Ticket not found.');
+  const by = nameOf(req.admin);
+  const now = new Date();
+  t.comments = [...(t.comments || []), { at: now, byId: String(req.admin._id), byName: by, byRole: req.admin.role, text }];
+  t.lastCommentAt = now;
+  if (!t.history) t.history = [];
+  t.history.push({ at: now, action: 'note', status: t.status, byName: by, note: `Comment: ${text.slice(0, 200)}` });
+  t.updated = now;
+  await t.save();
+  const notify = require('../../../../notify');
+  const me = String(req.admin._id);
+  const to = [...new Set([t.owner, t.createdBy].filter(Boolean).map(String))].filter((id) => id !== me);
+  for (const id of to) notify.notifyUser({ recipient: id, actorId: req.admin._id, actorName: by, module: 'Support', type: 'ticket.comment', title: `💬 ${by} commented: ${t.subject}`, body: text.slice(0, 200), link: '/support' });
+  return ok(res, ticketRow(t.toObject(), null), 'Comment added — the ticket is now on top.');
+}
+
+// GET /api/lms/assigned-tickets/people — who a Teacher can pass a ticket to
+async function transferPeople(req, res) {
+  if (req.admin.role === 'Student') return bad(res, 403, 'Staff only.');
+  const rows = await M('Admin').find({ removed: false, enabled: true, demoAccount: { $ne: true }, role: { $ne: 'Student' }, _id: { $ne: req.admin._id } }).select('name surname role').sort({ name: 1 }).lean();
+  const { departmentOfRole } = require('../../../../config/roles');
+  return ok(res, {
+    people: rows.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role, dept: departmentOfRole(o.role) })),
+    depts: TICKET_DEPTS.map((d) => ({ id: `dept:${d}`, name: `${d} team` })),
+  });
+}
+
+// POST /api/lms/assigned-tickets/:id/transfer { toId: <admin id> | 'dept:X', note? }
+// a Teacher who holds a ticket passes it on to anyone (2026-12-21, after the approval)
+async function teacherTransfer(req, res) {
+  if (req.admin.role !== 'Teacher') return bad(res, 403, 'Only a teacher passes a ticket on from here.');
+  if (!mongoose.isValidObjectId(req.params.id)) return bad(res, 404, 'Ticket not found.');
+  const t = await M('Ticket').findOne({ _id: req.params.id, removed: false, owner: req.admin._id });
+  if (!t) return bad(res, 404, 'This ticket is not with you.');
+  if (['Resolved', 'Closed'].includes(stageOf(t))) return bad(res, 409, 'This ticket is already resolved.');
+  const b = req.body || {};
+  const by = nameOf(req.admin);
+  const note = String(b.note || '').trim().slice(0, 500);
+  const toId = String(b.toId || '');
+  let target = null;
+  if (toId.startsWith('dept:')) {
+    const d = toId.slice(5);
+    if (!TICKET_DEPTS.includes(d)) return bad(res, 400, 'Pick a department.');
+    target = { dept: d };
+  } else {
+    const o = mongoose.isValidObjectId(toId) ? await M('Admin').findOne({ _id: toId, removed: false, enabled: true, role: { $ne: 'Student' } }).select('name surname role').lean() : null;
+    if (!o || String(o._id) === String(req.admin._id)) return bad(res, 400, 'Pick who should get it.');
+    target = { person: o };
+  }
+  if (!t.history) t.history = [];
+  if (note) t.internalNotes = [...(t.internalNotes || []), { at: new Date(), byName: by, text: note }];
+  await handTicket(t, target, by, req.admin._id, note ? `note: ${note}` : '');
+  t.updated = new Date();
+  await t.save();
+  return ok(res, ticketRow(t.toObject(), null), `Passed on to ${t.ownerName}.`);
 }
 
 async function teacherAssignedUpdate(req, res) {
@@ -1390,6 +1585,10 @@ module.exports = {
   teacherRequests,
   teacherAssignedUpdate,
   assignedTickets,
+  ticketTransferDecide,
+  ticketComment,
+  transferPeople,
+  teacherTransfer,
   teacherRequestNote,
   supportRequestCreate,
   supportRequestPeople,

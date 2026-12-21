@@ -155,6 +155,8 @@ app.use('/api/website-build', require('./routes/appRoutes/websiteBuildApi').publ
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);
 app.use('/api', adminAuth.isValidAuthToken, erpApiRouter);
+// HRMS 360 screens (Figma "HRMS 360 Enterprise — Complete Product UI", 2026-12-20)
+app.use('/api/hr360', adminAuth.isValidAuthToken, require('./routes/appRoutes/hr360Api'));
 app.use('/api/calling', adminAuth.isValidAuthToken, callingApiRouter);
 app.use('/api/workday', adminAuth.isValidAuthToken, workdayApi.router);
 // Attendance ERP (HRMS › Work & Leave Tracker › Attendance ERP + /employee portal)

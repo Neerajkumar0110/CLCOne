@@ -32,6 +32,13 @@ const LMS_PANEL_ROLES = [...LMS_TEACHER_ROLES, ...LMS_STUDENT_ROLES];
 
 // Only shown/stored when role === 'Finance'.
 const FINANCE_SUB_ROLES = ['Finance Manager', 'Finance Executive', 'Finance Support'];
+// Support and HR get the same three positions (user ask 2026-12-21)
+const SUB_ROLES = {
+  Finance: FINANCE_SUB_ROLES,
+  Support: ['Support Manager', 'Support Executive', 'Support Staff'],
+  HR: ['HR Manager', 'HR Executive', 'HR Support'],
+};
+const ALL_SUB_ROLES = Object.values(SUB_ROLES).flat();
 
 // Which business line a user works for — picked on Add/Edit User. Sales users
 // additionally pick a BUSINESS_SEGMENTS entry. Mirrored in
@@ -140,6 +147,8 @@ module.exports = {
   isLmsRole,
   ROLES,
   FINANCE_SUB_ROLES,
+  SUB_ROLES,
+  ALL_SUB_ROLES,
   BUSINESS_NAMES,
   BUSINESS_SEGMENTS,
   SUPER_ADMIN_ROLES,

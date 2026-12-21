@@ -211,6 +211,9 @@ router.route('/teacher/requests/:id/note').post(catchErrors(lms.teacherRequestNo
 router.route('/teacher/assigned/:id').post(catchErrors(lms.teacherAssignedUpdate));
 // any department: tickets Support gave me + work them (2026-12-15)
 router.route('/assigned-tickets').get(catchErrors(lms.assignedTickets));
+// a Teacher passes a ticket on to anyone (2026-12-21) — people list first (before :id)
+router.route('/assigned-tickets/people').get(catchErrors(lms.transferPeople));
+router.route('/assigned-tickets/:id/transfer').post(catchErrors(lms.teacherTransfer));
 router.route('/assigned-tickets/:id').post(catchErrors(lms.teacherAssignedUpdate));
 router.post(
   '/teacher/requests/upload',
@@ -511,6 +514,9 @@ router.post(
 router.route('/admin/sm/support-requests').get(requireManager, catchErrors(lms.smSupportPeople)).post(requireManager, catchErrors(lms.smSupportRequest));
 router.route('/admin/sm/tickets/:id/delete').post(requireManager, catchErrors(lms.smTicketRemove));
 router.route('/admin/sm/tickets/:id').post(requireManager, catchErrors(lms.smTicketUpdate));
+// owner / Super Admin / Admin approve Support's transfer to a Teacher (2026-12-21)
+router.route('/admin/sm/tickets/:id/transfer-approval').post(requireManager, catchErrors(lms.smTicketTransferDecide));
+router.route('/admin/sm/tickets/:id/comment').post(requireManager, catchErrors(lms.smTicketComment));
 router.route('/admin/sm/attendance').get(requireManager, catchErrors(lms.smAttendance));
 router.route('/admin/sm/escalations').get(requireManager, catchErrors(lms.smEscalations));
 router.route('/admin/sm/escalations/send').post(requireManager, catchErrors(lms.smEscalationSend));

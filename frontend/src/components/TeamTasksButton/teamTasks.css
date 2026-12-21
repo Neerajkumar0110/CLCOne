@@ -1,0 +1,37 @@
+/* Header › Tasks for department heads (2026-12-21): Given to me | Given by me */
+.tmh-modal .ant-modal-content { max-height: 92vh; overflow: auto !important; }
+.tmh-modal.wide .ant-modal-content { background: #f4f6fb !important; }
+.tmh-modal .erp.e-page { padding: 0 !important; }
+.tmh-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 10px 60px 10px 12px; margin-bottom: 12px; border-radius: 16px; background: #fff; border: 1px solid #e2e8f0; color: #0f172a; }
+.tmh-title { display: flex; gap: 14px; align-items: center; }
+.tmh-title h3 { margin: 0; font-size: 18px; font-weight: 800; color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }
+.tmh-title p { margin: 2px 0 0; font-size: 12.5px; color: #64748b !important; -webkit-text-fill-color: #64748b !important; }
+.tmh-title .tt-head-ic { width: 40px; height: 40px; font-size: 18px; background: linear-gradient(135deg, #0e7490, #1e5aa8); color: #fff; border: 0; }
+.tmh-tabs { display: inline-flex; gap: 4px; padding: 5px; border-radius: 14px; background: #f1f5f9; }
+.tmh-tabs button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: none; color: #475569; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tmh-tabs button .anticon { color: inherit !important; }
+.tmh-tabs button i { font-style: normal; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #e2e8f0; font-size: 12px; text-align: center; }
+.tmh-tabs button.on { background: #0e7490; color: #fff; box-shadow: 0 4px 10px rgba(14,116,144,.25); }
+.tmh-tabs button.on i { background: rgba(255,255,255,.25); color: #fff; }
+.tmh-mine { padding: 0 4px 4px; }
+/* the Task Manager inside: no second big banner gap */
+.tmh-modal.wide .tm { padding: 0; }
+.tmh-modal .ant-modal-close { top: 22px !important; inset-inline-end: 22px !important; background: #f1f5f9 !important; color: #334155 !important; }
+.tmh-modal .ant-modal-close .anticon { color: #334155 !important; }
+/* Given to me: same spacing as the Task Manager; one card fills the row, more sit side by side */
+.tmh-mine .tm-head { margin-bottom: 14px; box-shadow: 0 10px 24px rgba(67,56,202,.18); }
+.tmh-mine .tt-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 14px; max-height: none; overflow: visible; padding: 0; }
+.tmh-mine .tt-card { padding: 16px 18px 14px 22px; border-radius: 18px; box-shadow: 0 4px 14px rgba(15,23,42,.05); }
+.tmh-mine .tt-card:hover { box-shadow: 0 10px 24px rgba(15,23,42,.09); }
+.tmh-mine .tt-card-t b { font-size: 16.5px; }
+.tmh-mine .tt-card-by { font-size: 13px; }
+.tmh-mine .tt-desc { margin: 12px 0 10px; }
+.tmh-mine .ant-empty { padding: 40px 0; background: #fff; border-radius: 18px; border: 1px dashed #cbd5e1; margin: 0; }
+/* narrower window (1180px): tighter banner + roomier cards */
+.tmh-modal .tmh-top { padding: 10px 56px 10px 12px; }
+.tmh-mine .tm-head { padding: 20px 24px; }
+.tmh-mine .tm-head .tm-h { font-size: 22px; }
+.tmh-mine .tm-head p { font-size: 13px; max-width: 520px; }
+.tmh-mine .tm-hero-stats span { min-width: 78px; }
+.tmh-mine .tt-list { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.tmh-mine .tt-card-ft { gap: 8px; }

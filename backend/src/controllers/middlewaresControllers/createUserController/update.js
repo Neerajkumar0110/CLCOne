@@ -3,6 +3,8 @@ const Joi = require('joi');
 const {
   ROLES,
   FINANCE_SUB_ROLES,
+  SUB_ROLES,
+  ALL_SUB_ROLES,
   SUPER_ADMIN_ROLES,
   ADMIN_CREATOR_ROLES,
   CRM_ADMIN_ROLES,
@@ -67,8 +69,8 @@ const update = async (userModel, req, res) => {
     phone: Joi.string().trim().min(7),
     role: Joi.string().valid(...ROLES.filter((r) => r !== 'owner')),
     subRole: Joi.string()
-      .valid(...FINANCE_SUB_ROLES)
-      .when('role', { is: 'Finance', then: Joi.optional(), otherwise: Joi.forbidden() }),
+      .valid(...ALL_SUB_ROLES)
+      .when('role', { is: Joi.valid(...Object.keys(SUB_ROLES)), then: Joi.optional(), otherwise: Joi.forbidden() }),
     removed: Joi.boolean(),
     // '' or null clears it (e.g. promoted to Sales Manager, top of the
     // chain) — see Admin.js's reportsTo comment.
@@ -151,9 +153,9 @@ const update = async (userModel, req, res) => {
 
   const unsetFields = {};
   if (role !== undefined) {
-    if (role === 'Finance' && subRole !== undefined) {
+    if (SUB_ROLES[role] && subRole !== undefined && SUB_ROLES[role].includes(subRole)) {
       updateFields.subRole = subRole;
-    } else if (role !== 'Finance') {
+    } else if (!SUB_ROLES[role] || (subRole !== undefined && !SUB_ROLES[role].includes(subRole))) {
       unsetFields.subRole = '';
     }
   }

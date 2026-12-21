@@ -529,6 +529,12 @@ const lmsApi = {
   smDashboard: (f = {}) => request.get({ entity: `lms/admin/sm/dashboard${qs(f)}` }),
   smTickets: () => request.get({ entity: 'lms/admin/sm/tickets' }),
   smTicketUpdate: (id, b) => request.post({ entity: `lms/admin/sm/tickets/${id}`, jsonData: b }),
+  // owner / Super Admin / Admin approve Support's transfer to a Teacher (2026-12-21)
+  smTicketComment: (id, text) => request.post({ entity: `lms/admin/sm/tickets/${id}/comment`, jsonData: { text } }),
+  smTransferDecide: (id, b) => request.post({ entity: `lms/admin/sm/tickets/${id}/transfer-approval`, jsonData: b }),
+  // a Teacher passes a ticket on to anyone
+  transferPeople: () => request.get({ entity: 'lms/assigned-tickets/people' }),
+  teacherTransfer: (id, b) => request.post({ entity: `lms/assigned-tickets/${id}/transfer`, jsonData: b }),
   smTicketRemove: (id) => request.post({ entity: `lms/admin/sm/tickets/${id}/delete`, jsonData: {} }),
   // Support → owner / Super Admin / Admin requests (2026-12-04)
   smSupportPeople: () => request.get({ entity: 'lms/admin/sm/support-requests' }),

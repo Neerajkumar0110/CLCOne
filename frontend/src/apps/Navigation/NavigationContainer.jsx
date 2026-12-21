@@ -20,7 +20,6 @@ import { BASE_URL, FILE_BASE_URL } from '@/config/serverApiConfig';
 
 import useResponsive from '@/hooks/useResponsive';
 
-import { DEPARTMENT_ROLES } from '@/config/roles';
 import {
   SettingOutlined,
   ShopOutlined,
@@ -84,13 +83,13 @@ function pathKeyFor(loc) {
 // grouping node (no route of its own, e.g. "Quizzes & Exams") whose
 // `children` render as a nested dropdown, same shape/depth as the
 // Teacher/Student sidebar in LmsPanelApp.
-function buildTabItems(sectionKey, tabs, prefix = '') {
-  return tabs.map((tab) => {
+function buildTabItems(sectionKey, tabs, prefix = '', keep = () => true) {
+  return tabs.filter(keep).map((tab) => {
     const TabIcon = tab.Icon;
     const key = `${sectionKey}/${prefix}${tab.key}`;
     const icon = TabIcon ? <TabIcon /> : undefined;
     return tab.children
-      ? { key, icon, label: tab.label, children: buildTabItems(sectionKey, tab.children, `${prefix}${tab.key}/`) }
+      ? { key, icon, label: tab.label, children: buildTabItems(sectionKey, tab.children, `${prefix}${tab.key}/`, keep) }
       : { key, icon, label: tab.label };
   });
 }
@@ -289,7 +288,7 @@ function Sidebar({ collapsible, isMobile = false }) {
       key: section.key,
       icon: SectionIcon ? <SectionIcon /> : undefined,
       label,
-      children: buildTabItems(section.key, tabs),
+      children: buildTabItems(section.key, tabs, '', roleOk),
     };
   })
     // Everything LMS sits under ONE "LMS" menu (user ask 2026-11-24): the other
@@ -542,7 +541,9 @@ function Sidebar({ collapsible, isMobile = false }) {
     });
   // …and every Sales-side role (user ask 2026-12-06): each tab its own single
   // sidebar item under a small section heading, no dropdowns
-  const flatNav = role === 'Support' || (DEPARTMENT_ROLES.Sales || []).includes(role);
+  // …and every other employee role too (user ask 2026-12-21): only owner /
+  // Super Admin / Admin keep the dropdown menu
+  const flatNav = !!role && !SUPER_ADMIN_ROLES.includes(role);
   const supportFlat = flatNav ? flatForSupport(visibleItems) : null;
   const menuItems = supportFlat ? (collapsible && isNavMenuClose ? flatIconsOnly(supportFlat) : supportFlat) : visibleItems;
 

@@ -34,6 +34,9 @@ import { permissionKeyFor,
   ROLES,
   KNOWN_NON_SELECTABLE_ROLES,
   FINANCE_SUB_ROLES,
+  SUB_ROLES,
+  subRoleFor,
+  subRoleLabel,
   BUSINESS_NAMES,
   BUSINESS_SEGMENTS,
   DEPARTMENT_ROLES,
@@ -535,7 +538,7 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
         email: email.trim(),
         phone: phone.trim(),
         role,
-        ...(role === "Finance" ? { subRole } : {}),
+        ...(SUB_ROLES[role] ? { subRole: subRoleFor(role, subRole) } : {}),
         ...(reportsTo ? { reportsTo } : {}),
         businessName,
         ...(isSalesDept(role) ? { businessSegment } : {}),
@@ -629,11 +632,11 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
         </div>
       )}
 
-      {role === "Finance" && (
+      {SUB_ROLES[role] && (
         <div className="hub-form-row">
-          <label>Finance Position</label>
-          <select className="hub-select" value={subRole} onChange={(e) => setSubRole(e.target.value)}>
-            {FINANCE_SUB_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+          <label>{role} Position</label>
+          <select className="hub-select" value={subRoleFor(role, subRole)} onChange={(e) => setSubRole(e.target.value)}>
+            {SUB_ROLES[role].map((r) => <option key={r} value={r}>{subRoleLabel(role, r)}</option>)}
           </select>
         </div>
       )}
@@ -773,7 +776,7 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
             email: email.trim(),
             ...(phone.trim() ? { phone: phone.trim() } : {}),
             role,
-            ...(role === "Finance" ? { subRole } : {}),
+            ...(SUB_ROLES[role] ? { subRole: subRoleFor(role, subRole) } : {}),
             reportsTo: SALES_ROLE_PARENT[role] ? reportsTo || "" : "",
             businessName,
             ...(isSalesDept(role) ? { businessSegment } : {}),
@@ -877,7 +880,7 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
               email: user.email,
               phone: d2.phone.trim(),
               role: d2.role,
-              ...(d2.role === "Finance" ? { subRole: FINANCE_SUB_ROLES[0] } : {}),
+              ...(SUB_ROLES[d2.role] ? { subRole: SUB_ROLES[d2.role][0] } : {}),
               ...(d2.business ? { businessName: d2.business } : {}),
             },
           });
@@ -963,11 +966,11 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
         </div>
       )}
 
-      {role === "Finance" && (
+      {SUB_ROLES[role] && (
         <div className="hub-form-row">
-          <label>Finance Position</label>
-          <select className="hub-select" value={subRole} onChange={(e) => setSubRole(e.target.value)}>
-            {FINANCE_SUB_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+          <label>{role} Position</label>
+          <select className="hub-select" value={subRoleFor(role, subRole)} onChange={(e) => setSubRole(e.target.value)}>
+            {SUB_ROLES[role].map((r) => <option key={r} value={r}>{subRoleLabel(role, r)}</option>)}
           </select>
         </div>
       )}
@@ -1706,7 +1709,7 @@ export default function Users({
                   <div className="um-card-id">
                     <b className="um-card-name" title={u.name}>{u.name || u.email}</b>
                     <span className="hub-badge hub-badge-blue um-card-role">
-                      {roleDisplay(u.role)}{u.role === "Finance" && u.subRole ? ` · ${u.subRole}` : ""}
+                      {roleDisplay(u.role)}{SUB_ROLES[u.role] && u.subRole ? ` · ${subRoleLabel(u.role, u.subRole)}` : ""}
                     </span>
                   </div>
                 </div>
@@ -1776,7 +1779,7 @@ export default function Users({
                   <td>{u.email}</td>
                   <td>
                     <span className="hub-badge hub-badge-blue">
-                      {roleDisplay(u.role)}{u.role === "Finance" && u.subRole ? ` · ${u.subRole}` : ""}
+                      {roleDisplay(u.role)}{SUB_ROLES[u.role] && u.subRole ? ` · ${subRoleLabel(u.role, u.subRole)}` : ""}
                     </span>
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>

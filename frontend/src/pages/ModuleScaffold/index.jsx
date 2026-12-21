@@ -96,6 +96,7 @@ const LmsAssessmentDashboard = lazy(() => import('@/pages/Lms/AssessmentDashboar
 // HRMS "Users" tab — same login-account list/creation flow as Settings' User
 // Management, reachable without leaving HRMS (see frontend/src/pages/Hr/UsersTab.jsx).
 const HrmsUsers = lazy(() => import('@/pages/Hr/UsersTab'));
+const Hr360 = lazy(() => import('@/pages/Hr360'));
 // Sales' "Payments" tab — Razorpay fee-collection link + QR + email, then a
 // post-payment KYC form (public, outside this shell — see pages/Payments).
 const Payments = lazy(() => import('@/pages/Payments'));
@@ -193,6 +194,15 @@ export default function SectionHub({ section: sectionProp, tab: tabProp }) {
   const { section, tab } = resolved;
   const SectionIcon = section.Icon;
   const TabIcon = tab.Icon;
+
+  // HRMS 360 (Figma) screens draw their own top bar, title and records card
+  if (tab.hr360) {
+    return (
+      <Suspense fallback={<div className="hub-card"><div className="hub-empty">Loading…</div></div>}>
+        <Hr360 screen={tab.hr360} />
+      </Suspense>
+    );
+  }
 
   // Analytics-shell tabs carry their own dark header card (<DashboardHeader>),
   // and every LMS embed renders its own <PageHeading>/`.lms-portal-head` —

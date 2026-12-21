@@ -180,6 +180,15 @@ const schema = new mongoose.Schema({
   transferredToMgmt: { type: Boolean, index: true },
   transferredByName: String,
   transferredAt: Date,
+  // Support → Teacher transfer waits for owner / Super Admin / Admin approval
+  // (user ask 2026-12-21): { toId, toName, byId, byName, at, note }; once
+  // approved, the Teacher may pass the ticket on to anyone
+  pendingTransfer: { type: mongoose.Schema.Types.Mixed, default: undefined },
+  pendingTransferAt: { type: Date, index: true },
+  transferApproved: { at: Date, byName: String },
+  // owner / Super Admin / Admin comments from the ticket list — newest one puts the ticket on top (2026-12-21)
+  comments: { type: [{ _id: false, at: Date, byId: String, byName: String, byRole: String, text: String }], default: undefined },
+  lastCommentAt: { type: Date, index: true },
   problemCode: String,
 
   created: {

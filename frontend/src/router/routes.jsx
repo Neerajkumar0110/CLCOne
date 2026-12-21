@@ -3,17 +3,39 @@ import { lazy } from 'react';
 import { Navigate } from 'react-router-dom';
 import RequirePermission from './RequirePermission';
 import { FEATURE_SECTIONS, FEATURE_ROUTES, OPEN_TABS, isOpenTab } from '@/config/featureSections';
+import { hr360OldPaths } from '@/config/hr360Nav';
 
 const SectionHub = lazy(() => import('@/pages/ModuleScaffold'));
 
 // One route per sub-tab (/sales/deals, /hr/leave, …) — the sidebar submenu
 // links straight to these. Plus a /<section> → first-tab redirect. Every
 // route is gated behind its section's permission module.
+// first routable leaf of a tab list (a tab may be a group with children)
+const firstLeaf = (tabs) => (tabs[0].children ? `${tabs[0].key}/${firstLeaf(tabs[0].children)}` : tabs[0].key);
+// a redirect that keeps ?query (header notifications deep-link with one)
+function KeepQuery({ to }) {
+  return <Navigate to={`${to}${window.location.search}`} replace />;
+}
+const HR = FEATURE_SECTIONS.find((s) => s.key === 'hr');
+const leafPaths = new Set(FEATURE_ROUTES.map((r) => r.path));
+
 const featureRoutes = [
   ...FEATURE_SECTIONS.map((section) => ({
     path: section.route,
-    element: <Navigate to={`${section.route}/${(OPEN_TABS[section.key] || [])[0] || section.tabs[0].key}`} replace />,
+    element: <Navigate to={`${section.route}/${(OPEN_TABS[section.key] || [])[0] || firstLeaf(section.tabs)}`} replace />,
   })),
+  // a sidebar group (e.g. /hr/people) opens its first screen
+  ...FEATURE_SECTIONS.flatMap((section) =>
+    section.tabs
+      .filter((t) => t.children && t.children.length && !leafPaths.has(`${section.route}/${t.key}`))
+      .map((t) => ({ path: `${section.route}/${t.key}`, element: <KeepQuery to={`${section.route}/${t.key}/${firstLeaf(t.children)}`} /> }))
+  ),
+  // HRMS 360 grouped the old /hr/<tab> pages — old links still land
+  ...(HR
+    ? Object.entries(hr360OldPaths(HR.tabs))
+        .filter(([from]) => !leafPaths.has(`/hr/${from}`) && !HR.tabs.some((t) => t.key === from))
+        .map(([from, to]) => ({ path: `/hr/${from}`, element: <KeepQuery to={`/hr/${to}`} /> }))
+    : []),
   ...FEATURE_ROUTES.map(({ path, section, tab }) => ({
     path,
     element: isOpenTab(section.key, tab.key) ? (

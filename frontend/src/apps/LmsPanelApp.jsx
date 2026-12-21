@@ -187,6 +187,8 @@ const PMLearner360 = lazy(() => import('@/pages/Lms/PMBoards/Learner360'));
 // LMS Additional Requirements (Figma yKjb2ncoVnPG9Eqql6zwhI)
 const GrReport = lazy(() => import('@/pages/Lms/Growth/Learner360Report'));
 const GrMyProjects = lazy(() => import('@/pages/Lms/Growth/MyProjects'));
+// tasks a Teacher gave this candidate (2026-12-21)
+const LearnerMyTasks = lazy(() => import('@/pages/Lms/MyTasks'));
 const GrPractice = lazy(() => import('@/pages/Lms/Growth/PracticeTracker'));
 // coding practice + practice tracker report (LMS gaps PDF 2026-12-13 #07)
 const CodingPractice = lazy(() => import('@/pages/Lms/CodingPractice'));
@@ -582,6 +584,7 @@ const STUDENT_NAV = [
   ['/learn/assignments', 'Assignments', <FileTextOutlined />, <Assignments />],
   ['/learn/projects', 'My Project', <ProjectOutlined />, <Projects />],
   ['/learn/project-tasks', 'Allocated projects', <FieldTimeOutlined />, <GrMyProjects />],
+  ['/learn/my-tasks', 'My tasks', <CheckSquareOutlined />, <LearnerMyTasks />],
   ['/learn/practice', 'Practice Tracker', <FireOutlined />, <GrPractice />],
   ['/learn/coding-practice', 'Coding practice', <CodeOutlined />, <CodingPractice />],
   // PDF 2026-12-05 #17 — AI coding help (shows "not on yet" until Management turns it on)

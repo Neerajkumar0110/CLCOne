@@ -1,0 +1,285 @@
+// /api/hr360 — data for the HRMS 360 screens (Figma "HRMS 360 Enterprise —
+// Complete Product UI", built 2026-12-20). Mounted behind isValidAuthToken in app.js.
+const express = require('express');
+const multer = require('multer');
+const mongoose = require('mongoose');
+const { catchErrors } = require('../../handlers/errorHandlers');
+const people = require('../../services/hr360/people');
+const screens = require('../../services/hr360/screens');
+
+const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const M = (n) => mongoose.model(n);
+const SELF_APPROVE_ROLES = ['owner', 'Super Admin'];
+
+const ok = (res, result, message = 'OK') => res.json({ success: true, result, message });
+const fail = (res, status, message) => res.status(status).json({ success: false, result: null, message });
+
+// every route: HRMS view; writes: HRMS edit
+router.use(
+  catchErrors(async (req, res, next) => {
+    req.hrAccess = await people.access(req.admin);
+    if (!req.hrAccess.view) return fail(res, 403, 'You do not have access to HRMS.');
+    next();
+  })
+);
+const canEdit = (req, res, next) => (req.hrAccess.edit ? next() : fail(res, 403, 'You can view HRMS but not change it.'));
+const wrap = (fn) =>
+  catchErrors(async (req, res) => {
+    try {
+      await fn(req, res);
+    } catch (e) {
+      if (e.status) return fail(res, e.status, e.message);
+      throw e;
+    }
+  });
+
+// Approved movements whose effective date has come are written to the Employee record.
+async function applyDueMovements(by) {
+  const due = await M('HrMovement').find({ removed: false, status: 'Approved', appliedAt: null, effectiveDate: { $lte: new Date() } });
+  for (const m of due) {
+    if (m.field && m.toValue) await people.updatePerson(m.personKey, { [m.field]: m.toValue }, by);
+    m.appliedAt = new Date();
+    m.status = 'Completed';
+    await m.save();
+  }
+}
+
+// ---- screens
+const SCREENS = {
+  overview: screens.overview,
+  directory: screens.directory,
+  workforce: screens.workforce,
+  analytics: screens.analytics,
+  org: screens.org,
+  movements: screens.movements,
+  documents: screens.documents,
+  quality: screens.quality,
+};
+router.get(
+  '/screen/:id',
+  wrap(async (req, res) => {
+    const fn = SCREENS[req.params.id];
+    if (!fn) return fail(res, 404, 'Unknown HRMS screen.');
+    await applyDueMovements(req.admin);
+    const result = await fn(req.admin);
+    ok(res, { ...result, access: req.hrAccess });
+  })
+);
+
+// pickers for drawers / filters
+router.get(
+  '/options',
+  wrap(async (req, res) => {
+    const { people: list } = await people.loadPeople(req.admin);
+    ok(res, {
+      enums: people.EMPLOYEE_ENUMS,
+      people: list.map((p) => ({ key: p.key, name: p.name, employeeId: p.employeeId, department: p.department, designation: p.designation, company: p.company, location: p.location, status: p.status })),
+      companies: [...new Set(list.map((p) => p.company))].sort(),
+      docTypes: M('HrDocument').schema.path('docType').enumValues,
+      movementTypes: M('HrMovement').schema.path('movementType').enumValues,
+      moveField: screens.MOVE_FIELD,
+      access: req.hrAccess,
+    });
+  })
+);
+
+// ---- people
+router.get(
+  '/people/:key',
+  wrap(async (req, res) => ok(res, await screens.profile(req.admin, req.params.key)))
+);
+router.post(
+  '/people',
+  canEdit,
+  wrap(async (req, res) => {
+    const e = await people.createEmployee(req.body || {});
+    ok(res, { key: `e:${e._id}` }, 'Employee added.');
+  })
+);
+router.post(
+  '/people/:key',
+  canEdit,
+  wrap(async (req, res) => {
+    const e = await people.updatePerson(req.params.key, req.body || {}, req.admin);
+    ok(res, { employeeDocId: String(e._id) }, 'Saved.');
+  })
+);
+
+// ---- bulk import (template → upload → mapping → validation → review → result)
+const IMPORT_FIELDS = ['name', 'employeeId', 'email', 'phone', 'department', 'designation', 'reportingManager', 'employmentType', 'workLocation', 'dateOfJoining', 'status', 'ctc'];
+async function validateRows(rows) {
+  const existing = await M('Employee').find({ removed: false }).select('employeeId email').lean();
+  const ids = new Set(existing.map((e) => e.employeeId).filter(Boolean));
+  const emails = new Set(existing.map((e) => people.lc(e.email)).filter(Boolean));
+  const seenIds = new Set();
+  const seenEmails = new Set();
+  return rows.slice(0, 5000).map((raw, i) => {
+    const errors = [];
+    const data = {};
+    for (const f of IMPORT_FIELDS) if (raw[f] !== undefined && raw[f] !== null && String(raw[f]).trim() !== '') data[f] = String(raw[f]).trim();
+    try {
+      Object.assign(data, people.cleanFields(data));
+    } catch (e) {
+      errors.push(e.message);
+    }
+    if (!data.name) errors.push('Name is required.');
+    let duplicate = false;
+    if (data.employeeId) {
+      if (ids.has(data.employeeId)) (duplicate = true), errors.push(`Employee ID ${data.employeeId} already exists.`);
+      else if (seenIds.has(data.employeeId)) (duplicate = true), errors.push(`Employee ID ${data.employeeId} repeats in the file.`);
+      seenIds.add(data.employeeId);
+    }
+    const em = people.lc(data.email);
+    if (em) {
+      if (emails.has(em)) (duplicate = true), errors.push(`${data.email} already exists.`);
+      else if (seenEmails.has(em)) (duplicate = true), errors.push(`${data.email} repeats in the file.`);
+      seenEmails.add(em);
+    }
+    return { row: i + 1, data, errors, duplicate, status: errors.length ? 'Rejected' : 'Verified' };
+  });
+}
+router.post(
+  '/import/validate',
+  canEdit,
+  wrap(async (req, res) => {
+    const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows : [];
+    if (!rows.length) return fail(res, 400, 'The file has no rows.');
+    ok(res, { fields: IMPORT_FIELDS, rows: await validateRows(rows) });
+  })
+);
+router.post(
+  '/import/commit',
+  canEdit,
+  wrap(async (req, res) => {
+    const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows : [];
+    const checked = await validateRows(rows);
+    let created = 0;
+    const failed = [];
+    for (const r of checked) {
+      if (r.errors.length) {
+        failed.push({ row: r.row, errors: r.errors });
+        continue;
+      }
+      try {
+        await people.createEmployee(r.data);
+        created++;
+      } catch (e) {
+        failed.push({ row: r.row, errors: [e.message] });
+      }
+    }
+    ok(res, { created, failed, total: checked.length }, `${created} employees imported.`);
+  })
+);
+
+// ---- movements (maker-checker)
+router.post(
+  '/movements',
+  canEdit,
+  wrap(async (req, res) => {
+    const b = req.body || {};
+    const { people: list } = await people.loadPeople(req.admin);
+    const p = list.find((x) => x.key === b.personKey);
+    if (!p) return fail(res, 400, 'Pick the employee.');
+    const field = screens.MOVE_FIELD[b.movementType];
+    if (!field) return fail(res, 400, 'Pick the movement type.');
+    if (!b.toValue) return fail(res, 400, 'Enter the new assignment.');
+    people.cleanFields({ [field]: b.toValue }); // enum check
+    const eff = new Date(b.effectiveDate);
+    if (isNaN(eff)) return fail(res, 400, 'Enter the effective date.');
+    const current = { department: p.department, designation: p.designation, employmentType: p.employmentType, workLocation: p.location, reportingManager: p.manager }[field];
+    const m = await M('HrMovement').create({
+      personKey: p.key,
+      employee: p.name,
+      movementType: b.movementType,
+      field,
+      fromValue: current || '',
+      toValue: b.toValue,
+      effectiveDate: eff,
+      reason: b.reason,
+      approver: b.approver,
+      requestedBy: req.admin.name,
+    });
+    ok(res, { id: String(m._id) }, 'Movement sent for approval.');
+  })
+);
+router.post(
+  '/movements/:id/decision',
+  canEdit,
+  wrap(async (req, res) => {
+    const m = await M('HrMovement').findOne({ _id: req.params.id, removed: false });
+    if (!m) return fail(res, 404, 'Movement not found.');
+    if (m.status !== 'Pending') return fail(res, 409, `Already ${m.status.toLowerCase()}.`);
+    if (m.requestedBy === req.admin.name && !SELF_APPROVE_ROLES.includes(req.admin.role)) return fail(res, 403, 'Someone else must approve a movement you raised.');
+    const approve = req.body && req.body.decision === 'Approve';
+    m.status = approve ? 'Approved' : 'Rejected';
+    m.decidedBy = req.admin.name;
+    m.decidedAt = new Date();
+    m.updated = new Date();
+    await m.save();
+    if (approve) await applyDueMovements(req.admin);
+    ok(res, { status: m.status }, approve ? 'Approved.' : 'Rejected.');
+  })
+);
+
+// ---- documents
+router.post(
+  '/documents',
+  canEdit,
+  upload.single('file'),
+  wrap(async (req, res) => {
+    const b = req.body || {};
+    const { people: list } = await people.loadPeople(req.admin);
+    const p = list.find((x) => x.key === b.personKey);
+    if (!p) return fail(res, 400, 'Pick the employee.');
+    const types = M('HrDocument').schema.path('docType').enumValues;
+    if (!types.includes(b.docType)) return fail(res, 400, 'Pick the category.');
+    let fileUrl;
+    if (req.file) {
+      const f = await M('ErpFile').create({ admin: req.admin._id, name: String(req.file.originalname || 'document').slice(0, 120), mime: req.file.mimetype, size: req.file.size, data: req.file.buffer });
+      fileUrl = `erpfile:${f._id}`;
+    }
+    const d = await M('HrDocument').create({
+      employee: p.name,
+      employeeId: p.employeeId,
+      personKey: p.key,
+      docType: b.docType,
+      title: b.title || b.docType,
+      issueDate: b.issueDate || undefined,
+      expiryDate: b.expiryDate || undefined,
+      version: b.version || 'v1.0',
+      verifier: b.verifier,
+      fileUrl,
+      status: fileUrl ? 'Received' : 'Pending',
+      uploadedBy: req.admin.name,
+      created: new Date(),
+      updated: new Date(),
+    });
+    ok(res, { id: String(d._id) }, 'Document saved.');
+  })
+);
+router.post(
+  '/documents/:id/status',
+  canEdit,
+  wrap(async (req, res) => {
+    const status = req.body && req.body.status;
+    if (!['Verified', 'Rejected', 'Pending'].includes(status)) return fail(res, 400, 'Unknown status.');
+    const d = await M('HrDocument').findOneAndUpdate({ _id: req.params.id, removed: false }, { status, verifier: req.admin.name, updated: new Date() }, { new: true });
+    if (!d) return fail(res, 404, 'Document not found.');
+    ok(res, { status: d.status }, `Marked ${status.toLowerCase()}.`);
+  })
+);
+router.get(
+  '/files/:id',
+  wrap(async (req, res) => {
+    const doc = await M('HrDocument').findOne({ removed: false, fileUrl: `erpfile:${req.params.id}` }).select('_id').lean();
+    if (!doc) return fail(res, 404, 'File not found.');
+    const f = await M('ErpFile').findById(req.params.id).lean();
+    if (!f) return fail(res, 404, 'File not found.');
+    res.setHeader('Content-Type', f.mime || 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="${String(f.name || 'document').replace(/"/g, '')}"`);
+    res.send(Buffer.from(f.data.buffer || f.data));
+  })
+);
+
+module.exports = router;

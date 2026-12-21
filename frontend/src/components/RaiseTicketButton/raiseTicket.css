@@ -1,0 +1,5 @@
+/* Header › Raise ticket (every employee, 2026-12-21) — same pill as My tasks */
+.rt-btn { display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; margin: 0 6px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background .15s, transform .15s; }
+.rt-btn:hover { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+.rt-btn svg { flex: none; }
+@media (max-width: 1100px) { .rt-btn span { display: none; } .rt-btn { padding: 0 11px; } }

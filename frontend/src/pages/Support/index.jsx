@@ -461,7 +461,18 @@ function ModuleTicketsPanel({ category, onStatusChange, canManage }) {
   );
 }
 
+// every department except Support / owner / admins (user ask 2026-12-21): the
+// tickets that came to them or their team + the ones they raised
+const DeptTickets = React.lazy(() => import("@/pages/Lms/SMBoards/DeptTickets"));
 export default function Support() {
+  const role = (useSelector(selectCurrentAdmin) || {}).role;
+  if (role && !TICKET_FULL_ACCESS_ROLES.includes(role) && role !== "Student") {
+    return <React.Suspense fallback={null}><DeptTickets /></React.Suspense>;
+  }
+  return <SupportBoard />;
+}
+
+function SupportBoard() {
   const currentAdmin = useSelector(selectCurrentAdmin);
   const canManage = TICKET_FULL_ACCESS_ROLES.includes(currentAdmin?.role);
   const { canView } = usePermission();

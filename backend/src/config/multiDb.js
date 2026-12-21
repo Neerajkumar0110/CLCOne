@@ -195,6 +195,8 @@ const DB_MAP = {
   ShiftRoster: 'hrmsDb',
   Timesheet: 'hrmsDb',
   TrainingProgram: 'hrmsDb',
+  // HRMS 360 design build (2026-12-20): transfers / promotions / confirmations
+  HrMovement: 'hrmsDb',
 
   // ---- operationDb ----
   AgentCallState: 'operationDb',
