@@ -60,6 +60,8 @@ const adminSchema = new Schema({
     type: String,
     enum: ALL_SUB_ROLES,
   },
+  // title shown instead of the role name, access stays the role's (2026-12-21: owner = "IT Manager")
+  jobTitle: { type: String, trim: true },
   // Business line this user works for (Add/Edit User). businessSegment is
   // only set for Sales-department roles.
   businessName: { type: String, enum: BUSINESS_NAMES },

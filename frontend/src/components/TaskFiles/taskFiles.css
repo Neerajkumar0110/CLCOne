@@ -1,0 +1,42 @@
+/* Task attachments (2026-12-21) — palette: primary #635BDB, navy #171D4B, bg #F5F6FB */
+.tf-pick { display: flex; flex-direction: column; gap: 10px; }
+.tf-drop {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; cursor: pointer;
+  border: 1.5px dashed #C7CBEA; background: #F8F8FE; transition: border-color .15s, background .15s;
+}
+.tf-drop:hover, .tf-drop:focus-visible, .tf-drop.over { border-color: #635BDB; background: #EFEEFD; outline: none; }
+.tf-drop-ic { width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center; background: #635BDB; color: #fff; font-size: 19px; }
+.tf-drop b { display: block; color: #171D4B; font-size: 13.5px; font-weight: 600; }
+.tf-drop b u { color: #635BDB; text-decoration: none; }
+.tf-drop small { display: block; color: #6B7280; font-size: 12px; margin-top: 2px; line-height: 1.4; }
+
+.tf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.tf-item {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 7px 8px 7px 7px; border-radius: 10px;
+  background: #fff; border: 1px solid #E5E7F0; box-shadow: 0 1px 2px rgba(23, 29, 75, .04);
+}
+.tf-item:hover { border-color: #D4D2F5; }
+.tf-ic, .tf-thumb {
+  width: 40px; height: 40px; flex: none; border-radius: 8px; overflow: hidden; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--fc) 12%, #fff); color: var(--fc); font-size: 17px;
+}
+.tf-ic em { font-style: normal; font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; line-height: 1; margin-top: 2px; max-width: 38px; overflow: hidden; text-overflow: ellipsis; }
+.tf-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tf-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tf-txt b { color: #171D4B; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tf-txt b:hover { color: #635BDB; text-decoration: underline; }
+.tf-txt small { color: #8A90A6; font-size: 11px; margin-top: 1px; }
+.tf-x { flex: none; width: 24px; height: 24px; border-radius: 6px; border: 0; background: transparent; color: #8A90A6; cursor: pointer; display: grid; place-items: center; font-size: 11px; }
+.tf-x:hover { background: #FEE2E2; color: #DC2626; }
+.tf-spin { color: #635BDB; flex: none; }
+.tf-acts { display: flex; gap: 2px; flex: none; }
+.tf-a { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #635BDB; cursor: pointer; font-size: 13px; }
+.tf-a:hover, .tf-a:focus-visible { background: #EFEEFD; outline: none; }
+
+.tf-view { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; text-align: left; }
+.tf-hd { display: inline-flex; align-items: center; gap: 6px; color: #171D4B; font-size: 12.5px; font-weight: 700; }
+.tf-hd i { font-style: normal; font-size: 11px; font-weight: 700; color: #635BDB; background: #EFEEFD; border-radius: 99px; padding: 0 7px; line-height: 18px; }
+.tf-view.compact .tf-list { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.tf-view.compact .tf-ic, .tf-view.compact .tf-thumb { width: 34px; height: 34px; font-size: 15px; }
+.tm-files > span em { font-style: normal; font-weight: 500; color: #8A90A6; margin-left: 4px; text-transform: none; letter-spacing: 0; }

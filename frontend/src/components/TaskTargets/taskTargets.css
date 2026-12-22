@@ -116,3 +116,9 @@
 .tt-done:hover { background: #dcfce7; transform: translateY(-1px); }
 .tt-done:disabled { opacity: .6; cursor: default; }
 .tt-done .anticon { color: inherit !important; }
+/* head → whole team, one task each (2026-12-21) */
+.tt-people button.all i { background: linear-gradient(135deg, #059669, #10b981); font-size: 13px; }
+.tt-people button.all { border-style: dashed; }
+/* employee picks which task to start (2026-12-21) */
+.tt-start { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: 99px; border: 0; background: linear-gradient(120deg, #7C6CF2, #5B4BD6); color: #fff; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 14px -8px rgba(91,75,214,.8); }
+.tt-start:disabled { opacity: .6; cursor: default; }

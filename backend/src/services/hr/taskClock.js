@@ -23,6 +23,37 @@ const WORK = ['ACTIVE', 'INACTIVE'];
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 
+// Task hours (2026-12-21, user ask): the clock counts only Monday–Saturday,
+// 10:00 to 20:30 IST. After 20:30 (and on Sunday) it stops and goes on from
+// 10:00 the next working day.
+const IST = 5.5 * 3600e3;
+const DAY_FROM = 10 * 60; // minutes after midnight IST
+const DAY_TO = 20 * 60 + 30;
+function hourSpans(from, to) {
+  const out = [];
+  const a = typeof from === 'number' ? from : from.getTime();
+  const b = typeof to === 'number' ? to : to.getTime();
+  if (!(b > a)) return out;
+  const d0 = new Date(a + IST);
+  let day = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
+  for (let i = 0; i < 400 && day - IST < b; i += 1, day += 864e5) {
+    if (new Date(day).getUTCDay() !== 0) {
+      const s = Math.max(a, day - IST + DAY_FROM * 60000);
+      const e = Math.min(b, day - IST + DAY_TO * 60000);
+      if (e > s) out.push([s, e]);
+    }
+  }
+  return out;
+}
+// keep only the parts of spans that fall in task hours
+const inHours = (spans) => spans.flatMap(([s, e]) => hourSpans(s, e));
+function inTaskHours(at = Date.now()) {
+  const d = new Date((typeof at === 'number' ? at : at.getTime()) + IST);
+  if (d.getUTCDay() === 0) return false;
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return m >= DAY_FROM && m < DAY_TO;
+}
+
 async function tracked(adminId) {
   try {
     const a = await M('Admin').findById(adminId).select('role').lean();
@@ -54,11 +85,8 @@ async function workSpans(adminId, from, to) {
 
 // minutes worked since `from` (up to `to`), and the moment `needMin` was reached (or null)
 async function worked(adminId, from, to, needMin, isTracked) {
-  if (!isTracked) {
-    const min = Math.max(0, (to - from) / 60000);
-    return { min, reachedAt: min >= needMin ? new Date(from.getTime() + needMin * 60000) : null };
-  }
-  const spans = await workSpans(adminId, from, to);
+  // only task hours count — for a tracked employee, only their on-duty time inside them
+  const spans = inHours(isTracked ? await workSpans(adminId, from, to) : [[from.getTime(), to.getTime()]]);
   let acc = 0;
   for (const [s, e] of spans) {
     const len = (e - s) / 60000;
@@ -70,6 +98,7 @@ async function worked(adminId, from, to, needMin, isTracked) {
 
 // is the employee on duty right now (so a running clock is moving)?
 async function onDuty(adminId, isTracked) {
+  if (!inTaskHours()) return { yes: false, why: 'Outside task hours (Mon–Sat 10:00 AM – 8:30 PM)' };
   if (!isTracked) return true;
   const open = await M('ErpActivity').findOne({ admin: adminId, endAt: null }).sort({ startAt: -1 }).select('type label').lean();
   if (open && WORK.includes(open.type)) return { yes: true };
@@ -198,4 +227,4 @@ async function moreTime(key) {
   if (d && d.clock && d.clock.state === 'ended' && d.clock.endReason === 'time') await M('ErpTask').updateOne({ _id: d._id }, { $set: { clock: { baseMin: d.clock.usedMin || 0 } } });
 }
 
-module.exports = { advance, start, view, leftFor, reset, moreTime, worked };
+module.exports = { advance, start, view, leftFor, reset, moreTime, worked, hourSpans, inTaskHours };

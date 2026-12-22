@@ -145,6 +145,7 @@ export default function AdminInfo() {
           <h1 className="pf-name">{fullName || 'My account'}</h1>
           <div className="pf-meta">
             <span className="pf-chip">{roleLabel(d.role)}</span>
+            {d.jobTitle ? <span className="pf-chip soft">{d.jobTitle}</span> : null}
             {d.subRole ? <span className="pf-chip soft">{d.subRole}</span> : null}
             {me ? <span className={`pf-dot ${me.enabled ? 'on' : ''}`}>{me.enabled ? 'Active' : 'Disabled'}</span> : null}
           </div>

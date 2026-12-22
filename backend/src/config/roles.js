@@ -31,6 +31,9 @@ const LMS_STUDENT_ROLES = ['Student'];
 const LMS_PANEL_ROLES = [...LMS_TEACHER_ROLES, ...LMS_STUDENT_ROLES];
 
 // Only shown/stored when role === 'Finance'.
+// Department names shown (2026-12-21): IT = "Web Development", LMS = "AI Development"; keys stay IT / LMS
+const DEPT_LABELS = { IT: 'Web Development', LMS: 'AI Development' };
+const deptName = (d) => DEPT_LABELS[d] || d;
 const FINANCE_SUB_ROLES = ['Finance Manager', 'Finance Executive', 'Finance Support'];
 // Support and HR get the same three positions (user ask 2026-12-21)
 const SUB_ROLES = {
@@ -147,6 +150,8 @@ module.exports = {
   isLmsRole,
   ROLES,
   FINANCE_SUB_ROLES,
+  DEPT_LABELS,
+  deptName,
   SUB_ROLES,
   ALL_SUB_ROLES,
   BUSINESS_NAMES,

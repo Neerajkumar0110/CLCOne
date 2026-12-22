@@ -110,10 +110,83 @@ function afterSave(me, before, after, teacherId, creatorRole) {
   }
 }
 
+// Repeat daily (2026-12-21, user ask): a task with data.repeat.daily gets a fresh
+// copy for the same person every working day (Mon–Sat), until it is turned off.
+// No timer job (the laptop shares the prod DB): today's copies are made when a
+// task list is read; the copy key `<root>-d<YYYYMMDD>` + upsert make each day's
+// copy exactly once, even when two lists are read at the same time.
+let dailyAt = 0;
+const istDay = (ms = Date.now()) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10);
+async function ensureDaily() {
+  if (Date.now() - dailyAt < 60 * 1000) return;
+  dailyAt = Date.now();
+  const today = istDay();
+  if (new Date(`${today}T00:00:00Z`).getUTCDay() === 0) return; // Sunday off
+  const roots = await M().find({ removed: false, 'data.repeat.daily': true }).lean();
+  if (!roots.length) return;
+  // no copy on a company holiday, nor for someone on an APPROVED full-day leave that day (2026-12-21, user ask)
+  const E = require('./erpAttendance');
+  const [S, hol, leaves] = await Promise.all([
+    E.getSettings(),
+    E.holidayKeys(today, today).catch(() => ({})),
+    E.leavesBetween(today, today, { adminIds: [...new Set(roots.map((r) => String(r.assignee)).filter(Boolean))], statuses: ['Approved'] }).catch(() => []),
+  ]);
+  if (hol[today]) return;
+  for (const r of roots) {
+    const d = r.data || {};
+    if (r.assignee && E.leaveOnDay(leaves, r.assignee, today, S)) {
+      // leave approved after today's copy was made: take that copy back if it was never started
+      // eslint-disable-next-line no-await-in-loop
+      await M().updateOne({ key: `${String(r.key).slice(0, 28)}-d${today.replace(/-/g, '')}`, removed: false, status: 'Assigned', 'clock.state': { $exists: false } }, { $set: { removed: true, 'data.removedNote': 'On approved leave' } }).catch(() => {});
+      continue;
+    }
+    const firstDay = String(d.assignedAt ? istDay(Date.parse(d.assignedAt)) : istDay(new Date(r.created).getTime()));
+    if (today <= firstDay || !r.assignee) continue; // the task itself is the first day's
+    const key = `${String(r.key).slice(0, 28)}-d${today.replace(/-/g, '')}`;
+    const at = new Date().toISOString();
+    const sheet = d.sheet && Array.isArray(d.sheet.rows)
+      ? { cols: d.sheet.cols || [], rows: d.sheet.rows.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, k === 'id' ? `${v}-${today.slice(5)}` : (d.sheet.cols || []).some((c) => c.key === k && c.type === 'result') ? 'Not run' : v]))) }
+      : undefined;
+    const data = {
+      ...d,
+      repeat: undefined,
+      repeatOf: r.key,
+      repeatDay: today,
+      status: 'Assigned',
+      assignedAt: at,
+      due: today,
+      ...(d.targetFrom ? { targetFrom: today } : {}),
+      ...(sheet ? { sheet } : {}),
+      history: [{ at, by: d.from || 'Admin', status: 'Assigned', note: `Daily task for ${today}` }],
+    };
+    ['submittedTo', 'submittedToIds', 'submitNote', 'submittedAt', 'reviewNote', 'reviewedBy', 'reviewedAt', 'forwardedAt', 'forwardedBy', 'forwardedNote', 'forwardedTo', 'forwardedToIds', 'demoUrl'].forEach((k) => delete data[k]);
+    delete data.repeat;
+    // eslint-disable-next-line no-await-in-loop
+    const res = await M().updateOne({ key }, { $setOnInsert: { key, assignee: r.assignee, status: 'Assigned', data, createdBy: r.createdBy, updatedBy: r.createdBy, removed: false } }, { upsert: true }).catch(() => null);
+    if (res && res.upsertedCount) tell(String(r.assignee), { _id: r.createdBy, name: d.from || 'Admin' }, 'task.assigned', `Today's task: ${d.title || 'Task'}`, 'Repeats every day (Mon–Sat)', isSalesTask(d) ? SALES_LINK : d.assigneeRole === 'Student' ? '/learn/my-tasks' : '/employee/tasks');
+  }
+}
+
+// a department head / Team Leader sees their whole team's tasks (2026-12-21, user ask):
+// the people of their department (head) or their own Sales team (Team Leader)
+async function teamIds(me) {
+  if (!me || isAdmin(me)) return [];
+  const ids = new Set();
+  const dept = await headDept(me);
+  if (dept) (await H().deptMemberIds(dept)).forEach((x) => ids.add(String(x)));
+  if (me.role === 'Team Leader') ((await require('../access/salesScope').teamLeaderIds(me).catch(() => null)) || []).forEach((x) => ids.add(String(x)));
+  ids.delete(String(me._id));
+  return [...ids].filter(oid);
+}
+
 async function list(me, { mine = false } = {}) {
+  await ensureDaily().catch((e) => console.error('[task-daily]', e.message));
   const q = { removed: false };
   // a head also sees the tasks they passed on to their team (2026-12-21)
-  if (!mine && (await canManage(me))) q.$or = [{ assignee: me._id }, { createdBy: me._id }, { 'data.passedById': String(me._id) }];
+  if (!mine && (await canManage(me))) {
+    const team = await teamIds(me);
+    q.$or = [{ assignee: me._id }, { createdBy: me._id }, { 'data.passedById': String(me._id) }, ...(team.length ? [{ assignee: { $in: team.map((x) => new mongoose.Types.ObjectId(x)) } }] : [])];
+  }
   else if (mine || !isAdmin(me)) q.assignee = me._id;
   // clocks first: end a task whose time is used up, start the next waiting one
   const who = q.assignee ? [me._id] : await M().distinct('assignee', { removed: false, 'clock.state': 'running', ...(q.$or ? { $or: q.$or } : {}) });
@@ -125,7 +198,7 @@ async function list(me, { mine = false } = {}) {
 async function get(me, key) {
   const d = await M().findOne({ key: String(key), removed: false }).lean();
   if (!d) throw err(404, 'Task not found.');
-  if (!isAdmin(me) && String(d.assignee) !== String(me._id) && !((createdByMe(d, me) || String((d.data || {}).passedById || '') === String(me._id)) && (await canManage(me)))) throw err(403, 'This task is not yours.');
+  if (!isAdmin(me) && String(d.assignee) !== String(me._id) && !((createdByMe(d, me) || String((d.data || {}).passedById || '') === String(me._id) || (d.assignee && (await teamIds(me)).includes(String(d.assignee)))) && (await canManage(me)))) throw err(403, 'This task is not yours.');
   if (d.assignee) await C().advance(d.assignee).catch(() => {});
   const fresh = await M().findOne({ _id: d._id }).lean();
   return (await withClocks([fresh]))[0];
@@ -279,6 +352,10 @@ async function pass(me, key, body = {}) {
   if (String(cur.assignee) !== String(me._id)) throw err(403, 'You can pass on only a task given to you.');
   const was = cur.data || {};
   if (CLOSED.includes(was.status)) throw err(409, 'This task is already submitted or done.');
+  // toAll (2026-12-21, user ask): the head gives the same task to EVERYONE in their team —
+  // one task each (the original goes to the first, a copy to each of the rest; the one who
+  // gave it to the head still sees and reviews every copy)
+  if (body && body.toAll) return passToAll(me, cur, myDept, String((body && body.note) || '').slice(0, 500));
   const toId = oid(body && body.toId);
   if (!toId || toId === String(me._id)) throw err(400, 'Pick someone from your team.');
   if (!(await H().deptMemberIds(myDept)).includes(toId)) throw err(403, `You can pass it only to the ${myDept} team.`);
@@ -312,6 +389,50 @@ async function pass(me, key, body = {}) {
   return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
 }
 
+async function passToAll(me, cur, myDept, note) {
+  const ids = (await H().deptMemberIds(myDept)).filter((id) => id !== String(me._id));
+  const team = ids.length ? await mongoose.model('Admin').find({ _id: { $in: ids }, removed: false, enabled: true }).select('name surname role').lean() : [];
+  if (!team.length) throw err(400, `There is nobody else in the ${myDept} team yet.`);
+  team.sort((a, b) => fullName(a).localeCompare(fullName(b)));
+  const was = cur.data || {};
+  const at = new Date().toISOString();
+  const groupId = `grp-${require('crypto').randomBytes(5).toString('hex')}`;
+  const dataFor = (to) => ({
+    ...was,
+    assigneeId: String(to._id),
+    assigneeName: fullName(to),
+    assigneeRole: to.role,
+    status: 'Assigned',
+    passedById: String(me._id),
+    passedBy: fullName(me),
+    passedAt: at,
+    passedNote: note,
+    passedGroup: groupId,
+    passedCount: team.length,
+    history: [...(was.history || []), { at, by: fullName(me), status: 'Assigned', note: `Given to the whole ${myDept} team (${team.length}, one each) by ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}` }],
+  });
+  const [first, ...rest] = team;
+  cur.data = dataFor(first);
+  cur.assignee = first._id;
+  cur.status = 'Assigned';
+  cur.updatedBy = me._id;
+  cur.updated = new Date();
+  cur.markModified('data');
+  await cur.save();
+  await C().reset(cur.key);
+  for (const to of rest) {
+    const key = `${String(cur.key).slice(0, 24)}-${require('crypto').randomBytes(4).toString('hex')}`;
+    // eslint-disable-next-line no-await-in-loop
+    await M().create({ key, assignee: to._id, status: 'Assigned', data: dataFor(to), createdBy: cur.createdBy || me._id, updatedBy: me._id });
+  }
+  await C().advance(me._id).catch(() => {});
+  const sales = isSalesTask(cur.data);
+  team.forEach((to) => tell(String(to._id), me, 'task.assigned', `New task: ${was.title || 'Task'}`, `From ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}`, sales ? SALES_LINK : '/employee/tasks'));
+  if (cur.createdBy && String(cur.createdBy) !== String(me._id)) tell(String(cur.createdBy), me, 'task.passed', `Task given to the whole team: ${was.title || 'Task'}`, `${fullName(me)} gave it to all ${team.length} in ${myDept}, one each`, ADMIN_LINK);
+  const out1 = (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
+  return { ...out1, passedTo: team.length };
+}
+
 async function startTask(me, key) {
   await C().start(me, key);
   return get(me, key);
@@ -320,6 +441,8 @@ async function startTask(me, key) {
 async function remove(me, key) {
   // a Team Leader never deletes a task — not one they got, not one they gave (2026-12-14)
   if (me && me.role === 'Team Leader') throw err(403, 'A Team Leader cannot delete tasks — ask an admin.');
+  // a department head never deletes either — only the owner / Super Admin / Admin (2026-12-21, user ask)
+  if (!isAdmin(me) && (await headDept(me))) throw err(403, 'Only the owner, Super Admin or Admin can delete tasks.');
   if (!isAdmin(me)) {
     const d = (await canManage(me)) ? await M().findOne({ key: String(key) }).select('createdBy').lean() : null;
     if (!createdByMe(d, me)) throw err(403, 'You can delete only the tasks you created.');
@@ -331,6 +454,7 @@ async function remove(me, key) {
 async function removeAll(me) {
   if (me && me.role === 'Team Leader') throw err(403, 'A Team Leader cannot delete tasks — ask an admin.');
   if (!isAdmin(me) && !(await canManage(me))) throw err(403, 'Only an admin can delete tasks.');
+  if (!isAdmin(me) && (await headDept(me))) throw err(403, 'Only the owner, Super Admin or Admin can delete tasks.');
   // a Teacher clears only the tasks they created
   const r = await M().updateMany(isAdmin(me) ? { removed: false } : { removed: false, createdBy: me._id }, { $set: { removed: true, updated: new Date(), updatedBy: me._id } });
   return { removed: r.modifiedCount || 0 };

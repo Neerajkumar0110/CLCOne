@@ -10,6 +10,11 @@ import { SMPage, useLoad, Loading, res, fmtDayTime, shortName, errText } from '.
 import './tickets.css';
 import { DeptStrip, TicketReport, deptOfTicket } from './TicketInsights';
 import LinkedMessages from '@/pages/Communication/LinkedMessages';
+import { deptName, teamName } from '@/config/roles';
+import TicketDashboard, { T_PRI_C, T_PRI_L, T_STAGE_C } from './TicketDashboard';
+import { Avatar } from '@/pages/AttendanceErp/admin/TaskDashboard';
+import { DashHero } from '@/pages/AttendanceErp/admin/TaskDashboard';
+import { AppstoreOutlined, UnorderedListOutlined, ProjectOutlined, BarChartOutlined, FolderOpenOutlined, WarningOutlined, FieldTimeOutlined, CheckCircleOutlined, SettingOutlined, DownloadOutlined } from '@ant-design/icons';
 
 // S3 — ticket queue with SLA: filter pills (open / SLA at risk / unassigned
 // / waiting / restricted), table with P-level, owner, workflow status and SLA,
@@ -375,22 +380,23 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDelete
   if (t.toMgmt && isSupport) return <RequestView t={t} onSaved={onSaved} />;
   const ownerList = t.toMgmt ? admins : owners;
   return (
-    <div className="tk-modal" aria-label="Ticket detail">
+    <div className="tk-modal tk-v2" aria-label="Ticket detail">
       <header className="tk-head">
         <div className="tk-head-main">
           <div className="tk-tags">
             <span className="tk-code">{t.code}</span>
-            <span className={`ld-chip ${PCHIP[t.p]}`}>{t.p}</span>
-            <span className="ld-chip naya">{t.category}</span>
-            <span className="ld-chip gray">{statusLabel(t)}</span>
+            <span className="tk-chip2" style={{ '--c': T_PRI_C[t.priority] || '#64748B' }}>{t.p} · {T_PRI_L[t.priority] || t.priority}</span>
+            <span className="tk-chip2" style={{ '--c': '#635BDB' }}>{t.category}</span>
+            <span className="tk-chip2" style={{ '--c': t.waiting ? '#D97706' : T_STAGE_C[t.stage] || '#64748B' }}>{statusLabel(t)}</span>
+            {t.restricted && <span className="tk-chip2" style={{ '--c': '#334155' }}>🔒 Restricted</span>}
           </div>
-          <h2 className="tk-title">{t.subject}</h2>
-          <div className="tk-meta">
-            <span>👤 {t.learner}</span>
-            {t.batch && <span>🎓 {t.batch}</span>}
-            <span>🕒 Raised {fmtDayTime(t.created)}</span>
-            {t.owner && <span>🧑‍💼 {t.owner}</span>}
-            {t.handover && t.handover.by && <span title="Who transferred this ticket">↪ Transferred by {t.handover.by}{t.handover.from && t.handover.from !== t.owner && t.handover.from !== t.handover.by ? ` from ${t.handover.from}` : ''}{t.handover.at ? ` · ${fmtDayTime(t.handover.at)}` : ''}</span>}
+          <h2 className="tk-title">{t.subject || '(no subject)'}</h2>
+          <div className="tk-meta2">
+            <span className="tk-mi"><Avatar name={t.learner} size={26} /><span><small>Raised by</small><b>{t.learner}</b></span></span>
+            {t.batch && <span className="tk-mi"><i>🎓</i><span><small>Batch</small><b>{t.batch}</b></span></span>}
+            <span className="tk-mi"><i>🕒</i><span><small>Raised on</small><b>{fmtDayTime(t.created)}</b></span></span>
+            <span className="tk-mi">{t.owner ? <Avatar name={teamName(t.owner)} size={26} /> : <i>👤</i>}<span><small>Assigned to</small><b>{t.owner ? teamName(t.owner) : 'Nobody yet'}</b></span></span>
+            {t.handover && t.handover.by && <span className="tk-mi" title="Who transferred this ticket"><i>↪</i><span><small>Transferred by</small><b>{t.handover.by}{t.handover.from && t.handover.from !== t.owner && t.handover.from !== t.handover.by ? ` · from ${t.handover.from}` : ''}{t.handover.at ? ` · ${fmtDayTime(t.handover.at)}` : ''}</b></span></span>}
           </div>
         </div>
         <div className="tk-head-side">
@@ -492,7 +498,7 @@ function Detail({ t, owners, admins = [], isSupport, problems, onSaved, onDelete
             <div className="tk-cap">Ticket details</div>
             <label className="ld-label">Category<select className="ld-inp" value={f.category || ''} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([t.category, ...CATEGORIES])].map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="ld-label">Priority<select className="ld-inp" value={f.priority || ''} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{/* every department, grouped (2026-12-15) */}{ownerList.some((o) => o.dept) ? [...new Set(ownerList.map((o) => o.dept))].map((d) => <optgroup key={d} label={d}>{ownerList.filter((o) => o.dept === d).map((o) => <option key={o.id} value={o.id}>{o.role === 'Department' ? o.name : `${o.name} (${o.role})`}</option>)}</optgroup>) : ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select>{isSupport && !t.toMgmt && f.ownerId && f.ownerId !== t.ownerId && (ownerList.find((o) => o.id === f.ownerId) || {}).role === 'Teacher' && <small className="tk-appr-hint">⏳ A Teacher gets it after the owner, Super Admin or Admin approves.</small>}</label>
+            <label className="ld-label">{t.toMgmt ? 'Transfer to' : 'Owner'}<select className="ld-inp" value={f.ownerId || ''} onChange={(e) => setF({ ...f, ownerId: e.target.value })}><option value="">— Unassigned</option>{t.ownerId && !ownerList.some((o) => o.id === t.ownerId) && <option value={t.ownerId}>{t.owner || "Current owner"} (current)</option>}{/* every department, grouped (2026-12-15) */}{ownerList.some((o) => o.dept) ? [...new Set(ownerList.map((o) => o.dept))].map((d) => <optgroup key={d} label={deptName(d)}>{ownerList.filter((o) => o.dept === d).map((o) => <option key={o.id} value={o.id}>{o.role === 'Department' ? o.name : `${o.name} (${o.role})`}</option>)}</optgroup>) : ownerList.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.role})</option>)}</select>{isSupport && !t.toMgmt && f.ownerId && f.ownerId !== t.ownerId && (ownerList.find((o) => o.id === f.ownerId) || {}).role === 'Teacher' && <small className="tk-appr-hint">⏳ A Teacher gets it after the owner, Super Admin or Admin approves.</small>}</label>
             <label className="ld-label">
               Next action due
               <DatePicker
@@ -869,7 +875,7 @@ function AssignedCell({ t }) {
       <div className="tq-asg-top">
         <i className="tq-av" aria-hidden="true">{String(t.owner).trim().charAt(0).toUpperCase()}</i>
         <div className="tq-asg-id">
-          <b title={t.owner}>{t.owner}</b>
+          <b title={teamName(t.owner)}>{teamName(t.owner)}</b>
           {role && <small>{ROLE_TAG[role] || role}</small>}
         </div>
       </div>
@@ -1098,7 +1104,9 @@ export default function SMTickets() {
   const [dept, setDept] = useState('');
   const [ownerF, setOwnerF] = useState('');
   const [raiser, setRaiser] = useState('');
-  const [view, setView] = useState('list');
+  // dashboard views (2026-12-21, same design as Task Manager): overview / list / board / report
+  const [view, setViewS] = useState(() => { try { return localStorage.getItem('tk.view') || 'overview'; } catch (e) { return 'overview'; } });
+  const setView = (v) => { setViewS(v); try { localStorage.setItem('tk.view', v); } catch (e) { /* blocked */ } };
   // any filter / search change starts again at page 1
   useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState, period, custom, dept, ownerF, raiser]);
   const now = useNow(30000); // card counts follow the live SLA clock
@@ -1160,8 +1168,34 @@ export default function SMTickets() {
   const clearAll = () => { setQ(''); setCat(''); setPri(''); setSrc(''); setDept(''); setOwnerF(''); setRaiser(''); };
   const goList = (fn) => (v) => { fn(v); setView('list'); };
   return (
-    <SMPage title="Tickets">
-      <div className="tq">
+    <SMPage>
+      <div className="tq td-page">
+        <DashHero
+          title="Ticket Management"
+          subtitle="Raise, assign, track and resolve tickets—across departments, learners and staff."
+          chips={[
+            { label: 'Open', value: rows.filter((t) => !isDone(t)).length, color: '#2563EB', icon: <FolderOpenOutlined /> },
+            { label: 'Overdue', value: rows.filter((t) => !isDone(t) && t.live.state === 'breached').length, color: '#DC2626', icon: <WarningOutlined /> },
+            { label: 'Due Soon', value: rows.filter((t) => !isDone(t) && t.live.state === 'risk').length, color: '#D97706', icon: <FieldTimeOutlined /> },
+            { label: 'Resolved', value: rows.filter(isDone).length, color: '#059669', icon: <CheckCircleOutlined /> },
+          ]}
+          actions={<>
+            {list.length > 0 && <button type="button" className="td-btn ghost" onClick={() => exportCsv(list)} title="Download the ticket list (with acknowledgement and delay split) as CSV"><DownloadOutlined /> Export</button>}
+            <button type="button" className="td-btn primary" onClick={() => setRouting(true)} title="Initial owner, owner by category, acknowledge and overdue hours"><SettingOutlined /> Routing &amp; SLA</button>
+          </>}
+          views={[
+            ['overview', 'Overview', AppstoreOutlined],
+            ['list', 'Ticket List', UnorderedListOutlined, rows.filter((t) => !isDone(t) && t.live.state === 'breached').length],
+            ['board', 'Status Board', ProjectOutlined],
+            ['report', 'Reports', BarChartOutlined],
+          ]}
+          view={view}
+          setView={(v) => { setView(v); if (v === 'report' && (filter === 'prb' || filter === 'req')) setFilter('open'); }}
+        />
+        {(view === 'overview' || view === 'board') && (
+          <TicketDashboard view={view} rows={rows} myId={myId} onOpen={show} onList={(k) => { setFilter(k === 'all' ? 'open' : k); setView('list'); }} />
+        )}
+        {(view === 'list' || view === 'report') && <>
         {filter === 'req' ? (
           <div className="tq-sent">
             <div className="tq-sent-hd">
@@ -1220,10 +1254,6 @@ export default function SMTickets() {
             />
           )}
           {range && <span className="ld-muted tq-period-lbl">{range[0].format('DD MMM YYYY')} – {range[1].format('DD MMM YYYY')}</span>}
-          <div className="tq-seg tk-view" role="tablist" aria-label="View">
-            <button type="button" role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>☰ Ticket list</button>
-            <button type="button" role="tab" aria-selected={view === 'report'} className={view === 'report' ? 'on' : ''} onClick={() => { setView('report'); if (filter === 'prb' || filter === 'req') setFilter('open'); }}>📊 Report</button>
-          </div>
         </div>
         {range && <PeriodCounts rows={rows} range={range} />}
         </>
@@ -1355,6 +1385,7 @@ export default function SMTickets() {
             <span>Steps: New → Triaged → Assigned → In progress → Resolved → Closed</span>
           </div>
         )}
+        </>}
         <Modal open={open && !!cur} onCancel={() => setOpen(false)} footer={null} width={1040} centered rootClassName="tk-modal-root" styles={{ body: { padding: 0 } }}>
           {cur && <Detail t={cur} owners={data.owners} admins={data.admins || []} isSupport={isSupport} problems={problems} onDeleted={() => setOpen(false)} onSaved={reloadAll} />}
         </Modal>

@@ -29,14 +29,42 @@ function deptHeads(rows, full, saved = {}) {
   return out;
 }
 
+// A title that makes someone the head of a department whatever their role
+// (2026-12-21, user ask): the "IT Manager" (the owner account) heads IT for now.
+const TITLE_HEADS = { 'IT Manager': 'IT' };
+async function titleHeads() {
+  const rows = await require('mongoose').model('Admin').find({ removed: false, enabled: { $ne: false }, demoAccount: { $ne: true }, jobTitle: { $in: Object.keys(TITLE_HEADS) } }).select('name surname email role jobTitle').lean();
+  const out = {};
+  for (const a of rows) {
+    const dept = TITLE_HEADS[a.jobTitle];
+    if (!dept || out[dept]) continue;
+    const name = `${a.name || ''} ${a.surname || ''}`.trim() || a.email;
+    out[dept] = { head: { id: String(a._id), name, role: a.jobTitle, saved: true, byTitle: true }, row: { _id: a._id, name, email: a.email, role: a.jobTitle, department: dept, dept, employeeCode: '' } };
+  }
+  return out;
+}
+// heads + rows with the title heads added (they lead the department and count as its member)
+async function withTitleHeads(heads, rows) {
+  const th = await titleHeads().catch(() => ({}));
+  const h = { ...heads };
+  const r = [...rows];
+  for (const [dept, x] of Object.entries(th)) {
+    h[dept] = x.head;
+    if (!r.some((p) => String(p._id) === String(x.row._id))) r.push(x.row);
+  }
+  return { heads: h, rows: r };
+}
+
 // every user (tracked or not) + their department, cached 60 s
 let cache = null;
 async function everyone() {
   if (cache && Date.now() - cache.at < 60 * 1000) return cache;
   const E = require('./erpAttendance');
   const [S, list] = await Promise.all([E.getSettings(), E.trackedEmployees({ includeUntracked: true })]);
-  const rows = list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: departmentOfRole(e.role), employeeCode: e.employeeCode }));
-  cache = { at: Date.now(), rows, list, heads: deptHeads(rows, list, S.deptHeads) };
+  const rows0 = list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: departmentOfRole(e.role), employeeCode: e.employeeCode }));
+  const { heads, rows } = await withTitleHeads(deptHeads(rows0, list, S.deptHeads), rows0);
+  const list2 = [...list, ...rows.filter((r) => !list.some((e) => String(e._id) === String(r._id)))];
+  cache = { at: Date.now(), rows, list: list2, heads };
   return cache;
 }
 const clear = () => {
@@ -57,4 +85,4 @@ async function deptMemberIds(dept) {
   return rows.filter((r) => r.dept === dept).map((r) => String(r._id));
 }
 
-module.exports = { HEAD_ORDER, deptHeads, everyone, clear, headDeptOf, deptMemberIds };
+module.exports = { HEAD_ORDER, deptHeads, everyone, clear, headDeptOf, deptMemberIds, withTitleHeads, TITLE_HEADS };

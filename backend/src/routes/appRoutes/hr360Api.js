@@ -10,7 +10,7 @@ const screens = require('../../services/hr360/screens');
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 const M = (n) => mongoose.model(n);
-const SELF_APPROVE_ROLES = ['owner', 'Super Admin'];
+const SELF_APPROVE_ROLES = ['owner', 'Super Admin', 'Admin']; // Admin = owner = Super Admin (2026-12-21)
 
 const ok = (res, result, message = 'OK') => res.json({ success: true, result, message });
 const fail = (res, status, message) => res.status(status).json({ success: false, result: null, message });

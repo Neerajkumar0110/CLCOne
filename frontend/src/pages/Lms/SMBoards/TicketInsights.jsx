@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { fmtDayTime } from './shared';
+import { deptName } from '@/config/roles';
 
 // Ticket management (user ask 2026-12-21): department filter, and how many
 // tickets each department / person has and when they came in.
@@ -78,7 +79,7 @@ export function DeptStrip({ rows, dept, onPick }) {
       {groups.map((g) => (
         <button key={g.d} type="button" role="tab" aria-selected={dept === g.d} className={`tk-dept${dept === g.d ? ' on' : ''}`} style={{ '--c': metaOf(g.d).c }} onClick={() => onPick(dept === g.d ? '' : g.d)} title={`${g.d}: ${g.total} tickets, ${g.open} open, ${g.late} overdue · last came ${g.last ? fmtDayTime(g.last) : '—'}`}>
           <span className="tk-dept-ic"><DeptIcon d={g.d} /></span>
-          <span className="tk-dept-top"><b>{g.d}</b><i title="Open">{g.open}</i></span>
+          <span className="tk-dept-top"><b>{deptName(g.d)}</b><i title="Open">{g.open}</i></span>
           <small>{g.total} total{g.late ? <em> · {g.late} late</em> : null}</small>
         </button>
       ))}

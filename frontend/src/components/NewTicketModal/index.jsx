@@ -4,7 +4,7 @@ import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { request } from "@/request";
 import HubModal from "@/components/HubModal";
 import { TICKET_CATEGORY_MODULES } from "@/config/permissionModules";
-import { DEPARTMENT_ROLES } from "@/config/roles";
+import { DEPARTMENT_ROLES, deptName } from "@/config/roles";
 
 // Every project module can be picked as the ticket's category — single
 // source of truth shared with the per-module tabs on the Support page.
@@ -111,7 +111,7 @@ export default function NewTicketModal({ open, onClose, onAdd, initialCategory }
         <div className="hub-form-row">
           <label>{isSalesUser(meRole) ? "Department" : "Category"}</label>
           <select className="hub-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+            {cats.map((c) => <option key={c} value={c}>{isSalesUser(meRole) ? deptName(c) : c}</option>)}
           </select>
         </div>
 

@@ -18,6 +18,7 @@ import useHeadDept from './useHeadDept';
 import '@/components/TaskTargets/taskTargets.css';
 import '@/pages/AttendanceErp/erp.css';
 import './teamTasks.css';
+import { deptName } from '@/config/roles';
 
 const HeadTaskManager = lazy(() => import('@/pages/AttendanceErp/admin/HeadTaskManager'));
 
@@ -54,7 +55,7 @@ export default function TeamTasksButton() {
   const done = my.rows.length - my.openRows.length;
   return (
     <>
-      <button type="button" className={`tt-btn ${late ? 'low' : 'plain'}`} onClick={() => { setOpen(true); my.load(); }} title={`Your tasks and the tasks you gave the ${dept} team`}>
+      <button type="button" className={`tt-btn ${late ? 'low' : 'plain'}`} onClick={() => { setOpen(true); my.load(); }} title={`Your tasks and the tasks you gave the ${deptName(dept)} team`}>
         <CheckSquareOutlined />
         <span>Tasks</span>
         <b>{my.openRows.length}</b>
@@ -65,7 +66,7 @@ export default function TeamTasksButton() {
             <span className="tt-head-ic"><CheckSquareOutlined /></span>
             <div>
               <h3>Tasks</h3>
-              <p>What you got, and what you gave your {dept} team — in one place.</p>
+              <p>What you got, and what you gave your {deptName(dept)} team — in one place.</p>
             </div>
           </div>
           <div className="tmh-tabs" role="tablist" aria-label="Whose tasks">

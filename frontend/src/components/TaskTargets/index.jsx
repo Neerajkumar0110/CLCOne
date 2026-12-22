@@ -11,6 +11,9 @@ import { request } from '@/request';
 import erpApi from '@/pages/AttendanceErp/api';
 import './taskTargets.css';
 import DeptTaskInfo from '@/pages/AttendanceErp/admin/DeptTaskInfo';
+import TaskFiles from '@/components/TaskFiles';
+import TaskTimer, { HOURS_NOTE } from '@/components/TaskTimer';
+import { PlayCircleOutlined } from '@ant-design/icons';
 import useHeadDept from '@/components/TeamTasksButton/useHeadDept';
 
 const nf = (n) => Number(n || 0).toLocaleString('en-IN');
@@ -77,14 +80,27 @@ function TaskCard({ t, onChanged, team = null, learner = false }) {
   };
   const passOn = async () => {
     if (!toId) return;
+    const all = toId === 'all';
+    // eslint-disable-next-line no-alert
+    if (all && !window.confirm(`Give "${t.title}" to all ${team.length} people in your team — one task each?`)) return;
     setBusy(true);
-    const r = await erpApi.post(`me/tasks/${t.id}/pass`, { toId, note }).catch(() => null);
+    const r = await erpApi.post(`me/tasks/${t.id}/pass`, all ? { toAll: true, note } : { toId, note }).catch(() => null);
     setBusy(false);
     if (r && r.success) {
-      message.success(`Given to ${(team.find((x) => String(x._id) === String(toId)) || {}).name || 'your team'}`);
+      message.success(all ? `Given to all ${(r.result && r.result.passedTo) || team.length} in your team — one each` : `Given to ${(team.find((x) => String(x._id) === String(toId)) || {}).name || 'your team'}`);
       setPassOpen(false);
       onChanged();
     } else message.error((r && r.message) || 'Could not pass it on.');
+  };
+  // the person picks which task to do first: Start runs its clock (2026-12-21)
+  const startIt = async () => {
+    setBusy(true);
+    const r = await erpApi.post(`me/tasks/${t.id}/start`, {}).catch(() => null);
+    setBusy(false);
+    if (r && r.success) {
+      message.success(`Started — ${fmtTime(t.timeMin)} of task time (${HOURS_NOTE})`);
+      onChanged();
+    } else message.error((r && r.message) || 'Could not start the task.');
   };
   // a Sales task has no sheet — the person submits it from here when it is done
   const submit = async () => {
@@ -115,12 +131,15 @@ function TaskCard({ t, onChanged, team = null, learner = false }) {
       </div>
       {t.desc && <p className="tt-desc">{t.desc}</p>}
       <DeptTaskInfo task={t} />
+      <TaskFiles task={t} compact />
       {p && <div className={`tt-sum${p.missed && !p.done ? ' missed' : ''}`}><b>{p.reached} of {p.total}</b> target{p.total === 1 ? '' : 's'} reached · <b>{p.overall}%</b>{p.done ? '' : p.missed ? ` — the period ended on ${fmtDay(p.to)}, so the task is overdue` : ' — the task turns Done when every target is reached'}</div>}
       {p && <TargetRows progress={p} />}
       <div className="tt-card-ft">
         <span className={`tt-chip due ${due.cls}`}><CalendarOutlined /> {due.text}</span>
         {t.priority && <span className={`tt-chip pri ${String(t.priority).toLowerCase()}`}>{t.priority} priority</span>}
         {!p && t.timeMin > 0 && <span className="tt-chip"><FieldTimeOutlined /> {fmtTime(t.timeMin)}</span>}
+        {!p && !t.sales && t.timeMin > 0 && t.clock && t.clock.state !== 'waiting' && <TaskTimer task={t} compact />}
+        {!p && !t.sales && !closed && t.timeMin > 0 && t.clock && t.clock.state === 'waiting' && <button type="button" className="tt-start" disabled={busy} onClick={startIt} title={`Start this task's countdown now — ${HOURS_NOTE}. One task at a time.`}><PlayCircleOutlined /> {busy ? 'Starting…' : 'Start'}</button>}
         {p && <span className="tt-chip">{fmtDay(p.from)} – {fmtDay(p.to)}</span>}
         <span className="tt-acts">
           {!t.sales && !closed && <button type="button" className="tt-done" disabled={busy} onClick={markDone}><CheckCircleOutlined /> Done</button>}
@@ -142,10 +161,16 @@ function TaskCard({ t, onChanged, team = null, learner = false }) {
                 <span><b>{x.name}</b><small>{x.role || ''}</small></span>
               </button>
             ))}
+            {team.length > 1 && (
+              <button type="button" className={`all${toId === 'all' ? ' on' : ''}`} onClick={() => setToId('all')} title="Everyone in your team gets the same task — one each">
+                <i><TeamOutlined /></i>
+                <span><b>Everyone ({team.length})</b><small>same task, one each</small></span>
+              </button>
+            )}
           </div>
           <div className="tt-passbox-row">
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="A note for them (optional)" />
-            <button type="button" className="tt-open" disabled={!toId || busy} onClick={passOn}>{busy ? 'Giving…' : <>Give task <ArrowRightOutlined /></>}</button>
+            <button type="button" className="tt-open" disabled={!toId || busy} onClick={passOn}>{busy ? 'Giving…' : <>{toId === 'all' ? `Give to all ${team.length}` : 'Give task'} <ArrowRightOutlined /></>}</button>
           </div>
           <small className="tt-passbox-n">{t.from ? `${t.from} still reviews it` : 'The one who gave it still reviews it'} — you can follow it under Given by me.</small>
         </div>

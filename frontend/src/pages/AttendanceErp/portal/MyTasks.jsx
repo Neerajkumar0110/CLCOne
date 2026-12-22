@@ -13,6 +13,8 @@ import api, { erpPreview } from '../api';
 import { PlayCircleOutlined, PauseCircleOutlined, HourglassOutlined } from '@ant-design/icons';
 import { AppstoreOutlined, FieldTimeOutlined as TimeIc } from '@ant-design/icons';
 import DeptTaskInfo from '../admin/DeptTaskInfo';
+import TaskFiles from '@/components/TaskFiles';
+import { timeOver } from '@/components/TaskTimer';
 
 const fmtTime = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
 const fmtLeft = (min) => {
@@ -74,7 +76,8 @@ export default function MyTasks() {
 
 
   const tk = todayIst();
-  const isOver = (t) => !isClosed(t) && t.due && t.due < tk;
+  // overdue: past the due date, or its working time ran out (2026-12-21)
+  const isOver = (t) => !isClosed(t) && ((t.due && t.due < tk) || timeOver(t));
   const counts = useMemo(() => ({
     Open: tasks.filter((t) => !isClosed(t)).length,
     'In progress': tasks.filter((t) => t.status === 'In progress').length,
@@ -139,6 +142,7 @@ export default function MyTasks() {
                   </div>
                   {t.desc && <p>{t.desc}</p>}
                   <DeptTaskInfo task={t} />
+                  <TaskFiles task={t} compact />
                   {t.status === 'Changes needed' && t.reviewNote && <p className="tk-back">↩ Sent back by {t.reviewedBy}: {t.reviewNote}</p>}
                   <div className="tk-meta">
                     <span><UserOutlined /> {t.from}</span>

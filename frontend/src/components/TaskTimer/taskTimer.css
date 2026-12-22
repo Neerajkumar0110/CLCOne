@@ -1,0 +1,21 @@
+/* Task countdown (2026-12-21) */
+.ttm { --c: #635BDB; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--c) 22%, #fff); background: color-mix(in srgb, var(--c) 7%, #fff); color: #171D4B; }
+.ttm.run { --c: #2563EB; }
+.ttm.pause { --c: #D97706; }
+.ttm.over { --c: #DC2626; }
+.ttm.done { --c: #059669; }
+.ttm.wait { --c: #635BDB; }
+.ttm-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-size: 18px; color: #fff; background: var(--c); }
+.ttm.run .ttm-ic { animation: ttm-pulse 2s ease-in-out infinite; }
+@keyframes ttm-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 18%, transparent); } }
+.ttm-t { display: flex; flex-direction: column; min-width: 0; }
+.ttm-t b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--c); line-height: 1.2; }
+.ttm-t small { color: #6B7193; font-size: 12px; }
+.ttm-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--c) 14%, #fff); overflow: hidden; margin-top: 6px; }
+.ttm-bar i { display: block; height: 100%; background: var(--c); border-radius: 99px; transition: width 1s linear; }
+.ttm.compact { display: inline-grid; padding: 4px 10px 4px 4px; border-radius: 99px; gap: 0 8px; }
+.ttm.compact .ttm-ic { width: 26px; height: 26px; border-radius: 50%; font-size: 13px; }
+.ttm.compact .ttm-t { flex-direction: row; align-items: baseline; gap: 6px; }
+.ttm.compact .ttm-t b { font-size: 13px; }
+.ttm.compact .ttm-t small { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .ttm.run .ttm-ic { animation: none; } .ttm-bar i { transition: none; } }

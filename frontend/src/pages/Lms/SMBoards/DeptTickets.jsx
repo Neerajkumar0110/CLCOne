@@ -13,6 +13,7 @@ import { fmtDayTime } from './shared';
 import './tickets.css';
 import './teacherTickets.css';
 import './deptTickets.css';
+import { deptName } from '@/config/roles';
 
 const isDone = (t) => ['Resolved', 'Closed'].includes(t.stage);
 const isOver = (t) => !isDone(t) && t.sla && t.sla.dueAt && new Date(t.sla.dueAt).getTime() < Date.now();
@@ -110,7 +111,7 @@ export default function DeptTickets() {
             t={{ ...cur, internalNotes: cur.internalNotes || [], history: cur.history || [], attachments: cur.attachments || [], links: cur.links || [] }}
             replyLabel={view === 'forme' ? 'Your reply' : 'Answer'}
             requestLabel={view === 'forme' ? `From ${cur.raisedBy || 'Support'}` : 'Your ticket'}
-            withText={view === 'forme' ? `From ${cur.raisedBy || 'Support'} · to ${cur.toMe ? 'you' : `${dept} team`}` : `With ${cur.owner || (cur.ownerDept ? `${cur.ownerDept} team` : 'Support queue')}`}
+            withText={view === 'forme' ? `From ${cur.raisedBy || 'Support'} · to ${cur.toMe ? 'you' : `${deptName(dept)} team`}` : `With ${cur.owner || (cur.ownerDept ? `${deptName(cur.ownerDept)} team` : 'Support queue')}`}
             actions={view === 'forme' ? <AnswerBox t={cur} onSaved={load} /> : null}
             onSaved={load}
           />
@@ -125,7 +126,7 @@ export default function DeptTickets() {
         <div className="dtk-hero-l">
           <span className="dtk-hero-ic"><Ic d={IC.inbox} s={22} /></span>
           <div>
-            <h1>{dept && dept !== 'CRM' ? `${dept} tickets` : 'My tickets'}</h1>
+            <h1>{dept && dept !== 'CRM' ? `${deptName(dept)} tickets` : 'My tickets'}</h1>
             <p>Tickets given to you or your {dept && dept !== 'CRM' ? dept : ''} team — by Support or passed on by someone — and the tickets you raised. Open one to reply or mark it resolved.</p>
           </div>
         </div>
@@ -223,7 +224,7 @@ export default function DeptTickets() {
                       ) : (
                         <div className="dtk-who">
                           <span className="dtk-av alt">{ini(t.owner || t.ownerDept || 'Support')}</span>
-                          <span><b>{t.owner || (t.ownerDept ? `${t.ownerDept} team` : 'Support queue')}</b><small>{t.ownerRole || (t.ownerDept ? 'Department' : 'not picked yet')}</small></span>
+                          <span><b>{t.owner || (t.ownerDept ? `${deptName(t.ownerDept)} team` : 'Support queue')}</b><small>{t.ownerRole || (t.ownerDept ? 'Department' : 'not picked yet')}</small></span>
                         </div>
                       )}
                     </td>

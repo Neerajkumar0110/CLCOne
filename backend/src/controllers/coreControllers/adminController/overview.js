@@ -116,6 +116,7 @@ const overview = async (req, res) => {
       photo: user.photo || null,
       role: user.role,
       subRole: user.subRole || null,
+      jobTitle: user.jobTitle || null,
       businessName: user.businessName || null,
       businessSegment: user.businessSegment || null,
       enabled: user.enabled,

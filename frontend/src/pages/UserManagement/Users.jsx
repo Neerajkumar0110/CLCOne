@@ -34,6 +34,7 @@ import { permissionKeyFor,
   ROLES,
   KNOWN_NON_SELECTABLE_ROLES,
   FINANCE_SUB_ROLES,
+  deptName,
   SUB_ROLES,
   subRoleFor,
   subRoleLabel,
@@ -449,6 +450,20 @@ function BusinessFields({ role, businessName, onBusinessName, businessSegment, o
   );
 }
 
+// the head a new / moved person works under — the IT Manager heads Web Development (2026-12-21)
+const TITLE_HEADS = { IT: "IT Manager" };
+function DeptHeadLine({ department, allUsers }) {
+  const t = TITLE_HEADS[department];
+  const h = t && (allUsers || []).find((u) => u.jobTitle === t && !u.removed && u.enabled !== false);
+  if (!h) return null;
+  return (
+    <div className="hub-form-row">
+      <label>Head</label>
+      <span className="hub-badge hub-badge-blue">{`${h.name || ""} ${h.surname || ""}`.trim()} · {t}</span>
+    </div>
+  );
+}
+
 function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = roles, allUsers }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -613,15 +628,16 @@ function AddUserModal({ open, onClose, onAdd, teams, initialRole, roleOptions = 
         <div className="hub-form-row">
           <label>Department</label>
           <select className="hub-select" value={department} onChange={(e) => onDepartmentChange(e.target.value)}>
-            {Object.keys(depts).map((d) => <option key={d} value={d}>{d}</option>)}
+            {Object.keys(depts).map((d) => <option key={d} value={d}>{deptName(d)}</option>)}
           </select>
         </div>
       ) : (
         <div className="hub-form-row">
           <label>Department</label>
-          <span className="hub-badge hub-badge-blue">{Object.keys(depts)[0]}</span>
+          <span className="hub-badge hub-badge-blue">{deptName(Object.keys(depts)[0])}</span>
         </div>
       )}
+      <DeptHeadLine department={department} allUsers={allUsers} />
 
       {(depts[department] || []).length > 1 && (
         <div className="hub-form-row">
@@ -886,7 +902,7 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
           });
           setD2Busy(false);
           if (!r?.success) return setD2Msg({ bad: true, t: r?.message || "Could not add the department." });
-          setD2Msg({ bad: false, t: `Added: ${d2.dept} · ${roleDisplay(d2.role)}. They log in with the email code for it; the password stays for the LMS.` });
+          setD2Msg({ bad: false, t: `Added: ${deptName(d2.dept)} · ${roleDisplay(d2.role)}. They log in with the email code for it; the password stays for the LMS.` });
           if (onReload) onReload();
           return null;
         };
@@ -911,7 +927,7 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
                 <div className="um-d2-grid">
                   <select className="hub-select" aria-label="Department" value={d2.dept} onChange={(e) => setD2((x) => ({ ...x, dept: e.target.value, role: (depts[e.target.value] || [])[0] || "" }))}>
                     <option value="">Department…</option>
-                    {d2Depts.map((d) => <option key={d} value={d}>{d}</option>)}
+                    {d2Depts.map((d) => <option key={d} value={d}>{deptName(d)}</option>)}
                   </select>
                   <select className="hub-select" aria-label="Position" value={d2.role} disabled={!d2.dept} onChange={(e) => setD2((x) => ({ ...x, role: e.target.value }))}>
                     <option value="">Position…</option>
@@ -942,12 +958,13 @@ function EditUserModal({ open, onClose, onSave, onReload, user, teams, allUsers,
           </>
         ) : Object.keys(depts).length > 1 ? (
           <select className="hub-select" value={department} onChange={(e) => onDepartmentChange(e.target.value)}>
-            {Object.keys(depts).map((d) => <option key={d} value={d}>{d}</option>)}
+            {Object.keys(depts).map((d) => <option key={d} value={d}>{deptName(d)}</option>)}
           </select>
         ) : (
-          <span className="hub-badge hub-badge-blue">{Object.keys(depts)[0]}</span>
+          <span className="hub-badge hub-badge-blue">{deptName(Object.keys(depts)[0])}</span>
         )}
       </div>
+      {!isProtectedRole && <DeptHeadLine department={department} allUsers={allUsers} />}
 
       {!isProtectedRole && (depts[department] || []).length > 1 && (
         <div className="hub-form-row">
@@ -1641,7 +1658,7 @@ export default function Users({
                 {Object.entries(depts).flatMap(([d, deptRoles]) =>
                   d === "LMS"
                     ? deptRoles.map((r) => <option key={`role:${r}`} value={`role:${r}`}>{roleDisplay(r)}s</option>)
-                    : [<option key={d} value={d}>{d}</option>]
+                    : [<option key={d} value={d}>{deptName(d)}</option>]
                 )}
               </select>
             )}
@@ -1709,7 +1726,7 @@ export default function Users({
                   <div className="um-card-id">
                     <b className="um-card-name" title={u.name}>{u.name || u.email}</b>
                     <span className="hub-badge hub-badge-blue um-card-role">
-                      {roleDisplay(u.role)}{SUB_ROLES[u.role] && u.subRole ? ` · ${subRoleLabel(u.role, u.subRole)}` : ""}
+                      {u.jobTitle ? `${u.jobTitle} · ` : ""}{roleDisplay(u.role)}{SUB_ROLES[u.role] && u.subRole ? ` · ${subRoleLabel(u.role, u.subRole)}` : ""}
                     </span>
                   </div>
                 </div>
@@ -1779,7 +1796,7 @@ export default function Users({
                   <td>{u.email}</td>
                   <td>
                     <span className="hub-badge hub-badge-blue">
-                      {roleDisplay(u.role)}{SUB_ROLES[u.role] && u.subRole ? ` · ${subRoleLabel(u.role, u.subRole)}` : ""}
+                      {u.jobTitle ? `${u.jobTitle} · ` : ""}{roleDisplay(u.role)}{SUB_ROLES[u.role] && u.subRole ? ` · ${subRoleLabel(u.role, u.subRole)}` : ""}
                     </span>
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>

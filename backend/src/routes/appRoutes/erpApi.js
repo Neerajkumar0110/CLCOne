@@ -90,7 +90,7 @@ router.get('/me/targets', tWrap(async (req) => {
     // eslint-disable-next-line no-await-in-loop
     const pg = TT.targetsOf(t).length ? await TT.progress(t) : null;
     if (pg) await TT.autoDone(t, pg); // eslint-disable-line no-await-in-loop
-    rows.push({ id: t.id, title: t.title, desc: t.desc || '', dept: t.dept || '', taskType: t.taskType || '', deptFields: t.deptFields || {}, viaHead: !!t.viaHead, due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg });
+    rows.push({ id: t.id, title: t.title, desc: t.desc || '', clock: t.clock || null, kind: t.kind || '', attachments: Array.isArray(t.attachments) ? t.attachments : [], dept: t.dept || '', taskType: t.taskType || '', deptFields: t.deptFields || {}, viaHead: !!t.viaHead, due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg });
   }
   return { rows };
 }));
@@ -118,6 +118,29 @@ router.post('/me/tasks/:key/pass', tWrap((req) => T.pass(req.admin, req.params.k
 router.get('/tasks-recipients', tWrap((req) => T.recipients(req.query.task)));
 // Teacher → send a submitted task on to the owner / Super Admin / Admin (2026-12-07)
 router.post('/tasks/:key/forward', tWrap((req) => T.forward(req.admin, req.params.key, req.body)));
+// POST /tasks/upload — one file for a task's attachments (2026-12-21): any document,
+// image, video, zip… up to 25 MB, saved as public/uploads/tasks/<random>.<ext>.
+// Script/page types (html, svg, js, exe…) are refused — they would run from our own site.
+const TASK_BLOCKED = ['.html', '.htm', '.xhtml', '.svg', '.js', '.mjs', '.cjs', '.exe', '.msi', '.bat', '.cmd', '.com', '.sh', '.ps1', '.php', '.jsp', '.asp', '.aspx', '.vbs', '.scr', '.jar', '.dll'];
+const taskUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => {
+      const dir = 'src/public/uploads/tasks';
+      require('fs').mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (req, file, cb) => cb(null, `${String(req.admin._id)}-${require('crypto').randomBytes(9).toString('hex')}${require('path').extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '').slice(0, 12)}`),
+  }),
+  limits: { fileSize: 25 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(null, !TASK_BLOCKED.includes(require('path').extname(file.originalname).toLowerCase())),
+}).single('file');
+router.post('/tasks/upload', notDemo, (req, res) =>
+  taskUpload(req, res, (e) => {
+    if (e) return res.status(400).json({ success: false, result: null, message: e.code === 'LIMIT_FILE_SIZE' ? 'File is larger than 25 MB.' : 'Upload failed.' });
+    if (!req.file) return res.status(400).json({ success: false, result: null, message: 'This file type is not allowed (web pages and programs are blocked).' });
+    return res.json({ success: true, result: { name: String(req.file.originalname || 'file').slice(0, 200), url: `public/uploads/tasks/${req.file.filename}`, size: req.file.size, type: String(req.file.mimetype || '').slice(0, 100) }, message: 'Attached.' });
+  })
+);
 router.get('/tasks', tWrap((req) => T.list(req.admin)));
 router.delete('/tasks', tWrap((req) => T.removeAll(req.admin)));
 router.get('/tasks/:key', tWrap((req) => T.get(req.admin, req.params.key)));

@@ -13,6 +13,7 @@ import { KeyOutlined } from '@ant-design/icons';
 import '../erp.css';
 import api from '../api';
 import DeptTaskInfo from '../admin/DeptTaskInfo';
+import TaskFiles from '@/components/TaskFiles';
 
 // what a column holds — set from the small picker in its header
 const COL_TYPES = [['text', 'Text'], ['long', 'Long text'], ['image', 'Image'], ['link', 'Link'], ['number', 'Number'], ['date', 'Date']];
@@ -389,6 +390,7 @@ function Sheet() {
 
       {task.desc && <div className="xl-desc"><b>Task:</b> {task.desc}</div>}
       <DeptTaskInfo task={task} style={{ margin: '0 0 10px' }} />
+      <TaskFiles task={task} style={{ margin: '0 0 12px' }} />
 
       <div className="xl-grid">
         <table className="xl-table">

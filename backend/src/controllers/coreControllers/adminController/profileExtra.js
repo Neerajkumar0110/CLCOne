@@ -77,6 +77,7 @@ async function me(req, res) {
       photo: a.photo || '',
       role: a.role,
       subRole: a.subRole || '',
+      jobTitle: a.jobTitle || '',
       enabled: !!a.enabled,
       businessName: a.businessName || '',
       businessSegment: a.businessSegment || '',

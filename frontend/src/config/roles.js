@@ -72,6 +72,12 @@ export const ROLE_COLORS = {
 export const KNOWN_NON_SELECTABLE_ROLES = ["owner", "Super Admin"];
 
 // Shown as a second dropdown only when the selected role is "Finance".
+// Department names on screen (user ask 2026-12-21): IT is "Web Development", LMS is
+// "AI Development". The saved key stays IT / LMS — only the name shown changes.
+export const DEPT_LABELS = { IT: "Web Development", LMS: "AI Development", Admin: "Management" };
+export const deptName = (d) => DEPT_LABELS[d] || d;
+// "IT team" (a ticket's saved owner name) → "Web Development team"
+export const teamName = (s) => String(s || "").replace(/^(IT|LMS) team$/, (m, d) => `${DEPT_LABELS[d]} team`);
 export const FINANCE_SUB_ROLES = ["Finance Manager", "Finance Executive", "Finance Support"];
 // Support and HR get the same three positions (user ask 2026-12-21). Mirrors backend/src/config/roles.js.
 export const SUB_ROLES = {

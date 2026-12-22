@@ -119,7 +119,7 @@ function ticketRow(t, roster) {
     ownerDept: t.ownerDept || null,
     ownerRole: t.ownerRole || null,
     // the timer belongs to someone outside Support (transferred) — Support shows "With <owner>"
-    slaWith: t.ownerDept && t.ownerDept !== 'Support' ? `${t.ownerDept} team` : t.owner && ((t.ownerRole && t.ownerRole !== 'Support') || (!t.ownerRole && t.transferredToMgmt)) ? t.ownerName || 'owner' : null,
+    slaWith: t.ownerDept && t.ownerDept !== 'Support' ? `${require('../../../../config/roles').deptName(t.ownerDept)} team` : t.owner && ((t.ownerRole && t.ownerRole !== 'Support') || (!t.ownerRole && t.transferredToMgmt)) ? t.ownerName || 'owner' : null,
     slaMovedAt: t.slaMovedAt || null,
     escalatedTo: t.escalatedTo || null,
     nextActionAt: t.nextActionAt || null,
@@ -237,7 +237,7 @@ async function ticketList(req, res) {
       ...owners
         .map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role === 'Teacher' ? 'Teacher' : o.role, dept: o.role === 'Teacher' ? 'Teachers' : 'Management' }))
         .sort((a, b) => (a.dept === b.dept ? CRM_ADMIN_ROLES.indexOf(a.role) - CRM_ADMIN_ROLES.indexOf(b.role) || a.name.localeCompare(b.name) : a.dept === 'Management' ? -1 : 1)),
-      ...TICKET_DEPTS.map((d) => ({ id: `dept:${d}`, name: `${d} team`, role: 'Department', dept: 'Departments' })),
+      ...TICKET_DEPTS.map((d) => ({ id: `dept:${d}`, name: `${require('../../../../config/roles').deptName(d)} team`, role: 'Department', dept: 'Departments' })),
     ],
     routingOwners: routingPeople.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role })),
     // who a Support → management request can go to
@@ -294,7 +294,7 @@ async function ticketUpdate(req, res) {
       const changed = t.ownerDept !== dept || !!t.owner;
       t.owner = undefined;
       t.ownerDept = dept;
-      t.ownerName = `${dept} team`;
+      t.ownerName = `${require('../../../../config/roles').deptName(dept)} team`;
       t.ownerRole = 'Department';
       t.transferredToMgmt = undefined;
       if (changed && dept !== 'Support' && !['Resolved', 'Closed'].includes(stageOf(t))) {
@@ -1348,7 +1348,7 @@ async function handTicket(t, target, byName, actorId, label) {
   if (target.dept) {
     t.owner = undefined;
     t.ownerDept = target.dept;
-    t.ownerName = `${target.dept} team`;
+    t.ownerName = `${require('../../../../config/roles').deptName(target.dept)} team`;
     t.ownerRole = 'Department';
     t.transferredToMgmt = undefined;
     if (target.dept !== 'Support') await moveSla(t.ownerName);
@@ -1436,7 +1436,7 @@ async function transferPeople(req, res) {
   const { departmentOfRole } = require('../../../../config/roles');
   return ok(res, {
     people: rows.map((o) => ({ id: String(o._id), name: nameOf(o), role: o.role, dept: departmentOfRole(o.role) })),
-    depts: TICKET_DEPTS.map((d) => ({ id: `dept:${d}`, name: `${d} team` })),
+    depts: TICKET_DEPTS.map((d) => ({ id: `dept:${d}`, name: `${require('../../../../config/roles').deptName(d)} team` })),
   });
 }
 

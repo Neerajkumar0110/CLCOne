@@ -1094,9 +1094,22 @@ const employeesLiteBody = async (req, res) => {
   }
   // dept = the department by role (Sales / Support / IT …) for the Task Manager's department picker (2026-12-14)
   const { departmentOfRole } = require('../../../../config/roles');
-  const rows = list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: departmentOfRole(e.role), employeeCode: e.employeeCode }));
+  const rows = list.map((e) => ({ _id: e._id, name: e.name, department: e.department, role: e.role, dept: e.dept || departmentOfRole(e.role), employeeCode: e.employeeCode }));
   // department heads (2026-12-18): a task given to a department goes to its head
-  const heads = everyone ? deptHeads(rows, list, S.deptHeads) : {};
+  let heads = {};
+  if (everyone) {
+    // the IT Manager heads IT (2026-12-21) — added to the list as an IT member too
+    const w = await H.withTitleHeads(deptHeads(rows, list, S.deptHeads), rows);
+    heads = w.heads;
+    w.rows.filter((r) => !rows.includes(r)).forEach((r) => rows.push(r));
+    // owner / Super Admin accounts are never attendance-tracked, so they were missing from the
+    // task picker — the Management team (2026-12-21, user ask: tasks can go to everyone)
+    const have = new Set(rows.map((r) => String(r._id)));
+    const mgmt = await mongoose.model('Admin').find({ removed: false, enabled: true, role: { $in: ['owner', 'Super Admin'] }, demoAccount: { $ne: true } }).select('name surname email role').lean();
+    mgmt
+      .filter((a) => !have.has(String(a._id)) && String(a._id) !== String(req.admin._id))
+      .forEach((a) => rows.push({ _id: a._id, name: E.fullName(a), department: 'Management', role: a.role, dept: 'Admin', employeeCode: '' }));
+  }
   if (batches) batches.forEach((b) => b.learners.forEach((l) => rows.push(l)));
   return ok(res, { list: rows, heads, headOf: headDept || undefined, batches, itHead, departments: S.departments, leaveTypes: E.LEAVE_TYPES });
 };

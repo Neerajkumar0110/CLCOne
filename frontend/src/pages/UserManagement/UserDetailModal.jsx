@@ -317,7 +317,7 @@ export default function UserDetailModal({ open, userId, color, init, onClose, on
                 <span className={`udm-av-dot${u.online ? " on" : ""}`} title={u.online ? "Online now" : `Last seen ${ago(u.lastSeenAt)}`} />
               </div>
               <h2 className="udm-name">{u.name}</h2>
-              <span className="udm-role">{u.role}{u.subRole ? ` · ${u.subRole}` : ""}</span>
+              <span className="udm-role">{u.jobTitle ? `${u.jobTitle} · ` : ""}{u.role}{u.subRole ? ` · ${u.subRole}` : ""}</span>
               <div className="udm-contact">
                 <span title={u.email}><MailOutlined /><em>{u.email}</em></span>
                 {u.phone ? <span><PhoneOutlined /><em>{u.phone}</em></span> : null}
