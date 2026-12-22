@@ -435,3 +435,28 @@
 .td-rep { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; color: #9333EA; background: #F5EDFE; vertical-align: 1px; }
 .tdx-b.rep-on { color: #9333EA; border-color: #E4CFFB; background: #FAF5FF; }
 .tdx-b.rep-on .anticon { color: #9333EA; }
+
+/* hero follows the PAGE width, not the screen — same look with the sidebar open or collapsed (2026-12-22) */
+.td-page { container-type: inline-size; container-name: tdpage; }
+@media (max-width: 1350px) { .td-hero { flex-wrap: nowrap; } .td-hero .td-hero-chips { margin-left: auto; flex-wrap: nowrap; } .td-hero-r { margin-left: 0; } }
+/* ONE row always — sidebar open or collapsed (user ask 2026-12-22): things get smaller, never wrap */
+.td-hero { flex-wrap: nowrap !important; }
+.td-hero .td-hero-chips { flex: 0 0 auto; margin-left: auto; flex-wrap: nowrap !important; }
+.td-hero-r { flex: none; margin-left: 0; flex-wrap: nowrap !important; }
+.td-hl { font-style: normal; }
+@container tdpage (max-width: 1500px) {
+  .td-hero { gap: 14px; padding: 14px 18px; }
+  .td-hero h2 { font-size: 20px; }
+  .td-hero .td-hero-chips { gap: 6px; }
+  .td-hero .td-hero-chips > span { padding: 4px 10px 4px 4px; font-size: 12px; gap: 6px; }
+  .td-hero .td-hero-chips b { font-size: 13.5px; }
+  .td-hero .td-btn { height: 36px; padding: 0 13px; font-size: 13px; }
+}
+@container tdpage (max-width: 1260px) {
+  .td-hero .td-hero-chips .td-hl { display: none; }
+  .td-hero .td-hero-chips > span { padding: 4px 10px 4px 4px; }
+}
+@container tdpage (max-width: 900px) {
+  .td-hero p { display: none; }
+  .td-hero .td-btn { padding: 0 11px; }
+}

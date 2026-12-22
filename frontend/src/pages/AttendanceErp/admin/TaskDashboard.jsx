@@ -202,10 +202,10 @@ export function TaskHero({ title, subtitle, tasks, onAssign, assignLabel, onDele
           <p>{subtitle}</p>
         </div>
         <div className="td-hero-chips">
-            <span><em className="td-hc" style={{ background: ST.pri }}><CheckSquareOutlined /></em><b>{c.total}</b> Total Tasks</span>
-            <span><em className="td-hc" style={{ background: ST.over }}><WarningOutlined /></em><b>{c.over}</b> Overdue</span>
-            <span><em className="td-hc" style={{ background: ST.prog }}><SyncOutlined /></em><b>{c.prog}</b> In Progress</span>
-            <span><em className="td-hc" style={{ background: ST.done }}><CheckCircleOutlined /></em><b>{c.done}</b> Completed</span>
+            <span><em className="td-hc" style={{ background: ST.pri }}><CheckSquareOutlined /></em><b>{c.total}</b> <i className="td-hl">Total Tasks</i></span>
+            <span title="Overdue"><em className="td-hc" style={{ background: ST.over }}><WarningOutlined /></em><b>{c.over}</b> <i className="td-hl">Overdue</i></span>
+            <span title="In Progress"><em className="td-hc" style={{ background: ST.prog }}><SyncOutlined /></em><b>{c.prog}</b> <i className="td-hl">In Progress</i></span>
+            <span title="Completed"><em className="td-hc" style={{ background: ST.done }}><CheckCircleOutlined /></em><b>{c.done}</b> <i className="td-hl">Completed</i></span>
         </div>
         <div className="td-hero-r">
           {onDeleteAll && <button type="button" className="td-btn ghost danger" onClick={onDeleteAll}><DeleteOutlined /> Delete all tasks</button>}

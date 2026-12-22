@@ -14,7 +14,7 @@ import { PlayCircleOutlined, PauseCircleOutlined, HourglassOutlined } from '@ant
 import { AppstoreOutlined, FieldTimeOutlined as TimeIc } from '@ant-design/icons';
 import DeptTaskInfo from '../admin/DeptTaskInfo';
 import TaskFiles from '@/components/TaskFiles';
-import { timeOver } from '@/components/TaskTimer';
+import { timeOver, resumeLine, nextTaskStart } from '@/components/TaskTimer';
 
 const fmtTime = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
 const fmtLeft = (min) => {
@@ -33,7 +33,7 @@ function Clock({ c, now }) {
     const left = Math.max(0, c.leftMin - gone);
     return (
       <span className={`tk-clock ${c.moving ? 'run' : 'pause'}`} title="Only working time counts — lunch, breaks and class time don't">
-        {c.moving ? <HourglassOutlined /> : <PauseCircleOutlined />} {fmtLeft(left)} left{c.moving ? '' : ` · paused (${c.pausedFor})`}
+        {c.moving ? <HourglassOutlined /> : <PauseCircleOutlined />} {fmtLeft(left)} left{c.moving ? '' : /Outside task hours/.test(c.pausedFor || '') ? ` · started ✓ — ${resumeLine((Number(c.usedMin) || 0) > 0)}` : ` · paused (${c.pausedFor})`}
       </span>
     );
   }
@@ -69,7 +69,8 @@ export default function MyTasks() {
     const r = await api.post(`me/tasks/${encodeURIComponent(t.id)}/start`, {});
     setStarting('');
     if (r && r.success) {
-      toast.res({ success: true }, `Started — ${fmtTime(t.timeMin)} of working time`);
+      const n = nextTaskStart();
+      toast.res({ success: true }, n ? `Started ✓ — the countdown begins ${n.label}` : `Started — ${fmtTime(t.timeMin)} of working time`);
       tq.reload();
     } else toast.res({ success: false, message: (r && r.message) || 'Could not start the task.' });
   };

@@ -9,6 +9,25 @@ import './taskTimer.css';
 //   clock = { state: waiting | running | ended, totalMin, usedMin, leftMin, moving, pausedFor, at, endReason }
 
 export const HOURS_NOTE = 'Counts Mon–Sat, 10:00 AM – 8:30 PM only';
+
+// when the task hours open next (outside them: tonight / Sunday) → { label: 'today at 10:00 AM', inMin }
+const IST = 5.5 * 3600e3;
+export function nextTaskStart(nowMs = Date.now()) {
+  const d = new Date(nowMs + IST);
+  const dayMs = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const open = (ms) => new Date(ms).getUTCDay() !== 0;
+  if (open(dayMs) && m >= 600 && m < 1230) return null; // in task hours now
+  let day = dayMs + (open(dayMs) && m < 600 ? 0 : 864e5);
+  while (!open(day)) day += 864e5;
+  const at = day - IST + 600 * 60000;
+  const diffDays = Math.round((day - dayMs) / 864e5);
+  const label = diffDays === 0 ? 'today at 10:00 AM' : diffDays === 1 ? 'tomorrow at 10:00 AM' : `${new Date(day).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long' })} at 10:00 AM`;
+  return { label, inMin: Math.max(0, Math.round((at - nowMs) / 60000)) };
+}
+const inTxt = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m` : `${min}m`);
+// the line to show while the clock waits for task hours
+export const resumeLine = (started) => { const n = nextTaskStart(); return n ? `${started ? 'Resumes' : 'Starts'} ${n.label} · in ${inTxt(n.inMin)}` : ''; };
 // the task's time ran out and it is still not submitted → overdue
 export const timeOver = (t) => !!(t && t.clock && t.clock.state === 'ended' && t.clock.endReason === 'time' && !['Submitted', 'Done'].includes(t.status));
 
@@ -52,7 +71,7 @@ export default function TaskTimer({ task, compact = false }) {
   let Icon = HourglassOutlined;
   let big = fmtMin(c.totalMin || task.timeMin);
   let sub = 'Not started yet';
-  if (done) { cls = 'done'; Icon = CheckCircleOutlined; big = fmtMin(c.usedMin); sub = `Used of ${fmtMin(c.totalMin)}`; } else if (over) { cls = 'over'; Icon = WarningOutlined; big = 'Time over'; sub = 'Overdue — not submitted'; } else if (c.state === 'running' && c.moving) { cls = 'run'; Icon = ClockCircleOutlined; big = fmt(left); sub = `left of ${fmtMin(c.totalMin)}`; } else if (c.state === 'running') { cls = 'pause'; Icon = PauseCircleOutlined; big = fmt(left); sub = `Paused — ${c.pausedFor || 'not on duty'}`; } else if (c.usedMin) { sub = `${fmtMin(c.leftMin)} left · not running`; }
+  if (done) { cls = 'done'; Icon = CheckCircleOutlined; big = fmtMin(c.usedMin); sub = `Used of ${fmtMin(c.totalMin)}`; } else if (over) { cls = 'over'; Icon = WarningOutlined; big = 'Time over'; sub = 'Overdue — not submitted'; } else if (c.state === 'running' && c.moving) { cls = 'run'; Icon = ClockCircleOutlined; big = fmt(left); sub = `left of ${fmtMin(c.totalMin)}`; } else if (c.state === 'running') { const r = /Outside task hours/.test(c.pausedFor || '') ? resumeLine((Number(c.usedMin) || 0) > 0) : ''; cls = r ? 'sched' : 'pause'; Icon = r ? HourglassOutlined : PauseCircleOutlined; big = fmt(left); sub = r ? `Started ✓ — ${r}` : `Paused — ${c.pausedFor || 'not on duty'}`; } else if (c.usedMin) { sub = `${fmtMin(c.leftMin)} left · not running`; }
   return (
     <div className={`ttm ${cls}${compact ? ' compact' : ''}`} title={HOURS_NOTE}>
       <span className="ttm-ic"><Icon /></span>

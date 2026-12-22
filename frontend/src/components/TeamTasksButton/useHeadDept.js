@@ -5,7 +5,7 @@ import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import erpApi from '@/pages/AttendanceErp/api';
 
-const OWN_SCREENS = ['owner', 'Super Admin', 'Admin', 'Student', 'Teacher', 'Team Leader'];
+const OWN_SCREENS = ['owner', 'Super Admin', 'Admin', 'Student', 'Teacher'];
 const cache = new Map(); // admin id → Promise<dept | null>
 
 export default function useHeadDept() {
@@ -15,10 +15,12 @@ export default function useHeadDept() {
   const [dept, setDept] = useState(undefined); // undefined = still asking
   useEffect(() => {
     if (!on) { setDept(null); return; }
+    // a Team Leader heads their own Sales team — same Tasks window as a department head (2026-12-22)
+    if (admin.role === 'Team Leader') { setDept('Sales'); return; }
     if (!cache.has(id)) cache.set(id, erpApi.get('me/head').then((r) => (r && r.success && r.result ? r.result.dept || null : null)).catch(() => null));
     let live = true;
     cache.get(id).then((d) => live && setDept(d));
     return () => { live = false; };
-  }, [on, id]);
+  }, [on, id, admin && admin.role]);
   return dept;
 }

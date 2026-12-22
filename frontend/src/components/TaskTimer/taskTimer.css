@@ -19,3 +19,4 @@
 .ttm.compact .ttm-t b { font-size: 13px; }
 .ttm.compact .ttm-t small { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .ttm.run .ttm-ic { animation: none; } .ttm-bar i { transition: none; } }
+.ttm.sched { --c: #635BDB; }

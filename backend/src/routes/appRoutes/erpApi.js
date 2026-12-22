@@ -90,8 +90,10 @@ router.get('/me/targets', tWrap(async (req) => {
     // eslint-disable-next-line no-await-in-loop
     const pg = TT.targetsOf(t).length ? await TT.progress(t) : null;
     if (pg) await TT.autoDone(t, pg); // eslint-disable-line no-await-in-loop
-    rows.push({ id: t.id, title: t.title, desc: t.desc || '', clock: t.clock || null, kind: t.kind || '', attachments: Array.isArray(t.attachments) ? t.attachments : [], dept: t.dept || '', taskType: t.taskType || '', deptFields: t.deptFields || {}, viaHead: !!t.viaHead, due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg });
+    rows.push({ id: t.id, title: t.title, desc: t.desc || '', clock: t.clock || null, kind: t.kind || '', attachments: Array.isArray(t.attachments) ? t.attachments : [], dept: t.dept || '', taskType: t.taskType || '', deptFields: t.deptFields || {}, viaHead: !!t.viaHead, due: t.due, status: t.status, priority: t.priority, panel: t.panel || '', timeMin: t.timeMin || 0, from: t.from || '', target: TT.targetsOf(t).length > 0, sales: TT.targetsOf(t).length > 0 || t.kind === 'target' || t.panel === 'Sales One Place', progress: pg, teamGroup: t.teamGroup || '' });
   }
+  const stats = await T.teamStats(rows.map((r) => r.teamGroup));
+  rows.forEach((r) => { if (r.teamGroup && stats[r.teamGroup]) r.teamStats = stats[r.teamGroup]; });
   return { rows };
 }));
 // GET /tasks/:key/targets: one task's target progress (whoever may open the task)
@@ -114,6 +116,7 @@ router.get('/tasks-progress', tWrap(async (req) => {
 router.get('/tasks/:key/targets', tWrap(async (req) => require('../../services/hr/taskTargets').progress(await T.get(req.admin, req.params.key))));
 router.post('/me/tasks/:key/start', tWrap((req) => T.startTask(req.admin, req.params.key)));
 // a department head passes a task given to them on to their team (2026-12-21)
+router.get('/me/pass-team', tWrap((req) => T.passTeam(req.admin)));
 router.post('/me/tasks/:key/pass', tWrap((req) => T.pass(req.admin, req.params.key, req.body)));
 router.get('/tasks-recipients', tWrap((req) => T.recipients(req.query.task)));
 // Teacher → send a submitted task on to the owner / Super Admin / Admin (2026-12-07)

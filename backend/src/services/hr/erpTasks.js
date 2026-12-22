@@ -47,7 +47,7 @@ async function recipients(taskKey) {
   if (taskKey) {
     const t = await M().findOne({ key: String(taskKey), removed: false }).select('createdBy').lean();
     const creator = t && t.createdBy ? await mongoose.model('Admin').findOne({ _id: t.createdBy, removed: false }).select('name surname email role photo').lean() : null;
-    if (creator && (MANAGER_ROLES.includes(creator.role) || (await headDept(creator)))) {
+    if (creator && (MANAGER_ROLES.includes(creator.role) || (await H().headDeptOf(creator).catch(() => null)))) {
       return [{ id: String(creator._id), name: fullName(creator), role: recipientLabel(creator.role), photo: creator.photo || null }];
     }
   }
@@ -293,7 +293,7 @@ async function put(me, key, body) {
     tell(String(cur.createdBy), me, 'task.done', `Task done: ${was.title || 'Task'}`, `${fullName(me)} marked it done`, creator && creator.role === 'Teacher' ? '/teacher/task-manager' : creator && creator.role === 'Team Leader' ? '/sales-v3/tasks' : creator && !ADMIN_ROLES.includes(creator.role) ? '?teamtasks=1' : ADMIN_LINK);
     return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
   }
-  afterSave(me, was, next, creator && (MANAGER_ROLES.includes(creator.role) || (await headDept(creator))) ? String(cur.createdBy) : null, creator && creator.role);
+  afterSave(me, was, next, creator && (MANAGER_ROLES.includes(creator.role) || (await H().headDeptOf(creator).catch(() => null))) ? String(cur.createdBy) : null, creator && creator.role);
   return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
 }
 
@@ -344,9 +344,57 @@ async function forward(me, key, body = {}) {
 // A department head passes a task given to THEM on to someone in their
 // department (user ask 2026-12-21): "do it myself" or "give it to my team".
 // The giver (createdBy) stays the reviewer; the head can follow it in Given by me.
+// who a task can be passed on to (2026-12-21): a department head → their department;
+// a Sales Team Leader → their own team
+// Sales ladder, top first — a task is passed only DOWN it (2026-12-22, user ask: a Team Leader
+// may not give a task to the Sales Manager or to another Team Leader)
+const SALES_LADDER = ['Sales Manager', 'Team Manager', 'Team Leader', 'Assistant Team Leader', 'Senior Executive', 'Executive', 'Sales Intern'];
+const TOP_ROLES = ['owner', 'Super Admin', 'Admin'];
+async function belowMe(me, ids) {
+  if (!ids.length) return ids;
+  const mine = SALES_LADDER.indexOf(me.role);
+  const rows = await mongoose.model('Admin').find({ _id: { $in: ids } }).select('role').lean();
+  const role = new Map(rows.map((r) => [String(r._id), r.role]));
+  return ids.filter((id) => {
+    const r = role.get(id);
+    if (!r || TOP_ROLES.includes(r)) return false;
+    const rank = SALES_LADDER.indexOf(r);
+    return mine < 0 || rank < 0 || rank > mine; // same rank or higher → no
+  });
+}
+async function passScope(me) {
+  // a title head (the owner as IT Manager) passes on too — H().headDeptOf, not headDept (2026-12-22)
+  const dept = await H().headDeptOf(me).catch(() => null);
+  if (dept) {
+    let ids = (await H().deptMemberIds(dept)).map(String);
+    // the AI Development (LMS) head's team = the teachers + every candidate of every batch (2026-12-22)
+    if (dept === 'LMS') ids = [...new Set([...ids, ...(await require('./taskLearners').batches()).list.flatMap((b) => b.learners.map((l) => String(l._id)))])];
+    return { label: dept, title: `${dept} head`, ids: await belowMe(me, ids) };
+  }
+  if (me && me.role === 'Team Leader' && !me.demoAccount) {
+    const ids = ((await require('../access/salesScope').teamLeaderIds(me).catch(() => null)) || []).map(String);
+    return { label: 'Sales', title: 'Team Leader', ids: await belowMe(me, ids) };
+  }
+  return null;
+}
+
+// the people I may give a task of mine to (header My tasks › Give to my team), 2026-12-22
+async function passTeam(me) {
+  const scope = await passScope(me);
+  if (!scope) return { label: '', list: [] };
+  const ids = scope.ids.filter((id) => id !== String(me._id));
+  const rows = ids.length ? await mongoose.model('Admin').find({ _id: { $in: ids }, removed: false, enabled: true }).select('name surname role').lean() : [];
+  const { departmentOfRole } = require('../../config/roles');
+  // candidates carry their batch, so the picker can group them and pick a whole batch
+  const batchOf = new Map();
+  if (rows.some((a) => a.role === 'Student')) (await require('./taskLearners').batches()).list.forEach((b) => b.learners.forEach((l) => batchOf.set(String(l._id), b.name)));
+  return { label: scope.label, list: rows.map((a) => ({ _id: String(a._id), name: fullName(a), role: a.role === 'Student' ? 'Candidate' : a.role, dept: departmentOfRole(a.role), batch: batchOf.get(String(a._id)) || '' })).sort((x, y) => String(x.batch).localeCompare(String(y.batch)) || x.name.localeCompare(y.name)) };
+}
+
 async function pass(me, key, body = {}) {
-  const myDept = await headDept(me);
-  if (!myDept) throw err(403, 'Only a department head can pass a task on.');
+  const scope = await passScope(me);
+  if (!scope) throw err(403, 'Only a department head or a Team Leader can pass a task on.');
+  const myDept = scope.label;
   const cur = await M().findOne({ key: String(key), removed: false });
   if (!cur) throw err(404, 'Task not found.');
   if (String(cur.assignee) !== String(me._id)) throw err(403, 'You can pass on only a task given to you.');
@@ -355,10 +403,18 @@ async function pass(me, key, body = {}) {
   // toAll (2026-12-21, user ask): the head gives the same task to EVERYONE in their team —
   // one task each (the original goes to the first, a copy to each of the rest; the one who
   // gave it to the head still sees and reviews every copy)
-  if (body && body.toAll) return passToAll(me, cur, myDept, String((body && body.note) || '').slice(0, 500));
+  if (body && body.toAll) return passToAll(me, cur, scope, String((body && body.note) || '').slice(0, 500));
+  // several people picked (2026-12-22): each gets a copy, I keep mine
+  const many = Array.isArray(body && body.toIds) ? [...new Set(body.toIds.map(oid).filter(Boolean))] : [];
+  if (many.length > 1) {
+    const bad = many.find((id) => id === String(me._id) || !scope.ids.includes(id));
+    if (bad) throw err(403, `You can pass it only to ${scope.title === 'Team Leader' ? 'your own team' : `the ${myDept} team`}.`);
+    return passToAll(me, cur, scope, String((body && body.note) || '').slice(0, 500), many);
+  }
+  if (many.length === 1 && body) body.toId = many[0];
   const toId = oid(body && body.toId);
   if (!toId || toId === String(me._id)) throw err(400, 'Pick someone from your team.');
-  if (!(await H().deptMemberIds(myDept)).includes(toId)) throw err(403, `You can pass it only to the ${myDept} team.`);
+  if (!scope.ids.includes(toId)) throw err(403, `You can pass it only to ${scope.title === 'Team Leader' ? 'your own team' : `the ${myDept} team`}.`);
   const to = await mongoose.model('Admin').findOne({ _id: toId, removed: false, enabled: true }).select('name surname role').lean();
   if (!to) throw err(404, 'That person is not active.');
   const note = String((body && body.note) || '').slice(0, 500);
@@ -373,7 +429,7 @@ async function pass(me, key, body = {}) {
     passedBy: fullName(me),
     passedAt: at,
     passedNote: note,
-    history: [...(was.history || []), { at, by: fullName(me), status: 'Assigned', note: `Passed to ${fullName(to)} by ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}` }],
+    history: [...(was.history || []), { at, by: fullName(me), status: 'Assigned', note: `Passed to ${fullName(to)} by ${fullName(me)} (${scope.title})${note ? ` — ${note}` : ''}` }],
   };
   cur.assignee = toId;
   cur.status = 'Assigned';
@@ -384,55 +440,77 @@ async function pass(me, key, body = {}) {
   await C().reset(cur.key);
   await C().advance(me._id).catch(() => {});
   const sales = isSalesTask(cur.data);
-  tell(toId, me, 'task.assigned', `New task: ${was.title || 'Task'}`, `From ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}`, sales ? SALES_LINK : '/employee/tasks');
+  tell(toId, me, 'task.assigned', `New task: ${was.title || 'Task'}`, `From ${fullName(me)} (${scope.title})${note ? ` — ${note}` : ''}`, to.role === 'Student' ? '/learn/my-tasks' : sales ? SALES_LINK : '/employee/tasks');
   if (cur.createdBy && String(cur.createdBy) !== String(me._id)) tell(String(cur.createdBy), me, 'task.passed', `Task passed on: ${was.title || 'Task'}`, `${fullName(me)} gave it to ${fullName(to)}`, ADMIN_LINK);
   return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
 }
 
-async function passToAll(me, cur, myDept, note) {
-  const ids = (await H().deptMemberIds(myDept)).filter((id) => id !== String(me._id));
+async function passToAll(me, cur, scope, note, only = null) {
+  const myDept = scope.label;
+  // only (2026-12-22): the people picked — any 2, 3 … or everyone; those who already have a copy are skipped
+  const had = cur.data && cur.data.teamGroup ? (await M().find({ removed: false, 'data.passedGroup': cur.data.teamGroup }).select('assignee').lean()).map((r) => String(r.assignee)) : [];
+  const ids = scope.ids.filter((id) => id !== String(me._id) && !had.includes(id) && (!only || only.includes(id)));
   const team = ids.length ? await mongoose.model('Admin').find({ _id: { $in: ids }, removed: false, enabled: true }).select('name surname role').lean() : [];
-  if (!team.length) throw err(400, `There is nobody else in the ${myDept} team yet.`);
+  if (!team.length) throw err(400, had.length ? 'Everyone you picked already has this task.' : `There is nobody else in the ${myDept} team yet.`);
   team.sort((a, b) => fullName(a).localeCompare(fullName(b)));
   const was = cur.data || {};
   const at = new Date().toISOString();
-  const groupId = `grp-${require('crypto').randomBytes(5).toString('hex')}`;
-  const dataFor = (to) => ({
-    ...was,
-    assigneeId: String(to._id),
-    assigneeName: fullName(to),
-    assigneeRole: to.role,
-    status: 'Assigned',
-    passedById: String(me._id),
-    passedBy: fullName(me),
-    passedAt: at,
-    passedNote: note,
-    passedGroup: groupId,
-    passedCount: team.length,
-    history: [...(was.history || []), { at, by: fullName(me), status: 'Assigned', note: `Given to the whole ${myDept} team (${team.length}, one each) by ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}` }],
-  });
-  const [first, ...rest] = team;
-  cur.data = dataFor(first);
-  cur.assignee = first._id;
-  cur.status = 'Assigned';
+  const groupId = was.teamGroup || `grp-${require('crypto').randomBytes(5).toString('hex')}`;
+  const line = `Given to ${only ? team.map(fullName).join(', ') : `the whole ${myDept} team`} (${team.length}, one each) by ${fullName(me)} (${scope.title})${note ? ` — ${note}` : ''}`;
+  // The original stays with me — I do my part too and send it back to whoever gave it to me.
+  cur.data = { ...was, teamGroup: groupId, teamCount: (Number(was.teamCount) || 0) + team.length, history: [...(was.history || []), { at, by: fullName(me), status: was.status || 'Assigned', note: `${line}. You keep your own copy.` }] };
   cur.updatedBy = me._id;
   cur.updated = new Date();
   cur.markModified('data');
   await cur.save();
-  await C().reset(cur.key);
-  for (const to of rest) {
+  // Each member gets a fresh copy that comes from me, so their work comes back to me for review.
+  const { teamGroup, teamCount, sheet, submittedTo, reviewNote, attachmentsSubmitted, ...base } = was;
+  for (const to of team) {
     const key = `${String(cur.key).slice(0, 24)}-${require('crypto').randomBytes(4).toString('hex')}`;
+    const data = {
+      ...base,
+      id: key,
+      assigneeId: String(to._id),
+      assigneeName: fullName(to),
+      assigneeRole: to.role,
+      status: 'Assigned',
+      from: fullName(me),
+      fromId: String(me._id),
+      passedById: String(me._id),
+      passedBy: fullName(me),
+      passedAt: at,
+      passedNote: note,
+      passedGroup: groupId,
+      passedFrom: cur.key,
+      passedCount: team.length,
+      history: [{ at, by: fullName(me), status: 'Assigned', note: `${line}` }],
+    };
     // eslint-disable-next-line no-await-in-loop
-    await M().create({ key, assignee: to._id, status: 'Assigned', data: dataFor(to), createdBy: cur.createdBy || me._id, updatedBy: me._id });
+    await M().create({ key, assignee: to._id, status: 'Assigned', data, createdBy: me._id, updatedBy: me._id });
   }
-  await C().advance(me._id).catch(() => {});
   const sales = isSalesTask(cur.data);
-  team.forEach((to) => tell(String(to._id), me, 'task.assigned', `New task: ${was.title || 'Task'}`, `From ${fullName(me)} (${myDept} head)${note ? ` — ${note}` : ''}`, sales ? SALES_LINK : '/employee/tasks'));
-  if (cur.createdBy && String(cur.createdBy) !== String(me._id)) tell(String(cur.createdBy), me, 'task.passed', `Task given to the whole team: ${was.title || 'Task'}`, `${fullName(me)} gave it to all ${team.length} in ${myDept}, one each`, ADMIN_LINK);
+  team.forEach((to) => tell(String(to._id), me, 'task.assigned', `New task: ${was.title || 'Task'}`, `From ${fullName(me)} (${scope.title})${note ? ` — ${note}` : ''}`, to.role === 'Student' ? '/learn/my-tasks' : sales ? SALES_LINK : '/employee/tasks'));
+  if (cur.createdBy && String(cur.createdBy) !== String(me._id)) tell(String(cur.createdBy), me, 'task.passed', `Task given to the whole team: ${was.title || 'Task'}`, `${fullName(me)} gave it to all ${team.length} in ${myDept}, one each, and kept their own copy`, ADMIN_LINK);
   const out1 = (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
   return { ...out1, passedTo: team.length };
 }
 
+// how a task I gave to my whole team is going: given / submitted / done, per team group (2026-12-22)
+async function teamStats(groups) {
+  const g = [...new Set((groups || []).filter(Boolean))];
+  if (!g.length) return {};
+  const rows = await M().find({ removed: { $ne: true }, 'data.passedGroup': { $in: g } }).select('status data.passedGroup data.assigneeName').lean();
+  const out = {};
+  rows.forEach((r) => {
+    const k = r.data.passedGroup;
+    const o = out[k] || (out[k] = { given: 0, submitted: 0, done: 0, pending: [] });
+    o.given += 1;
+    if (r.status === 'Done') o.done += 1;
+    else if (r.status === 'Submitted') o.submitted += 1;
+    else o.pending.push(r.data.assigneeName || '');
+  });
+  return out;
+}
 async function startTask(me, key) {
   await C().start(me, key);
   return get(me, key);
@@ -460,4 +538,4 @@ async function removeAll(me) {
   return { removed: r.modifiedCount || 0 };
 }
 
-module.exports = { list, get, put, remove, removeAll, isAdmin, isManager, canManage, headDept, recipients, startTask, forward, pass };
+module.exports = { list, get, put, remove, removeAll, isAdmin, isManager, canManage, headDept, recipients, startTask, forward, pass, passTeam, teamStats };

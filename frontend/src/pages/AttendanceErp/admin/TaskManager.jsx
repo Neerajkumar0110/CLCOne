@@ -423,8 +423,9 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   const me = useSelector(selectCurrentAdmin);
   const toast = useToast();
   const lite = useLite({ forTasks: true });
-  const headOf = head ? (lite && lite.headOf) || '' : '';
-  const leader = leaderProp || (head && headOf === 'Sales');
+  const isTL = !!(me && me.role === 'Team Leader');
+  const headOf = head ? (isTL ? 'Sales' : (lite && lite.headOf) || '') : '';
+  const leader = leaderProp || (head && (headOf === 'Sales' || isTL));
   const headDept = head && !leader ? headOf : '';
   const limited = leader || head;
   const people = lite && lite.list;

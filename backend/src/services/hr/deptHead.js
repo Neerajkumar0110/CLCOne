@@ -73,8 +73,14 @@ const clear = () => {
 
 // the department this user heads, or null
 async function headDeptOf(me) {
-  if (!me || me.demoAccount || ['owner', 'Super Admin', 'Admin', 'Student'].includes(me.role)) return null;
+  if (!me || me.demoAccount) return null;
   const { heads } = await everyone();
+  // owner / Super Admin / Admin / Student head nothing — unless a title makes them a head
+  // (IT Manager, 2026-12-22: the owner account heads IT = Web Development + AI)
+  if (['owner', 'Super Admin', 'Admin', 'Student'].includes(me.role)) {
+    const t = Object.entries(heads).find(([, h]) => h && h.byTitle && String(h.id) === String(me._id));
+    return t ? t[0] : null;
+  }
   const hit = Object.entries(heads).find(([, h]) => h && String(h.id) === String(me._id));
   return hit ? hit[0] : null;
 }

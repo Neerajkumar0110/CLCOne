@@ -60,6 +60,8 @@ import LmsNotificationBell from '@/apps/Header/LmsNotificationBell';
 import WhatsAppButton from '@/apps/Header/WhatsAppButton';
 // teacher header: Raise a ticket / My tickets (loaded only for teachers)
 const TeacherTickets = React.lazy(() => import('@/pages/Lms/SMBoards/TeacherTickets'));
+// teacher header: My tasks — tasks given to the teacher, pass on to candidates (2026-12-22)
+const TeacherMyTasks = React.lazy(() => import('@/components/TaskTargets'));
 import '@/apps/Header/chatChannels.css';
 import { LMS_TEACHER_ROLES } from '@/config/roles';
 import { useAppContext } from '@/context/appContext';
@@ -1014,6 +1016,7 @@ export default function LmsPanelApp() {
           {isTeacher ? (
             // teacher header (2026-12-04): tickets · look · me, then bell + WhatsApp next to Logout
             <div className="pm-hdr" style={{ overflowX: isMobile ? 'auto' : 'visible' }}>
+              <React.Suspense fallback={null}><TeacherMyTasks /></React.Suspense>
               <React.Suspense fallback={null}><TeacherTickets /></React.Suspense>
               <span className="pm-hdr-sep" aria-hidden="true" />
               <div className="pm-hdr-grp">
