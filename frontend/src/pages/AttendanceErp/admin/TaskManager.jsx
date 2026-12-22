@@ -56,7 +56,24 @@ const workSheetCols = () => [
   { key: 'result', label: 'Status', type: 'result', w: 120 },
   { key: 'notes', label: 'Notes', type: 'text', w: 200 },
 ];
-const EMPTY = { title: '', desc: '', assigneeId: '', dept: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '', tplId: '', targets: {}, targetFrom: ist(0), attachments: [] };
+// a sheet's problem rows (2026-12-22): Fail / Blocked when it has a result column, else every filled row
+const RES_BAD = ['Fail', 'Blocked'];
+export function sheetIssues(t) {
+  const sh = t && t.sheet;
+  if (!sh || !Array.isArray(sh.rows) || !Array.isArray(sh.cols)) return [];
+  const res = sh.cols.filter((c) => c.type === 'result').map((c) => c.key);
+  const txt = sh.cols.filter((c) => c.type !== 'result').map((c) => c.key);
+  const filled = sh.rows.filter((r) => txt.some((k) => String(r[k] || '').trim()));
+  const bad = res.length ? filled.filter((r) => res.some((k) => RES_BAD.includes(r[k]))) : [];
+  return bad.length ? bad : filled;
+}
+const rowLine = (t, r) => {
+  const sh = t.sheet;
+  const res = sh.cols.filter((c) => c.type === 'result').map((c) => r[c.key]).filter((v) => v && v !== 'Not run');
+  const txt = sh.cols.filter((c) => c.type !== 'result').map((c) => String(r[c.key] || '').trim()).filter(Boolean);
+  return `• ${txt.join(' — ').slice(0, 160)}${res.length ? ` [${res.join(', ')}]` : ''}`;
+};
+const EMPTY = { fromSheet: '', title: '', desc: '', assigneeId: '', dept: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '', tplId: '', targets: {}, targetFrom: ist(0), attachments: [] };
 // Sales targets a task can carry (2026-12-14) — same keys as backend services/hr/taskTargets.js
 export const TARGET_METRICS = [
   ['calls', 'Calls made'], ['connected', 'Connected leads'], ['talkMin', 'Talk time (min)'], ['responses', 'Leads responded'],
@@ -113,7 +130,7 @@ function TeacherPick({ f, setF, meId, batches = [], itHead, locked }) {
   );
 }
 
-function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false, heads = {}, onHeadChange, headOf = '', meId = '', batches = [], itHead = null }) {
+function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false, heads = {}, onHeadChange, headOf = '', meId = '', batches = [], itHead = null, sheets = [] }) {
   const [f, setF] = useState(EMPTY);
   const [headEdit, setHeadEdit] = useState(false);
   const ftoast = useToast();
@@ -270,6 +287,26 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
               {TASK_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             {f.tplId && <em className="tm-tpl-note">Title, details, panel, time, priority and all {(TASK_TEMPLATES.find((x) => x.id === f.tplId) || { rows: [] }).rows.length} sheet rows are filled — just choose the employee and the due date.</em>}
+          </label>
+        )}
+        {!teacher && !salesMode && !(initial && initial.id) && sheets.length > 0 && (
+          <label className="tm-f full tm-tpl tm-from-sheet"><span><TableOutlined /> From a task sheet — bugs / work to fix</span>
+            <select
+              className="e-fld"
+              value={f.fromSheet || ''}
+              onChange={(e) => {
+                const src = sheets.find((x) => x.id === e.target.value);
+                if (!src) return setF((x) => ({ ...x, fromSheet: '' }));
+                const bad = sheetIssues(src);
+                const pnl = PANELS.includes(src.panel) ? src.panel : 'Other';
+                const desc = [`Fix the ${bad.length} item${bad.length === 1 ? '' : 's'} from "${src.title}" — sheet by ${src.assigneeName || 'the team'}${src.submittedAt ? ` on ${new Date(src.submittedAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })}` : ''}. The sheet is attached to this task.`, '', ...bad.slice(0, 12).map((r) => rowLine(src, r)), bad.length > 12 ? `…and ${bad.length - 12} more in the sheet` : ''].filter((l, i) => l || i === 1).join('\n').slice(0, 2000);
+                return setF((x) => ({ ...x, fromSheet: src.id, tplId: '', title: `Fix: ${src.title}`.slice(0, 140), desc, panel: pnl, panelOther: pnl === 'Other' ? src.panel || '' : '', priority: src.priority || 'High', sheet: 'work', ...(src.dept && !headOf ? { dept: src.dept, taskType: src.taskType || x.taskType } : {}) }));
+              }}
+            >
+              <option value="">No sheet — write my own</option>
+              {sheets.map((t) => { const n = sheetIssues(t).length; return <option key={t.id} value={t.id}>{`${t.title} — ${t.assigneeName || ''} · ${n} item${n === 1 ? '' : 's'}${t.status ? ` · ${t.status}` : ''}`}</option>; })}
+            </select>
+            {f.fromSheet && <em className="tm-tpl-note">Title, details, panel, priority and the sheet&apos;s rows are filled — just choose the employee and the due date. The employee sees the same rows in their sheet.</em>}
           </label>
         )}
         <label className="tm-f full"><span>Task</span><input className="e-fld" value={f.title} onChange={set('title')} placeholder={form && form.ph ? form.ph : "e.g. Test the LMS login flow"} maxLength={140} /></label>
@@ -507,6 +544,17 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
     if (!tq.loading) tasks.filter((t) => t.demoRole && !t.demoUrl && !isClosed(t) && t.assigneeId).forEach((t) => makeDemo(t));
   }, [tq.loading]); // eslint-disable-line react-hooks/exhaustive-deps
   // repeat daily (2026-12-21): on → a fresh copy for the same person every day (Mon–Sat), made by the server
+  // overdue → the same task again for today, one click (2026-12-22): the old one stays overdue
+  const again = (t) => {
+    const KEEP = ['title', 'desc', 'assigneeId', 'assigneeName', 'assigneeDept', 'assigneeRole', 'panel', 'demoRole', 'timeMin', 'priority', 'dept', 'taskType', 'deptFields', 'viaHead', 'attachments', 'ticketId', 'ticketLabel', 'kind', 'targets', 'fromSheetId', 'fromSheetTitle'];
+    const n = { id: uid(), status: 'Assigned', assignedAt: new Date().toISOString(), due: ist(0), againOf: t.id, from: me ? `${me.name || ''} ${me.surname || ''}`.trim() || 'Admin' : 'Admin' };
+    KEEP.forEach((k) => { if (t[k] !== undefined) n[k] = t[k]; });
+    if (n.kind === 'target') n.targetFrom = ist(0);
+    if (t.sheet && Array.isArray(t.sheet.rows)) n.sheet = { cols: (t.sheet.cols || []).map((c) => ({ ...c })), rows: t.sheet.rows.map((r) => ({ ...r, id: uid() })) };
+    if (n.demoRole) setTimeout(() => makeDemo(n), 0);
+    setTasks((list) => [n, ...list]);
+    toast.res({ success: true }, `Given again to ${n.assigneeName || 'them'} — due today`);
+  };
   const setRepeat = (t, on) => {
     // eslint-disable-next-line no-alert
     if (!window.confirm(on ? `Give "${t.title}" to ${t.assigneeName || "them"} every day (Mon–Sat) until you stop it?` : `Stop repeating "${t.title}" every day?`)) return;
@@ -677,7 +725,10 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
       const tpl = x.tplId ? TASK_TEMPLATES.find((t) => t.id === x.tplId) : null;
       const cols = [...((tpl && tpl.extraCols) || []).map((c) => ({ ...c })), ...(x.sheet === 'work' ? workSheetCols() : testingSheetCols())];
       const blank = () => Object.fromEntries([['id', uid()], ...cols.map((c) => [c.key, c.type === 'result' ? 'Not run' : ''])]);
-      const sheetRows = tpl && tpl.rows.length ? tpl.rows.map((r) => ({ ...blank(), ...r })) : [blank()];
+      const src = x.fromSheet ? tasks.find((t) => t.id === x.fromSheet) : null;
+      const srcRows = src ? sheetIssues(src) : [];
+      const sheetRows = src && srcRows.length ? srcRows.map((r) => ({ ...r })) : tpl && tpl.rows.length ? tpl.rows.map((r) => ({ ...blank(), ...r })) : [blank()];
+      if (src && srcRows.length) cols.splice(0, cols.length, ...src.sheet.cols.map((c) => ({ ...c })));
       // one person, or everyone in a department (one task each, 2026-12-14)
       const targets = x.targets || {};
       const hasTarget = Object.keys(targets).length > 0;
@@ -690,6 +741,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           assigneeId: p.id, assigneeName: p.name, assigneeDept: p.dept, assigneeRole: p.role || '',
           panel, timeMin: x.timeMin, due: x.due, priority: x.priority, status: 'Assigned', assignedAt: new Date().toISOString(),
           dept: x.dept || '', taskType: x.taskType || '', deptFields: x.deptFields || {}, viaHead: x.assigneeId === 'heads:' || (!!x.viaHead && !(x.toPeople && x.toPeople.length)), attachments: x.attachments || [],
+          ...(src ? { fromSheetId: src.id, fromSheetTitle: src.title } : {}),
           ticketId: x.ticketId || '', ticketLabel: x.ticketLabel || '', ...(panel === 'Sales One Place' || hasTarget ? {} : { sheet: { cols, rows: sheetRows.map((r) => ({ ...r, id: uid() })) } }),
           ...(hasTarget ? { kind: 'target', targets, targetFrom: x.targetFrom || ist(0) } : {}),
         };
@@ -758,6 +810,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           onDelete={(t) => { if (!window.confirm(`Delete "${t.title}"?`)) return false; closeDemo(t, 'deleted'); setTasks((list) => list.filter((x) => x.id !== t.id)); toast.res({ success: true }, 'Task deleted'); return true; }}
           onTargets={openTarget}
           onRepeat={setRepeat}
+          onAgain={again}
           onDeleteMany={(list) => { const ok = list.filter((t) => !leader && (!head || mine(t))); if (!ok.length || !window.confirm(`Delete ${ok.length} task${ok.length === 1 ? '' : 's'}? This cannot be undone.`)) return false; const ids = new Set(ok.map((t) => t.id)); ok.forEach((t) => closeDemo(t, 'deleted')); setTasks((all) => all.filter((t) => !ids.has(t.id))); toast.res({ success: true }, `${ok.length} task${ok.length === 1 ? '' : 's'} deleted`); return true; }}
           loading={tq.loading}
         />
@@ -771,7 +824,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           </div>
         </Modal>
       )}
-      <AssignModal open={!!modal} onClose={() => setModal(null)} people={people} heads={teacher || limited ? {} : heads} onHeadChange={changeHead} initial={modal && modal.initial} onSave={save} teacher={teacher} leader={leader} headOf={headDept} meId={me && me._id} batches={(lite && lite.batches) || []} itHead={lite && lite.itHead} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
+      <AssignModal sheets={(tasks || []).filter((t) => !isSalesTask(t) && sheetIssues(t).length > 0 && (t.status === 'Submitted' || t.status === 'Done' || t.status === 'Changes needed' || t.status === 'In progress')).sort((a, b) => String(b.submittedAt || b.assignedAt || '').localeCompare(String(a.submittedAt || a.assignedAt || ''))).slice(0, 40)} open={!!modal} onClose={() => setModal(null)} people={people} heads={teacher || limited ? {} : heads} onHeadChange={changeHead} initial={modal && modal.initial} onSave={save} teacher={teacher} leader={leader} headOf={headDept} meId={me && me._id} batches={(lite && lite.batches) || []} itHead={lite && lite.itHead} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
     </div>
   );
 }

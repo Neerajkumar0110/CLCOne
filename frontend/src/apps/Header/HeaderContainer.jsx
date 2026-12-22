@@ -22,8 +22,10 @@ import AssignedTickets from '@/components/AssignedTickets';
 import TeamTasksButton from '@/components/TeamTasksButton';
 import RaiseTicketButton from '@/components/RaiseTicketButton';
 import PhotoReminder from '@/components/PhotoReminder';
+import useFreshName from '@/hooks/useFreshName';
 
 export default function HeaderContent() {
+  useFreshName(); // an old login name (e.g. IDURAR Admin) is refreshed from the profile
   const currentAdmin = useSelector(selectCurrentAdmin);
   const { isDark, toggleTheme, palette, setPalette, palettes } = useTheme();
   const { Header } = Layout;

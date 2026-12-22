@@ -32,7 +32,8 @@ export default function TeamTasksButton() {
   const [team, setTeam] = useState(null);
   useEffect(() => {
     if (!open || team || !dept) return;
-    erpApi.get('admin/employees-lite', { forTasks: 1 }).then((r) => setTeam(r && r.success ? (r.result.list || []).filter((x) => String(x._id) !== String(me && me._id)) : []));
+    // the people I may give a task to — only below me (server rule, 2026-12-22): a TL never sees the Sales Manager or another TL
+    erpApi.get('me/pass-team').then((r) => setTeam(r && r.success ? (r.result.list || []) : [])).catch(() => setTeam([]));
   }, [open, dept]); // eslint-disable-line react-hooks/exhaustive-deps
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,8 +52,6 @@ export default function TeamTasksButton() {
   if (!dept) return null;
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const late = my.openRows.filter((r) => r.due && r.due < today).length;
-  const dueToday = my.openRows.filter((r) => r.due === today).length;
-  const done = my.rows.length - my.openRows.length;
   return (
     <>
       <button type="button" className={`tt-btn ${late ? 'low' : 'plain'}`} onClick={() => { setOpen(true); my.load(); }} title={`Your tasks and the tasks you gave the ${deptName(dept)} team`}>
@@ -80,22 +79,9 @@ export default function TeamTasksButton() {
         </div>
         {tab === 'mine' ? (
           // same look as "Given by me" (user ask 2026-12-21): the Task Manager banner + stats, then the cards
-          <div className="erp tmh-mine">
-            <div className="tm tm-v2">
-              <div className="tm-head">
-                <div className="tm-hero-l">
-                  <h2 className="tm-h"><span className="tm-h-ic"><InboxOutlined /></span>Given to me</h2>
-                  <p>Work given to you — by the owner, an admin or anyone else. Open it, do it and submit it; the one who gave it reviews it.</p>
-                </div>
-                <div className="tm-hero-stats">
-                  <span><b>{my.openRows.length}</b>open</span>
-                  <span className="bad"><b>{late}</b>overdue</span>
-                  <span className="rev"><b>{dueToday}</b>due today</span>
-                  <span className="ok"><b>{done}</b>done (7 days)</span>
-                </div>
-              </div>
-              <MyTasksBody my={my} listOnly team={team} />
-            </div>
+          <div className="tmh-mine2">
+            {/* same as the My Tasks window (2026-12-22): filter tabs, one column, accordion — today's first */}
+            <MyTasksBody my={my} compactHead team={team} />
           </div>
         ) : (
           <Suspense fallback={<div style={{ padding: 40, textAlign: 'center' }}>Loading…</div>}>

@@ -13,45 +13,81 @@ import { KeyOutlined } from '@ant-design/icons';
 import '../erp.css';
 import api from '../api';
 import DeptTaskInfo from '../admin/DeptTaskInfo';
-import TaskFiles from '@/components/TaskFiles';
+import TaskFiles, { fileUrl } from '@/components/TaskFiles';
 
 // what a column holds — set from the small picker in its header
 const COL_TYPES = [['text', 'Text'], ['long', 'Long text'], ['image', 'Image'], ['link', 'Link'], ['number', 'Number'], ['date', 'Date']];
 const isUrl = (v) => /^(https?:\/\/|data:image\/)/i.test(String(v || '').trim());
 const isImg = (v) => /^data:image\//i.test(v) || /\.(png|jpe?g|gif|webp|svg|bmp|avif)(\?.*)?$/i.test(String(v || '').trim());
 
-// one cell — text, long text, image (url or upload), link, number or date
+// links / image URLs anywhere in a cell's text (2026-12-22)
+const urlsIn = (v) => (String(v || '').match(/(https?:\/\/[^\s<>"']+|data:image\/[^\s]+)/gi) || []);
+// a pasted / dropped image (screenshot) uploads to the server — up to 25 MB — and its link goes in the cell
+async function uploadImage(f, toast) {
+  if (!f) return '';
+  if (!/^image\//.test(f.type)) {
+    toast.res({ success: false, message: 'Only images can be pasted into a cell — use the task Attachments for other files.' });
+    return '';
+  }
+  const fd = new FormData();
+  fd.append('file', f, f.name && f.name !== 'image.png' ? f.name : `screenshot-${Date.now()}.png`);
+  const r = await api.post('tasks/upload', fd).catch(() => null);
+  if (!r || !r.success) {
+    toast.res({ success: false, message: (r && r.message) || 'Could not upload the image.' });
+    return '';
+  }
+  return fileUrl(r.result.url);
+}
+const firstImage = (list) => [...(list || [])].find((f) => /^image\//.test(f.type));
+
+// what a cell holds beside its text: image thumbnails (click = big) and link buttons
+function CellLinks({ v, onBig }) {
+  const list = urlsIn(v);
+  if (!list.length) return null;
+  return (
+    <span className="xl-links">
+      {list.slice(0, 4).map((u, i) => (isImg(u)
+        ? <button key={u + i} type="button" className="xl-thumb sm" onClick={(e) => { e.stopPropagation(); onBig(u); }} title="View image"><img src={u} alt="" loading="lazy" /></button>
+        : <a key={u + i} className="xl-mini" href={u} target="_blank" rel="noopener noreferrer" title={u} onClick={(e) => e.stopPropagation()}><LinkOutlined /></a>))}
+      {list.length > 4 && <em className="xl-more">+{list.length - 4}</em>}
+    </span>
+  );
+}
+
+// one cell — text, long text, image (url or upload), link, number or date.
+// 2026-12-22: in ANY text cell you can paste (Ctrl+V) or drop a screenshot — it uploads and its
+// link goes in the cell, shown as a thumbnail; links anywhere in the text open with one click.
 function Cell({ col, value, locked, strong, onFocus, onChange, onBig, toast }) {
   const fileRef = useRef(null);
+  const [busy, setBusy] = useState(false);
   const t = col.type || 'text';
   const v = String(value);
   const cls = `xl-in${strong ? ' strong' : ''}`;
+  const addImage = async (f, replace = false) => {
+    if (!f || locked) return;
+    setBusy(true);
+    const url = await uploadImage(f, toast);
+    setBusy(false);
+    if (url) onChange(replace || !v.trim() ? url : `${v.trim()}\n${url}`);
+  };
+  const imgEvents = locked ? {} : {
+    onPaste: (e) => { const f = firstImage(e.clipboardData && e.clipboardData.files); if (f) { e.preventDefault(); addImage(f, t === 'image'); } },
+    onDragOver: (e) => { if (e.dataTransfer && [...(e.dataTransfer.items || [])].some((x) => x.kind === 'file')) e.preventDefault(); },
+    onDrop: (e) => { const f = firstImage(e.dataTransfer && e.dataTransfer.files); if (f) { e.preventDefault(); addImage(f, t === 'image'); } },
+  };
 
   if (t === 'image') {
-    const pick = (f) => {
-      if (!f) return;
-      if (!/^image\//.test(f.type)) return toast.res({ success: false, message: 'Pick an image file.' });
-      // stored in this browser for now, so keep it small
-      if (f.size > 400 * 1024) return toast.res({ success: false, message: 'Image is over 400 KB. Paste its URL instead.' });
-      const rd = new FileReader();
-      rd.onload = () => onChange(String(rd.result || ''));
-      rd.readAsDataURL(f);
-      return null;
-    };
     return (
-      <div className="xl-img" onFocus={onFocus} onPaste={(e) => {
-        const f = [...(e.clipboardData?.files || [])][0];
-        if (f && !locked) { e.preventDefault(); pick(f); }
-      }}>
+      <div className={`xl-img${busy ? ' busy' : ''}`} onFocus={onFocus} {...imgEvents}>
         {v && isUrl(v) ? (
           <button type="button" className="xl-thumb" onClick={() => onBig(v)} title="View big"><img src={v} alt="" /></button>
         ) : null}
-        <input className={cls} readOnly={locked} value={v.startsWith('data:') ? '(uploaded image)' : v} placeholder={locked ? '' : 'Paste image URL'} onFocus={onFocus} onChange={(e) => onChange(e.target.value)} />
+        <input className={cls} readOnly={locked} value={busy ? 'Uploading…' : v.startsWith('data:') ? '(uploaded image)' : v} placeholder={locked ? '' : 'Paste a screenshot or image URL'} onFocus={onFocus} onChange={(e) => onChange(e.target.value)} />
         {!locked && (
           <>
             <button type="button" className="xl-mini" title="Upload an image" onClick={() => fileRef.current && fileRef.current.click()}><UploadOutlined /></button>
             {v && <button type="button" className="xl-mini" title="Clear" onClick={() => onChange('')}><CloseOutlined /></button>}
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { addImage(e.target.files[0], true); e.target.value = ''; }} />
           </>
         )}
       </div>
@@ -60,31 +96,40 @@ function Cell({ col, value, locked, strong, onFocus, onChange, onBig, toast }) {
 
   if (t === 'long') {
     return (
-      <textarea
-        className={`${cls} xl-ta`}
-        readOnly={locked}
-        rows={Math.min(6, Math.max(1, v.split('\n').length))}
-        value={v}
-        onFocus={onFocus}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <div className={`xl-cellw xl-long${busy ? ' busy' : ''}`} {...imgEvents}>
+        <textarea
+          className={`${cls} xl-ta`}
+          readOnly={locked}
+          rows={Math.min(6, Math.max(1, v.split('\n').length))}
+          value={v}
+          placeholder={locked ? '' : 'Type, paste a link or a screenshot'}
+          onFocus={onFocus}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <CellLinks v={v} onBig={onBig} />
+      </div>
     );
   }
 
-  const urlish = isUrl(v);
   return (
-    <div className="xl-cellw">
+    <div className={`xl-cellw${busy ? ' busy' : ''}`} {...imgEvents}>
       <input
         className={cls}
         type={t === 'number' ? 'number' : t === 'date' ? 'date' : 'text'}
         readOnly={locked}
-        value={v}
+        value={busy ? 'Uploading image…' : v}
         placeholder={t === 'link' && !locked ? 'https://…' : ''}
         onFocus={onFocus}
         onChange={(e) => onChange(e.target.value)}
+        title={v}
       />
-      {urlish && isImg(v) && <button type="button" className="xl-thumb sm" onClick={() => onBig(v)} title="View image"><img src={v} alt="" /></button>}
-      {urlish && <a className="xl-mini" href={v} target="_blank" rel="noopener noreferrer" title="Open link"><LinkOutlined /></a>}
+      {(t === 'text' || t === 'link') && <CellLinks v={v} onBig={onBig} />}
+      {!locked && (t === 'text' || t === 'link') && (
+        <>
+          <button type="button" className="xl-mini xl-addimg" title="Add an image (or paste a screenshot with Ctrl+V)" onClick={() => fileRef.current && fileRef.current.click()}><UploadOutlined /></button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { addImage(e.target.files[0]); e.target.value = ''; }} />
+        </>
+      )}
     </div>
   );
 }

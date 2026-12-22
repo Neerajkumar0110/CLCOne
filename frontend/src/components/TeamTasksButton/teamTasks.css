@@ -35,3 +35,7 @@
 .tmh-mine .tm-hero-stats span { min-width: 78px; }
 .tmh-mine .tt-list { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
 .tmh-mine .tt-card-ft { gap: 8px; }
+/* Given to me = the My Tasks design (2026-12-22) */
+.tmh-mine2 { padding: 0 2px 2px; }
+.tmh-mine2 .tt-tabs { margin-top: 4px; }
+.tmh-mine2 .tt-list { max-height: calc(100vh - 300px); }

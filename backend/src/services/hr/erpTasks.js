@@ -176,7 +176,8 @@ async function teamIds(me) {
   if (dept) (await H().deptMemberIds(dept)).forEach((x) => ids.add(String(x)));
   if (me.role === 'Team Leader') ((await require('../access/salesScope').teamLeaderIds(me).catch(() => null)) || []).forEach((x) => ids.add(String(x)));
   ids.delete(String(me._id));
-  return [...ids].filter(oid);
+  // only people below me on the Sales ladder (2026-12-22): a TL never sees the Sales Manager's or another TL's tasks
+  return belowMe(me, [...ids].filter(oid));
 }
 
 async function list(me, { mine = false } = {}) {
@@ -234,6 +235,8 @@ async function put(me, key, body) {
       if (!ids.includes(String(assignee))) throw err(403, 'You can give tasks only to your own team.');
     }
     if (!cur) {
+      // the giver's name always from the account itself — a browser may still hold an old name (2026-12-22: 'IDURAR Admin')
+      if (!t.passedById) t.from = fullName(me) || t.from;
       const d = await M().create({ key: String(key), assignee, status: t.status, data: t, createdBy: me._id, updatedBy: me._id });
       afterSave(me, null, t);
       return out(d);

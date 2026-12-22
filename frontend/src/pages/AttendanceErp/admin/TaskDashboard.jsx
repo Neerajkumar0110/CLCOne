@@ -5,8 +5,7 @@ import {
   CheckSquareOutlined, FolderOpenOutlined, SyncOutlined, EyeOutlined, WarningOutlined, CheckCircleOutlined, MoreOutlined,
   ArrowUpOutlined, ArrowDownOutlined, LeftOutlined, RightOutlined, ReloadOutlined, ClockCircleOutlined, DownloadOutlined,
   CloseOutlined, EditOutlined, TableOutlined, LinkOutlined, UserOutlined, FieldTimeOutlined, AimOutlined, CustomerServiceOutlined, HistoryOutlined, SendOutlined,
-  CopyOutlined, CheckOutlined, DownOutlined, TeamOutlined, RetweetOutlined,
-} from '@ant-design/icons';
+  CopyOutlined, CheckOutlined, DownOutlined, TeamOutlined, RetweetOutlined, RedoOutlined } from '@ant-design/icons';
 import { isClosed, progressOf, TASK_ST, TASK_ST_C, PRIORITY_C } from '../portal/tasksStore';
 import { deptName } from '@/config/roles';
 import { Modal } from '../ui';
@@ -225,7 +224,7 @@ export function TaskHero({ title, subtitle, tasks, onAssign, assignLabel, onDele
 const RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom range']];
 const D0 = { panel: '', dept: '', priority: '', status: '', range: '30', from: '', to: '' };
 
-export default function TaskDashboard({ view, setView, tasks, people, heads = {}, me, deptOf, mine, canManage, canReviewRow, canDelete, onEdit, onOpenSheet, onStatus, onDelete, onDeleteMany, onTargets, onRepeat, loading }) {
+export default function TaskDashboard({ view, setView, tasks, people, heads = {}, me, deptOf, mine, canManage, canReviewRow, canDelete, onEdit, onOpenSheet, onStatus, onDelete, onDeleteMany, onTargets, onRepeat, onAgain, loading }) {
   const [picked, setPicked] = useState(() => new Set()); // Recent tasks: ticked rows for bulk delete
   const [selId, setSelId] = useState(null); // task open in the detail modal
   const [copied, setCopied] = useState(false);
@@ -357,6 +356,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     const work = [
       canManage(t) && { key: 'edit', label: mi(EditOutlined, '#2563EB', 'Edit task', 'title, person, due date') },
       t.sheet && { key: 'sheet', label: mi(TableOutlined, '#0891B2', 'Open sheet', 'opens in a new tab') },
+      onAgain && canManage(t) && isOver(t) && { key: 'again', label: mi(RedoOutlined, '#EA580C', 'Assign again for today', 'same task, same person — due today; this one stays overdue') },
       onRepeat && canManage(t) && repRoot(t) && { key: 'repeat', label: mi(RetweetOutlined, rOn ? '#DC2626' : '#9333EA', rOn ? 'Stop daily repeat' : 'Repeat daily', rOn ? 'no new copy from tomorrow' : 'same task every day (Mon–Sat) till you stop') },
     ].filter(Boolean);
     const st = [
@@ -369,7 +369,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     return {
       items,
       className: 'td-menu',
-      onClick: ({ key, domEvent }) => { if (domEvent) domEvent.stopPropagation(); if (key === 'view') open(t); else if (key === 'edit') onEdit(t); else if (key === 'sheet') onOpenSheet(t); else if (key === 'del') onDelete(t); else if (key === 'repeat') onRepeat(repRoot(t), !rOn); else onStatus(t, key === 'done' ? 'Done' : 'In progress'); },
+      onClick: ({ key, domEvent }) => { if (domEvent) domEvent.stopPropagation(); if (key === 'view') open(t); else if (key === 'edit') onEdit(t); else if (key === 'sheet') onOpenSheet(t); else if (key === 'del') onDelete(t); else if (key === 'repeat') onRepeat(repRoot(t), !rOn); else if (key === 'again') onAgain(t); else onStatus(t, key === 'done' ? 'Done' : 'In progress'); },
     };
   };
   const Pri = ({ p }) => <span className="td-pri" style={{ '--c': PRIORITY_C[p || 'Medium'] || '#64748B' }}>{p || 'Medium'}</span>;
@@ -526,6 +526,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
           <footer className="tdx-foot">
             {canDelete(t) && <button type="button" className="tdx-b del" onClick={() => { if (onDelete(t)) setSelId(null); }}><DeleteOutlined /> Delete</button>}
             <span style={{ flex: 1 }} />
+            {onAgain && canManage(t) && isOver(t) && <button type="button" className="tdx-b again" onClick={() => { setSelId(null); onAgain(t); }} title="Give the same task to the same person again, due today — this one stays overdue"><RedoOutlined /> Assign again for today</button>}
             {onRepeat && canManage(t) && repRoot(t) && <button type="button" className={`tdx-b${repOn(t) ? ' rep-on' : ''}`} onClick={() => onRepeat(repRoot(t), !repOn(t))} title={repOn(t) ? 'Stop making a new copy every day' : 'Give this same task every day (Mon–Sat) until you stop it'}><RetweetOutlined /> {repOn(t) ? 'Stop daily' : 'Repeat daily'}</button>}
             {nT > 0 && <button type="button" className="tdx-b" onClick={() => onTargets(t)}><AimOutlined /> Targets ({nT})</button>}
             {t.sheet && <button type="button" className="tdx-b" onClick={() => onOpenSheet(t)}><TableOutlined /> Open sheet</button>}

@@ -1078,6 +1078,13 @@ const employeesLiteBody = async (req, res) => {
     const have = new Set(keep.map((e) => String(e._id)));
     list = [...keep, ...all3.filter((e) => ids.has(String(e._id)) && !have.has(String(e._id)))];
   }
+  // tasks go only DOWN the Sales ladder (2026-12-22, user ask): a Team Leader / Sales head never
+  // sees the Sales Manager or another Team Leader in the Assign list — themself stays
+  if (req.query.forTasks && !everyone && req.admin) {
+    const LAD = ['Sales Manager', 'Team Manager', 'Team Leader', 'Assistant Team Leader', 'Senior Executive', 'Executive', 'Sales Intern'];
+    const mine = LAD.indexOf(req.admin.role);
+    if (mine >= 0) list = list.filter((e) => String(e._id) === String(req.admin._id) || !LAD.includes(e.role) || LAD.indexOf(e.role) > mine);
+  }
   // Teacher (2026-12-21, user ask): themself, the IT head (an IT task goes to the head),
   // and every batch with its candidates — nobody else
   let batches;

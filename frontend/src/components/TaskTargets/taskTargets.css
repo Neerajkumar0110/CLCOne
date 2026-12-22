@@ -298,3 +298,8 @@
 .pm-hdr .tt-btn:hover { background: #f0fdff; }
 .pm-hdr .tt-btn .anticon { color: #0e7490; font-size: 16px; }
 .pm-hdr .tt-btn > b { height: 22px; min-width: 22px; padding: 0 7px; font-size: 12px; }
+.tt-meta .tf-list { grid-template-columns: repeat(auto-fill, minmax(260px, 320px)); }
+.tt-meta .tf-txt, .tt-meta .tf-txt * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-meta .tf-txt { min-width: 0; text-decoration: none; }
+.tt-meta .tf-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.tt-meta .tf-item { width: 280px; max-width: 100%; }

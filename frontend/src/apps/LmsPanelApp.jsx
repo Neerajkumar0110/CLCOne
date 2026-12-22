@@ -68,6 +68,7 @@ import { useAppContext } from '@/context/appContext';
 import { useTheme } from '@/context/themeContext';
 import '@/pages/Lms/components/LearnerDesign.css';
 import useSidebarLogo from '@/hooks/useSidebarLogo';
+import useFreshName from '@/hooks/useFreshName';
 // one LMS design system (radius / type / tables / modals / tooltip) — look only
 import LmsUi from '@/components/LmsUi';
 import PolicyConsentModal from '@/pages/Lms/Policies/PolicyConsentModal';
@@ -632,6 +633,7 @@ export default function LmsPanelApp() {
   const { isNavMenuClose } = stateApp;
   const { navMenu } = appContextAction;
   const { isDark, toggleTheme, palette, setPalette, setTheme, palettes } = useTheme();
+  useFreshName(); // an old login name is refreshed from the profile (2026-12-22)
 
   const isTeacher = LMS_TEACHER_ROLES.includes(admin.role);
   // The learner boards are light-only (and the older pages hard-code dark
