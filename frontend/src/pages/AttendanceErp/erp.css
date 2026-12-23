@@ -2504,6 +2504,108 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
   .ep .epd-st { transition: none; }
 }
 
+/* Employee Portal light mode — "Sky Smoke" with a crisp liquid-glass UI.
+   Scoped to .erp.ep so the Admin ERP keeps its own light theme. */
+[data-theme='light'] .erp.ep {
+  --e-bg: #e8f1f8;
+  --e-card: #f8fcff;
+  --e-soft: #eff7fc;
+  --e-line: #cfe1ee;
+  --e-line2: #e3eff7;
+  --e-pri: #0284c7;
+  --e-priD: #0369a1;
+  --e-priS: #e0f2fe;
+  --e-pri-text: #0369a1;
+}
+@keyframes ep-liquid-flow {
+  0% { background-position: 0% 20%, 100% 10%, 50% 100%, 0 0; }
+  100% { background-position: 14% 34%, 86% 22%, 60% 88%, 0 0; }
+}
+[data-theme='light'] .erp.ep .ep-main {
+  background:
+    radial-gradient(76% 44% at 6% -6%, rgba(125, 211, 252, .42), transparent 62%),
+    radial-gradient(64% 38% at 98% 4%, rgba(186, 230, 253, .48), transparent 60%),
+    radial-gradient(70% 42% at 55% 106%, rgba(203, 213, 225, .42), transparent 62%),
+    linear-gradient(155deg, #f2f9fd 0%, #e4eff7 52%, #eaf2f8 100%);
+  background-size: 140% 140%, 140% 140%, 140% 140%, 100% 100%;
+  animation: ep-liquid-flow 20s ease-in-out infinite alternate;
+}
+[data-theme='light'] .erp.ep .ep-top {
+  background: rgba(248, 252, 255, .72);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-bottom: 1px solid rgba(207, 225, 238, .85);
+  box-shadow: 0 6px 24px rgba(30, 64, 95, .05);
+}
+[data-theme='light'] .erp.ep .e-card,
+[data-theme='light'] .erp.ep .e-kpi,
+[data-theme='light'] .erp.ep .epd-st {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .84), rgba(246, 251, 255, .62));
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(207, 225, 238, .9);
+  box-shadow:
+    0 8px 28px rgba(30, 64, 95, .07),
+    0 1px 2px rgba(30, 64, 95, .04),
+    inset 0 1px 0 rgba(255, 255, 255, .95);
+}
+[data-theme='light'] .erp.ep .e-card:hover,
+[data-theme='light'] .erp.ep .e-kpi:hover,
+[data-theme='light'] .erp.ep .epd-st:hover {
+  box-shadow:
+    0 18px 38px rgba(30, 64, 95, .11),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+[data-theme='light'] .erp.ep .e-btn.p {
+  background: linear-gradient(180deg, #0ea5e9, #0284c7);
+  border-color: #0284c7;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, .22);
+}
+[data-theme='light'] .erp.ep .e-btn.p:hover { background: #0369a1; }
+[data-theme='light'] .erp.ep .ep-nav {
+  background: rgba(248, 252, 255, .82);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+[data-theme='light'] .ep-side {
+  background: linear-gradient(180deg, #1d364b 0%, #172c3d 60%, #132432 100%);
+  color: #dceaf5;
+}
+[data-theme='light'] .ep-side a.it,
+[data-theme='light'] .ep-side button.it { color: #c9dceb; }
+[data-theme='light'] .ep-side a.it:hover { background: #29455d; color: #fff; }
+[data-theme='light'] .ep-side a.it.on {
+  background: #335a78;
+  color: #fff;
+  box-shadow: inset 3px 0 0 #7dd3fc;
+}
+[data-theme='light'] .ep-side > div:last-child {
+  background: #162b3b !important;
+  border-color: #29455d !important;
+}
+[data-theme='light'] .ep-side > div:last-child > button:first-of-type {
+  background: #254257 !important;
+}
+[data-theme='light'] .ep-preview-acts select,
+[data-theme='light'] .ep-pick-sel {
+  border-color: #bae6fd;
+  background: rgba(248, 252, 255, .9);
+  color: #0c4a6e;
+}
+[data-theme='light'] .ep-pick {
+  background: linear-gradient(145deg, rgba(224, 242, 254, .9), rgba(248, 252, 255, .8));
+  border-color: #bae6fd;
+  backdrop-filter: blur(16px) saturate(160%);
+}
+[data-theme='light'] .ep-pick b { color: #0c4a6e; }
+[data-theme='light'] .ep-avbtn {
+  background: #0284c7;
+  box-shadow: 0 4px 10px rgba(2, 132, 199, .35);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='light'] .erp.ep .ep-main { animation: none; }
+}
+
 /* Keep the portal's dark canvas black while cards and KPIs stay distinct. */
 [data-theme='dark'] .erp.ep {
   --e-bg: #000000;
@@ -2922,19 +3024,19 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
 /* Employee dashboard — Apple-inspired glass surfaces in light mode only. */
 [data-theme='light'] .ep .epd-dashboard.epb-grid {
   background:
-    radial-gradient(ellipse at 10% 0%, rgba(99, 102, 241, .11), transparent 34%),
-    radial-gradient(ellipse at 95% 28%, rgba(14, 165, 233, .08), transparent 32%);
+    radial-gradient(ellipse at 10% 0%, rgba(56, 189, 248, .16), transparent 34%),
+    radial-gradient(ellipse at 95% 28%, rgba(148, 163, 184, .14), transparent 32%);
 }
 [data-theme='light'] .ep .epd-dashboard .e-card,
 [data-theme='light'] .ep .epd-dashboard .e-kpi,
 [data-theme='light'] .ep .epd-dashboard .epd-st {
-  background: rgba(255, 255, 255, .66) !important;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .84), rgba(246, 251, 255, .64)) !important;
   backdrop-filter: blur(22px) saturate(175%);
   -webkit-backdrop-filter: blur(22px) saturate(175%);
-  outline: 1px solid rgba(255, 255, 255, .72);
+  outline: 1px solid rgba(255, 255, 255, .82);
   box-shadow:
-    0 12px 36px rgba(31, 41, 90, .09),
-    inset 0 1px 0 rgba(255, 255, 255, .9);
+    0 12px 34px rgba(30, 64, 95, .09),
+    inset 0 1px 0 rgba(255, 255, 255, .96);
 }
 [data-theme='light'] .ep .epd-dashboard .e-card { border-radius: 20px; }
 [data-theme='light'] .ep .epd-dashboard .e-kpi { border-radius: 18px; }
@@ -2953,14 +3055,14 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
 [data-theme='light'] .ep .epd-dashboard .e-kpi:hover,
 [data-theme='light'] .ep .epd-dashboard .epd-st:hover {
   box-shadow:
-    0 20px 48px rgba(31, 41, 90, .14),
-    inset 0 1px 0 rgba(255, 255, 255, .96);
+    0 20px 44px rgba(30, 64, 95, .13),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
 }
 @supports not ((backdrop-filter: blur(1px))) {
   [data-theme='light'] .ep .epd-dashboard .e-card,
   [data-theme='light'] .ep .epd-dashboard .e-kpi,
   [data-theme='light'] .ep .epd-dashboard .epd-st {
-    background: rgba(255, 255, 255, .92) !important;
+    background: rgba(248, 251, 253, .94) !important;
   }
 }
 @media (max-width: 720px) {
@@ -3024,3 +3126,69 @@ th.xl-rn { background: #EBEBEB !important; color: #555 !important; font-weight: 
 .xl-fwd-to label.on { background: #4f46e5; border-color: #4f46e5; color: #fff; }
 .xl-fwd-to input { position: absolute; opacity: 0; pointer-events: none; }
 .xl-fwd-to label small { font-weight: 500; opacity: .8; }
+
+/* Department Activity (Employee Portal) — matches the Admin ERP light palette */
+.ep .dept-act .da-dept.on {
+  border-color: var(--e-pri);
+  background: var(--e-card);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+}
+.ep .dept-act .da-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.ep .dept-act .da-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--e-ink);
+  background: var(--e-card);
+  border: 1px solid var(--e-line);
+  border-radius: 14px;
+  cursor: default;
+}
+.ep .dept-act .da-card:not(:disabled) { cursor: pointer; }
+.ep .dept-act .da-card:disabled { opacity: 1; }
+.ep .dept-act .da-since { font-size: 12px; min-height: 18px; color: var(--e-neutral-text); }
+.ep .dept-act .da-since.g { color: var(--e-success-text); }
+.ep .dept-act .da-since.a { color: var(--e-warning-text); }
+.ep .dept-act .da-since.v { color: var(--e-violet-text); }
+.ep .dept-act .da-since.bl { color: var(--e-blue-text); }
+.ep .dept-act .da-since.o { color: var(--e-mut); }
+.ep .dept-act .da-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ep .dept-act .da-stat { background: var(--e-soft); border: 1px solid var(--e-line2); border-radius: 8px; padding: 10px 12px; }
+.ep .dept-act .da-stat-k { font-size: 11px; color: var(--e-mut); margin-bottom: 4px; }
+.ep .dept-act .da-stat-v { font-size: 18px; font-weight: 700; color: var(--e-ink); }
+.ep .dept-act .da-stat-v.sm { font-size: 15px; }
+.ep .dept-act .da-stat-v.a { color: var(--e-warning-text); }
+.ep .dept-act .da-stat-v.g { color: var(--e-success-text); }
+[data-theme='dark'] .ep .dept-act .da-since.g,
+[data-theme='dark'] .ep .dept-act .da-stat-v.g { color: #86efac; }
+[data-theme='dark'] .ep .dept-act .da-since.a,
+[data-theme='dark'] .ep .dept-act .da-stat-v.a { color: #fcd34d; }
+[data-theme='dark'] .ep .dept-act .da-since.v { color: #c4b5fd; }
+[data-theme='dark'] .ep .dept-act .da-since.bl { color: #93c5fd; }
+
+/* Liquid-glass finish on Department Activity in the portal's light mode */
+[data-theme='light'] .erp.ep .dept-act .da-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .86), rgba(246, 251, 255, .66));
+  border: 1px solid rgba(207, 225, 238, .9);
+  border-radius: 16px;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 8px 24px rgba(30, 64, 95, .07), inset 0 1px 0 rgba(255, 255, 255, .95);
+}
+[data-theme='light'] .erp.ep .dept-act .da-stat {
+  background: rgba(239, 247, 252, .78);
+  border: 1px solid rgba(207, 225, 238, .72);
+}
+[data-theme='light'] .erp.ep .dept-act .da-dept.on {
+  background: linear-gradient(145deg, rgba(224, 242, 254, .9), rgba(248, 252, 255, .86));
+  border-color: rgba(2, 132, 199, .55);
+  box-shadow: 0 6px 20px rgba(2, 132, 199, .10), inset 0 1px 0 rgba(255, 255, 255, .95);
+}

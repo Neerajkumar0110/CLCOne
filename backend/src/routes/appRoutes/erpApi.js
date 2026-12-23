@@ -88,6 +88,7 @@ router.delete('/tasks/:key', tWrap((req) => T.remove(req.admin, req.params.key))
 
 // employee portal (/employee) — own data only
 router.get('/me/today', catchErrors(me.today));
+router.get('/me/department-activity', catchErrors(me.departmentActivity));
 router.post('/me/start', catchErrors(me.start));
 router.post('/me/heartbeat', catchErrors(me.heartbeat));
 router.post('/me/break/start', catchErrors(me.breakStart));

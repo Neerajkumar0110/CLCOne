@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+﻿import React, { Suspense, lazy, useEffect, useState } from 'react';
 import api from '../api';
 import { Ic, Skeleton, ToastProvider, useErpLive, useNow, clock } from '../ui';
 import '../erp.css';
@@ -30,6 +30,7 @@ const GROUPS = [
   ],
   [
     ['live', 'Live Activity', 'act'],
+    ['department', 'Department Activity', 'users'],
     ['system', 'System Tracking', 'laptop'],
     ['idle', 'Inactivity Log', 'pause'],
   ],
@@ -168,7 +169,7 @@ export default function AdminErp({ initialTab }) {
             <>
               {tab === 'dashboard' && <Dashboard {...shared} />}
               {tab === 'live' && <Live {...shared} />}
-              {tab === 'attendance' && <Attendance {...shared} />}
+{tab === 'attendance' && <Attendance {...shared} />}
               {tab === 'system' && <SystemTracking {...shared} />}
               {tab === 'idle' && <IdleLog {...shared} onChanged={loadBadges} />}
               {tab === 'leaves' && <Leaves {...shared} onChanged={loadBadges} />}
@@ -189,3 +190,7 @@ export default function AdminErp({ initialTab }) {
     </ToastProvider>
   );
 }
+
+
+
+

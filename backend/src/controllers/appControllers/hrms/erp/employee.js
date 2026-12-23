@@ -319,6 +319,15 @@ const agent = tracked(async (req, res) => {
   return ok(res, list.map((x) => ({ ...x, online: x.lastSeenAt && Date.now() - new Date(x.lastSeenAt) < 2 * 60000 })));
 });
 
+// GET /me/department-activity — read-only department-wise live status for the
+// Employee Portal's Department Activity view (same dayRows source as /admin/live).
+const departmentActivity = tracked(async (req, res) => {
+  const now = new Date();
+  const S = await E.getSettings();
+  const rows = await V.dayRows(E.todayKey(now), now);
+  return ok(res, { cards: rows.filter((r) => r.session && r.session.loginAt), required: S.requiredMin, departments: S.departments });
+});
+
 // GET /me/agent/consent — has this person answered the desktop-agent permission
 // (asked once, on the first portal sign-in)? + is a laptop already connected?
 const agentConsentGet = tracked(async (req, res) => {
@@ -337,4 +346,4 @@ const agentConsentSet = tracked(async (req, res) => {
   return ok(res, { consent: v }, allow ? 'Thanks — the download is starting.' : 'Okay. You can install it later from Desktop agent.');
 });
 
-module.exports = { notificationRead, photo, agentConsentGet, agentConsentSet, today, start, heartbeat, breakStart, breakEnd, logout, attendance, dayDetail, leaves, applyLeave, cancelLeave, attachment, calendar, profile, notifications, notificationsReadAll, idle, idleNote, reviewNote, report, agent };
+module.exports = { notificationRead, photo, agentConsentGet, agentConsentSet, today, departmentActivity, start, heartbeat, breakStart, breakEnd, logout, attendance, dayDetail, leaves, applyLeave, cancelLeave, attachment, calendar, profile, notifications, notificationsReadAll, idle, idleNote, reviewNote, report, agent };

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+﻿import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { PortalCtx } from './ctx';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -27,10 +27,12 @@ const Agent = lazy(() => import('./Agent'));
 const MyTasks = lazy(() => import('./MyTasks'));
 const TaskSheet = lazy(() => import('./TaskSheet'));
 const DemoStart = lazy(() => import('./DemoStart'));
+const DepartmentActivity = lazy(() => import('./DepartmentActivity'));
 
 
 const NAV = [
   ['dashboard', 'Dashboard', 'home'],
+  ['department', 'Department Activity', 'users'],
   ['attendance', 'My Attendance', 'clock'],
   ['leaves', 'My Leaves', 'file'],
   ['apply-leave', 'Apply Leave', 'plus'],
@@ -38,7 +40,7 @@ const NAV = [
   ['calendar', 'Calendar', 'cal'],
   ['profile', 'Profile', 'user'],
 ];
-const TITLES = { tasks: 'My tasks', dashboard: null, attendance: 'My attendance', leaves: 'My leaves', 'apply-leave': 'Apply leave', calendar: 'My calendar', profile: 'Profile', notifications: 'Notifications', agent: 'Desktop agent' };
+const TITLES = { tasks: 'My tasks', dashboard: null, attendance: 'My attendance', leaves: 'My leaves', 'apply-leave': 'Apply leave', calendar: 'My calendar', profile: 'Profile', notifications: 'Notifications', agent: 'Desktop agent', department: 'Department activity' };
 
 export default function EmployeePortal() {
   const me = useSelector(selectCurrentAdmin);
@@ -357,6 +359,7 @@ export default function EmployeePortal() {
                     <Route path="calendar" element={<MyCalendar />} />
                     <Route path="profile" element={<Profile />} />
                     <Route path="tasks" element={<MyTasks />} />
+                    <Route path="department" element={<DepartmentActivity />} />
                     <Route path="notifications" element={<Navigate to="/employee/dashboard" replace />} />
                     <Route path="agent" element={<Agent />} />
                     <Route path="*" element={<Navigate to="/employee/dashboard" replace />} />
@@ -458,3 +461,6 @@ export default function EmployeePortal() {
     </ToastProvider>
   );
 }
+
+
+
