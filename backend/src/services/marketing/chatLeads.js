@@ -83,6 +83,15 @@ async function upsertChatLead(o) {
   const email = o.email || emailFromText(o.texts ? o.texts.join('\n') : text);
   const name = o.name && String(o.name).trim() ? String(o.name).trim().slice(0, 120) : null;
 
+  // A colleague is never a customer (2026-12-23: Amit linked his WhatsApp, his
+  // chats with Tanisha / Parvesh / Rubi became leads and the dialer rang
+  // Tanisha on her own phone). A CRM user's number makes no lead.
+  const { isStaffNumber } = require('../whatsapp/teamShare');
+  const fromNumber = o.phone || (channel === 'whatsapp' ? o.conversationId : null);
+  if (fromNumber && (await isStaffNumber(fromNumber))) {
+    return { lead: null, skipped: 'staff' };
+  }
+
   const chatSet = { chatLastAt: at, ...(text ? { chatLastMessage: text } : {}) };
   const chatOnly = CHAT_ONLY.includes(channel);
 

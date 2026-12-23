@@ -17,6 +17,7 @@ const Chat = () => mongoose.model('WhatsAppChat');
 const Message = () => mongoose.model('WhatsAppMessage');
 
 const fullName = (a) => [a && a.name, a && a.surname].filter(Boolean).join(' ').trim();
+const teamShare = require('../../../../services/whatsapp/teamShare');
 
 function emit(userId, event, payload) {
   try {
@@ -35,6 +36,8 @@ async function requireAccess(req, res) {
   if (await access.hasAccess(req.admin)) return true;
   // the lead's assigned agent may open the chats of their leads (leadLink)
   if (req.admin && (await require('../../../../services/whatsapp/leadLink').assignedNumbers(req.admin._id)).length) return true;
+  // a team member working on their Team Leader's number (teamShare)
+  if (req.admin && (await teamShare.sharedDeviceFor(req.admin))) return true;
   bad(res, 403, 'You do not have WhatsApp access. Ask an admin to turn it on for you.');
   return false;
 }
@@ -57,6 +60,15 @@ async function readableChat(req, res) {
     return null;
   }
   if (String(chat.userId) !== String(req.admin._id) && !access.isWhatsAppAdmin(req.admin)) {
+    // on my Team Leader's shared number: only my own customers (teamShare)
+    const shared = await teamShare.sharedDeviceFor(req.admin);
+    if (shared && String(chat.userId) === shared.leaderId) {
+      if (!(await teamShare.memberOwnsChat(req.admin, chat))) {
+        bad(res, 403, 'This customer belongs to another agent.');
+        return null;
+      }
+      return chat;
+    }
     // the CRM lead with this number is assigned to the caller → their chat too
     if (!(await require('../../../../services/whatsapp/leadLink').isAssignedTo(req.admin._id, chat.customerNumber))) {
       bad(res, 403, 'This is not your chat.');
@@ -71,10 +83,16 @@ async function readableChat(req, res) {
 // GET /api/whatsapp/me — does this user get WhatsApp, and their device.
 async function me(req, res) {
   // WhatsApp access, or (sales agent) chats of the leads assigned to them
-  const has = (await access.hasAccess(req.admin)) || (await require('../../../../services/whatsapp/leadLink').assignedNumbers(req.admin._id)).length > 0;
-  const device = has ? await Device().findOne({ userId: req.admin._id }).lean() : null;
+  const shared = await teamShare.sharedDeviceFor(req.admin);
+  const has = !!shared || (await access.hasAccess(req.admin)) || (await require('../../../../services/whatsapp/leadLink').assignedNumbers(req.admin._id)).length > 0;
+  let device = has ? await Device().findOne({ userId: req.admin._id }).lean() : null;
+  // no number of my own → I work on my Team Leader's (only my customers' chats)
+  if (shared) device = { ...shared.device, shared: { leaderId: shared.leaderId, leaderName: shared.leaderName, team: shared.teamName } };
+  // a Team Leader whose number the team works on
+  const teamMembers = !shared && device && device.status === 'connected' ? (await teamShare.memberIdsOf(req.admin)).length : 0;
   return ok(res, {
     hasAccess: has,
+    teamMembers,
     isAdmin: access.isWhatsAppAdmin(req.admin),
     configured: deropo.configured(),
     device,
@@ -167,6 +185,7 @@ async function listChats(req, res) {
   if (!(await requireAccess(req, res))) return;
   const { userId, department, q } = req.query;
   const filter = {};
+  let shared = null;
   if ((userId || department) && !access.isWhatsAppAdmin(req.admin)) return bad(res, 403, 'Only admins can view other users’ chats.');
   if (userId) {
     if (!mongoose.isValidObjectId(userId)) return bad(res, 400, 'Invalid user.');
@@ -175,8 +194,13 @@ async function listChats(req, res) {
     filter.department = String(department);
   } else {
     // my own number's chats + the chats of leads assigned to me (any number)
+    // + on my Team Leader's shared number, the chats I handle (teamShare)
     const mine = await require('../../../../services/whatsapp/leadLink').assignedNumbers(req.admin._id);
-    if (mine.length) filter.$and = [{ $or: [{ userId: req.admin._id }, { customerNumber: { $in: mine } }] }];
+    shared = await teamShare.sharedDeviceFor(req.admin);
+    const or = [{ userId: req.admin._id }];
+    if (mine.length) or.push({ customerNumber: { $in: mine } });
+    if (shared) or.push({ userId: shared.leaderId, agentId: req.admin._id });
+    if (or.length > 1) filter.$and = [{ $or: or }];
     else filter.userId = req.admin._id;
   }
   if (q) {
@@ -189,13 +213,58 @@ async function listChats(req, res) {
   const connected = await Device().distinct('userId', { status: 'connected' });
   filter.$and = [...(filter.$and || []), { userId: { $in: connected } }];
   // a linked phone brings its whole history (hundreds of chats) — list them all
-  const rows = await Chat().find(filter).sort({ lastMessageAt: -1 }).limit(2000).lean();
+  let rows = await Chat().find(filter).sort({ lastMessageAt: -1 }).limit(2000).lean();
   // a number the CRM already has → the lead's name (saved on the chat too)
   await require('../../../../services/whatsapp/leadLink').applyLeadNames(rows).catch(() => null);
   // "on X's number" is for an agent's own inbox (a lead's chat on someone
   // else's number) — never in the admin's per-user / department view
   const ownInbox = !userId && !department;
-  return ok(res, rows.map((c) => ({ ...c, viaOther: ownInbox && String(c.userId) !== String(req.admin._id) })));
+  // On a shared Team Leader number every chat carries its agent: the leader
+  // sees whose customer each one is; a member never sees a colleague's
+  // customer even when the CRM lead was assigned to them (agentId wins).
+  const myId = String(req.admin._id);
+  const sharedOwnerIds = new Set(shared ? [shared.leaderId] : []);
+  if (!shared && ownInbox && (await teamShare.memberIdsOf(req.admin)).length) sharedOwnerIds.add(myId);
+  if (userId && (await Device().exists({ userId, kind: { $ne: 'business' } }))) sharedOwnerIds.add(String(userId));
+  const onShared = rows.filter((c) => sharedOwnerIds.has(String(c.userId)));
+  const agents = await teamShare.agentsForChats(onShared);
+  if (shared) rows = rows.filter((c) => String(c.userId) !== shared.leaderId || !c.agentId || String(c.agentId) === myId);
+  return ok(
+    res,
+    rows.map((c) => {
+      const a = agents.get(String(c._id));
+      return {
+        ...c,
+        viaOther: ownInbox && String(c.userId) !== myId,
+        ...(a ? { agent: a.id ? { id: a.id, name: a.name, me: a.id === myId } : null, sharedChat: true } : {}),
+      };
+    })
+  );
+}
+
+// A team member starts / takes a customer on their Team Leader's number. The
+// customer stays theirs (agentId); a colleague's customer — by chat or by the
+// CRM lead's owner — is refused. → { chat } | { error }
+async function claimSharedChat(admin, shared, number, name) {
+  const me = String(admin._id);
+  const cur = await Chat().findOne({ userId: shared.leaderId, customerNumber: number }).lean();
+  if (cur && cur.agentId && String(cur.agentId) !== me) return { error: `This customer is ${cur.agentName || 'another agent'}'s on ${shared.leaderName}'s WhatsApp.` };
+  if (!cur || !cur.agentId) {
+    const lead = (await require('../../../../services/whatsapp/leadLink').leadsForNumbers([number])).get(String(number).slice(-10));
+    if (lead && lead.assignedUser && lead.assignedUser !== me) {
+      const other = await mongoose.model('Admin').findById(lead.assignedUser).select('name surname').lean();
+      return { error: `This customer is ${fullName(other) || 'another agent'}'s lead.` };
+    }
+  }
+  const chat = await Chat().findOneAndUpdate(
+    { userId: shared.leaderId, customerNumber: number },
+    {
+      $setOnInsert: { userName: shared.leaderName, department: departmentOfRole(admin.role), deviceId: shared.device.deviceId },
+      $set: { agentId: admin._id, agentName: fullName(admin), ...(name ? { customerName: name } : {}) },
+    },
+    { upsert: true, new: true }
+  ).lean();
+  return { chat };
 }
 
 // POST /api/whatsapp/chats { number, name } — start (or reopen) a chat with a customer.
@@ -204,6 +273,13 @@ async function openChat(req, res) {
   const number = deropo.normaliseNumber(req.body && req.body.number);
   if (number.length < 11 || number.length > 15) return bad(res, 400, 'Enter a valid number with country code.');
   const name = String((req.body && req.body.name) || '').trim().slice(0, 120);
+  // no number of my own → the chat goes on my Team Leader's shared number, as mine
+  const shared = await teamShare.sharedDeviceFor(req.admin);
+  if (shared) {
+    const owned = await claimSharedChat(req.admin, shared, number, name);
+    if (owned.error) return bad(res, 403, owned.error);
+    return ok(res, owned.chat);
+  }
   const device = await Device().findOne({ userId: req.admin._id }).lean();
   const chat = await Chat().findOneAndUpdate(
     { userId: req.admin._id, customerNumber: number },
@@ -238,7 +314,7 @@ async function markRead(req, res) {
   if (!(await requireAccess(req, res))) return;
   const chat = await readableChat(req, res);
   if (!chat) return;
-  const isOwner = String(chat.userId) === String(req.admin._id);
+  const isOwner = String(chat.userId) === String(req.admin._id) || (!!chat.agentId && String(chat.agentId) === String(req.admin._id));
   const isBusinessChat = !isOwner && access.isWhatsAppAdmin(req.admin) && (await Device().exists({ userId: chat.userId, kind: 'business' }));
   if ((isOwner || isBusinessChat) && chat.unread) {
     await Chat().updateOne({ _id: chat._id }, { $set: { unread: 0 } });
@@ -253,7 +329,7 @@ async function markUnread(req, res) {
   if (!(await requireAccess(req, res))) return;
   const chat = await readableChat(req, res);
   if (!chat) return;
-  const isOwner = String(chat.userId) === String(req.admin._id);
+  const isOwner = String(chat.userId) === String(req.admin._id) || (!!chat.agentId && String(chat.agentId) === String(req.admin._id));
   const isBusinessChat = !isOwner && access.isWhatsAppAdmin(req.admin) && (await Device().exists({ userId: chat.userId, kind: 'business' }));
   if (!isOwner && !isBusinessChat) return bad(res, 403, 'Only the number’s owner can mark this chat unread.');
   if (!chat.unread) {
@@ -293,7 +369,10 @@ async function send(req, res) {
   // business number's chat — that business number (any WhatsApp admin).
   const device = await Device().findOne({ userId: chat.userId }).lean();
   const isBusiness = device && device.kind === 'business';
-  const assigned = String(chat.userId) !== String(req.admin._id) && (await require('../../../../services/whatsapp/leadLink').isAssignedTo(req.admin._id, chat.customerNumber));
+  // on my Team Leader's shared number: my own customer only (readableChat checked it)
+  const shared = String(chat.userId) !== String(req.admin._id) ? await teamShare.sharedDeviceFor(req.admin) : null;
+  const onShared = !!shared && String(chat.userId) === shared.leaderId;
+  const assigned = onShared || (String(chat.userId) !== String(req.admin._id) && (await require('../../../../services/whatsapp/leadLink').isAssignedTo(req.admin._id, chat.customerNumber)));
   if (String(chat.userId) !== String(req.admin._id) && !(isBusiness && access.isWhatsAppAdmin(req.admin)) && !assigned) {
     dropFile();
     return bad(res, 403, 'Only the user who owns this chat can reply.');
@@ -311,7 +390,12 @@ async function send(req, res) {
     throw e;
   }
   const { saved, status, error, preview } = out;
+  // first reply on the shared number makes the customer this member's
+  if (onShared && !chat.agentId && status !== 'failed') {
+    await Chat().updateOne({ _id: chat._id, agentId: { $exists: false } }, { $set: { agentId: req.admin._id, agentName: fullName(req.admin) } });
+  }
   emit(chat.userId, 'whatsapp:message', { chatId: String(chat._id), userId: String(chat.userId), department: chat.department });
+  if (chat.agentId || onShared) emit(chat.agentId || req.admin._id, 'whatsapp:message', { chatId: String(chat._id), userId: String(chat.userId) });
   if (status === 'failed') return bad(res, 502, `Message not sent: ${error}`);
   // Ad chat inbox (owner / Super Admin) refreshes this conversation live.
   require('../../../../services/marketing/chatLeads').pingChat('whatsapp', chat.customerNumber, preview);
@@ -336,7 +420,10 @@ async function sendCurriculum(req, res) {
   const digits = String(b.phone || '').replace(/\D/g, '');
   const number = deropo.normaliseNumber(digits.length === 10 ? `91${digits}` : digits);
   if (number.length < 11 || number.length > 15) return bad(res, 400, 'This call has no valid phone number.');
-  const device = await Device().findOne({ userId: req.admin._id }).lean();
+  let device = await Device().findOne({ userId: req.admin._id }).lean();
+  // no number of my own → my Team Leader's shared number, the customer as mine
+  const shared = !device || device.status !== 'connected' ? await teamShare.sharedDeviceFor(req.admin) : null;
+  if (shared) device = shared.device;
   if (!device || device.status !== 'connected') return bad(res, 409, 'Your WhatsApp is not connected. Open the WhatsApp button in the header and scan the QR code first.');
 
   // the PDF must be reachable where WhatsApp fetches it — check before the welcome goes alone
@@ -358,14 +445,21 @@ async function sendCurriculum(req, res) {
     course: 'InternX-AI',
   });
 
-  const chat = await Chat().findOneAndUpdate(
-    { userId: req.admin._id, customerNumber: number },
-    {
-      $setOnInsert: { userName: fullName(req.admin), department: departmentOfRole(req.admin.role) },
-      $set: { deviceId: device.deviceId },
-    },
-    { upsert: true, new: true }
-  ).lean();
+  let chat;
+  if (shared) {
+    const owned = await claimSharedChat(req.admin, shared, number, realName);
+    if (owned.error) return bad(res, 403, owned.error);
+    chat = owned.chat;
+  } else {
+    chat = await Chat().findOneAndUpdate(
+      { userId: req.admin._id, customerNumber: number },
+      {
+        $setOnInsert: { userName: fullName(req.admin), department: departmentOfRole(req.admin.role) },
+        $set: { deviceId: device.deviceId },
+      },
+      { upsert: true, new: true }
+    ).lean();
+  }
   if (!chat.customerName && realName) await Chat().updateOne({ _id: chat._id }, { $set: { customerName: realName } });
 
   const ping = () => emit(chat.userId, 'whatsapp:message', { chatId: String(chat._id), userId: String(chat.userId), department: chat.department });

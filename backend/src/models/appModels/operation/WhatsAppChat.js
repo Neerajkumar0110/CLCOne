@@ -15,6 +15,10 @@ const schema = new mongoose.Schema(
     lastMessageAt: { type: Date, index: true },
     lastDirection: { type: String, enum: ['incoming', 'outgoing'] },
     unread: { type: Number, default: 0 },
+    // A Team Leader's number shared with the team (services/whatsapp/teamShare.js):
+    // the team member who handles this customer on it.
+    agentId: { type: mongoose.Schema.ObjectId, index: true },
+    agentName: { type: String },
   },
   { timestamps: true }
 );

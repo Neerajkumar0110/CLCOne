@@ -90,6 +90,18 @@ export default function ChatList({ chats, activeId, onPick, onToggleRead, showOw
                     </span>
                   )}
                 </div>
+                {/* my number shared with my team: whose customer each chat is */}
+                {!showOwner && !c.viaOther && c.sharedChat && (
+                  c.agent ? (
+                    <span className="wa-owner-tag" style={{ background: tagColor(c.agent.id) }} title="The team member handling this customer">
+                      👤 {c.agent.me ? 'You' : c.agent.name || 'Agent'}
+                    </span>
+                  ) : (
+                    <span className="wa-owner-tag" style={{ background: '#94a3b8' }} title="No team member handles this customer yet — only you see it">
+                      Not assigned
+                    </span>
+                  )
+                )}
                 {!showOwner && c.viaOther && c.userName && (
                   <span className="wa-owner-tag" style={{ background: tagColor(c.userId) }} title="Your lead — this chat is on this number">
                     on {c.userName}'s number

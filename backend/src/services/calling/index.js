@@ -7,6 +7,7 @@ const CloudCallProvider = require('./CloudCallProvider');
 //   mock  → simulation (default)
 //   cloud → Plivo
 let _provider = null;
+const BACKGROUND_JOBS_ON = String(process.env.RUN_BACKGROUND_JOBS ?? 'true').toLowerCase() !== 'false';
 
 // tick() is the dialer's heartbeat and it is called from a lot of places at
 // once: the 8s cron job (jobs/callingDialerTick.js) plus every polled read
@@ -33,6 +34,22 @@ function singleFlightTick(provider) {
       });
     return inFlight;
   };
+  // kick(): run ONE more tick as soon as the current one (if any) is done —
+  // used the moment an agent submits an outcome, so their next customer is
+  // dialled right away instead of on the next 8 s heartbeat. Only where the
+  // background jobs run (the VPS): a laptop on the shared DB must never dial.
+  let kickQueued = false;
+  provider.kick = function kick() {
+    if (!BACKGROUND_JOBS_ON || callingConfig.isMock || kickQueued) return;
+    kickQueued = true;
+    (inFlight || Promise.resolve())
+      .catch(() => {})
+      .then(() => {
+        kickQueued = false;
+        return provider.tick();
+      })
+      .catch(() => {});
+  };
   return provider;
 }
 
@@ -55,7 +72,6 @@ function getProvider() {
 // (dozens of Atlas queries), which is what made pages slow to load. With no
 // background jobs (serverless, a laptop on the shared DB) or the mock
 // provider, reads still drive it as before.
-const BACKGROUND_JOBS_ON = String(process.env.RUN_BACKGROUND_JOBS ?? 'true').toLowerCase() !== 'false';
 async function readTick() {
   if (BACKGROUND_JOBS_ON && !callingConfig.isMock) return null;
   return getProvider().tick();

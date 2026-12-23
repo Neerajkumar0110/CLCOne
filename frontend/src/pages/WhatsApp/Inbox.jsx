@@ -138,6 +138,8 @@ export default function Inbox({ initialDevice, configured, barSlot }) {
   const [checking, setChecking] = useState(false);
 
   const connected = device?.status === 'connected';
+  // no number of my own → my Team Leader's WhatsApp, my customers only (backend teamShare)
+  const shared = device?.shared || null;
 
   const loadChats = useCallback(async () => {
     const res = await waApi.chats(q ? { q } : {});
@@ -206,7 +208,7 @@ export default function Inbox({ initialDevice, configured, barSlot }) {
 
   // Check the live status once on open — the phone may have been unlinked.
   useEffect(() => {
-    if (!initialDevice) return;
+    if (!initialDevice || initialDevice.shared) return;
     waApi.deviceStatus().then((res) => res?.success && res.result && setDevice(res.result));
   }, [initialDevice]);
 
@@ -260,7 +262,15 @@ export default function Inbox({ initialDevice, configured, barSlot }) {
   }
 
   const sm = barSlot ? 'sm' : undefined;
-  const bar = (
+  const bar = shared ? (
+      <div className={barSlot ? 'wa-bar wa-bar-head' : 'wa-bar'}>
+        <div className="wa-row">
+          <span className="wa-badge tone-green">Connected</span>
+          <span className="wa-strong">{shared.leaderName}'s WhatsApp · {prettyNumber(device.phoneNumber)}</span>
+          <span className="wa-sub">Only your own customers show here.</span>
+        </div>
+      </div>
+  ) : (
       <div className={barSlot ? 'wa-bar wa-bar-head' : 'wa-bar'}>
         <div className="wa-row">
           <span className="wa-badge tone-green">Connected</span>
@@ -378,7 +388,7 @@ export default function Inbox({ initialDevice, configured, barSlot }) {
         onClose={() => setNewOpen(false)}
         icon={<MessageOutlined />}
         title="New WhatsApp chat"
-        subtitle={`From your number ${prettyNumber(device?.phoneNumber)}`}
+        subtitle={shared ? `From ${shared.leaderName}'s number ${prettyNumber(device?.phoneNumber)} — this customer becomes yours` : `From your number ${prettyNumber(device?.phoneNumber)}`}
         okText="Open chat"
         okIcon={<MessageOutlined />}
         onOk={startChat}

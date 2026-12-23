@@ -695,7 +695,7 @@ const plivoAnswer = async (req, res) => {
     // the pool is mid-call for at most a few seconds longer, so hold
     // briefly and retry claiming one instead of dropping them immediately.
     const holdTry = parseInt(req.query.holdTry || '0', 10);
-    if (rec && rec.campaign && holdTry < 4) {
+    if (rec && rec.campaign && holdTry < 7) {
       const retryUrl = `${cfg.plivo.publicBaseUrl}/api/cloud-call/plivo-answer?crmCallId=${crmCallId}&holdTry=${holdTry + 1}${secretQs}`;
       return respondXml(
         res,

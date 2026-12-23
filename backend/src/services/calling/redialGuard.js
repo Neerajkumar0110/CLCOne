@@ -116,6 +116,8 @@ async function spokeSet(phones) {
 async function autoDialCheck(phone, now = Date.now()) {
   const p = last10(phone);
   if (p.length < 8) return { ok: true };
+  // a CRM user's own phone is never a customer (2026-12-23: Tanisha was rung on her own number)
+  if (await require('../whatsapp/teamShare').isStaffNumber(p)) return { ok: false, final: true, until: new Date(8.64e15), reason: 'staff number' };
   if (await everSpoke(p)) return { ok: false, final: true, until: new Date(8.64e15), reason: 'already spoke' };
   const today = await mongoose
     .model('CallRecord')

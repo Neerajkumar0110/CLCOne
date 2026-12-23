@@ -99,6 +99,28 @@ const PLIVO_ADAPTER = {
   },
 };
 
+// Lines dialled per free agent in the Instant Lead Pool (see tick()).
+const POOL_LINES_PER_AGENT = Math.max(1, Math.min(4, parseInt(process.env.LEAD_POOL_LINES_PER_AGENT || '2', 10) || 1));
+const POOL_MAX_ABANDON_PCT = Math.max(0, parseFloat(process.env.LEAD_POOL_MAX_ABANDON_PCT || '5') || 0);
+let _abandonCache = { at: 0, byCamp: new Map() };
+async function poolLinesPerAgent(campaignId) {
+  if (POOL_LINES_PER_AGENT <= 1) return 1;
+  const key = String(campaignId);
+  if (Date.now() - _abandonCache.at > 60 * 1000) _abandonCache = { at: Date.now(), byCamp: new Map() };
+  if (_abandonCache.byCamp.has(key)) return _abandonCache.byCamp.get(key);
+  const CallRecord = mongoose.model('CallRecord');
+  const since = new Date(Date.now() - 30 * 60 * 1000);
+  const base = { campaign: campaignId, removed: false, createdAt: { $gte: since }, answeredAt: { $ne: null } };
+  const [answered, abandoned] = await Promise.all([
+    CallRecord.countDocuments(base),
+    CallRecord.countDocuments({ ...base, agent: null, status: { $nin: ['dialing', 'ringing', 'connected', 'onhold'] } }),
+  ]);
+  const tooMany = answered >= 5 && (abandoned / answered) * 100 > POOL_MAX_ABANDON_PCT;
+  const lines = tooMany ? 1 : POOL_LINES_PER_AGENT;
+  _abandonCache.byCamp.set(key, lines);
+  return lines;
+}
+
 class CloudCallProvider extends CallingProvider {
   get name() {
     return 'cloud';
@@ -701,7 +723,8 @@ class CloudCallProvider extends CallingProvider {
         );
       }
     }
-    const wrapupBefore = new Date(now - 8 * 1000);
+    // 2 s, not 8: the outcome is already saved, so the agent is ready.
+    const wrapupBefore = new Date(now - 2 * 1000);
     const wr = await AgentCallState.updateMany(
       { status: 'Wrapup', awaitingOutcome: null, since: { $lte: wrapupBefore } },
       { $set: { status: 'Available', currentCall: null, since: new Date() } }
@@ -827,7 +850,16 @@ class CloudCallProvider extends CallingProvider {
           removed: false,
           status: { $in: ['dialing', 'ringing'] },
         });
-        let budget = availableAgents - inFlight;
+        // Predictive pacing: only ~1 in 7 pool dials is answered, so one
+        // line per free agent left agents waiting minutes between talks.
+        // Dial LEAD_POOL_LINES_PER_AGENT lines per free agent instead —
+        // these lines carry no agent and claim one on answer
+        // (claimLeadPoolAgent), and a customer who answers while everyone
+        // is busy hears "please hold" (plivoAnswer). If too many answered
+        // customers found nobody in the last 30 min (abandon rate above
+        // LEAD_POOL_MAX_ABANDON_PCT), fall back to one line per agent.
+        const perAgent = await poolLinesPerAgent(camp._id);
+        let budget = availableAgents * perAgent - inFlight;
         while (budget > 0) {
           const r = await this.dialLeadPoolNext(camp);
           if (!r.ok) break;

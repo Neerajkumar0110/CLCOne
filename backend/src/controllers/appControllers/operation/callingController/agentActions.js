@@ -576,6 +576,18 @@ const logDetails = async (req, res) => {
       await mongoose
         .model('AgentCallState')
         .updateOne({ agent: rec.agent, awaitingOutcome: rec._id }, { $set: { awaitingOutcome: null } });
+      // Outcome saved → free for the next customer right now, and dial it
+      // now rather than on the next heartbeat.
+      await mongoose
+        .model('AgentCallState')
+        .updateOne(
+          { agent: rec.agent, status: 'Wrapup', awaitingOutcome: null },
+          { $set: { status: 'Available', currentCall: null, since: new Date() } }
+        );
+      try {
+        const p = require('../../../../services/calling').getProvider();
+        if (p.kick) p.kick();
+      } catch (_) {}
     }
   }
   await notifyAgentCallEvent(rec.agent, isEnded ? 'call:ended' : 'call:updated', updatedRec);

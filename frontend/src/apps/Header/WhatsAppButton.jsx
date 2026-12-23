@@ -78,7 +78,15 @@ export default function WhatsAppButton() {
           loadUnread();
         }}
         title="WhatsApp"
-        subtitle={connected ? 'Your chats from your own WhatsApp number' : 'Scan the QR code with your phone to link your WhatsApp'}
+        subtitle={
+          access.device?.shared
+            ? `${access.device.shared.leaderName}'s WhatsApp — only your own customers`
+            : connected && access.teamMembers
+            ? `Your WhatsApp — shared with your team (${access.teamMembers}); each chat shows the agent handling it`
+            : connected
+            ? 'Your chats from your own WhatsApp number'
+            : 'Scan the QR code with your phone to link your WhatsApp'
+        }
         width={1180}
         headerExtra={<div className="wa-head-slot" ref={setBarSlot} />}
       >

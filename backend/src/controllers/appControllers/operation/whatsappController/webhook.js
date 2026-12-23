@@ -371,6 +371,22 @@ async function processLog(log, opts = {}) {
         from: chat.customerName || p.from,
         text: p.text.slice(0, 120),
       });
+      // a Team Leader's shared number: the team member handling this customer too
+      // (their own customer by chat, or the CRM lead assigned to them)
+      let agentId = chat.agentId ? String(chat.agentId) : null;
+      if (!agentId) {
+        const hit = (await require('../../../../services/whatsapp/leadLink').leadsForNumbers([p.from])).get(String(p.from).replace(/\D/g, '').slice(-10));
+        agentId = hit && hit.assignedUser && hit.assignedUser !== String(device.userId) ? hit.assignedUser : null;
+      }
+      if (agentId) {
+        require('../../../../socket').emitWhatsApp(agentId, 'whatsapp:message', {
+          chatId: String(chat._id),
+          userId: String(device.userId),
+          incoming: direction === 'incoming',
+          from: chat.customerName || p.from,
+          text: p.text.slice(0, 120),
+        });
+      }
     } catch (_) {
       /* ignore */
     }
