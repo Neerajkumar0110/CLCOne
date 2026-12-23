@@ -506,7 +506,7 @@ textarea.e-fld {
 .e-chip.on {
   background: var(--e-ink);
   border-color: var(--e-ink);
-  color: var(--e-card);
+  color: var(--e-bg);
 }
 .e-seg {
   display: flex;

@@ -171,6 +171,15 @@
   transition: background-color 600000s ease-in-out 0s;
 }
 
+/* appDarkMode.css paints all dark-theme inputs opaque; keep the auth field on
+   the dark glass card transparent and legible instead. */
+:root[data-theme='dark'] .auth-card .auth-input-underline.ant-input-affix-wrapper,
+:root[data-theme='dark'] .auth-card .auth-input-underline.ant-input-affix-wrapper input,
+:root[data-theme='dark'] .auth-card .auth-input-underline.ant-input {
+  background-color: transparent !important;
+  color: #f1f5f9 !important;
+}
+
 .auth-card .ant-checkbox-wrapper {
   color: #e2e8f0;
 }

@@ -11,8 +11,8 @@ import Emails from './Emails';
 import Settings from './Settings';
 import '../hire.css';
 
-// HRMS › Assessment & Hiring — the admin of the College Student Assessment &
-// Hiring Portal (design: Admin › Students / Analytics / Student detail).
+// HRMS �?" Assessment & Hiring �?" the admin of the College Student Assessment &
+// Hiring Portal (design: Admin �?" Students / Analytics / Student detail).
 // The view lives in the URL (?hire=students|analytics|questions|emails|settings&student=<id>).
 const TABS = [
   ['students', 'Students'],
@@ -27,27 +27,29 @@ export default function HireAdmin() {
   const [params, setParams] = useSearchParams();
   const view = TABS.some(([k]) => k === params.get('hire')) ? params.get('hire') : 'students';
   const student = params.get('student');
-  const [access, setAccess] = useState(null); // null | true | message
 
+  const go = (v, id) => {
+    const next = new URLSearchParams(params);
+    next.set('hire', v);
+    if (id) next.set('student', id);
+    else next.delete('student');
+    next.delete('q');
+    next.delete('dep');
+    setParams(next);
+  };
+
+  const [ok, setOk] = useState(null);
   useEffect(() => {
     admin
       .access()
-      .then(() => setAccess(true))
-      .catch((e) => setAccess(e.message || 'You do not have access.'));
+      .then(() => setOk(true))
+      .catch(() => setOk(false));
   }, []);
+  if (ok === null) return <Spinner label="Checking access." />;
+  if (ok === false) return <ErrorBox error="Only HR / Admin / Owner can open this." />;
 
-  const go = (next, id) => {
-    const p = new URLSearchParams(params);
-    p.set('hire', next);
-    if (id) p.set('student', id);
-    else p.delete('student');
-    setParams(p);
-    window.scrollTo(0, 0);
-  };
   let body;
-  if (access === null) body = <div className="hpa-page"><Spinner /></div>;
-  else if (access !== true) body = <div className="hpa-page"><ErrorBox message={access} /></div>;
-  else if (view === 'students' && student) body = <StudentDetail id={student} onBack={() => go('students')} />;
+  if (view === 'students' && student) body = <StudentDetail id={student} onBack={() => go('students')} />;
   else if (view === 'students') body = <Students onOpen={(id) => go('students', id)} />;
   else if (view === 'analytics') body = <Analytics />;
   else if (view === 'questions') body = <Questions />;
@@ -75,3 +77,4 @@ export default function HireAdmin() {
     </ToastProvider>
   );
 }
+
