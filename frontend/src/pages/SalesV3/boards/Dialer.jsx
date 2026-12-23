@@ -106,7 +106,7 @@ export default function Dialer({ go }) {
     const phone = String(contact.phone || "").replace(/[^\d+]/g, "");
     if (phone.replace(/\D/g, "").length < 8) return message.error("Enter a valid phone number.");
     setDialing(true);
-    const x = await request.post({ entity: "calling/manual/dial", jsonData: { phone, contactName: contact.name, agentPhone: isCloud ? agentPhone : undefined } });
+    const x = await request.post({ entity: "calling/manual/dial", jsonData: { phone, contactName: contact.name, agentPhone: isCloud ? agentPhone : undefined, fromDialer: true } });
     setDialing(false);
     if (!x?.success) return message.error(x?.message || "Could not start the call.");
     setCall({ id: x.result?.record?._id || null, contact, status: x.result?.record?.status || "dialing", answeredAt: x.result?.record?.answeredAt || null });

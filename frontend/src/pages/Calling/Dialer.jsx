@@ -244,7 +244,7 @@ export default function Dialer() {
 
     const r = await request.post({
       entity: "calling/manual/dial",
-      jsonData: { phone: num, contactName: contact.name, agentPhone: isCloud ? agentPhone : undefined },
+      jsonData: { phone: num, contactName: contact.name, agentPhone: isCloud ? agentPhone : undefined, fromDialer: true },
     });
     setDialing(false);
 

@@ -360,7 +360,7 @@ export default function EnquiryQueueButton() {
 
   const call = async (r) => {
     setCalling(r._id);
-    const x = await request.post({ entity: 'calling/manual/dial', jsonData: { phone: r.phone, contactName: r.name } }).catch(() => null);
+    const x = await request.post({ entity: 'calling/manual/dial', jsonData: { phone: r.phone, contactName: r.name, fromDialer: true } }).catch(() => null);
     setCalling(null);
     if (!x || !x.success) return message.error((x && x.message) || 'Could not start the call.');
     // move it to History at once (here and, via the socket, for other Team Leaders)

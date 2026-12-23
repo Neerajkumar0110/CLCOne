@@ -185,12 +185,15 @@ function liveNow(calls, now) {
 }
 
 // → { ok: true } or { ok: false, until, today?, reason } — reason is shown to the user.
-async function dialCheck(phone, now = Date.now()) {
+// opts.liveOnly: the Dialer page — the agent may ring the same customer as
+// often as they like; only a customer already on a call is refused.
+async function dialCheck(phone, now = Date.now(), opts = {}) {
   const p = last10(phone);
   if (p.length < 8) return { ok: true };
   const calls = await callsToday(p, now);
   const live = liveNow(calls, now);
   if (live) return { ok: false, until: new Date(now + 60 * 1000), reason: `This customer is already on a call${live.agentName ? ` with ${live.agentName}` : ''} right now.` };
+  if (opts.liveOnly) return { ok: true };
   const out = countedOutbound(calls);
   if (!out.length) return { ok: true };
   const tomorrow = nextDayStart(now);
