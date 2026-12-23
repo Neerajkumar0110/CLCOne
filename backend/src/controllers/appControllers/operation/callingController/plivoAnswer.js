@@ -277,6 +277,70 @@ async function claimLeadPoolAgent(campaignId, callRecordId) {
   return null;
 }
 
+// A lead-pool customer answered, a user was claimed, but that user's phone
+// rang out / was rejected while the customer kept waiting in the room. Before
+// this, the customer just sat in silence until they hung up (and the row read
+// "Not picked" with talk time). Now: claim the next free user and ring them
+// (up to 2 hand-overs); nobody free → the customer hears a sorry line, the
+// call ends and the lead goes back in the queue. The user who missed it goes
+// to the back of the free line (since = now) and stays on record in
+// missedAgents.
+async function rerouteMissedPoolCall({ cfg, rec, secretQs }) {
+  if (!rec || !rec.campaign || rec.direction !== 'Outbound' || rec.status !== 'connected') return;
+  if ((rec.reroutes || 0) >= 2) return;
+  const camp = await mongoose.model('CallCampaign').findOne({ _id: rec.campaign, isLeadPool: true, removed: false }).select('_id').lean();
+  if (!camp) return;
+  const AgentCallState = mongoose.model('AgentCallState');
+  const missed = { agent: rec.agent, agentName: rec.agentName, at: new Date() };
+  const next = await claimLeadPoolAgent(camp._id, rec._id); // the missed user is still Ringing → not claimable
+  // free the user who missed it (back of the line)
+  await AgentCallState.updateOne(
+    { agent: missed.agent, currentCall: rec._id, status: { $in: ['Ringing', 'OnCall'] } },
+    { $set: { status: 'Available', currentCall: null, since: new Date() } }
+  );
+  const fresh = await mongoose.model('CallRecord').findById(rec._id);
+  if (!fresh || fresh.status !== 'connected') {
+    // customer left meanwhile — hand the claimed user straight back
+    if (next) await AgentCallState.updateOne({ agent: next._id, currentCall: rec._id, status: 'Ringing' }, { $set: { status: 'Available', currentCall: null, since: new Date() } });
+    return;
+  }
+  const p = cfg.plivo;
+  if (!next) {
+    if (fresh.providerCallId) {
+      const url = `${p.publicBaseUrl}/api/cloud-call/plivo-answer?crmCallId=${fresh._id}&leg=no-agent${secretQs}`;
+      await fetch(`${p.apiBase}/v1/Account/${p.authId}/Call/${fresh.providerCallId}/`, {
+        method: 'POST',
+        headers: plivoAuthHeaders(p),
+        body: JSON.stringify({ legs: 'aleg', aleg_url: url, aleg_method: 'GET' }),
+      }).catch(() => null);
+    }
+    if (fresh.callLead) {
+      await mongoose.model('CallLead').updateOne({ _id: fresh.callLead, status: 'Dialing' }, { $set: { status: 'Queued' } });
+    }
+    return;
+  }
+  fresh.missedAgents = [...(fresh.missedAgents || []), missed];
+  fresh.reroutes = (fresh.reroutes || 0) + 1;
+  fresh.agent = next._id;
+  fresh.agentName = `${next.name} ${next.surname || ''}`.trim();
+  fresh.missedByAgent = false;
+  fresh.missedByAgentAt = undefined;
+  fresh.agentLegAnswered = false;
+  fresh.agentLegRequestId = undefined;
+  fresh.mobileFallbackAt = undefined;
+  await fresh.save();
+  console.log(`[pool] ${missed.agentName || missed.agent} missed ${fresh.phone} — handed to ${fresh.agentName}`);
+  const number = last10(next.phone || next.mobile || next.contactNumber);
+  try {
+    await placeBridgeLeg({ cfg, dialNumber: `${p.countryCode}${number}`, callerId: fresh.callerId || cfg.callerId, crmCallId: String(fresh._id), secretQs });
+    const { notifyAgentCallEvent } = require('../../../../services/calling/callingShared');
+    notifyAgentCallEvent(next._id, 'call:ringing', fresh).catch(() => {});
+  } catch (err) {
+    console.error('[pool] reroute leg failed:', err.message);
+    await AgentCallState.updateOne({ agent: next._id, currentCall: fresh._id }, { $set: { status: 'Available', currentCall: null, since: new Date() } });
+  }
+}
+
 // ── inbound: a stranger calling OUR number ──────────────────────────────
 async function handleInboundCall(req, res, cfg, secretQs) {
   const b = { ...req.query, ...(req.body || {}) };
@@ -621,9 +685,22 @@ const plivoAnswer = async (req, res) => {
         }
         const { notifyAgentCallEvent } = require('../../../../services/calling/callingShared');
         notifyAgentCallEvent(rec.agent, 'call:missed', rec).catch(() => {});
+        // Lead pool: the customer is still waiting on the line → give them to
+        // the next free user right away instead of leaving them in silence.
+        await rerouteMissedPoolCall({ cfg, rec, secretQs }).catch((err) =>
+          console.error('[plivoAnswer] pool reroute failed:', err.message)
+        );
       }
     }
     return respondXml(res, '<Response></Response>');
+  }
+
+  // ── nobody free for a waiting pool customer: say so politely and end ──
+  if (leg === 'no-agent') {
+    return respondXml(
+      res,
+      '<Response><Speak voice="WOMAN" language="en-IN">Sorry, all our team members are busy right now. We will call you back shortly. Thank you.</Speak><Hangup/></Response>'
+    );
   }
 
   // ── inbound IVR digit resolution ───────────────────────────────────────

@@ -36,7 +36,8 @@ const RESULT = {
 function resultOf(r) {
   const said = String(r.providerRaw?.CallStatus || "").toLowerCase();
   if (["connected", "completed"].includes(r.status)) {
-    if (r.missedByAgent || r.agentLegAnswered === false || !(r.duration > 0)) return ["Not picked", "b or", "The customer answered but no user picked the call up"];
+    if (r.missedByAgent && r.agentName) return ["User didn't pick", "b rd", `The customer picked up and waited ${r.duration || 0}s — ${r.agentName}'s phone was not answered. No talk happened.`];
+    if (r.missedByAgent || r.agentLegAnswered === false || !(r.duration > 0)) return ["Not picked", "b or", "The customer answered but no user picked the call up — no talk happened"];
     return RESULT.connected;
   }
   if (r.status === "failed" && RESULT[said]) return RESULT[said];
@@ -175,7 +176,7 @@ export default function CallHistory() {
                   <td>{r.agentName ? <AgentLnk name={r.agentName} /> : "—"}{r.ownerOnly && <div className="mut" style={{ fontSize: 11.5 }}>not picked · their lead</div>}</td>
                   <td>{typeOf(r)}</td>
                   <td><span className={res[1]} title={res[2]}>{res[0]}</span></td>
-                  <td className="num">{r.duration ? talk(r.duration) : "—"}</td>
+                  <td className="num" title={res[0] !== RESULT.connected[0] && r.duration ? `Customer was on the line ${talk(r.duration)} — no talk with a user` : undefined}>{r.duration && res[0] === RESULT.connected[0] ? talk(r.duration) : "—"}</td>
                   <td style={{ whiteSpace: "normal", maxWidth: 240 }} title={resp}>{resp || "—"}</td>
                   <td>
                     <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>

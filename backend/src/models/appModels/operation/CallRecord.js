@@ -99,6 +99,11 @@ const schema = new mongoose.Schema({
   liveCheckedAt: Date,
   missedByAgent: { type: Boolean, default: false },
   missedByAgentAt: Date,
+  // Lead pool: a user's phone rang out while the customer was waiting on the
+  // line → the customer was handed to the next free user (plivoAnswer
+  // rerouteMissedPoolCall). Who missed it before, kept for the reports.
+  missedAgents: [{ agent: { type: mongoose.Schema.ObjectId, ref: 'Admin' }, agentName: String, at: Date, _id: false }],
+  reroutes: { type: Number, default: 0 },
   // Browser phone didn't answer while the customer waited → their mobile was
   // rung instead (plivoAnswer leg=agent-hangup). Done at most once per call.
   mobileFallbackAt: Date,
