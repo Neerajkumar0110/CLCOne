@@ -128,10 +128,10 @@ function ChannelPanel({ channel, onOpenChat, onOpenAll, onOpenReport }) {
 
 export default function ChatChannels() {
   const admin = useSelector(selectCurrentAdmin);
-  // a Team Leader gets the owner's WhatsApp ad chats too (2026-12-15) — WhatsApp only
-  const leader = admin?.role === 'Team Leader';
-  const allowed = SUPER_ADMIN_ROLES.includes(admin?.role) || leader;
-  const channels = leader ? CHANNELS.filter((c) => c.key === 'whatsapp') : CHANNELS;
+  // Team Leaders no longer get the owner's business WhatsApp (given 2026-12-15,
+  // taken back 2026-12-23 — they connect their own WhatsApp instead, WhatsAppButton)
+  const allowed = SUPER_ADMIN_ROLES.includes(admin?.role);
+  const channels = CHANNELS;
   const [counts, setCounts] = useState(null);
   const [openKey, setOpenKey] = useState(null);
   const [pulse, setPulse] = useState({});

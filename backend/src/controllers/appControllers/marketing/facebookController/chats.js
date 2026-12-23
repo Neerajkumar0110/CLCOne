@@ -13,10 +13,12 @@ const VISIBLE = { $or: [{ removed: false }, { chatOnly: true }] };
 // A Team Leader reads and answers the WhatsApp ad chats too — the owner's
 // WhatsApp, for now (user ask 2026-12-15). Messenger / Instagram stay with
 // the owner / Super Admin / Admin.
-const isLeader = (req) => !!(req.admin && req.admin.role === 'Team Leader');
+// 2026-12-23: taken back — Team Leaders connect their own WhatsApp instead
+// (header WhatsApp button); the owner's business WhatsApp is owner / SA / Admin only.
+const isLeader = () => false;
 function allowed(req, res) {
   if (req.admin && (CRM_ADMIN_ROLES.includes(req.admin.role) || isLeader(req))) return true;
-  res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin, Admin and Team Leaders can read the ad chats.' });
+  res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin and Admin can read the ad chats.' });
   return false;
 }
 // admin-only actions (e.g. re-queue every uncontacted chat lead)

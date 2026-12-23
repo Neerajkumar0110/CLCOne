@@ -17,24 +17,57 @@ const DAY = 864e5;
 const istKey = (ms) => new Date(ms + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const istStart = (key) => new Date(`${key}T00:00:00+05:30`);
 
-function rangeOf(q) {
-  const range = RANGES.includes(q.range) ? q.range : '30d';
+// The calendar days of a range. dayKey = how "today" is worked out: IST for
+// the CRM side; the ad account's own time zone for Meta (Meta's insights
+// days are the account's days — this account is America/Los_Angeles, so an
+// IST "today" asked before 13:30 IST was a day Meta had not started yet and
+// the table showed ₹0 / 0 for everything; user report 2026-12-23).
+function datesOf(range, dayKey) {
   const now = Date.now();
-  const today = istKey(now);
+  const today = dayKey(now);
   let since = today;
   let until = today;
-  if (range === 'yesterday') since = until = istKey(now - DAY);
-  else if (range === '7d') since = istKey(now - 6 * DAY);
-  else if (range === '30d') since = istKey(now - 29 * DAY);
+  if (range === 'yesterday') since = until = dayKey(now - DAY);
+  else if (range === '7d') since = dayKey(now - 6 * DAY);
+  else if (range === '30d') since = dayKey(now - 29 * DAY);
   else if (range === 'this_month') since = `${today.slice(0, 7)}-01`;
   else if (range === 'last_month') {
     const [y, m] = today.split('-').map(Number);
     since = new Date(Date.UTC(m === 1 ? y - 1 : y, m === 1 ? 11 : m - 2, 1)).toISOString().slice(0, 10);
     until = new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10);
   } else if (range === 'maximum') since = null;
+  return { since, until };
+}
+
+function rangeOf(q) {
+  const range = RANGES.includes(q.range) ? q.range : '30d';
+  const { since, until } = datesOf(range, istKey);
   const crmFrom = since ? istStart(since) : null;
   const crmTo = new Date(istStart(until).getTime() + DAY);
   return { range, since, until, crmFrom, crmTo };
+}
+
+// Ad account time zone (Meta: timezone_name), cached per account.
+const tzCache = new Map();
+async function accountTz(act, token) {
+  const hit = tzCache.get(act);
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.tz;
+  let tz = 'Asia/Kolkata';
+  try {
+    const r = await graph.graphRequest(`/${act}`, { params: { fields: 'timezone_name', access_token: token } });
+    if (r && r.timezone_name) tz = r.timezone_name;
+  } catch {
+    /* keep IST */
+  }
+  tzCache.set(act, { tz, at: Date.now() });
+  return tz;
+}
+const keyIn = (tz) => (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+// Meta's dates for this range, in the ad account's time zone.
+async function metaRange(range, act, token) {
+  const tz = await accountTz(act, token);
+  const { since, until } = datesOf(range, keyIn(tz));
+  return { tz, metaSince: since, metaUntil: until, timeParams: since ? { time_range: JSON.stringify({ since, until }) } : { date_preset: 'maximum' } };
 }
 
 const PLATFORM_KEY = { facebook: 'facebook', instagram: 'instagram', messenger: 'messenger', whatsapp: 'whatsapp', audience_network: 'other', unknown: 'other' };
@@ -56,8 +89,8 @@ const liveCampaigns = async (req, res) => {
   let campaigns = [];
   let insights = [];
   let metaError = null;
+  const { tz, metaSince, metaUntil, timeParams } = await metaRange(range, act, token);
   try {
-    const timeParams = since ? { time_range: JSON.stringify({ since, until }) } : { date_preset: 'maximum' };
     [campaigns, insights] = await Promise.all([
       graph.graphPaged(`/${act}/campaigns`, {
         fields: 'id,name,effective_status,objective,daily_budget,lifetime_budget,start_time,stop_time',
@@ -116,6 +149,7 @@ const liveCampaigns = async (req, res) => {
         clicks: 0,
         metaLeads: 0,
         chats: 0,
+        chatSplit: blankSplit(), // chats started by platform (Messages campaigns)
         metaSplit: blankSplit(), // leads by platform (Meta)
         spendSplit: blankSplit(),
         crmLeads: 0,
@@ -146,7 +180,9 @@ const liveCampaigns = async (req, res) => {
     r.reach += Number(x.reach || 0);
     r.clicks += Number(x.clicks || 0);
     r.metaLeads += leads;
-    r.chats += actionVal(x.actions, CHAT_ACTIONS);
+    const chats = actionVal(x.actions, CHAT_ACTIONS);
+    r.chats += chats;
+    r.chatSplit[p] += chats;
     r.metaSplit[p] += leads;
     r.spendSplit[p] += spend;
   }
@@ -164,6 +200,7 @@ const liveCampaigns = async (req, res) => {
     name: r.name || (r.id === 'unknown' ? 'Unknown campaign' : `Campaign ${r.id}`),
     ctr: r.impressions ? (r.clicks / r.impressions) * 100 : 0,
     cpl: r.metaLeads ? r.spend / r.metaLeads : 0,
+    cpc: r.chats ? r.spend / r.chats : 0, // cost per chat (Messages campaigns)
     active: r.status === 'ACTIVE',
     hasActivity: r.spend > 0 || r.metaLeads > 0 || r.crmLeads > 0 || r.chats > 0,
   }));
@@ -184,6 +221,7 @@ const liveCampaigns = async (req, res) => {
     chats: sum('chats'),
     crmLeads: sum('crmLeads'),
     metaSplit: split('metaSplit'),
+    chatSplit: split('chatSplit'),
     crmSplit: split('crmSplit'),
   };
   totals.cpl = totals.metaLeads ? totals.spend / totals.metaLeads : 0;
@@ -266,6 +304,7 @@ const liveCampaigns = async (req, res) => {
       range,
       since,
       until,
+      meta: { tz, since: metaSince, until: metaUntil },
       totals,
       campaigns: list,
       health,
@@ -288,6 +327,7 @@ const campaignDetail = async (req, res) => {
   if (!/^(\d+|unknown)$/.test(id)) return res.status(400).json({ success: false, result: null, message: 'Bad campaign id.' });
   const { range, since, until, crmFrom, crmTo } = rangeOf(req.query || {});
   const token = decryptedUserToken(conn);
+  const { timeParams } = await metaRange(range, conn.adAccountId, token);
 
   let ads = [];
   let metaError = null;
@@ -298,7 +338,7 @@ const campaignDetail = async (req, res) => {
         breakdowns: 'publisher_platform',
         fields: 'adset_id,adset_name,ad_id,ad_name,spend,impressions,clicks,actions',
         limit: 500,
-        ...(since ? { time_range: JSON.stringify({ since, until }) } : { date_preset: 'maximum' }),
+        ...timeParams,
         access_token: token,
       });
       const byAd = new Map();

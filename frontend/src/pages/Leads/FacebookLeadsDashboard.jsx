@@ -262,7 +262,8 @@ export default function FacebookLeadsDashboard({ connected }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showAll, setShowAll] = useState(false);
+  // Every campaign of the ad account shows by default (user ask 2026-12-23: "sabhi dikhne chahiye"); the box only hides paused ones idle in the period.
+  const [hideIdle, setHideIdle] = useState(false);
   const [open, setOpen] = useState(null); // { campaign, platform?, stage? } → CampaignDetail
 
   const load = async (r = range) => {
@@ -363,7 +364,7 @@ export default function FacebookLeadsDashboard({ connected }) {
 
   const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
   const int = (v) => Number(v || 0).toLocaleString("en-IN");
-  const rows = useMemo(() => (data ? data.campaigns.filter((c) => showAll || c.active || c.hasActivity) : []), [data, showAll]);
+  const rows = useMemo(() => (data ? data.campaigns.filter((c) => !hideIdle || c.active || c.hasActivity) : []), [data, hideIdle]);
 
   if (!connected) {
     return (
@@ -398,6 +399,12 @@ export default function FacebookLeadsDashboard({ connected }) {
           </button>
         ))}
         {data && <span style={{ alignSelf: "center", fontSize: 11.5, color: "var(--hub-muted)", marginLeft: 6 }}>{data.since ? `${data.since} → ${data.until}` : "All time"}</span>}
+        {/* Meta counts days in the ad account's own time zone — say so when its days differ from ours */}
+        {data?.meta?.since && (data.meta.since !== data.since || data.meta.until !== data.until) && (
+          <span style={{ alignSelf: "center", fontSize: 11.5, color: "#b45309", marginLeft: 6 }} title="Facebook reports spend, clicks and chats by the ad account's day, not India's day.">
+            · Meta numbers: {data.meta.since === data.meta.until ? data.meta.since : `${data.meta.since} → ${data.meta.until}`} ({String(data.meta.tz || "").replace(/_/g, " ")} time)
+          </span>
+        )}
       </div>
 
       {error && <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(220,38,38,.07)", border: "1px solid rgba(220,38,38,.3)", color: "#b91c1c", fontSize: 12.5, marginBottom: 12 }}>{error}</div>}
@@ -431,7 +438,7 @@ export default function FacebookLeadsDashboard({ connected }) {
               ["Leads (Meta)", int(t.metaLeads), "#7c3aed"],
               ["Leads in CRM", int(t.crmLeads), "#2563eb"],
               ["Spend", money(t.spend), "#dc2626"],
-              ["Cost / lead", t.metaLeads ? money(t.cpl) : "—", "#d97706"],
+              t.metaLeads || !t.chats ? ["Cost / lead", t.metaLeads ? money(t.cpl) : "—", "#d97706"] : ["Cost / chat", money(t.spend / t.chats), "#d97706"],
               ["Active campaigns", `${t.active} / ${t.campaigns}`, "#16a34a"],
               ["Chats started", int(t.chats), "#0891b2"],
             ].map(([label, value, color]) => (
@@ -455,15 +462,19 @@ export default function FacebookLeadsDashboard({ connected }) {
           )}
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 18, marginBottom: 16, padding: 14, borderRadius: 12, border: "1px solid var(--hub-border)" }}>
-            <SplitBar label="Leads by platform (Meta)" fb={t.metaSplit.facebook || 0} ig={t.metaSplit.instagram || 0} other={(t.metaSplit.messenger || 0) + (t.metaSplit.whatsapp || 0) + (t.metaSplit.other || 0)} />
+            {!t.metaLeads && t.chats && t.chatSplit ? (
+              <SplitBar label="Chats started by platform (Meta)" fb={t.chatSplit.facebook || 0} ig={t.chatSplit.instagram || 0} other={(t.chatSplit.messenger || 0) + (t.chatSplit.whatsapp || 0) + (t.chatSplit.other || 0)} />
+            ) : (
+              <SplitBar label="Leads by platform (Meta)" fb={t.metaSplit.facebook || 0} ig={t.metaSplit.instagram || 0} other={(t.metaSplit.messenger || 0) + (t.metaSplit.whatsapp || 0) + (t.metaSplit.other || 0)} />
+            )}
             <SplitBar label="Leads in the CRM by platform" fb={t.crmSplit.facebook || 0} ig={t.crmSplit.instagram || 0} other={(t.crmSplit.other || 0) + (t.crmSplit.unknown || 0) + (t.crmSplit.messenger || 0)} />
           </div>
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
             <b style={{ fontSize: 13.5 }}>Campaigns</b>
             <label style={{ fontSize: 12, color: "var(--hub-muted)", display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-              <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-              Show paused campaigns with no activity too ({data.campaigns.length} in all)
+              <input type="checkbox" checked={hideIdle} onChange={(e) => setHideIdle(e.target.checked)} />
+              Hide paused campaigns with no activity in this period (showing {rows.length} of {data.campaigns.length})
             </label>
           </div>
           <div className="hub-table-wrapper">
@@ -474,7 +485,7 @@ export default function FacebookLeadsDashboard({ connected }) {
                   <th>Status</th>
                   <th style={{ textAlign: "right" }}>Spend</th>
                   <th style={{ textAlign: "right" }}>Clicks</th>
-                  <th style={{ textAlign: "right" }}>Leads (Meta)</th>
+                  <th style={{ textAlign: "right" }} title="Form leads; for chat (Messages) campaigns, the chats started">Leads / chats (Meta)</th>
                   <th>Facebook / Instagram</th>
                   <th style={{ textAlign: "right" }}>Cost / lead</th>
                   <th style={{ textAlign: "right" }}>In CRM</th>
@@ -499,16 +510,23 @@ export default function FacebookLeadsDashboard({ connected }) {
                       <td><span className={`hub-badge ${st[1]}`}>{st[0]}</span></td>
                       <td style={{ textAlign: "right" }}>{money(c.spend)}</td>
                       <td style={{ textAlign: "right" }}>{int(c.clicks)}</td>
-                      <td style={{ textAlign: "right", fontWeight: 700 }}>{int(c.metaLeads)}</td>
+                      <td style={{ textAlign: "right", fontWeight: 700 }}>
+                        {!c.metaLeads && c.chats ? <span title="Chats started (Messages campaign)" style={{ color: "#0891b2" }}><MessageOutlined /> {int(c.chats)}</span> : int(c.metaLeads)}
+                      </td>
                       <td style={{ whiteSpace: "nowrap", fontSize: 12 }}>
-                        {c.metaLeads ? (
+                        {!c.metaLeads && c.chats && c.chatSplit ? (
+                          <>
+                            <span title="Chats started from Facebook" style={{ color: FB, fontWeight: 700 }}><FacebookFilled /> {int(c.chatSplit.facebook)}</span>{"  "}
+                            <span title="Chats started from Instagram" style={{ color: IG, fontWeight: 700, marginLeft: 8 }}><InstagramFilled /> {int(c.chatSplit.instagram)}</span>
+                          </>
+                        ) : c.metaLeads ? (
                           <>
                             <span role="button" title="Facebook leads of this campaign" onClick={(e) => { e.stopPropagation(); setOpen({ campaign: c, platform: "facebook" }); }} style={{ color: FB, fontWeight: 700, cursor: "pointer" }}><FacebookFilled /> {int(c.metaSplit.facebook)}</span>{"  "}
                             <span role="button" title="Instagram leads of this campaign" onClick={(e) => { e.stopPropagation(); setOpen({ campaign: c, platform: "instagram" }); }} style={{ color: IG, fontWeight: 700, marginLeft: 8, cursor: "pointer" }}><InstagramFilled /> {int(c.metaSplit.instagram)}</span>
                           </>
                         ) : <span style={{ color: "var(--hub-muted)" }}>—</span>}
                       </td>
-                      <td style={{ textAlign: "right" }}>{c.metaLeads ? money(c.cpl) : "—"}</td>
+                      <td style={{ textAlign: "right" }}>{c.metaLeads ? money(c.cpl) : c.chats ? <span title="Cost per chat">{money(c.spend / c.chats)}<span style={{ fontSize: 10.5, color: "var(--hub-muted)" }}>/chat</span></span> : "—"}</td>
                       <td style={{ textAlign: "right", fontWeight: 700, color: "var(--hub-blue)" }}>{int(c.crmLeads)}</td>
                       <td style={{ minWidth: 180 }}>
                         {stages.length ? (
@@ -529,7 +547,7 @@ export default function FacebookLeadsDashboard({ connected }) {
             </table>
           </div>
           <div style={{ fontSize: 11, color: "var(--hub-muted)", marginTop: 8 }}>
-            "Leads (Meta)" is what Facebook reports for the campaign; "In CRM" is how many of them reached this CRM. Updated {new Date(data.fetchedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}.
+            "Leads / chats (Meta)" is what Facebook reports for the campaign (chats for WhatsApp / Messenger chat campaigns — those reach the CRM as chat leads, not here); "In CRM" is how many form leads reached this CRM. Updated {new Date(data.fetchedAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}.
           </div>
         </>
       )}
