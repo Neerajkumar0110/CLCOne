@@ -37,11 +37,25 @@ const list = async (req, res) => {
   if (req.query.agent && (!tlIds || tlIds.includes(String(req.query.agent))) && tier !== 'agent') filter.assignedAgent = req.query.agent;
   if (req.query.campaign) filter.campaign = req.query.campaign;
 
-  const all = await CallCallback.find(filter)
-    .sort({ scheduledAt: 1 })
-    .limit(500)
-    .populate('campaign', 'name')
-    .lean();
+  // ?from=&to= (ISO) — only callbacks scheduled in that window (Callbacks page
+  // date filter: today / yesterday / 7 / 15 / 30 days / custom).
+  const from = req.query.from ? new Date(req.query.from) : null;
+  const to = req.query.to ? new Date(req.query.to) : null;
+  if ((from && !Number.isNaN(from.getTime())) || (to && !Number.isNaN(to.getTime()))) {
+    filter.scheduledAt = {};
+    if (from && !Number.isNaN(from.getTime())) filter.scheduledAt.$gte = from;
+    if (to && !Number.isNaN(to.getTime())) filter.scheduledAt.$lte = to;
+  }
+  // Open ones and finished ones are read separately: one oldest-first list
+  // capped at 500 used to fill up with months-old rows, so today's and
+  // upcoming callbacks never came back at all (Today 0 / Upcoming 0).
+  const DONE = ['Done', 'Missed', 'Cancelled'];
+  const [open, finished, completedCount] = await Promise.all([
+    CallCallback.find({ ...filter, status: { $nin: DONE } }).sort({ scheduledAt: 1 }).limit(3000).populate('campaign', 'name').lean(),
+    CallCallback.find({ ...filter, status: { $in: DONE } }).sort({ scheduledAt: -1 }).limit(200).populate('campaign', 'name').lean(),
+    CallCallback.countDocuments({ ...filter, status: { $in: DONE } }),
+  ]);
+  const all = [...open, ...finished];
 
   const today = [];
   const upcoming = [];
@@ -64,12 +78,12 @@ const list = async (req, res) => {
       overdue,
       today,
       upcoming,
-      completed: completed.slice(0, 100),
+      completed,
       counts: {
         overdue: overdue.length,
         today: today.length,
         upcoming: upcoming.length,
-        completed: completed.length,
+        completed: completedCount,
       },
     },
     message: 'ok',

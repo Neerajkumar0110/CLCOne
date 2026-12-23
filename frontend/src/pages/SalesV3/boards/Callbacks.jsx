@@ -33,6 +33,32 @@ const auto = (cb) => {
   if (new Date(cb.scheduledAt) <= new Date()) return ["Waiting", "b bl", "Due now — it goes out as soon as the assigned agent is free."];
   return ["Scheduled", "b gr", "This will be dialled automatically at the scheduled time."];
 };
+// Date filter on the scheduled time (IST days). 'all' = no date limit.
+const RANGES = [
+  ["today", "Today"],
+  ["yesterday", "Yesterday"],
+  ["7", "7 days"],
+  ["15", "15 days"],
+  ["30", "30 days"],
+  ["custom", "Custom"],
+  ["all", "All"],
+];
+const istDay = (d) => new Date(d).toLocaleDateString("en-CA", IST);
+const dayStart = (ymd) => new Date(`${ymd}T00:00:00+05:30`);
+const dayEnd = (ymd) => new Date(`${ymd}T23:59:59.999+05:30`);
+function rangeOf(key, custom) {
+  const today = istDay(Date.now());
+  if (key === "all") return null;
+  if (key === "today") return [dayStart(today), dayEnd(today)];
+  if (key === "yesterday") {
+    const y = istDay(Date.now() - 864e5);
+    return [dayStart(y), dayEnd(y)];
+  }
+  if (key === "custom") return custom.from && custom.to ? [dayStart(custom.from), dayEnd(custom.to)] : null;
+  const n = parseInt(key, 10);
+  return [dayStart(istDay(Date.now() - (n - 1) * 864e5)), dayEnd(today)];
+}
+
 const TABS = [
   ["overdue", "Overdue", { color: "#B42318" }],
   ["today", "Today", {}],
@@ -50,17 +76,21 @@ export default function Callbacks() {
   const [failed, setFailed] = useState(false);
   const [dialingId, setDialingId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [range, setRange] = useState("today");
+  const [custom, setCustom] = useState({ from: "", to: "" });
 
   const load = async () => {
     const tlAgent = ts.leader ? scopeAdminId(ts, me?._id) : "";
     const mine = tlAgent ? `&agent=${tlAgent}` : scope === "mine" && me?._id ? `&agent=${me._id}` : "";
-    const r = await request.get({ entity: `calling/callbacks?scope=all${mine}` });
+    const win = rangeOf(range, custom);
+    const dates = win ? `&from=${encodeURIComponent(win[0].toISOString())}&to=${encodeURIComponent(win[1].toISOString())}` : "";
+    const r = await request.get({ entity: `calling/callbacks?scope=all${mine}${dates}` });
     if (r?.success) {
       setData(r.result);
       setFailed(false);
     } else setFailed(true);
   };
-  usePoll(load, 15000, [scope, ts.leader, ts.value]);
+  usePoll(load, 15000, [scope, ts.leader, ts.value, range, custom.from, custom.to]);
 
   const setStatus = async (cb, status) => {
     await request.patch({ entity: `calling/callbacks/${cb._id}`, jsonData: { status } });
@@ -74,7 +104,7 @@ export default function Callbacks() {
     else message.error(r.message || "Could not start the call.");
   };
 
-  const pick = tab || (data?.overdue?.length ? "overdue" : "today");
+  const pick = tab || (data?.today?.length ? "today" : data?.overdue?.length ? "overdue" : "today");
   const rows = (data && data[pick]) || [];
 
   return (
@@ -99,11 +129,27 @@ export default function Callbacks() {
         </div>
       </div>
 
+      <div className="row" style={{ flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        <div className="seg" role="group" aria-label="Date range">
+          {RANGES.map(([k, l]) => (
+            <button key={k} type="button" className={range === k ? "on" : ""} onClick={() => { setRange(k); setTab(""); setData(null); }}>{l}</button>
+          ))}
+        </div>
+        {range === "custom" && (
+          <>
+            <input type="date" className="in" aria-label="From" value={custom.from} max={custom.to || undefined} onChange={(e) => { setCustom((c) => ({ ...c, from: e.target.value })); setData(null); }} />
+            <span className="mut">to</span>
+            <input type="date" className="in" aria-label="To" value={custom.to} min={custom.from || undefined} onChange={(e) => { setCustom((c) => ({ ...c, to: e.target.value })); setData(null); }} />
+            {!(custom.from && custom.to) && <span className="mut" style={{ fontSize: 12.5 }}>Pick both dates</span>}
+          </>
+        )}
+      </div>
+
       <div className="kpis" role="tablist" aria-label="Callback lists">
         {TABS.map(([k, l, c]) => (
           <button key={k} type="button" role="tab" aria-selected={pick === k} className={pick === k ? "sv3-tb on" : "sv3-tb"} onClick={() => setTab(k)}>
             <div className="l" style={c}>{l}</div>
-            <div className="v" style={c}>{data ? (data[k] || []).length : "—"}</div>
+            <div className="v" style={c}>{data ? (data.counts?.[k] ?? (data[k] || []).length) : "—"}</div>
           </button>
         ))}
       </div>

@@ -734,9 +734,23 @@ export default function ActiveCallModal() {
       : (new Date(callData.endedAt || now).getTime() - new Date(callData.answeredAt).getTime()) / 1000
     : 0;
 
+  // An ended call nobody answered must not keep saying "Dialing…" — say why it ended.
+  const notConnectedText = (() => {
+    const why = String(callData?.providerRaw?.HangupCauseName || callData?.notes || "").toLowerCase().replace(/[\s-]+/g, "_");
+    if (/unallocated|invalid_number|no_route|not_found/.test(why)) return "Not connected — number does not exist";
+    if (/busy/.test(why)) return "Not connected — busy";
+    if (/reject|declin/.test(why)) return "Not connected — call rejected";
+    if (/no_answer|timeout|not_answered/.test(why)) return "Not connected — not answered";
+    if (/switched_off|unreachable|subscriber_absent|absent/.test(why)) return "Not connected — switched off / not reachable";
+    if (/insufficient|balance|402/.test(why)) return "Not connected — calling balance low";
+    return "Not connected";
+  })();
+
   const timerText = callData
     ? callData.answeredAt
       ? fmtDuration(talkSeconds)
+      : isEnded
+      ? notConnectedText
       : callData.status === "ringing"
       ? "Ringing…"
       : "Dialing…"
@@ -874,9 +888,9 @@ export default function ActiveCallModal() {
 
           <div className="incall-header-actions">
             {/* Live Call Duration Clock */}
-            <div className="incall-timer-badge">
+            <div className="incall-timer-badge" title={timerText} style={isEnded && !callData?.answeredAt ? { color: "#fca5a5" } : undefined}>
               <ClockCircleOutlined style={{ fontSize: 16 }} />
-              {timerText}
+              {isEnded && !callData?.answeredAt ? "Not connected" : timerText}
             </div>
 
             {/* Minimize button */}
