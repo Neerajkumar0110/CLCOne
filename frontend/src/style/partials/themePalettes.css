@@ -97,7 +97,7 @@
   box-shadow: 0 22px 48px -18px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
 }
 
-:root[data-palette='blueLight'] :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select-selector, .hub-input, .hub-select) {
+:root[data-palette='blueLight'] :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select-selector, .hub-input, .hub-select):not(.auth-input-underline):not(.auth-card *) {
   background: rgba(255, 255, 255, 0.72) !important;
   border-color: rgba(203, 219, 232, 0.85) !important;
   backdrop-filter: blur(8px);
@@ -436,13 +436,7 @@
   color: #21143f !important;
 }
 
-:root[data-palette='purpleGradient'] .ant-input,
-:root[data-palette='purpleGradient'] .ant-input-affix-wrapper,
-:root[data-palette='purpleGradient'] .ant-input-number,
-:root[data-palette='purpleGradient'] .ant-picker,
-:root[data-palette='purpleGradient'] .ant-select-selector,
-:root[data-palette='purpleGradient'] .hub-input,
-:root[data-palette='purpleGradient'] .hub-select {
+:root[data-palette='purpleGradient'] :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select-selector, .hub-input, .hub-select):not(.auth-input-underline):not(.auth-card *) {
   background: #ffffff !important;
   border-color: #d8c8f8 !important;
   color: #21143f !important;
