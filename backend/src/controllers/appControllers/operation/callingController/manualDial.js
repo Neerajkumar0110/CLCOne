@@ -37,6 +37,14 @@ const dial = async (req, res) => {
     return res.status(400).json({ success: false, result: null, message: 'Enter a valid phone number.' });
   }
 
+  // Not the same customer again and again (redialGuard.dialCheck — 3 calls a
+  // day, a gap after a cut / unanswered call, none after 2 cuts, none while
+  // someone else is on a call with them). Every "call" button lands here.
+  const guard = await require('../../../../services/calling/redialGuard').dialCheck(b.phone);
+  if (!guard.ok) {
+    return res.status(429).json({ success: false, result: { until: guard.until, today: !!guard.today }, message: guard.reason });
+  }
+
   let contactName = b.contactName;
   let campaign = b.campaign || undefined;
   if (b.callLead) {

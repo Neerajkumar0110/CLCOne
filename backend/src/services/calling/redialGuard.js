@@ -133,4 +133,117 @@ async function autoDialCheck(phone, now = Date.now()) {
   return { ok: true };
 }
 
-module.exports = { autoDialCheck, everSpoke, spokeSet, spokeEntry, istDayStart, nextDayStart, AUTO_MAX_PER_DAY, AUTO_MIN_GAP_MS };
+// ── Every other way a customer gets called (user ask 2026-12-23: "ek customer
+// ko bar bar call nhi jaye … proper fix kro") ─────────────────────────────
+// 22–23 Dec: 72 customers were rung 2+ times, up to 6 times. Besides the
+// auto dialers (held above) two paths had no limit at all:
+//   - a user's own dial (Dialer, Call History, Leads, Callbacks row …) —
+//     e.g. 4 dials in 18 min to a number that was Busy every time;
+//   - the callback auto-dial, which re-rang every 15 min, 3 times, even after
+//     the customer cut the call.
+// One rule set, per customer, per IST day, counting every outbound call
+// whoever / whatever placed it:
+//   - someone is ringing / talking to them right now        → no
+//   - the customer cut / was busy REJECT_STOP times today      → no more today
+//   - last call cut / busy                                    → wait AUTO_MIN_GAP (2 h)
+//   - last call not picked up                                 → wait NO_ANSWER_GAP (30 min)
+//   - MAX_PER_DAY calls today                                 → no more today
+//     (one redial is allowed right after a talk that got cut, within 10 min)
+// If the CUSTOMER rang us after our last call, the count starts again from
+// that call — calling them back is what they want.
+const MAX_PER_DAY = Number(process.env.DIAL_MAX_PER_DAY || 3);
+const NO_ANSWER_GAP_MS = Number(process.env.DIAL_NO_ANSWER_GAP_MIN || 30) * 60 * 1000;
+const DROP_REDIAL_MS = 10 * 60 * 1000;
+const LIVE = ['queued', 'dialing', 'ringing', 'connected', 'onhold'];
+const LIVE_STALE_MS = 2 * 60 * 60 * 1000; // a 'connected' row older than this is a missed hangup, not a live call
+
+const hm = (d) => new Date(new Date(d).getTime() + IST).toISOString().slice(11, 16);
+const spokeCall = (r) => !!(r.answeredAt && r.agentLegAnswered);
+
+async function callsToday(p, now) {
+  return mongoose
+    .model('CallRecord')
+    .find({ created: { $gte: istDayStart(now), $lte: new Date(now) }, phone: { $in: variants(p) }, removed: { $ne: true } })
+    .select('created direction status answeredAt agentLegAnswered endedAt agentName providerRaw.HangupCauseName providerRaw.HangupCause')
+    .sort({ created: 1 })
+    .lean();
+}
+
+// today's outbound calls that count (after the customer's own last call to us)
+function countedOutbound(calls) {
+  let start = 0;
+  calls.forEach((r) => {
+    if (r.direction === 'Inbound') start = new Date(r.created).getTime();
+  });
+  return calls.filter((r) => r.direction === 'Outbound' && r.status !== 'cancelled' && new Date(r.created).getTime() > start);
+}
+
+function liveNow(calls, now) {
+  return calls.find((r) => LIVE.includes(r.status) && !r.endedAt && now - new Date(r.created).getTime() < LIVE_STALE_MS);
+}
+
+// → { ok: true } or { ok: false, until, today?, reason } — reason is shown to the user.
+async function dialCheck(phone, now = Date.now()) {
+  const p = last10(phone);
+  if (p.length < 8) return { ok: true };
+  const calls = await callsToday(p, now);
+  const live = liveNow(calls, now);
+  if (live) return { ok: false, until: new Date(now + 60 * 1000), reason: `This customer is already on a call${live.agentName ? ` with ${live.agentName}` : ''} right now.` };
+  const out = countedOutbound(calls);
+  if (!out.length) return { ok: true };
+  const tomorrow = nextDayStart(now);
+  const cut = out.filter(wasRejected).length;
+  if (cut >= REJECT_STOP) return { ok: false, today: true, until: tomorrow, reason: `The customer cut / was busy ${cut} times today — no more calls to this number today.` };
+  const last = out[out.length - 1];
+  const lastAt = new Date(last.created).getTime();
+  const lastEnd = new Date(last.endedAt || last.created).getTime();
+  const dropRedial = spokeCall(last) && now - lastEnd < DROP_REDIAL_MS && out.length === MAX_PER_DAY;
+  if (out.length >= MAX_PER_DAY && !dropRedial) return { ok: false, today: true, until: tomorrow, reason: `This customer has already been called ${out.length} times today — no more calls today.` };
+  if (wasRejected(last) && now - lastAt < AUTO_MIN_GAP_MS) {
+    const until = new Date(lastAt + AUTO_MIN_GAP_MS);
+    return { ok: false, until, reason: `The customer cut / was busy at ${hm(lastAt)} — you can call again after ${hm(until)}.` };
+  }
+  if (!spokeCall(last) && now - lastAt < NO_ANSWER_GAP_MS) {
+    const until = new Date(lastAt + NO_ANSWER_GAP_MS);
+    return { ok: false, until, reason: `Called at ${hm(lastAt)} and not picked up — you can call again after ${hm(until)}.` };
+  }
+  return { ok: true };
+}
+
+// The callback auto-dial (jobs/callingCallbackTick). A callback is a promise,
+// so its FIRST dial goes even when today's count is used up — but never while
+// the customer is on a call, never after they cut twice today, and not at
+// all if someone already spoke to them after it was set (→ done). A retry
+// only follows a call nobody picked up (not a cut / busy one), within the
+// day's count.
+// → { ok } | { ok:false, done?, giveUp?, reason }
+async function callbackDialCheck(cb, now = Date.now()) {
+  const p = last10(cb.phone);
+  if (p.length < 8) return { ok: true };
+  const calls = await callsToday(p, now);
+  if (liveNow(calls, now)) return { ok: false, reason: 'on a call now' };
+  const setAt = new Date(cb.created || 0).getTime();
+  if (calls.some((r) => spokeCall(r) && new Date(r.created).getTime() > setAt)) return { ok: false, done: true, reason: 'already spoke after the callback was set' };
+  const out = countedOutbound(calls);
+  if (out.filter(wasRejected).length >= REJECT_STOP) return { ok: false, giveUp: true, reason: 'customer cut / busy twice today' };
+  if (!cb.dialAttempts) return { ok: true };
+  const lastDial = cb.lastDialedAt ? new Date(cb.lastDialedAt).getTime() : 0;
+  const mine = out.filter((r) => new Date(r.created).getTime() >= lastDial - 5000);
+  if (mine.some(wasRejected)) return { ok: false, giveUp: true, reason: 'customer cut / was busy on the callback' };
+  if (out.length >= MAX_PER_DAY) return { ok: false, giveUp: true, reason: `${out.length} calls today` };
+  return { ok: true };
+}
+
+module.exports = {
+  autoDialCheck,
+  dialCheck,
+  callbackDialCheck,
+  everSpoke,
+  spokeSet,
+  spokeEntry,
+  istDayStart,
+  nextDayStart,
+  AUTO_MAX_PER_DAY,
+  AUTO_MIN_GAP_MS,
+  MAX_PER_DAY,
+};

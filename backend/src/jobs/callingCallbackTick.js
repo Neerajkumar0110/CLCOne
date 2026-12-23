@@ -7,6 +7,7 @@ const {
   withinCallingHours,
 } = require('../services/calling/callingShared');
 const { NON_SALES_ROLES } = require('../config/roles');
+const { callbackDialCheck } = require('../services/calling/redialGuard');
 
 // Rings a scheduled callback at the time the agent promised, instead of
 // leaving it as a row someone has to notice.
@@ -44,10 +45,14 @@ const TICK_MS = 30 * 1000;
 // shorter window would silently drop exactly those.
 const MAX_OVERDUE_MS = 24 * 60 * 60 * 1000;
 
-// Wait this long before re-dialling a callback nobody picked up.
-const RETRY_AFTER_MS = 15 * 60 * 1000;
+// Wait this long before re-dialling a callback nobody picked up (was 15 min ×
+// 3 — customers were rung 3 times in 30 min, user ask 2026-12-23). A cut /
+// busy callback is not re-dialled at all (redialGuard.callbackDialCheck).
+const RETRY_AFTER_MS = 30 * 60 * 1000;
+// No callback dial while the number had any call this recently.
+const RECENT_CALL_MS = 15 * 60 * 1000;
 
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 2;
 
 // How many callbacks one tick may place. Each needs its own free agent
 // anyway, so this is just a guard against a pathological backlog.
@@ -129,8 +134,22 @@ async function runCallbackTick() {
       seen.add(p);
       const recent = await mongoose
         .model('CallRecord')
-        .exists({ created: { $gte: new Date(now.getTime() - RETRY_AFTER_MS) }, phone: { $in: variants(p) } });
+        .exists({ created: { $gte: new Date(now.getTime() - RECENT_CALL_MS) }, phone: { $in: variants(p) } });
       if (recent) continue;
+    }
+
+    // Not the same customer again and again: no re-dial after they cut / were
+    // busy, none past today's count, and a callback someone already kept by
+    // speaking to them is done. A given-up callback stays Pending in the
+    // user's Callbacks list — only the automatic dial stops.
+    const g = await callbackDialCheck(cb, now.getTime());
+    if (!g.ok) {
+      if (g.done) {
+        await CallCallback.updateOne({ _id: cb._id, status: 'Pending' }, { $set: { status: 'Done', completedAt: now, updated: now } });
+      } else if (g.giveUp) {
+        await CallCallback.updateOne({ _id: cb._id }, { $set: { autoDialGaveUpAt: now, updated: now } });
+      }
+      continue;
     }
 
     // Calling hours belong to the campaign this callback came from; a

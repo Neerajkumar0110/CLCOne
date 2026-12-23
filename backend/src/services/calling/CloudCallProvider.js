@@ -319,6 +319,21 @@ class CloudCallProvider extends CallingProvider {
     );
     if (!lead) return { ok: false, error: 'No leads waiting in this campaign.' };
 
+    // Same hold as the pool / instant dialers (redialGuard.autoDialCheck):
+    // never a customer someone already spoke to, at most 3 a day, 2 h apart.
+    // A held lead waits one retry delay (status No Answer + lastAttemptAt now),
+    // a spoken-to one is closed.
+    const guard = await require('./redialGuard').autoDialCheck(lead.phone);
+    if (!guard.ok) {
+      await CallLead.updateOne(
+        { _id: lead._id },
+        guard.final
+          ? { $set: { status: 'Completed', lastAttemptAt: new Date() }, $inc: { attempts: -1 } }
+          : { $set: { status: 'No Answer', lastAttemptAt: new Date() }, $inc: { attempts: -1 } }
+      );
+      return { ok: false, error: `Held: ${guard.reason}` };
+    }
+
     const r = await this.placeCall({
       agent,
       phone: lead.phone,
