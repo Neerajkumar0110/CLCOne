@@ -21,6 +21,7 @@ import useResponsive from '@/hooks/useResponsive';
 import storePersist from '@/redux/storePersist';
 import ActiveCallModal from '@/components/ActiveCallModal';
 import InstantLeadAlert from '@/components/InstantLeadAlert';
+import CallNowAlert from '@/components/CallNowAlert';
 import BrowserPhone from '@/components/BrowserPhone';
 import MicGuard from '@/components/MicGuard';
 import useActivityTracker from '@/hooks/useActivityTracker';
@@ -58,7 +59,15 @@ export default function ErpCrmApp() {
 
   // const appSettings = useSelector(selectAppSettings);
 
-  const { isSuccess: settingIsloaded } = useSelector(selectSettings);
+  const { isSuccess: settingIsloaded, isLoading: settingLoading } = useSelector(selectSettings);
+  // The whole CRM waits for the settings. If that first request failed (the
+  // backend was restarting, a network blip) nothing asked again and the page
+  // sat on the spinner for good — try again every 3 s until it loads.
+  useEffect(() => {
+    if (settingIsloaded || settingLoading) return undefined;
+    const t = setTimeout(() => dispatch(settingsAction.list({ entity: 'setting' })), 3000);
+    return () => clearTimeout(t);
+  }, [settingIsloaded, settingLoading]);
 
   // useEffect(() => {
   //   const { loadDefaultLang } = storePersist.get('firstVisit');
@@ -85,6 +94,7 @@ export default function ErpCrmApp() {
     <>
       <ActiveCallModal />
       <InstantLeadAlert />
+      <CallNowAlert />
       <BrowserPhone />
       {/* Sales: mic permission first, then "your voice is not going" during calls (2026-12-18) */}
       {DEPARTMENT_ROLES.Sales.includes(role) && <MicGuard />}

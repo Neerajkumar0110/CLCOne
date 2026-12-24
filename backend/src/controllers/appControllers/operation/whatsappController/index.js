@@ -406,7 +406,13 @@ async function send(req, res) {
 // the code at src/public/curriculum/internx/. WhatsApp downloads it from the LIVE
 // address, so a laptop can send it too once the live CRM has the file.
 const CURRICULUM_PATH = '/public/curriculum/internx/InternX-AI-Curriculum-2026.pdf';
-const CURRICULUM_NAME = 'InternX-AI Curriculum - Foundation & Elite (2026).pdf';
+// sent one after another after the welcome text (2026-12-24: + brochure, placement agreement, sample certificate)
+const CALL_FILES = [
+  { path: CURRICULUM_PATH, mime: 'application/pdf', fileName: 'InternX-AI Curriculum - Foundation & Elite (2026).pdf', text: '📚 InternX-AI Curriculum — Foundation & Elite (2026)' },
+  { path: '/public/curriculum/internx/InternX-AI-Brochure-2026.pdf', mime: 'application/pdf', fileName: 'InternX-AI Brochure (2026).pdf', text: '📘 InternX-AI Brochure (2026)' },
+  { path: '/public/curriculum/internx/InternX-AI-Placement-Agreement-2026.pdf', mime: 'application/pdf', fileName: 'InternX-AI Placement Agreement (2026).pdf', text: '🤝 InternX-AI Placement Agreement (2026)' },
+  { path: '/public/curriculum/internx/InternX-AI-Sample-Certificate.png', mime: 'image/png', fileName: 'InternX-AI Sample Certificate.png', text: '🏅 Sample InternX-AI Internship Certificate' },
+];
 const LIVE_BASE = (process.env.PUBLIC_BASE_URL || process.env.ENQUIRY_FORM_BASE_URL || 'https://clcone.careerlabconsulting.com').replace(/\/+$/, '');
 
 // POST /api/whatsapp/send-curriculum { phone, name?, leadId? } — from the caller's
@@ -426,15 +432,18 @@ async function sendCurriculum(req, res) {
   if (shared) device = shared.device;
   if (!device || device.status !== 'connected') return bad(res, 409, 'Your WhatsApp is not connected. Open the WhatsApp button in the header and scan the QR code first.');
 
-  // the PDF must be reachable where WhatsApp fetches it — check before the welcome goes alone
-  const pdfUrl = LIVE_BASE + CURRICULUM_PATH;
-  let size = 0;
-  try {
-    const head = await fetch(pdfUrl, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
-    if (!head.ok || !/pdf/i.test(head.headers.get('content-type') || '')) throw new Error(`HTTP ${head.status}`);
-    size = Number(head.headers.get('content-length') || 0);
-  } catch (e) {
-    return bad(res, 503, 'The curriculum PDF is not on the live CRM yet (it goes there with the next deploy). Nothing was sent.');
+  // every file must be reachable where WhatsApp fetches it — check before the welcome goes alone
+  const files = [];
+  for (const f of CALL_FILES) {
+    const url = LIVE_BASE + f.path;
+    try {
+      const head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+      const type = head.headers.get('content-type') || '';
+      if (!head.ok || !(f.mime === 'application/pdf' ? /pdf/i.test(type) : /^image\//i.test(type))) throw new Error(`HTTP ${head.status}`);
+      files.push({ ...f, url, size: Number(head.headers.get('content-length') || 0) });
+    } catch (e) {
+      return bad(res, 503, `"${f.fileName}" is not on the live CRM yet (it goes there with the next deploy). Nothing was sent.`);
+    }
   }
 
   const name = String(b.name || '').trim().slice(0, 120);
@@ -469,14 +478,20 @@ async function sendCurriculum(req, res) {
     first = await sendWhatsAppMessage({ req, chat, device, text: welcome });
     ping();
     if (first.status === 'failed') return bad(res, 502, `Message not sent: ${first.error}`);
-    second = await sendWhatsAppMessage({ req, chat, device, text: '📚 InternX-AI Curriculum — Foundation & Elite (2026)', remote: { path: CURRICULUM_PATH, url: pdfUrl, mime: 'application/pdf', fileName: CURRICULUM_NAME, size } });
-    ping();
+    for (const f of files) {
+      second = await sendWhatsAppMessage({ req, chat, device, text: f.text, remote: { path: f.path, url: f.url, mime: f.mime, fileName: f.fileName, size: f.size } });
+      ping();
+      if (second.status === 'failed') {
+        second.failedFile = f.fileName;
+        break;
+      }
+    }
   } catch (e) {
     if (e.status) return bad(res, e.status, e.message);
     throw e;
   }
   require('../../../../services/marketing/chatLeads').pingChat('whatsapp', number, second.preview);
-  if (second.status === 'failed') return bad(res, 502, `The welcome message went, but the PDF did not: ${second.error}`);
+  if (second.status === 'failed') return bad(res, 502, `The welcome message went, but "${second.failedFile}" (and anything after it) did not: ${second.error}`);
   if (b.leadId && mongoose.isValidObjectId(b.leadId)) {
     await mongoose
       .model('Lead')

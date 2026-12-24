@@ -151,7 +151,7 @@ export default function AutoReply() {
           <span style={label}>Message — keep <code>{'{curriculumLink}'}</code>; also <code>{'{name}'}</code>, <code>{'{program}'}</code>, <code>{'{callTime}'}</code></span>
           <textarea style={{ ...input, minHeight: 130, resize: 'vertical' }} value={cfg.curriculumText} onChange={(e) => set({ curriculumText: e.target.value })} />
           <span style={{ ...label, marginTop: 12 }}>
-            Call screen welcome — the “Send curriculum on WhatsApp” button sends this from the caller’s own WhatsApp, then the InternX-AI curriculum PDF. Use <code>{'{name}'}</code> for the customer’s name
+            Call screen welcome — the “Send curriculum on WhatsApp” button sends this from the caller’s own WhatsApp, then the InternX-AI curriculum, brochure and placement agreement PDFs and the sample certificate photo. Use <code>{'{name}'}</code> for the customer’s name
           </span>
           <textarea
             style={{ ...input, minHeight: 100, resize: 'vertical' }}

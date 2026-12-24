@@ -56,7 +56,7 @@ async function sendWhatsAppMessage({ req, chat, device, text, file, replyTo, rem
       kind = /^image\/(jpeg|png|webp)$/.test(mime) ? 'image' : /^audio\//.test(mime) ? 'audio' : 'document';
       fileMedia = { url: media.saveFile(file.path, mime, file.originalname), mime, fileName: file.originalname, size: file.size };
     } else if (remote) {
-      kind = 'document';
+      kind = /^image\/(jpeg|png|webp)$/.test(String(remote.mime || '')) ? 'image' : 'document';
       fileMedia = { url: remote.path, mime: remote.mime, fileName: remote.fileName, size: remote.size };
     }
     drop();

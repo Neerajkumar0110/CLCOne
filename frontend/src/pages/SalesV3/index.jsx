@@ -23,6 +23,7 @@ const AutoDialer = lazy(() => import("./boards/AutoDialer"));
 const Dialer = lazy(() => import("./boards/Dialer"));
 const AgentScreen = lazy(() => import("./boards/AgentScreen"));
 const Callbacks = lazy(() => import("./boards/Callbacks"));
+const NoResponse = lazy(() => import("./boards/NoResponse"));
 const CallHistory = lazy(() => import("./boards/CallHistory"));
 const Recordings = lazy(() => import("./boards/Recordings"));
 const Reports = lazy(() => import("./boards/CallReports"));
@@ -75,6 +76,8 @@ function Board({ k, ownOnly, go, keys }) {
       return <AgentScreen go={go} />;
     case "callbacks":
       return <Callbacks />;
+    case "noresponse":
+      return <NoResponse />;
     case "history":
       return <CallHistory />;
     case "recordings":

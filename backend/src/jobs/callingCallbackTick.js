@@ -112,7 +112,7 @@ async function runCallbackTick() {
   // An inbound caller waiting on hold gets the next free user before any callback.
   const inb = await require('../services/calling/inboundRouting').inboundHolds().catch(() => ({ agents: new Set(), anyWaiting: 0 }));
   if (inb.anyWaiting) return 0;
-  due.sort((a, b) => (a.assignedAgent ? 0 : 1) - (b.assignedAgent ? 0 : 1));
+  due.sort((a, b) => (b.customerRequested ? 1 : 0) - (a.customerRequested ? 1 : 0) || (a.assignedAgent ? 0 : 1) - (b.assignedAgent ? 0 : 1));
 
   let placed = 0;
   const last10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
@@ -132,7 +132,8 @@ async function runCallbackTick() {
     if (p.length >= 8) {
       if (seen.has(p)) continue;
       seen.add(p);
-      const recent = await mongoose
+      // "Just Call Now": the customer asked a minute ago — no recent-call gap
+      const recent = !cb.customerRequested && await mongoose
         .model('CallRecord')
         .exists({ created: { $gte: new Date(now.getTime() - RECENT_CALL_MS) }, phone: { $in: variants(p) } });
       if (recent) continue;

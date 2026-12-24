@@ -162,6 +162,11 @@ const forwardTargets = async (req, res) => {
     .find({ removed: false, enabled: { $ne: false }, role: { $in: roles }, _id: { $ne: req.admin._id } })
     .select('name surname role')
     .lean();
+  // ?scope=team (outgoing-call Transfer): a Team Leader sees only their own team
+  if (req.query.scope === 'team' && req.admin.role === 'Team Leader') {
+    const ids = new Set(await require('../../../../services/whatsapp/teamShare').memberIdsOf(req.admin));
+    for (let i = admins.length - 1; i >= 0; i--) if (!ids.has(String(admins[i]._id))) admins.splice(i, 1);
+  }
   const states = await mongoose.model('AgentCallState').find({ agent: { $in: admins.map((a) => a._id) } }).select('agent status campaign').lean();
   const stBy = new Map(states.map((s) => [String(s.agent), s]));
   const online = inbound.onlineIds();

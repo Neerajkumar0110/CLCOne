@@ -140,20 +140,30 @@ const transfer = async (req, res) => {
       .select('name surname phone mobile contactNumber')
       .lean();
   }
+  // a Team Leader passes a call only to their own team (admins: anyone in Sales)
+  if (toAgent && req.admin.role === 'Team Leader') {
+    const ids = await require('../../../../services/whatsapp/teamShare').memberIdsOf(req.admin);
+    if (!ids.includes(String(toAgent._id))) {
+      return res.status(403).json({ success: false, result: null, message: 'You can transfer only to someone in your team.' });
+    }
+  }
+  const fromAgent = rec.agent;
   const r = await provider().transfer({
     callRecord: rec,
     target: req.body.target || (toAgent ? `${toAgent.name} ${toAgent.surname || ''}`.trim() : 'Queue'),
     toAgent,
     toNumber: req.body.toNumber || undefined,
     actorName: actorName(req),
+    by: req.admin,
   });
-  if (r.ok) {
-    await notifyAgentCallEvent(rec.agent, 'call:ended', r.callRecord || rec);
+  if (r.ok && fromAgent) {
+    const out = r.callRecord && r.callRecord.toObject ? r.callRecord.toObject() : r.callRecord || rec;
+    await notifyAgentCallEvent(fromAgent, 'call:ended', { ...out, transferredAway: true, transferredTo: r.name || out.transferredTo });
   }
   return res.status(r.ok ? 200 : 400).json({
     success: r.ok,
     result: r.callRecord,
-    message: r.ok ? `Transferred to ${req.body.target || 'agent'}` : r.error,
+    message: r.ok ? `Ringing ${r.name || req.body.target || 'them'} — the customer is moved to them and your line is closed.` : r.error,
   });
 };
 

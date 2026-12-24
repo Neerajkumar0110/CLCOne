@@ -398,3 +398,8 @@ textarea.ch2-in { padding: 10px 12px; resize: vertical; min-height: 64px; }
   .ch2-filters .ch2-search { flex-basis: auto; }
 }
 .ch2-filters .ch2-frow.main > .ch2-sel select:is([aria-label='Source'], [aria-label='Stage'], [aria-label='Quality']) { max-width: 112px; }
+
+/* Source multi-pick (antd Select) — same height / border as the other filters */
+.ch2-msel.ant-select .ant-select-selector { min-height: 44px; border-radius: 11px !important; border-color: var(--c-line) !important; background: var(--c-surface) !important; font: 600 13px Inter, sans-serif; align-items: center; }
+.ch2-msel.ant-select .ant-select-selection-placeholder { color: var(--c-text); font-weight: 600; }
+.ch2-filters.sheet .ch2-msel { width: 100%; max-width: none !important; }

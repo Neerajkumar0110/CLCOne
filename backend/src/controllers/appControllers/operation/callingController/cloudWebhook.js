@@ -310,6 +310,14 @@ const cloudWebhook = async (req, res) => {
         : 'failed'
     );
     if (rec.campaign) await recountCampaign(rec.campaign);
+    // nobody picked up → "we tried reaching you" WhatsApp from the Team Leader (once a day)
+    if (rec.direction === 'Outbound') {
+      try {
+        require('../../../../services/calling/noResponseNudge').onCallEnded(rec.toObject ? rec.toObject() : rec);
+      } catch (err) {
+        console.error('[no-response wa] hook failed:', err.message);
+      }
+    }
   } else if (rec.callLead && rec.status === 'connected') {
     await CallLead.updateOne({ _id: rec.callLead }, { $set: { status: 'Connected' } });
   }

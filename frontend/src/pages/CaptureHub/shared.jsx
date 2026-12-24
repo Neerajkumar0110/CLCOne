@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Select as AntSelect } from 'antd';
 import axios from 'axios';
 import dayjs from 'dayjs';
 import { API_BASE_URL, BASE_URL } from '@/config/serverApiConfig';
@@ -167,7 +168,7 @@ export function FilterBar({ f, setF, draftQ, setDraftQ, users, showQuality, show
   const chips = [];
   chips.push([presetLabel(f), f.preset !== '30d' ? () => setF((o) => ({ ...o, preset: '30d', from: '', to: '' })) : null, 'date range']);
   if (f.q) chips.push([`“${f.q}”`, () => { setDraftQ(''); set('q', ''); }, 'search']);
-  if (f.channel) chips.push([`Source: ${chMeta(f.channel).short}`, () => set('channel', ''), 'source']);
+  if (f.channel) chips.push([`Source: ${f.channel.split(',').map((c) => chMeta(c).short).join(' + ')}`, () => set('channel', ''), 'source']);
   if (f.stage) chips.push([`Stage: ${stageLabel(f.stage)}`, () => set('stage', ''), 'stage']);
   if (f.quality) chips.push([`Quality: ${QUALITY.find((x) => x[0] === f.quality)?.[1]}`, () => set('quality', ''), 'quality']);
   if (f.assignedUser) chips.push([`Sales user: ${userName(f.assignedUser)}`, () => set('assignedUser', ''), 'sales user']);
@@ -203,12 +204,20 @@ export function FilterBar({ f, setF, draftQ, setDraftQ, users, showQuality, show
               <span className="ch2-sel" style={{ paddingRight: 12 }}><input type="date" aria-label="To date" value={f.to} min={f.from || undefined} onChange={(e) => set('to', e.target.value)} /></span>
             </>
           )}
-          <span className="ch2-sel">
-            <select aria-label="Source" value={f.channel} onChange={(e) => set('channel', e.target.value)}>
-              <option value="">Source: All</option>
-              {CHANNEL_NAMES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </span>
+          {/* several sources at once (e.g. Meta + Google) — sent as channel=A,B */}
+          <AntSelect
+            mode="multiple"
+            aria-label="Source"
+            className="ch2-msel"
+            placeholder="Source: All"
+            allowClear
+            showSearch
+            maxTagCount="responsive"
+            value={f.channel ? f.channel.split(',') : []}
+            onChange={(v) => set('channel', (v || []).join(','))}
+            options={CHANNEL_NAMES.map((c) => ({ value: c, label: c }))}
+            style={{ minWidth: 200, maxWidth: 360 }}
+          />
           <span className="ch2-sel">
             <select aria-label="Stage" value={f.stage} onChange={(e) => set('stage', e.target.value)}>
               <option value="">Stage: All</option>

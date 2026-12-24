@@ -72,7 +72,12 @@ function getProvider() {
 // (dozens of Atlas queries), which is what made pages slow to load. With no
 // background jobs (serverless, a laptop on the shared DB) or the mock
 // provider, reads still drive it as before.
+// READ_TICK=0 (laptop backend/.env.local): a page read never runs the dialer
+// here — on the shared prod DB that made every calls page slow (dozens of DB
+// round trips per poll) and could even place real calls from the laptop.
+const READ_TICK_OFF = String(process.env.READ_TICK ?? '1') === '0';
 async function readTick() {
+  if (READ_TICK_OFF) return null;
   if (BACKGROUND_JOBS_ON && !callingConfig.isMock) return null;
   return getProvider().tick();
 }

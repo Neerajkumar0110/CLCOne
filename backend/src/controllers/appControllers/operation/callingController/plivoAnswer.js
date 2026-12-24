@@ -341,6 +341,124 @@ async function rerouteMissedPoolCall({ cfg, rec, secretQs }) {
   }
 }
 
+// ── outbound in-call transfer (user ask 2026-12-24: the Team Leader takes a
+// "Just Call Now" customer and passes them to someone in their team) ───────
+// The customer and the TL share room call-<id>, and either one leaving ends
+// it. So: ring the new user into a fresh room (call-<id>-x<n>), move the
+// customer there (Plivo "transfer a live call" → leg=xfer-hold), which ends
+// the old room and drops the TL. The new user's own answer / hangup come back
+// on leg=xfer-agent / xfer-agent-hangup. Not picked up → the customer hears a
+// short sorry and the TL gets a callback for them straight away.
+const xferRoomName = (crmCallId, n) => `call-${crmCallId}-x${n}`;
+const xferConferenceXml = (room, recordingCallbackUrl, startOnEnter) =>
+  `<Conference startConferenceOnEnter="${startOnEnter}" endConferenceOnExit="true" record="true" recordFileFormat="mp3" recordingCallbackUrl="${escapeXml(recordingCallbackUrl)}" recordingCallbackMethod="POST" waitSound="">${escapeXml(room)}</Conference>`;
+
+async function transferOutbound(rec, by, toAgentId) {
+  const cfg = callingConfig.cloud;
+  const p = cfg.plivo;
+  if (!p.authId || !p.authToken) return { ok: false, error: 'Calling is not set up on this server.' };
+  if (!rec || rec.direction !== 'Outbound') return { ok: false, error: 'Only an outgoing call can be transferred here.' };
+  if (rec.status !== 'connected' || !rec.agentLegAnswered) return { ok: false, error: 'Transfer works once you are talking to the customer.' };
+  if (!rec.providerCallId || /^cloud-/.test(String(rec.providerCallId))) return { ok: false, error: 'This call cannot be transferred.' };
+  if ((rec.transfers || []).some((t) => t.status === 'ringing')) return { ok: false, error: 'Already ringing someone — wait a moment.' };
+  if (String(toAgentId) === String(rec.agent)) return { ok: false, error: 'They are already on this call.' };
+  const inbound = require('../../../../services/calling/inboundRouting');
+  const u = await inbound.usable(toAgentId, { online: inbound.onlineIds(), needPresence: false });
+  if (!u) return { ok: false, error: 'That user is busy, on a break, or has no phone to ring.' };
+  let to = u.device.to;
+  if (u.device.kind === 'line') to = `${p.countryCode}${last10(u.admin.phone || u.admin.mobile || u.admin.contactNumber)}`;
+  if (!to) return { ok: false, error: 'That user has no phone to ring.' };
+  const toName = `${u.admin.name} ${u.admin.surname || ''}`.trim();
+
+  // claim the target (atomic — a pool call can't grab them at the same moment)
+  const AgentCallState = mongoose.model('AgentCallState');
+  await AgentCallState.updateOne({ agent: toAgentId }, { $setOnInsert: { agent: toAgentId, agentName: toName, status: 'Offline' } }, { upsert: true });
+  const prev = await AgentCallState.findOneAndUpdate(
+    { agent: toAgentId, status: { $nin: ['Ringing', 'OnCall'] } },
+    { $set: { status: 'Ringing', currentCall: rec._id, since: new Date() } },
+    { new: false }
+  ).lean();
+  if (!prev) return { ok: false, error: 'That user just got another call.' };
+  const prevStatus = prev.status || 'Offline';
+  const releaseTarget = () =>
+    AgentCallState.updateOne(
+      { agent: toAgentId, status: 'Ringing', currentCall: rec._id },
+      { $set: { status: ['Available', 'Wrapup'].includes(prevStatus) ? 'Available' : prevStatus, currentCall: null, since: new Date() } }
+    );
+
+  const n = (rec.transfers || []).length + 1;
+  const secretQs = cfg.webhookSecret ? `&secret=${encodeURIComponent(cfg.webhookSecret)}` : '';
+  const base = `${p.publicBaseUrl}/api/cloud-call/plivo-answer?crmCallId=${rec._id}&n=${n}${secretQs}`;
+  let requestId = null;
+  try {
+    const r = await fetch(`${p.apiBase}/v1/Account/${p.authId}/Call/`, {
+      method: 'POST',
+      headers: plivoAuthHeaders(p),
+      body: JSON.stringify({
+        from: rec.callerId || cfg.callerId,
+        to,
+        caller_name: String(rec.contactName || '').slice(0, 50) || undefined,
+        answer_url: `${base}&leg=xfer-agent&agentId=${toAgentId}`,
+        answer_method: 'POST',
+        ring_timeout: p.ringTimeoutSec || 30,
+        hangup_url: `${base}&leg=xfer-agent-hangup&agentId=${toAgentId}`,
+        hangup_method: 'POST',
+      }),
+    });
+    if (!r.ok) throw new Error(`Plivo said ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`);
+    const j = await r.json().catch(() => null);
+    requestId = j && (Array.isArray(j.request_uuid) ? j.request_uuid[0] : j.request_uuid);
+  } catch (err) {
+    await releaseTarget();
+    return { ok: false, error: `Could not ring ${toName}: ${err.message}` };
+  }
+
+  const fromId = rec.agent;
+  const fromName = rec.agentName || `${by.name} ${by.surname || ''}`.trim();
+  const fresh = await mongoose.model('CallRecord').findOneAndUpdate(
+    { _id: rec._id, status: 'connected' },
+    {
+      $set: {
+        xferRoom: xferRoomName(rec._id, n),
+        agent: toAgentId,
+        agentName: toName,
+        agentLegAnswered: false,
+        agentLegRequestId: requestId ? String(requestId) : undefined,
+        agentLegCallUuid: undefined,
+        missedByAgent: false,
+        transferStatus: 'ringing',
+        transferredTo: toName,
+        transferredToAgent: toAgentId,
+      },
+      $push: { transfers: { from: fromId, fromName, to: toAgentId, toName, at: new Date(), status: 'ringing' } },
+    },
+    { new: true }
+  );
+  if (!fresh) {
+    await releaseTarget();
+    return { ok: false, error: 'The customer is not on the line any more.' };
+  }
+  // move the customer to the new room — this drops the person passing it
+  await fetch(`${p.apiBase}/v1/Account/${p.authId}/Call/${fresh.providerCallId}/`, {
+    method: 'POST',
+    headers: plivoAuthHeaders(p),
+    body: JSON.stringify({ legs: 'aleg', aleg_url: `${base}&leg=xfer-hold`, aleg_method: 'POST' }),
+  }).catch((err) => console.error('[transfer] customer redirect failed:', err.message));
+
+  // the person who passed it: free again, no outcome to fill
+  if (fromId) {
+    const st = await AgentCallState.findOne({ agent: fromId }).select('campaign').lean();
+    await AgentCallState.updateOne(
+      { agent: fromId, currentCall: rec._id },
+      { $set: { status: st && st.campaign ? 'Available' : 'Offline', currentCall: null, awaitingOutcome: null, since: new Date() } }
+    );
+  }
+  const { notifyAgentCallEvent } = require('../../../../services/calling/callingShared');
+  notifyAgentCallEvent(toAgentId, 'call:incoming', { ...fresh.toObject(), ringingKind: 'forward', forwardedBy: fromName }).catch(() => {});
+  console.log(`[transfer] ${fromName} → ${toName} (${String(fresh.phone).slice(-4)})`);
+  return { ok: true, name: toName, callRecord: fresh, fromId };
+}
+
 // ── inbound: a stranger calling OUR number ──────────────────────────────
 async function handleInboundCall(req, res, cfg, secretQs) {
   const b = { ...req.query, ...(req.body || {}) };
@@ -633,6 +751,8 @@ const plivoAnswer = async (req, res) => {
     if (crmCallId && mongoose.isValidObjectId(crmCallId)) {
       const CallRecord = mongoose.model('CallRecord');
       const rec = await CallRecord.findOne({ _id: crmCallId, removed: false });
+      // transferred: the first user's leg ending is the hand-over, not a miss
+      if (rec && rec.xferRoom) return respondXml(res, '<Response></Response>');
       if (isSmartInbound(rec)) {
         const b = { ...req.query, ...(req.body || {}) };
         await require('../../../../services/calling/inboundRouting')
@@ -690,6 +810,83 @@ const plivoAnswer = async (req, res) => {
         await rerouteMissedPoolCall({ cfg, rec, secretQs }).catch((err) =>
           console.error('[plivoAnswer] pool reroute failed:', err.message)
         );
+      }
+    }
+    return respondXml(res, '<Response></Response>');
+  }
+
+  // ── outbound transfer: the customer moved to the new room ──
+  if (leg === 'xfer-hold') {
+    const rec = crmCallId && mongoose.isValidObjectId(crmCallId) ? await mongoose.model('CallRecord').findById(crmCallId).select('xferRoom agentName agentLegAnswered').lean() : null;
+    if (!rec || !rec.xferRoom) return respondXml(res, '<Response><Hangup/></Response>');
+    const cb = `${cfg.plivo.publicBaseUrl}/api/cloud-call/webhook?crmCallId=${crmCallId}${secretQs}`;
+    const first = String(rec.agentName || '').split(' ')[0];
+    const say = rec.agentLegAnswered ? '' : `<Speak voice="WOMAN" language="en-IN">Please stay on the line, we are connecting you to ${escapeXml(first || 'our team member')}.</Speak>`;
+    return respondXml(res, `<Response>${say}${xferConferenceXml(rec.xferRoom, cb, rec.agentLegAnswered ? 'true' : 'false')}</Response>`);
+  }
+  if (leg === 'xfer-agent') {
+    const rec = crmCallId && mongoose.isValidObjectId(crmCallId) ? await mongoose.model('CallRecord').findOne({ _id: crmCallId, removed: false }) : null;
+    const n = parseInt(req.query.n, 10) || 0;
+    if (!rec || !rec.xferRoom || String(rec.agent) !== String(req.query.agentId) || (rec.transfers || []).length !== n) {
+      return respondXml(res, '<Response><Hangup/></Response>');
+    }
+    if (['completed', 'failed', 'cancelled'].includes(rec.status)) {
+      return respondXml(res, '<Response><Speak voice="WOMAN" language="en-IN">The customer has already disconnected.</Speak><Hangup/></Response>');
+    }
+    const b = { ...req.query, ...(req.body || {}) };
+    rec.agentLegAnswered = true;
+    rec.agentLegCallUuid = b.CallUUID || b.call_uuid || undefined;
+    rec.transferStatus = 'completed';
+    if (rec.transfers[n - 1]) rec.transfers[n - 1].status = 'answered';
+    rec.markModified('transfers');
+    await rec.save();
+    const { notifyAgentCallEvent, setAgent } = require('../../../../services/calling/callingShared');
+    await setAgent(rec.agent, { status: 'OnCall', currentCall: rec._id, since: new Date() });
+    notifyAgentCallEvent(rec.agent, 'call:connected', rec).catch(() => {});
+    const cb = `${cfg.plivo.publicBaseUrl}/api/cloud-call/webhook?crmCallId=${crmCallId}${secretQs}`;
+    return respondXml(res, `<Response>${xferConferenceXml(rec.xferRoom, cb, 'true')}</Response>`);
+  }
+  if (leg === 'xfer-agent-hangup') {
+    const rec = crmCallId && mongoose.isValidObjectId(crmCallId) ? await mongoose.model('CallRecord').findOne({ _id: crmCallId, removed: false }) : null;
+    const n = parseInt(req.query.n, 10) || 0;
+    const t = rec && rec.transfers && rec.transfers[n - 1];
+    if (rec && t && t.status === 'ringing' && String(t.to) === String(req.query.agentId)) {
+      // the new user never picked up
+      t.status = 'missed';
+      rec.markModified('transfers');
+      rec.transferStatus = 'failed';
+      rec.missedByAgent = true;
+      rec.missedByAgentAt = new Date();
+      await rec.save();
+      await mongoose
+        .model('AgentCallState')
+        .updateOne({ agent: t.to, status: 'Ringing', currentCall: rec._id }, { $set: { status: 'Available', currentCall: null, since: new Date() } });
+      const { notifyAgentCallEvent } = require('../../../../services/calling/callingShared');
+      notifyAgentCallEvent(t.to, 'call:missed', rec).catch(() => {});
+      if (['connected', 'ringing', 'dialing', 'onhold'].includes(rec.status) && rec.providerCallId) {
+        await fetch(`${cfg.plivo.apiBase}/v1/Account/${cfg.plivo.authId}/Call/${rec.providerCallId}/`, {
+          method: 'POST',
+          headers: plivoAuthHeaders(cfg.plivo),
+          body: JSON.stringify({ legs: 'aleg', aleg_url: `${cfg.plivo.publicBaseUrl}/api/cloud-call/plivo-answer?crmCallId=${rec._id}&leg=no-agent${secretQs}`, aleg_method: 'GET' }),
+        }).catch(() => null);
+      }
+      // the person who passed it calls the customer back, first thing
+      if (t.from) {
+        await mongoose
+          .model('CallCallback')
+          .create({
+            phone: rec.phone,
+            contactName: rec.contactName || 'Customer',
+            scheduledAt: new Date(Date.now() + 60 * 1000),
+            notes: `Transfer to ${t.toName} was not picked up — call the customer back`,
+            assignedAgent: t.from,
+            assignedAgentName: t.fromName,
+            customerRequested: true,
+            source: 'transfer-missed',
+            createdByName: 'Call transfer',
+          })
+          .catch((err) => console.error('[transfer] callback failed:', err.message));
+        notifyAgentCallEvent(t.from, 'call:forward-failed', { ...rec.toObject(), forwardTo: t.toName }).catch(() => {});
       }
     }
     return respondXml(res, '<Response></Response>');
@@ -839,4 +1036,4 @@ const plivoAnswer = async (req, res) => {
   return bridgeToNumber({ cfg, res, crmCallId, dialNumber, callerId, secretQs, speakXml: GREETING_XML });
 };
 
-module.exports = { plivoAnswer, cancelAgentLeg };
+module.exports = { plivoAnswer, cancelAgentLeg, transferOutbound };

@@ -20,7 +20,9 @@ const RANGES = [
   ["this_month", "This month"],
   ["last_month", "Last month"],
   ["maximum", "All time"],
+  ["custom", "Custom"],
 ];
+const todayIst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const FB = "#1877F2";
 const IG = "#E1306C";
 const STATUS = {
@@ -259,6 +261,9 @@ function CampaignDetail({ campaign, range, initial, onClose }) {
 
 export default function FacebookLeadsDashboard({ connected }) {
   const [range, setRange] = useState("30d");
+  // Custom: one day (from = to) or any from → to (IST dates)
+  const [custom, setCustom] = useState({ from: todayIst(), to: todayIst() });
+  const q = range === "custom" ? `custom&from=${custom.from}&to=${custom.to || custom.from}` : range;
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -266,7 +271,7 @@ export default function FacebookLeadsDashboard({ connected }) {
   const [hideIdle, setHideIdle] = useState(false);
   const [open, setOpen] = useState(null); // { campaign, platform?, stage? } → CampaignDetail
 
-  const load = async (r = range) => {
+  const load = async (r = q) => {
     setLoading(true);
     setError("");
     const res = await request.get({ entity: `facebook/live-campaigns?range=${r}` });
@@ -276,9 +281,9 @@ export default function FacebookLeadsDashboard({ connected }) {
   };
 
   useEffect(() => {
-    if (connected) load(range);
+    if (connected) load(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected, range]);
+  }, [connected, q]);
 
   // "Connect chats": the same Facebook OAuth popup, asking also for the chat
   // permissions (backend connect.js ?chats=1) so Messenger / Instagram ad
@@ -351,7 +356,7 @@ export default function FacebookLeadsDashboard({ connected }) {
         setChatMsg("Checking the connection…");
         // give the chat poller one tick (20 s) to try the new permission
         setTimeout(async () => {
-          const fresh = await request.get({ entity: `facebook/live-campaigns?range=${range}` });
+          const fresh = await request.get({ entity: `facebook/live-campaigns?range=${q}` });
           if (fresh?.success) setData(fresh.result);
           const err = fresh?.result?.chatSync?.messengerError;
           if (!r && err) setChatMsg("Facebook was closed before the connection finished (or showed an error) — nothing changed. Click Connect chats again and press Continue; if Facebook shows an error, send a screenshot.");
@@ -398,7 +403,15 @@ export default function FacebookLeadsDashboard({ connected }) {
             {label}
           </button>
         ))}
-        {data && <span style={{ alignSelf: "center", fontSize: 11.5, color: "var(--hub-muted)", marginLeft: 6 }}>{data.since ? `${data.since} → ${data.until}` : "All time"}</span>}
+        {range === "custom" && (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <input type="date" aria-label="From date" value={custom.from} max={todayIst()} onChange={(e) => e.target.value && setCustom((c) => ({ from: e.target.value, to: c.to && c.to >= e.target.value ? c.to : e.target.value }))} style={{ height: 32, border: "1px solid var(--hub-border, #d0d5dd)", borderRadius: 8, padding: "0 8px", font: "inherit" }} />
+            <span style={{ fontSize: 12, color: "var(--hub-muted)" }}>to</span>
+            <input type="date" aria-label="To date" value={custom.to} min={custom.from} max={todayIst()} onChange={(e) => e.target.value && setCustom((c) => ({ ...c, to: e.target.value }))} style={{ height: 32, border: "1px solid var(--hub-border, #d0d5dd)", borderRadius: 8, padding: "0 8px", font: "inherit" }} />
+            <button type="button" className="hub-btn" onClick={() => setCustom((c) => ({ ...c, to: c.from }))} title="Show only the From day">One day</button>
+          </span>
+        )}
+        {data && <span style={{ alignSelf: "center", fontSize: 11.5, color: "var(--hub-muted)", marginLeft: 6 }}>{data.since ? (data.since === data.until ? data.since : `${data.since} → ${data.until}`) : "All time"}</span>}
         {/* Meta counts days in the ad account's own time zone — say so when its days differ from ours */}
         {data?.meta?.since && (data.meta.since !== data.since || data.meta.until !== data.until) && (
           <span style={{ alignSelf: "center", fontSize: 11.5, color: "#b45309", marginLeft: 6 }} title="Facebook reports spend, clicks and chats by the ad account's day, not India's day.">
@@ -551,7 +564,7 @@ export default function FacebookLeadsDashboard({ connected }) {
           </div>
         </>
       )}
-      {open && <CampaignDetail campaign={open.campaign} range={range} initial={open} onClose={() => setOpen(null)} />}
+      {open && <CampaignDetail campaign={open.campaign} range={q} initial={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

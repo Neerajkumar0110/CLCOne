@@ -38,6 +38,11 @@ const schema = new mongoose.Schema({
   // Set once the auto-dialer gives up, so the row stops being picked up but
   // the agent can still see why and call by hand.
   autoDialGaveUpAt: Date,
+  // The customer asked for this call themselves (WhatsApp "Just Call Now",
+  // services/calling/noResponseNudge.js): dialled as soon as its user is free —
+  // the day's call count and the 15-min recent-call gap don't hold it back.
+  customerRequested: { type: Boolean, default: false },
+  source: String,
 
   createdBy: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   createdByName: String,

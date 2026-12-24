@@ -29,21 +29,70 @@ const DEFAULTS = {
     '📚 Here is the curriculum{program}:\n{curriculumLink}\n\n' +
     'Our counsellor will call you{callTime} to guide you on the next steps. Feel free to reply here with any question.',
   // call screen "Send curriculum on WhatsApp" (from the caller's own number):
-  // this short welcome first, then the InternX-AI curriculum PDF
-  callWelcomeText:
-    'Hi{name}! 👋 Thank you for your time on the call today.\n\n' +
-    '📚 Sharing the complete *InternX-AI curriculum* (Foundation & Elite plans) with you below. Have a look, and feel free to reply here with any question.',
+  // this message first, then the curriculum, brochure, placement agreement
+  // PDFs and the sample certificate photo (user's text, 2026-12-24)
+  callWelcomeText: [
+    'Hi{name}! 👋',
+    '',
+    "It was a pleasure speaking with you today. Thank you for taking the time to connect with us!",
+    '',
+    "As discussed, I'm sharing the complete *InternX-AI Curriculum*, covering both the *Foundation and Elite Plans*, for your reference. 📚",
+    '',
+    'The curriculum will help you understand the learning journey, key concepts, practical exposure, and opportunities offered through the program.',
+    '',
+    '🌐 *EXPLORE CAREER LAB*',
+    '',
+    'Discover more about our company, products, platforms, and opportunities:',
+    '',
+    '🏢 *Official Website*',
+    'https://www.careerlabconsulting.com/',
+    '',
+    '💻 *SaaS Products*',
+    'https://www.careerlabconsulting.com/product',
+    '',
+    '🎓 *Internship Programs*',
+    'https://www.careerlabconsulting.com/internship',
+    '',
+    '🚀 *Freelance Portal – FreelanceX*',
+    'https://www.careerlabconsulting.com/freelancex',
+    '',
+    '💼 *Hiring & Job Portal – HireX*',
+    'https://www.careerlabconsulting.com/hirex',
+    '',
+    '🤝 *Franchisee & Reseller Portal*',
+    'https://franchisex.careerlabconsulting.com/',
+    '',
+    '🔗 *Our InternX-AI community on LinkedIn*',
+    'https://www.linkedin.com/in/deepika-singh-4bb756260',
+    'https://www.linkedin.com/in/poonam-rajdor-49531053/',
+    'https://www.linkedin.com/in/amritanjali-rani-4558b5117',
+    '',
+    "Please take your time to explore the curriculum and our platforms. If you have any questions or need clarification about either plan, feel free to reply here. I'd be happy to assist you!",
+    '',
+    'Looking forward to helping you take the next step in your AI learning journey. 🚀',
+    '',
+    '*Warm Regards,*',
+    '*Team Career Lab*',
+    '_Career Lab Consulting Pvt. Ltd._',
+  ].join('\n'),
   defaultCurriculumUrl: '',
   curriculumLinks: [], // [{ program, url }] — program names as on the enquiry form
   // a phone number from the form with no WhatsApp chat yet: message it from the business number too (they ticked consent)
   sendToFormOnly: false,
 };
 
+// earlier default call-screen welcome (before 2026-12-24) — replaced by the new text
+const OLD_CALL_WELCOME = [
+  'Hi{name}! 👋 Thank you for your time on the call today.\n\n' +
+    '📚 Sharing the complete *InternX-AI curriculum* (Foundation & Elite plans) with you below. Have a look, and feel free to reply here with any question.',
+];
+
 let cache = { at: 0, cfg: null };
 async function loadConfig({ fresh = false } = {}) {
   if (!fresh && cache.cfg && Date.now() - cache.at < 30000) return cache.cfg;
   const row = await mongoose.model('Setting').findOne({ ...KEY, removed: false }).lean();
   const cfg = { ...DEFAULTS, ...((row && row.settingValue) || {}) };
+  if (OLD_CALL_WELCOME.includes(String(cfg.callWelcomeText || '').trim())) cfg.callWelcomeText = DEFAULTS.callWelcomeText;
   cache = { at: Date.now(), cfg };
   return cfg;
 }

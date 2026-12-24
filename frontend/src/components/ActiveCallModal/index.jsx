@@ -35,6 +35,8 @@ import dayjs from "dayjs";
 import { request } from "@/request";
 import { silentGet } from "@/request/silent";
 import { getSocket } from "@/socket";
+import { useSelector } from "react-redux";
+import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { startPoll } from "@/utils/poll";
 import { usePermission } from "@/context/permissionContext";
 import { STAGE_NAMES, subStatusesFor, defaultSubStatus, stageConfig } from "@/config/leadStages";
@@ -419,6 +421,15 @@ export default function ActiveCallModal() {
   // Handler when a call ends
   const handleCallEnded = useCallback((payload) => {
     if (!payload || !payload.call) return;
+    // you passed this call to someone in your team — nothing to fill, close it
+    if (payload.call.transferredAway) {
+      if (activeCallIdRef.current && activeCallIdRef.current !== String(payload.call._id)) return;
+      message.success(`Call passed to ${payload.call.transferredTo || "your team member"} — they continue with the customer.`, 6);
+      setIsOpen(false);
+      setIsMinimized(false);
+      activeCallIdRef.current = null;
+      return;
+    }
     setCallData((prev) => (prev ? { ...prev, ...payload.call, status: "completed" } : payload.call));
   }, []);
 
@@ -701,16 +712,24 @@ export default function ActiveCallModal() {
   const [fwdTo, setFwdTo] = useState(undefined);
   const [fwdBusy, setFwdBusy] = useState(false);
   const isSmartInbound = callData?.direction === "Inbound" && callData?.inbound?.routedBy === "smart";
+  // Outgoing calls: a Team Leader (or admin) can pass the customer to someone
+  // in their team — e.g. a "Just Call Now" customer (backend plivoAnswer.transferOutbound).
+  const me = useSelector(selectCurrentAdmin);
+  const canTransferOut =
+    callData?.direction === "Outbound" && callData?.provider !== "mock" && ["Team Leader", "Sales Manager", "owner", "Super Admin", "Admin"].includes(me?.role);
+  const canPass = isSmartInbound || canTransferOut;
   const openForward = async () => {
     setFwdOpen((v) => !v);
     if (fwdTargets) return;
-    const r = await request.get({ entity: "calling/inbound/forward-targets" });
+    const r = await request.get({ entity: isSmartInbound ? "calling/inbound/forward-targets" : "calling/inbound/forward-targets?scope=team" });
     setFwdTargets(r?.success ? r.result : []);
   };
   const doForward = async () => {
     if (!callData || !fwdTo || fwdBusy) return;
     setFwdBusy(true);
-    const r = await request.post({ entity: `calling/inbound/${callData._id}/forward`, jsonData: { toAgent: fwdTo } });
+    const r = isSmartInbound
+      ? await request.post({ entity: `calling/inbound/${callData._id}/forward`, jsonData: { toAgent: fwdTo } })
+      : await request.post({ entity: `calling/agent/call/${callData._id}/transfer`, jsonData: { toAgent: fwdTo } });
     setFwdBusy(false);
     if (r?.success) {
       message.success(r.message, 6);
@@ -977,19 +996,19 @@ export default function ActiveCallModal() {
                 >
                   <CloseCircleOutlined /> Hang Up
                 </button>
-                {isSmartInbound && isConnected && (
-                  <button type="button" className={`incall-ctrl-btn ${fwdOpen ? "active" : ""}`} onClick={openForward} title="Forward this caller to someone else">
-                    <SwapOutlined /> Forward
+                {canPass && isConnected && (
+                  <button type="button" className={`incall-ctrl-btn ${fwdOpen ? "active" : ""}`} onClick={openForward} title={isSmartInbound ? "Forward this caller to someone else" : "Transfer this customer to someone in your team"}>
+                    <SwapOutlined /> {isSmartInbound ? "Forward" : "Transfer"}
                   </button>
                 )}
               </div>
             )}
-            {isSmartInbound && isConnected && fwdOpen && (
+            {canPass && isConnected && fwdOpen && (
               <div className="incall-card" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                 <Select
                   popupClassName="incall-popup"
                   style={{ flex: "1 1 220px" }}
-                  placeholder={fwdTargets ? "Forward to…" : "Loading…"}
+                  placeholder={fwdTargets ? (isSmartInbound ? "Forward to…" : "Transfer to…") : "Loading…"}
                   loading={!fwdTargets}
                   value={fwdTo}
                   onChange={setFwdTo}
@@ -1002,10 +1021,12 @@ export default function ActiveCallModal() {
                   }))}
                 />
                 <button type="button" className="incall-ctrl-btn" disabled={!fwdTo || fwdBusy} onClick={doForward}>
-                  {fwdBusy ? "Ringing…" : "Forward"}
+                  {fwdBusy ? "Ringing…" : isSmartInbound ? "Forward" : "Transfer"}
                 </button>
                 <div style={{ flex: "1 1 100%", fontSize: 12, color: "#94a3b8" }}>
-                  Their phone rings; the moment they pick up you're dropped and they continue with the caller.
+                  {isSmartInbound
+                    ? "Their phone rings; the moment they pick up you're dropped and they continue with the caller."
+                    : "The customer hears \"connecting you\" and waits while their phone rings — your line closes right away. If they don't pick up, the customer comes back to you as a callback."}
                 </div>
               </div>
             )}

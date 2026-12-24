@@ -100,7 +100,12 @@ function parseRange(q) {
 async function filterStages(req) {
   const q = req.query || {};
   const and = [];
-  if (q.channel) and.push({ channel: String(q.channel) });
+  // one source, or several picked together: ?channel=Google,Meta (Facebook / Instagram)
+  if (q.channel) {
+    const list = String(q.channel).split(',').map((s) => s.trim()).filter(Boolean);
+    if (list.length === 1) and.push({ channel: list[0] });
+    else if (list.length > 1) and.push({ channel: { $in: list } });
+  }
   if (q.stage) and.push({ stage: String(q.stage) });
   if (q.team) and.push({ team: String(q.team) });
   if (q.assignedUser === 'none') and.push({ assignedUser: null });

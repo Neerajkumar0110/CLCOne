@@ -12,7 +12,15 @@ const { requireConnection, decryptedUserToken } = require('./_helpers');
 //           campaign and platform, with where they stand in the pipeline.
 // A "health" block flags when Meta reports leads that never reached the CRM.
 
-const RANGES = ['today', 'yesterday', '7d', '30d', 'this_month', 'last_month', 'maximum'];
+const RANGES = ['today', 'yesterday', '7d', '30d', 'this_month', 'last_month', 'maximum', 'custom'];
+// custom: ?from=YYYY-MM-DD&to=YYYY-MM-DD (one day = same date twice)
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const customOf = (q) => {
+  const from = String((q && q.from) || '');
+  const to = String((q && q.to) || from);
+  if (!YMD.test(from) || !YMD.test(to)) return null;
+  return from <= to ? { from, to } : { from: to, to: from };
+};
 const DAY = 864e5;
 const istKey = (ms) => new Date(ms + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 const istStart = (key) => new Date(`${key}T00:00:00+05:30`);
@@ -22,7 +30,8 @@ const istStart = (key) => new Date(`${key}T00:00:00+05:30`);
 // days are the account's days — this account is America/Los_Angeles, so an
 // IST "today" asked before 13:30 IST was a day Meta had not started yet and
 // the table showed ₹0 / 0 for everything; user report 2026-12-23).
-function datesOf(range, dayKey) {
+function datesOf(range, dayKey, custom = null) {
+  if (range === 'custom' && custom) return { since: custom.from, until: custom.to };
   const now = Date.now();
   const today = dayKey(now);
   let since = today;
@@ -40,11 +49,13 @@ function datesOf(range, dayKey) {
 }
 
 function rangeOf(q) {
-  const range = RANGES.includes(q.range) ? q.range : '30d';
-  const { since, until } = datesOf(range, istKey);
+  let range = RANGES.includes(q.range) ? q.range : '30d';
+  const custom = range === 'custom' ? customOf(q) : null;
+  if (range === 'custom' && !custom) range = '30d';
+  const { since, until } = datesOf(range, istKey, custom);
   const crmFrom = since ? istStart(since) : null;
   const crmTo = new Date(istStart(until).getTime() + DAY);
-  return { range, since, until, crmFrom, crmTo };
+  return { range, since, until, crmFrom, crmTo, custom };
 }
 
 // Ad account time zone (Meta: timezone_name), cached per account.
@@ -64,9 +75,10 @@ async function accountTz(act, token) {
 }
 const keyIn = (tz) => (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 // Meta's dates for this range, in the ad account's time zone.
-async function metaRange(range, act, token) {
+async function metaRange(range, act, token, custom = null) {
   const tz = await accountTz(act, token);
-  const { since, until } = datesOf(range, keyIn(tz));
+  // a picked date is the same calendar date on Meta's side
+  const { since, until } = datesOf(range, keyIn(tz), custom);
   return { tz, metaSince: since, metaUntil: until, timeParams: since ? { time_range: JSON.stringify({ since, until }) } : { date_preset: 'maximum' } };
 }
 
@@ -81,7 +93,7 @@ const blankSplit = () => ({ facebook: 0, instagram: 0, messenger: 0, whatsapp: 0
 const liveCampaigns = async (req, res) => {
   const conn = await requireConnection(res, { needAdAccount: true });
   if (!conn) return;
-  const { range, since, until, crmFrom, crmTo } = rangeOf(req.query || {});
+  const { range, since, until, crmFrom, crmTo, custom } = rangeOf(req.query || {});
   const token = decryptedUserToken(conn);
   const act = conn.adAccountId;
 
@@ -89,7 +101,7 @@ const liveCampaigns = async (req, res) => {
   let campaigns = [];
   let insights = [];
   let metaError = null;
-  const { tz, metaSince, metaUntil, timeParams } = await metaRange(range, act, token);
+  const { tz, metaSince, metaUntil, timeParams } = await metaRange(range, act, token, custom);
   try {
     [campaigns, insights] = await Promise.all([
       graph.graphPaged(`/${act}/campaigns`, {
@@ -325,9 +337,9 @@ const campaignDetail = async (req, res) => {
   if (!conn) return;
   const id = String(req.params.campaignId || '');
   if (!/^(\d+|unknown)$/.test(id)) return res.status(400).json({ success: false, result: null, message: 'Bad campaign id.' });
-  const { range, since, until, crmFrom, crmTo } = rangeOf(req.query || {});
+  const { range, since, until, crmFrom, crmTo, custom } = rangeOf(req.query || {});
   const token = decryptedUserToken(conn);
-  const { timeParams } = await metaRange(range, conn.adAccountId, token);
+  const { timeParams } = await metaRange(range, conn.adAccountId, token, custom);
 
   let ads = [];
   let metaError = null;

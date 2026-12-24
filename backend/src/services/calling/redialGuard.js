@@ -111,6 +111,49 @@ async function spokeSet(phones) {
   return out;
 }
 
+// ── 5 calls in a row not connected → never again (user ask 2026-12-24:
+// "after 5 call not connect … dobara kabhi us number me call nhi jayega") ──
+// Counts our outbound calls that really went out (Plivo placed them) and
+// nobody spoke on, newest first, back to the last call someone spoke on or
+// the last time the CUSTOMER rang us — either one starts the count again.
+// A customer who taps "Just Call Now" (noResponseNudge) asked for the call,
+// so their callback still goes out.
+const STOP_AFTER_NOT_CONNECTED = Number(process.env.DIAL_STOP_AFTER_NOT_CONNECTED || 5);
+const placedCall = (r) => !!r.providerCallId && !/^cloud-/.test(String(r.providerCallId)) && r.status !== 'cancelled';
+async function notConnectedStreak(phone) {
+  const p = last10(phone);
+  if (p.length < 8) return 0;
+  const rows = await mongoose
+    .model('CallRecord')
+    .find({ phone: { $in: variants(p) }, removed: { $ne: true } })
+    .select('direction status providerCallId answeredAt agentLegAnswered created')
+    .sort({ created: -1 })
+    .limit(300)
+    .lean();
+  // taken off the list in the No Response WhatsApp tab → count from then
+  const from = await require('./noResponseNudge').unblockedAt(p).catch(() => null);
+  let n = 0;
+  for (const r of rows) {
+    if (from && new Date(r.created) <= from) break;
+    if (r.direction === 'Inbound') break;
+    if (r.answeredAt && r.agentLegAnswered) break;
+    if (placedCall(r) && !['queued', 'dialing', 'ringing', 'connected', 'onhold'].includes(r.status)) n++;
+  }
+  return n;
+}
+async function neverAgain(phone) {
+  if (!(STOP_AFTER_NOT_CONNECTED > 0)) return false;
+  return (await notConnectedStreak(phone)) >= STOP_AFTER_NOT_CONNECTED;
+}
+// the customer tapped "Just Call Now" in the last 24 h → they want the call
+async function customerAskedRecently(phone) {
+  const p = last10(phone);
+  if (p.length < 8) return false;
+  const M = mongoose.models.NoResponseNudge;
+  if (!M) return false;
+  return !!(await M.exists({ phone: p, clickedAt: { $gte: new Date(Date.now() - 864e5) } }));
+}
+
 // → { ok: true } or { ok: false, until: Date, reason, final? }
 // final = never auto-dial this number again (already spoken to).
 async function autoDialCheck(phone, now = Date.now()) {
@@ -119,6 +162,7 @@ async function autoDialCheck(phone, now = Date.now()) {
   // a CRM user's own phone is never a customer (2026-12-23: Tanisha was rung on her own number)
   if (await require('../whatsapp/teamShare').isStaffNumber(p)) return { ok: false, final: true, until: new Date(8.64e15), reason: 'staff number' };
   if (await everSpoke(p)) return { ok: false, final: true, until: new Date(8.64e15), reason: 'already spoke' };
+  if (await neverAgain(p)) return { ok: false, final: true, until: new Date(8.64e15), reason: `${STOP_AFTER_NOT_CONNECTED} calls in a row not connected` };
   const today = await mongoose
     .model('CallRecord')
     .find({ created: { $gte: istDayStart(now), $lte: new Date(now) }, direction: 'Outbound', phone: { $in: variants(p) } })
@@ -194,6 +238,9 @@ async function dialCheck(phone, now = Date.now(), opts = {}) {
   const live = liveNow(calls, now);
   if (live) return { ok: false, until: new Date(now + 60 * 1000), reason: `This customer is already on a call${live.agentName ? ` with ${live.agentName}` : ''} right now.` };
   if (opts.liveOnly) return { ok: true };
+  if ((await neverAgain(p)) && !(await customerAskedRecently(p))) {
+    return { ok: false, final: true, until: new Date(8.64e15), reason: `This number was called ${STOP_AFTER_NOT_CONNECTED} times in a row and never connected — it is not called again.` };
+  }
   const out = countedOutbound(calls);
   if (!out.length) return { ok: true };
   const tomorrow = nextDayStart(now);
@@ -229,6 +276,9 @@ async function callbackDialCheck(cb, now = Date.now()) {
   if (liveNow(calls, now)) return { ok: false, reason: 'on a call now' };
   const setAt = new Date(cb.created || 0).getTime();
   if (calls.some((r) => spokeCall(r) && new Date(r.created).getTime() > setAt)) return { ok: false, done: true, reason: 'already spoke after the callback was set' };
+  // the customer asked for this call ("Just Call Now") — only a live call holds it
+  if (cb.customerRequested) return { ok: true };
+  if (await neverAgain(p)) return { ok: false, giveUp: true, reason: `${STOP_AFTER_NOT_CONNECTED} calls in a row not connected` };
   const out = countedOutbound(calls);
   if (out.filter(wasRejected).length >= REJECT_STOP) return { ok: false, giveUp: true, reason: 'customer cut / busy twice today' };
   if (!cb.dialAttempts) return { ok: true };
@@ -245,6 +295,9 @@ module.exports = {
   callbackDialCheck,
   everSpoke,
   spokeSet,
+  notConnectedStreak,
+  neverAgain,
+  STOP_AFTER_NOT_CONNECTED,
   spokeEntry,
   istDayStart,
   nextDayStart,

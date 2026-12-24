@@ -181,6 +181,21 @@ const schema = new mongoose.Schema({
     callbackCreated: { type: Boolean, default: false },
   },
   agentLegCallUuid: String, // the answered agent leg — hung up on forward
+  // Outbound in-call transfer (plivoAnswer.transferOutbound, 2026-12-24): the
+  // customer is moved to a fresh room (xferRoom) and the new user is rung into
+  // it; the person who passed it is dropped. One row per hand-over.
+  xferRoom: String,
+  transfers: [
+    {
+      from: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
+      fromName: String,
+      to: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
+      toName: String,
+      at: Date,
+      status: { type: String, enum: ['ringing', 'answered', 'missed'], default: 'ringing' },
+      _id: false,
+    },
+  ],
 
   recording: { type: recordingSchema, default: () => ({}) },
 

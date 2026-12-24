@@ -27,6 +27,11 @@ const enquiryForm = require('../../controllers/corePublicControllers/enquiryForm
 router.route('/leads/enquiry').post(websiteLeadLimiter, catchErrors(enquiryForm.submitEnquiry));
 router.route('/enquiry').get(catchErrors(enquiryForm.renderEnquiryPage));
 
+// WhatsApp "Just Call Now" (no-response message) — corePublicControllers/callNow.js
+const callNow = require('../../controllers/corePublicControllers/callNow');
+const callNowLimiter = rateLimit({ windowMs: 60 * 1000, max: 10 });
+router.route('/call-now/:token').get(catchErrors(callNow.renderCallNowPage)).post(callNowLimiter, catchErrors(callNow.submitCallNow));
+
 // Hosted lead-capture landing page (point ad destination URLs here) + its
 // field config. Registered before the 3-segment file-serving catch-all
 // below so "/lead-form/website/config" isn't swallowed by it.

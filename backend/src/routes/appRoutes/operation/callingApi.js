@@ -65,6 +65,13 @@ router.route('/demos/join').get(catchErrors(demos.join));
 // Incoming calls (customers calling our number) — smart routing + forward.
 const inboundCalls = require('../../../controllers/appControllers/operation/callingController/inbound');
 router.route('/inbound').get(catchErrors(inboundCalls.list));
+// Sales › No Response WhatsApp tab (callingController/noResponse.js) — access checked inside
+const noResponse = require('../../../controllers/appControllers/operation/callingController/noResponse');
+router.route('/no-response').get(catchErrors(noResponse.list));
+router.route('/no-response/preview').get(catchErrors(noResponse.preview));
+router.route('/no-response/blocked').get(catchErrors(noResponse.blocked));
+router.route('/no-response/unblock').post(catchErrors(noResponse.unblock));
+router.route('/no-response/config').put(catchErrors(noResponse.saveConfig)).post(catchErrors(noResponse.saveConfig));
 router.route('/inbound/forward-targets').get(catchErrors(inboundCalls.forwardTargets));
 router.route('/inbound/:id/forward').post(catchErrors(inboundCalls.forward));
 router.route('/team-activity').get(catchErrors(c.teamActivityList));

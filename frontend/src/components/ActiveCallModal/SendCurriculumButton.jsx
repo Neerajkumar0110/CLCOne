@@ -26,7 +26,7 @@ export default function SendCurriculumButton({ phone, name, leadId }) {
     setSending(false);
     if (res?.success) {
       setSentTo(phone);
-      message.success("Welcome message and curriculum PDF sent on WhatsApp");
+      message.success("Welcome message, curriculum, brochure, placement agreement and sample certificate sent on WhatsApp");
     } else message.error(res?.message || "Could not send the curriculum.", 6);
   };
 
@@ -35,7 +35,7 @@ export default function SendCurriculumButton({ phone, name, leadId }) {
       type="button"
       className={`incall-btn-wa ${already ? "is-sent" : ""}`}
       disabled={sending}
-      title={connected ? `Welcome + InternX-AI curriculum PDF, from your WhatsApp${access.device?.phoneNumber ? ` (+${access.device.phoneNumber})` : ""}` : "Link your WhatsApp first (header WhatsApp button)"}
+      title={connected ? `Welcome message + curriculum, brochure, placement agreement PDFs + sample certificate, from your WhatsApp${access.device?.phoneNumber ? ` (+${access.device.phoneNumber})` : ""}` : "Link your WhatsApp first (header WhatsApp button)"}
       onClick={send}
     >
       {sending ? <span className="incall-btn-spin" aria-hidden="true" /> : <WhatsAppOutlined />}

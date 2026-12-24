@@ -500,15 +500,12 @@ class CloudCallProvider extends CallingProvider {
   }
 
   // ── in-call transfer ─────────────────────────────────────────────────
-  // Not implemented for Plivo yet — needs a Live Call Control adapter.
-  // Surface that cleanly rather than pretending it worked.
-  async transfer({ callRecord }) {
-    return {
-      ok: false,
-      code: 'unsupported',
-      error: 'In-call transfer is not supported on the Plivo provider yet.',
-      callRecord,
-    };
+  // Outgoing calls: to another CRM user (plivoAnswer.transferOutbound, 2026-12-24).
+  // Incoming calls use Forward (inboundRouting.forward).
+  async transfer({ callRecord, toAgent, by }) {
+    if (!toAgent || !toAgent._id) return { ok: false, error: 'Pick who to transfer the call to.', callRecord };
+    const r = await require('../../controllers/appControllers/operation/callingController/plivoAnswer').transferOutbound(callRecord, by || {}, toAgent._id);
+    return r.ok ? { ok: true, callRecord: r.callRecord, name: r.name, fromId: r.fromId } : { ok: false, error: r.error, callRecord };
   }
 
   async hangup({ callRecord, disposition, notes, actorName }) {

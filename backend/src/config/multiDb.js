@@ -206,6 +206,7 @@ const DB_MAP = {
   CallCampaign: 'operationDb',
   CallLead: 'operationDb',
   CallRecord: 'operationDb',
+  NoResponseNudge: 'operationDb',
   CodeEditorTicket: 'operationDb',
   DemoBooking: 'operationDb',
   DemoRoom: 'operationDb',
