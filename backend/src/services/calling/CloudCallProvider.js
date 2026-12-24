@@ -606,6 +606,11 @@ class CloudCallProvider extends CallingProvider {
   // Called by the callingDialerTick job (and by the read endpoints as a
   // serverless fallback). Idempotent, safe to run every few seconds.
   async tick() {
+    // A machine with no Plivo keys (a developer's copy on the shared DB) must
+    // not run the dialer at all: it can't place a call, but before this it
+    // still picked pool leads, wrote "Plivo not configured" failures and used
+    // up their attempts (24 Dec 2026: 89 leads burnt in 2 h).
+    if (!this._ready) return { advanced: 0, skipped: 'Plivo not configured on this machine' };
     const CallRecord = mongoose.model('CallRecord');
     const CallLead = mongoose.model('CallLead');
     const CallCampaign = mongoose.model('CallCampaign');
@@ -706,6 +711,23 @@ class CloudCallProvider extends CallingProvider {
     // its outcome (a late hangup webhook re-set it) is cleared here, and so
     // is one whose response was saved some other way (only a user ever sets
     // a call's disposition).
+    // An outcome left pending from an older call (yesterday, or hours ago —
+    // the user closed the tab) must not keep that user off the dialer for
+    // good: after 2 h it is dropped and they get calls again.
+    {
+      const stale = await AgentCallState.find({ awaitingOutcome: { $ne: null } }).select('awaitingOutcome').lean();
+      if (stale.length) {
+        const old = await CallRecord.find({
+          _id: { $in: stale.map((w) => w.awaitingOutcome) },
+          $or: [{ endedAt: { $lte: new Date(now - 2 * 60 * 60 * 1000) } }, { endedAt: null, created: { $lte: new Date(now - 3 * 60 * 60 * 1000) } }],
+        })
+          .select('_id')
+          .lean();
+        if (old.length) {
+          await AgentCallState.updateMany({ awaitingOutcome: { $in: old.map((d) => d._id) } }, { $set: { awaitingOutcome: null } });
+        }
+      }
+    }
     const waiting = await AgentCallState.find({ status: 'Wrapup', awaitingOutcome: { $ne: null } })
       .select('awaitingOutcome')
       .lean();

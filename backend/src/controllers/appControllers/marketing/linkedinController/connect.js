@@ -8,7 +8,15 @@ const { buildOAuthDialogUrl } = require('../../../../utils/linkedinAdsClient');
 // scopes so callback.js can identify the connecting LinkedIn member via
 // getUserInfo() — the ads scopes alone don't grant access to that endpoint
 // (see the comment on linkedinAdsClient.getUserInfo).
-const SCOPE = ['r_ads', 'r_ads_leadgen_automation', 'rw_ads', 'openid', 'profile', 'email'].join(' ');
+//
+// r_ads_leadgen_automation only exists once LinkedIn approves the "Lead Sync
+// API" product for the Developer App — asking for it before that makes the
+// whole login fail with "Scope r_ads_leadgen_automation is not authorized
+// for your application". So it is asked for only when LINKEDIN_LEADGEN=1
+// (set it after LinkedIn approves Lead Sync). LINKEDIN_SCOPES (space
+// separated) overrides the whole list if the app has a different set.
+const SCOPE = (process.env.LINKEDIN_SCOPES || '').trim()
+  || ['r_ads', ...(process.env.LINKEDIN_LEADGEN === '1' ? ['r_ads_leadgen_automation'] : []), 'rw_ads', 'openid', 'profile', 'email'].join(' ');
 
 // GET /api/linkedin/connect (authenticated) — mints a short-lived `state`
 // identifying the connecting admin (this app's frontend auth is
