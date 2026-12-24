@@ -36,7 +36,10 @@ const FRESH_PRIORITY = 10;
 // Until 2026-11-17: every 10 min, 5 tries — the same customer was rung again
 // and again and kept rejecting. Now 2 h apart, 3 tries; services/calling/
 // redialGuard.js also caps every auto dial to a number at 3 a day.
-const FRESH_RETRY_MS = 2 * 60 * 60 * 1000;
+// 2026-12-24 (user ask): 30 min, not 2 h — a New Lead that did not pick up is
+// tried again sooner. A customer who CUT / was busy still waits 2 h and the
+// 3-a-day cap still holds: redialGuard.autoDialCheck runs before every dial.
+const FRESH_RETRY_MS = 30 * 60 * 1000;
 const FRESH_MAX_ATTEMPTS = 3;
 
 // Daily re-dial (user request 2026-11-12): when these stages are in the picked
