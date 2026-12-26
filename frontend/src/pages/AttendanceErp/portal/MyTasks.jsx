@@ -7,7 +7,7 @@ import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { useToast } from '../ui';
 import SubmitTaskModal from './SubmitTaskModal';
-import { TASK_ST_C, PRIORITY_C, useTasks, progressOf, todayIst, isClosed, roleName, closeDemo } from './tasksStore';
+import { TASK_ST_C, PRIORITY_C, useTasks, progressOf, todayIst, isClosed, roleName, closeDemo, givenAgainIds } from './tasksStore';
 import { KeyOutlined } from '@ant-design/icons';
 import api, { erpPreview } from '../api';
 import { PlayCircleOutlined, PauseCircleOutlined, HourglassOutlined } from '@ant-design/icons';
@@ -78,9 +78,12 @@ export default function MyTasks() {
 
   const tk = todayIst();
   // overdue: past the due date, or its working time ran out (2026-12-21)
-  const isOver = (t) => !isClosed(t) && ((t.due && t.due < tk) || timeOver(t));
+  // given again (2026-12-24): the old copy stays Overdue and is closed — work on the new one
+  const againSet = useMemo(() => givenAgainIds(tasks), [tasks]);
+  const gone = (t) => againSet.has(t.id);
+  const isOver = (t) => gone(t) || (!isClosed(t) && ((t.due && t.due < tk) || timeOver(t)));
   const counts = useMemo(() => ({
-    Open: tasks.filter((t) => !isClosed(t)).length,
+    Open: tasks.filter((t) => !isClosed(t) && !gone(t)).length,
     'In progress': tasks.filter((t) => t.status === 'In progress').length,
     Overdue: tasks.filter(isOver).length,
     Submitted: tasks.filter((t) => t.status === 'Submitted').length,
@@ -88,9 +91,9 @@ export default function MyTasks() {
     All: tasks.length,
   }), [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = tasks
-    .filter((t) => (tab === 'All' ? true : tab === 'Open' ? !isClosed(t) : tab === 'Overdue' ? isOver(t) : t.status === tab))
+    .filter((t) => (tab === 'All' ? true : tab === 'Open' ? !isClosed(t) && !gone(t) : tab === 'Overdue' ? isOver(t) : t.status === tab))
     .filter((t) => !q.trim() || `${t.title} ${t.from} ${t.desc}`.toLowerCase().includes(q.trim().toLowerCase()))
-    .sort((a, b) => isClosed(a) - isClosed(b) || String(a.due).localeCompare(String(b.due)));
+    .sort((a, b) => (isClosed(a) || gone(a)) - (isClosed(b) || gone(b)) || String(a.due).localeCompare(String(b.due)));
   const openSheet = (t) => window.open(`/employee/tasks/${t.id}`, '_blank', 'noopener');
 
   return (
@@ -131,9 +134,10 @@ export default function MyTasks() {
           const p = progressOf(t);
           const over = isOver(t);
           const sent = isClosed(t);
+          const again = gone(t) ? tasks.find((x) => x.againOf === t.id) : null;
           const waiting = !sent && (!t.clock || t.clock.state === 'waiting');
           return (
-            <article key={t.id} className={`tk${sent ? ' sent' : over ? ' over' : ''}`} style={{ '--c': PRIORITY_C[t.priority] }}>
+            <article key={t.id} className={`tk${gone(t) ? ' over' : sent ? ' sent' : over ? ' over' : ''}`} style={{ '--c': PRIORITY_C[t.priority] }}>
               <button type="button" className="tk-main" onClick={() => openSheet(t)} title="Open the sheet in a new tab">
                 <span className="tk-ic"><TableOutlined /></span>
                 <div className="tk-body">
@@ -151,8 +155,8 @@ export default function MyTasks() {
                     {t.timeMin ? <span className="tk-time"><TimeIc /> {fmtTime(t.timeMin)}</span> : null}
                     <span className={over ? 'late' : ''}><CalendarOutlined /> {over ? 'Overdue · ' : 'Due '}{t.due}</span>
                     <i className="ts-chip" style={{ '--c': PRIORITY_C[t.priority] }}>{t.priority}</i>
-                    <i className="ts-chip" style={{ '--c': TASK_ST_C[t.status] }}>{t.status}</i>
-                    {!sent && <Clock c={t.clock} now={now} />}
+                    {gone(t) ? <i className="ts-chip" style={{ '--c': '#DC2626' }}>Overdue</i> : <i className="ts-chip" style={{ '--c': TASK_ST_C[t.status] }}>{t.status}</i>}
+                    {!sent && !gone(t) && <Clock c={t.clock} now={now} />}
                   </div>
                 </div>
               </button>
@@ -161,7 +165,9 @@ export default function MyTasks() {
                   <div className="ts-prog-bar"><i style={{ width: `${p.pct}%` }} /></div>
                   <span><b>{p.done}</b>/{p.total} run · <b className="ok">{p.pass || 0}</b> pass · <b className="bad">{p.fail || 0}</b> fail</span>
                 </div>
-                {sent ? (
+                {gone(t) ? (
+                  <span className="tk-sent" style={{ color: '#B91C1C' }}><WarningOutlined /> Overdue — given to you again{again && again.due ? ` for ${again.due}` : ''}. Work on the new one.</span>
+                ) : sent ? (
                   <span className="tk-sent"><CheckCircleFilled /> {t.status === 'Done' ? `Done${t.reviewedBy ? ` · by ${t.reviewedBy}` : ''}` : `Sent to ${(t.submittedTo || []).join(', ')} · waiting for review`}</span>
                 ) : (
                   <div className="tk-acts">

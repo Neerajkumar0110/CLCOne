@@ -106,7 +106,9 @@ export default function BrowserPhone() {
         // ("No Answer") even though the phone was registered.
         // debug OFF: the SDK logs bare "undefined" lines at ERROR level; every failure we care about
         // (onLoginFailed, onCallFailed, onMediaPermission, onConnectionChange) is handled and reported below.
-        const sdk = new window.Plivo({ debug: "OFF", permOnClick: true, enableTracking: false, closeProtection: true, audioConstraints: true });
+        // Clear, real-time voice (2026-12-24): Plivo's AI noise remover (RNNoise) on every call,
+        // the nearest media region, and no auto-gain (it pumps up room noise while the agent is quiet).
+        const sdk = new window.Plivo({ debug: "OFF", permOnClick: true, enableTracking: false, closeProtection: true, enableNoiseReduction: true, clientRegion: "south_asia", audioConstraints: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
         sdkRef.current = sdk;
         const rebuild = () => {
           if (resettingRef.current) return;

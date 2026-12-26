@@ -582,6 +582,14 @@ export default function ActiveCallModal() {
       return;
     }
 
+    // The customer picked up: an outcome must be picked when the call is
+    // submitted, or the lead keeps its old stage (e.g. "No Response · Ringing"
+    // from an earlier call) although they talked (2026-12-24, 7067913602).
+    if (closeAfter && callData.answeredAt && !disposition) {
+      message.warning("The customer picked up — pick what happened on the call (Call outcome) before you submit.");
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {

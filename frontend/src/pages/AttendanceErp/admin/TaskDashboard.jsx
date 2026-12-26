@@ -6,7 +6,7 @@ import {
   ArrowUpOutlined, ArrowDownOutlined, LeftOutlined, RightOutlined, ReloadOutlined, ClockCircleOutlined, DownloadOutlined,
   CloseOutlined, EditOutlined, TableOutlined, LinkOutlined, UserOutlined, FieldTimeOutlined, AimOutlined, CustomerServiceOutlined, HistoryOutlined, SendOutlined,
   CopyOutlined, CheckOutlined, DownOutlined, TeamOutlined, RetweetOutlined, RedoOutlined } from '@ant-design/icons';
-import { isClosed, progressOf, TASK_ST, TASK_ST_C, PRIORITY_C } from '../portal/tasksStore';
+import { isClosed, progressOf, TASK_ST, TASK_ST_C, PRIORITY_C, givenAgainIds } from '../portal/tasksStore';
 import { deptName } from '@/config/roles';
 import { Modal } from '../ui';
 import { deptDetails } from './deptTaskForms';
@@ -242,7 +242,10 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
   const [calM, setCalM] = useState(tk.slice(0, 7));
   const [calOpen, setCalOpen] = useState(''); // day whose tasks are all shown ("+N more" clicked)
   // overdue: past the due date, or its working time ran out (2026-12-21)
-  const isOver = (t) => !isClosed(t) && ((t.due && t.due < tk) || timeOver(t));
+  // given again (2026-12-24): the old copy stays Overdue for good, even if submitted later
+  const againSet = useMemo(() => givenAgainIds(tasks), [tasks]);
+  const isOver = (t) => againSet.has(t.id) || (!isClosed(t) && ((t.due && t.due < tk) || timeOver(t)));
+  const againOf = (t) => (againSet.has(t.id) ? (tasks || []).find((x) => x.againOf === t.id) || null : null);
 
   // date window on the day a task was given
   const win = useMemo(() => {
@@ -356,7 +359,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     const work = [
       canManage(t) && { key: 'edit', label: mi(EditOutlined, '#2563EB', 'Edit task', 'title, person, due date') },
       t.sheet && { key: 'sheet', label: mi(TableOutlined, '#0891B2', 'Open sheet', 'opens in a new tab') },
-      onAgain && canManage(t) && isOver(t) && { key: 'again', label: mi(RedoOutlined, '#EA580C', 'Assign again for today', 'same task, same person — due today; this one stays overdue') },
+      onAgain && canManage(t) && isOver(t) && !againSet.has(t.id) && { key: 'again', label: mi(RedoOutlined, '#EA580C', 'Assign again for today', 'same task, same person — due today; this one stays overdue') },
       onRepeat && canManage(t) && repRoot(t) && { key: 'repeat', label: mi(RetweetOutlined, rOn ? '#DC2626' : '#9333EA', rOn ? 'Stop daily repeat' : 'Repeat daily', rOn ? 'no new copy from tomorrow' : 'same task every day (Mon–Sat) till you stop') },
     ].filter(Boolean);
     const st = [
@@ -378,7 +381,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     const c = over ? ST.over : t.status === 'Submitted' ? ST.rev : t.status === 'Done' ? ST.done : t.status === 'In progress' ? ST.prog : TASK_ST_C[t.status] || ST.open;
     return <span className="td-st" style={{ '--c': c }}>{over ? 'Overdue' : STL[t.status] || t.status}</span>;
   };
-  const Mod = ({ t }) => { const d = deptOf(t); return <span className="td-mod" style={{ '--c': modColor(d) }}>{deptName(d)}</span>; };
+  const Mod = ({ t }) => { const d = deptOf(t); return <span className="td-mod" style={{ '--c': modColor(d) }} title={deptName(d)}>{deptName(d)}</span>; };
   const Prog = ({ t }) => { const p = pctOf(t); return <span className="td-prog" title={progressOf(t).total ? 'From the sheet rows / status' : 'By status'}><span><i style={{ width: `${p}%`, background: t.status === 'Done' ? ST.done : isOver(t) ? ST.over : ST.pri }} /></span><b>{p}%</b></span>; };
   const daysLeft = (due) => { const n = daysBetween(tk, due); return n === 0 ? 'Today' : n === 1 ? '1 day left' : `${n} days left`; };
 
@@ -411,7 +414,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     // details cards, progress, activity timeline; right: status card, assignment & timeline,
     // target & status
     const dc = modColor(deptOf(t));
-    const stC = t.status === 'Done' ? ST.done : over ? ST.over : t.status === 'In progress' ? ST.prog : t.status === 'Submitted' ? ST.rev : t.status === 'Changes needed' ? '#C2410C' : ST.pri;
+    const stC = over ? ST.over : t.status === 'Done' ? ST.done : t.status === 'In progress' ? ST.prog : t.status === 'Submitted' ? ST.rev : t.status === 'Changes needed' ? '#C2410C' : ST.pri;
     const tm = t.timeMin ? `${Math.floor(t.timeMin / 60) ? `${Math.floor(t.timeMin / 60)}h ` : ''}${t.timeMin % 60 ? `${t.timeMin % 60}m` : ''}`.trim() : '';
     const human = (k) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
     const tgts = Object.entries(t.targets || {}).filter(([, v]) => Number(v) > 0);
@@ -427,8 +430,10 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
       { at: t.assignedAt, title: 'Task created', by: t.from || 'Admin' },
       ...(t.history || []).map((h) => ({ at: h.at, title: h.note || (STL[h.status] || h.status), by: h.by, st: h.status })),
     ];
+    const again = againOf(t);
+    if (againSet.has(t.id)) acts.push({ at: (t.givenAgain && t.givenAgain.at) || (again && again.assignedAt), title: `Given again${again && again.due ? ` for ${fmtD(again.due)}` : ''} — this one stays Overdue`, by: (t.givenAgain && t.givenAgain.by) || (again && again.from) || '', st: 'Overdue' });
     const dueN = t.due ? daysBetween(tk, t.due) : null;
-    const dueTag = !t.due || isClosed(t) ? null : timeOver(t) ? 'Time over' : over ? `${daysBetween(t.due, tk)}d overdue` : dueN === 0 ? 'Today' : dueN === 1 ? 'Tomorrow' : `${dueN} days left`;
+    const dueTag = againSet.has(t.id) ? 'Given again' : !t.due || isClosed(t) ? null : timeOver(t) ? 'Time over' : over ? `${daysBetween(t.due, tk)}d overdue` : dueN === 0 ? 'Today' : dueN === 1 ? 'Tomorrow' : `${dueN} days left`;
     const side = [
       [UserOutlined, 'Assigned to', <div className="tdx-who" key="a"><Avatar name={t.assigneeName} size={34} /><span className="tdx-who-t"><b>{t.assigneeName || "—"}</b><small>{t.assigneeRole || deptName(deptOf(t))}</small></span>{canManage(t) && <button type="button" className="tdx-pen" title="Edit task" onClick={() => { setSelId(null); onEdit(t); }}><EditOutlined /></button>}</div>],
       [SendOutlined, 'Given by', <span key="g"><b>{t.from || 'Admin'}{mine(t) ? ' (you)' : ''}</b>{t.viaHead ? <small>via department head</small> : null}{t.passedBy ? <small>passed on by {t.passedBy}</small> : null}</span>],
@@ -452,7 +457,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
               <div className="tdx-chips">
                 <span style={{ '--c': dc }}><i className="dot" />{deptName(deptOf(t))}</span>
                 <span style={{ '--c': PRIORITY_C[t.priority || 'Medium'] || '#64748B' }}><i className="dot" />{t.priority || 'Medium'}</span>
-                <span style={{ '--c': stC }}><i className="dot" />{over && !isClosed(t) ? 'Overdue' : STL[t.status] || t.status}</span>
+                <span style={{ '--c': stC }}><i className="dot" />{over ? 'Overdue' : STL[t.status] || t.status}</span>
                 {t.taskType && <span style={{ '--c': ST.pri }}><AppstoreOutlined />{t.taskType}</span>}
                 {repOn(t) && <span style={{ '--c': '#9333EA' }} title="A fresh copy of this task every day, Monday to Saturday"><RetweetOutlined />Repeats daily</span>}
               </div>
@@ -499,7 +504,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
             <aside className="tdx-side">
               <div className="tdx-status" style={{ '--c': stC }}>
                 <span className="tdx-status-ic"><AimOutlined /></span>
-                <div><small>Task Status</small><b>{over && !isClosed(t) ? 'Overdue' : STL[t.status] || t.status}</b></div>
+                <div><small>Task Status</small><b>{over ? 'Overdue' : STL[t.status] || t.status}</b></div>
                 {canReviewRow(t) && <span className="tdx-status-dd"><DownOutlined /></span>}
                 {canReviewRow(t) && <select aria-label="Change status" value={t.status} onChange={(e) => onStatus(t, e.target.value)}>{TASK_ST.map((x) => <option key={x} value={x}>{STL[x] || x}</option>)}</select>}
               </div>
@@ -526,7 +531,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
           <footer className="tdx-foot">
             {canDelete(t) && <button type="button" className="tdx-b del" onClick={() => { if (onDelete(t)) setSelId(null); }}><DeleteOutlined /> Delete</button>}
             <span style={{ flex: 1 }} />
-            {onAgain && canManage(t) && isOver(t) && <button type="button" className="tdx-b again" onClick={() => { setSelId(null); onAgain(t); }} title="Give the same task to the same person again, due today — this one stays overdue"><RedoOutlined /> Assign again for today</button>}
+            {onAgain && canManage(t) && isOver(t) && !againSet.has(t.id) && <button type="button" className="tdx-b again" onClick={() => { setSelId(null); onAgain(t); }} title="Give the same task to the same person again, due today — this one stays overdue"><RedoOutlined /> Assign again for today</button>}
             {onRepeat && canManage(t) && repRoot(t) && <button type="button" className={`tdx-b${repOn(t) ? ' rep-on' : ''}`} onClick={() => onRepeat(repRoot(t), !repOn(t))} title={repOn(t) ? 'Stop making a new copy every day' : 'Give this same task every day (Mon–Sat) until you stop it'}><RetweetOutlined /> {repOn(t) ? 'Stop daily' : 'Repeat daily'}</button>}
             {nT > 0 && <button type="button" className="tdx-b" onClick={() => onTargets(t)}><AimOutlined /> Targets ({nT})</button>}
             {t.sheet && <button type="button" className="tdx-b" onClick={() => onOpenSheet(t)}><TableOutlined /> Open sheet</button>}
@@ -783,7 +788,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
                     <td><Mod t={t} /></td>
                     <td><Pri p={t.priority} /></td>
                     <td><St t={t} /></td>
-                    <td><span className="td-who"><Avatar name={t.assigneeName} size={26} /><span>{t.assigneeName}</span></span></td>
+                    <td><span className="td-who" title={t.assigneeName}><Avatar name={t.assigneeName} size={26} /><span>{t.assigneeName}</span></span></td>
                     <td className={isOver(t) ? 'bad' : ''}>{fmtD(t.due)}</td>
                     <td><Prog t={t} /></td>
                     <td>

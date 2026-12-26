@@ -190,7 +190,8 @@ async function list(me, { mine = false } = {}) {
   }
   else if (mine || !isAdmin(me)) q.assignee = me._id;
   // clocks first: end a task whose time is used up, start the next waiting one
-  const who = q.assignee ? [me._id] : await M().distinct('assignee', { removed: false, 'clock.state': 'running', ...(q.$or ? { $or: q.$or } : {}) });
+  // (2026-12-24: also people with a task not started yet — in office time it starts on its own)
+  const who = q.assignee ? [me._id] : await M().distinct('assignee', { removed: false, ...(q.$or ? { $and: [{ $or: q.$or }] } : {}), $or: [{ 'clock.state': 'running' }, { 'clock.state': { $in: [null] }, status: { $nin: CLOSED } }] });
   for (const a of who) await C().advance(a).catch((e) => console.error('[task-clock]', e.message)); // eslint-disable-line no-await-in-loop
   const docs = await M().find(q).sort({ created: -1 }).lean();
   return withClocks(docs);
@@ -238,6 +239,17 @@ async function put(me, key, body) {
       // the giver's name always from the account itself — a browser may still hold an old name (2026-12-22: 'IDURAR Admin')
       if (!t.passedById) t.from = fullName(me) || t.from;
       const d = await M().create({ key: String(key), assignee, status: t.status, data: t, createdBy: me._id, updatedBy: me._id });
+      // given again (2026-12-24): the old copy is marked — it stays Overdue, can't be started or
+      // submitted any more, and its running clock stops so this new copy can start
+      if (t.againOf && String(t.againOf) !== String(key)) {
+        const old = await M().findOne({ key: String(t.againOf), removed: false });
+        if (old) {
+          if (!(old.data && old.data.givenAgain)) {
+            await M().updateOne({ _id: old._id }, { $set: { 'data.givenAgain': { id: String(key), due: t.due || '', at: new Date().toISOString(), by: fullName(me) } } });
+          }
+          if (old.assignee) await C().advance(old.assignee).catch((e) => console.error('[task-clock]', e.message));
+        }
+      }
       afterSave(me, null, t);
       return out(d);
     }
@@ -255,7 +267,7 @@ async function put(me, key, body) {
     await cur.save();
     if (reopened || moved) await C().reset(cur.key);
     else if (moreTime) await C().moreTime(cur.key);
-    if (CLOSED.includes(t.status) && cur.assignee) await C().advance(cur.assignee).catch(() => {});
+    if ((CLOSED.includes(t.status) || (t.givenAgain && !before.givenAgain)) && cur.assignee) await C().advance(cur.assignee).catch(() => {});
     afterSave(me, before, t);
     return (await withClocks([await M().findOne({ _id: cur._id }).lean()]))[0];
   }
@@ -263,6 +275,7 @@ async function put(me, key, body) {
   if (!cur || cur.removed) throw err(404, 'Task not found.');
   if (String(cur.assignee) !== String(me._id)) throw err(403, 'This task is not yours.');
   const was = cur.data || {};
+  if (t.status && t.status !== was.status && (await C().givenAgain(cur))) throw err(409, 'This task was given to you again — it stays Overdue and can no longer be submitted. Work on the new copy.');
   if (CLOSED.includes(was.status)) throw err(409, was.status === 'Done' ? 'This task is done — it can no longer be changed.' : 'This task is submitted and waiting for review.');
   const next = { ...was };
   if (t.sheet) next.sheet = t.sheet;

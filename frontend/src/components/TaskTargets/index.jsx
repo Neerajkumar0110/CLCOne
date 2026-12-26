@@ -129,7 +129,7 @@ function TaskCard({ t, onChanged, team = null, learner = false, expanded = true,
     setBusy(false);
     if (r && r.success) {
       const n = nextTaskStart();
-      message.success(n ? `Started ✓ — the countdown begins ${n.label} (task hours are Mon–Sat, 10:00 AM – 8:30 PM)` : `Started — ${fmtTime(t.timeMin)} countdown running`);
+      message.success(n ? `Started ✓ — the countdown begins ${n.label} (task hours: Mon–Sat from 10:00 AM, overtime after 8:30 PM counts while on duty)` : `Started — ${fmtTime(t.timeMin)} countdown running`);
       onChanged();
     } else message.error((r && r.message) || 'Could not start the task.');
   };

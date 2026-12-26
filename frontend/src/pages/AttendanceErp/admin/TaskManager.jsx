@@ -9,7 +9,7 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { request } from '@/request';
 import { Modal, ModalHead, useToast } from '../ui';
 import { useLite } from './shared';
-import { TASK_ST_C, PRIORITY_C, uid, useTasks, todayIst, TASK_ST, isClosed, reviewTask, canReview, DEMO_ROLES, roleName, closeDemo } from '../portal/tasksStore';
+import { TASK_ST_C, PRIORITY_C, uid, useTasks, todayIst, TASK_ST, isClosed, reviewTask, canReview, DEMO_ROLES, roleName, closeDemo, givenAgainIds } from '../portal/tasksStore';
 import api from '../api';
 import TASK_TEMPLATES from './taskTemplates';
 import { formOf, deptDetails, DEPT_FORMS } from './deptTaskForms';
@@ -521,7 +521,9 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
 
   const tk = todayIst();
   // overdue: past the due date, or its working time ran out (2026-12-21)
-  const isOver = (t) => !isClosed(t) && ((t.due && t.due < tk) || timeOver(t));
+  // given again (2026-12-24): the old copy stays Overdue for good, even if submitted later
+  const againSet = useMemo(() => givenAgainIds(tasks), [tasks]);
+  const isOver = (t) => againSet.has(t.id) || (!isClosed(t) && ((t.due && t.due < tk) || timeOver(t)));
   // a Team Leader reviews / edits only the tasks THEY gave; a task given to them is read-only for them
   const mine = (t) => !!me && String(t.createdById || '') === String(me._id);
   const reviewer = canReview(me);
@@ -552,7 +554,9 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
     if (n.kind === 'target') n.targetFrom = ist(0);
     if (t.sheet && Array.isArray(t.sheet.rows)) n.sheet = { cols: (t.sheet.cols || []).map((c) => ({ ...c })), rows: t.sheet.rows.map((r) => ({ ...r, id: uid() })) };
     if (n.demoRole) setTimeout(() => makeDemo(n), 0);
-    setTasks((list) => [n, ...list]);
+    // the old one is marked: it stays Overdue and can no longer be started or submitted
+    const at = new Date().toISOString();
+    setTasks((list) => [n, ...list.map((x) => (x.id === t.id ? { ...x, givenAgain: { id: n.id, due: n.due, at, by: myName }, history: [...(x.history || []), { at, by: myName, status: x.status, note: `Given again for ${n.due} — this one stays Overdue` }] } : x))]);
     toast.res({ success: true }, `Given again to ${n.assigneeName || 'them'} — due today`);
   };
   const setRepeat = (t, on) => {

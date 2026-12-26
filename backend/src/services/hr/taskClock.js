@@ -29,7 +29,10 @@ const err = (status, message) => Object.assign(new Error(message), { status });
 const IST = 5.5 * 3600e3;
 const DAY_FROM = 10 * 60; // minutes after midnight IST
 const DAY_TO = 20 * 60 + 30;
-function hourSpans(from, to) {
+// overtime (2026-12-24, user ask): after 20:30 the clock goes on while the employee is
+// still on duty (logged in to the ERP), till the task's time is used up — up to midnight.
+const OT_TO = 24 * 60;
+function hourSpans(from, to, overtime = false) {
   const out = [];
   const a = typeof from === 'number' ? from : from.getTime();
   const b = typeof to === 'number' ? to : to.getTime();
@@ -39,19 +42,19 @@ function hourSpans(from, to) {
   for (let i = 0; i < 400 && day - IST < b; i += 1, day += 864e5) {
     if (new Date(day).getUTCDay() !== 0) {
       const s = Math.max(a, day - IST + DAY_FROM * 60000);
-      const e = Math.min(b, day - IST + DAY_TO * 60000);
+      const e = Math.min(b, day - IST + (overtime ? OT_TO : DAY_TO) * 60000);
       if (e > s) out.push([s, e]);
     }
   }
   return out;
 }
 // keep only the parts of spans that fall in task hours
-const inHours = (spans) => spans.flatMap(([s, e]) => hourSpans(s, e));
-function inTaskHours(at = Date.now()) {
+const inHours = (spans, overtime = false) => spans.flatMap(([s, e]) => hourSpans(s, e, overtime));
+function inTaskHours(at = Date.now(), overtime = false) {
   const d = new Date((typeof at === 'number' ? at : at.getTime()) + IST);
   if (d.getUTCDay() === 0) return false;
   const m = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return m >= DAY_FROM && m < DAY_TO;
+  return m >= DAY_FROM && m < (overtime ? OT_TO : DAY_TO);
 }
 
 async function tracked(adminId) {
@@ -85,8 +88,9 @@ async function workSpans(adminId, from, to) {
 
 // minutes worked since `from` (up to `to`), and the moment `needMin` was reached (or null)
 async function worked(adminId, from, to, needMin, isTracked) {
-  // only task hours count — for a tracked employee, only their on-duty time inside them
-  const spans = inHours(isTracked ? await workSpans(adminId, from, to) : [[from.getTime(), to.getTime()]]);
+  // only task hours count — for a tracked employee, only their on-duty time inside them,
+  // plus overtime after 20:30 while still on duty (an untracked one stops at 20:30)
+  const spans = isTracked ? inHours(await workSpans(adminId, from, to), true) : inHours([[from.getTime(), to.getTime()]]);
   let acc = 0;
   for (const [s, e] of spans) {
     const len = (e - s) / 60000;
@@ -98,7 +102,7 @@ async function worked(adminId, from, to, needMin, isTracked) {
 
 // is the employee on duty right now (so a running clock is moving)?
 async function onDuty(adminId, isTracked) {
-  if (!inTaskHours()) return { yes: false, why: 'Outside task hours (Mon–Sat 10:00 AM – 8:30 PM)' };
+  if (!inTaskHours(Date.now(), !!isTracked)) return { yes: false, why: 'Outside task hours (Mon–Sat from 10:00 AM)' };
   if (!isTracked) return true;
   const open = await M('ErpActivity').findOne({ admin: adminId, endAt: null }).sort({ startAt: -1 }).select('type label').lean();
   if (open && WORK.includes(open.type)) return { yes: true };
@@ -118,14 +122,25 @@ async function advance(adminId) {
   const isTracked = await tracked(adminId);
   for (let guard = 0; guard < 20; guard += 1) {
     // eslint-disable-next-line no-await-in-loop
-    const docs = await T.find({ assignee: adminId, removed: false, 'data.kind': { $ne: 'target' } }) /* a target task runs till its due date, not on the clock */.select('key status data.status data.timeMin data.due data.priority data.submittedAt clock created').lean();
+    const docs = await T.find({ assignee: adminId, removed: false, 'data.kind': { $ne: 'target' } }) /* a target task runs till its due date, not on the clock */.select('key status data.status data.timeMin data.due data.priority data.submittedAt data.againOf data.givenAgain clock created').lean();
+    // given again (2026-12-24): an old copy handed out again is closed for work — the new copy is the one to do
+    const againKeys = new Set(docs.map((d) => d.data && d.data.againOf).filter(Boolean));
+    const gone = (d) => !!(d.data && d.data.givenAgain) || againKeys.has(d.key);
     const running = docs.find((d) => d.clock && d.clock.state === 'running');
     let endedAt = null;
     if (running) {
       const st = (running.data && running.data.status) || running.status;
       const need = Math.max(1, Number(running.data && running.data.timeMin) || 60) - (running.clock.baseMin || 0);
       const start = new Date(running.clock.startedAt);
-      if (CLOSED.includes(st)) {
+      if (gone(running) && !CLOSED.includes(st)) {
+        const ga = running.data && running.data.givenAgain;
+        const at = new Date((ga && ga.at) || Date.now());
+        // eslint-disable-next-line no-await-in-loop
+        const w = await worked(adminId, start, at < start ? start : at, Infinity, isTracked);
+        endedAt = at < start ? start : at;
+        // eslint-disable-next-line no-await-in-loop
+        await T.updateOne({ _id: running._id, 'clock.state': 'running' }, { $set: { 'clock.state': 'ended', 'clock.endedAt': endedAt, 'clock.endReason': 'given-again', 'clock.usedMin': Math.round((running.clock.baseMin || 0) + w.min) } });
+      } else if (CLOSED.includes(st)) {
         const at = new Date((running.data && running.data.submittedAt) || Date.now());
         // eslint-disable-next-line no-await-in-loop
         const w = await worked(adminId, start, at < start ? start : at, Infinity, isTracked);
@@ -141,8 +156,16 @@ async function advance(adminId) {
         await T.updateOne({ _id: running._id, 'clock.state': 'running' }, { $set: { 'clock.state': 'ended', 'clock.endedAt': endedAt, 'clock.endReason': 'time', 'clock.usedMin': Math.round((running.clock.baseMin || 0) + need) } });
       }
     }
-    if (!endedAt) return; // nothing was running: wait for the employee to choose
-    const waiting = docs.filter((d) => d !== running && !(d.clock && d.clock.state) && !CLOSED.includes((d.data && d.data.status) || d.status)).sort(orderNext);
+    // nothing running (2026-12-24, user ask): in office time the next waiting task starts on
+    // its own — no Start button needed (an employee the ERP tracks: only while on duty)
+    if (!endedAt && !running) {
+      if (!inTaskHours()) return;
+      // eslint-disable-next-line no-await-in-loop
+      const duty = await onDuty(adminId, isTracked);
+      if (!(duty === true || (duty && duty.yes))) return;
+    } else if (!endedAt) return;
+    if (!endedAt) endedAt = new Date();
+    const waiting = docs.filter((d) => d !== running && !gone(d) && !(d.clock && d.clock.state) && !CLOSED.includes((d.data && d.data.status) || d.status)).sort(orderNext);
     if (!waiting.length) return;
     const next = waiting[0];
     // eslint-disable-next-line no-await-in-loop
@@ -150,8 +173,16 @@ async function advance(adminId) {
       { _id: next._id, $or: [{ clock: null }, { 'clock.state': { $exists: false } }, { 'clock.state': null }] },
       { $set: { clock: { state: 'running', startedAt: endedAt, baseMin: (next.clock && next.clock.baseMin) || 0, auto: true }, 'data.status': 'In progress', status: 'In progress' } }
     );
+    if (!running) return; // auto start: one task, done
     // loop: the task just started may itself already be over (long time away)
   }
+}
+
+// an old copy that was handed out again ("Assign again for today"), marked or not
+async function givenAgain(d) {
+  if (!d) return false;
+  if (d.data && d.data.givenAgain) return true;
+  return !!(await M('ErpTask').exists({ removed: false, 'data.againOf': String(d.key) }));
 }
 
 // the employee picks a task to start
@@ -163,6 +194,7 @@ async function start(me, key) {
   if (String(d.assignee) !== String(me._id)) throw err(403, 'This task is not yours.');
   const st = (d.data && d.data.status) || d.status;
   if (CLOSED.includes(st)) throw err(409, 'This task is already submitted.');
+  if (await givenAgain(d)) throw err(409, 'This task was given to you again — it stays Overdue. Work on the new copy.');
   if (d.clock && d.clock.state === 'running') return { ok: true };
   if (d.clock && d.clock.state === 'ended') throw err(409, "This task's time is over — ask for more time.");
   const other = await T.findOne({ assignee: me._id, removed: false, 'clock.state': 'running', _id: { $ne: d._id } }).select('data.title').lean();
@@ -227,4 +259,4 @@ async function moreTime(key) {
   if (d && d.clock && d.clock.state === 'ended' && d.clock.endReason === 'time') await M('ErpTask').updateOne({ _id: d._id }, { $set: { clock: { baseMin: d.clock.usedMin || 0 } } });
 }
 
-module.exports = { advance, start, view, leftFor, reset, moreTime, worked, hourSpans, inTaskHours };
+module.exports = { givenAgain, advance, start, view, leftFor, reset, moreTime, worked, hourSpans, inTaskHours };

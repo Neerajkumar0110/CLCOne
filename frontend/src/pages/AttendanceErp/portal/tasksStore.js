@@ -18,6 +18,15 @@ export const REVIEW_ROLES = ['owner', 'Super Admin', 'Admin'];
 export const canReview = (u) => !!u && REVIEW_ROLES.includes(u.role);
 // Submitted (waiting for review) and Done are closed: the sheet is read-only
 export const isClosed = (t) => t.status === 'Submitted' || t.status === 'Done';
+// given again (2026-12-24): an overdue task handed out again ("Assign again for today")
+// stays Overdue for good — even if it is submitted later — and can no longer be
+// started or submitted; the new copy is the one to work on. Older copies have no
+// givenAgain mark, so a task some other task points to (againOf) counts too.
+export const givenAgainIds = (list) => {
+  const s = new Set();
+  (list || []).forEach((t) => { if (t && t.againOf) s.add(t.againOf); if (t && t.givenAgain) s.add(t.id); });
+  return s;
+};
 // Task demo login (2026-11-30): "Panel to work in" can be a role — the
 // employee then gets a link that logs in as that role's demo account.
 export const DEMO_ROLES = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Manager', 'Senior Executive', 'Executive', 'Team Leader', 'Assistant Team Leader', 'Sales Intern', 'Support', 'Finance', 'HR', 'Web Developer', 'AI Intern', 'Teacher', 'Student'];

@@ -3,12 +3,13 @@ import { ClockCircleOutlined, PauseCircleOutlined, HourglassOutlined, CheckCircl
 import './taskTimer.css';
 
 // Task countdown (2026-12-21, user ask). The server keeps the clock
-// (services/hr/taskClock.js): one task at a time, started by the employee;
-// it counts only Mon–Sat 10:00 AM – 8:30 PM (and, for tracked employees,
-// only their on-duty time). When the time is used up the task is overdue.
+// (services/hr/taskClock.js): one task at a time; since 2026-12-24 it starts on
+// its own in office time (Mon–Sat from 10:00 AM). It counts on-duty time and,
+// after 8:30 PM, overtime while still on duty — till the task's time is used up.
+// When the time is used up the task is overdue.
 //   clock = { state: waiting | running | ended, totalMin, usedMin, leftMin, moving, pausedFor, at, endReason }
 
-export const HOURS_NOTE = 'Counts Mon–Sat, 10:00 AM – 8:30 PM only';
+export const HOURS_NOTE = 'Mon–Sat from 10:00 AM · after 8:30 PM overtime counts while on duty';
 
 // when the task hours open next (outside them: tonight / Sunday) → { label: 'today at 10:00 AM', inMin }
 const IST = 5.5 * 3600e3;
@@ -70,7 +71,7 @@ export default function TaskTimer({ task, compact = false }) {
   let cls = 'wait';
   let Icon = HourglassOutlined;
   let big = fmtMin(c.totalMin || task.timeMin);
-  let sub = 'Not started yet';
+  let sub = nextTaskStart() ? `Starts on its own ${nextTaskStart().label}` : 'Waiting · starts on its own (one task at a time)';
   if (done) { cls = 'done'; Icon = CheckCircleOutlined; big = fmtMin(c.usedMin); sub = `Used of ${fmtMin(c.totalMin)}`; } else if (over) { cls = 'over'; Icon = WarningOutlined; big = 'Time over'; sub = 'Overdue — not submitted'; } else if (c.state === 'running' && c.moving) { cls = 'run'; Icon = ClockCircleOutlined; big = fmt(left); sub = `left of ${fmtMin(c.totalMin)}`; } else if (c.state === 'running') { const r = /Outside task hours/.test(c.pausedFor || '') ? resumeLine((Number(c.usedMin) || 0) > 0) : ''; cls = r ? 'sched' : 'pause'; Icon = r ? HourglassOutlined : PauseCircleOutlined; big = fmt(left); sub = r ? `Started ✓ — ${r}` : `Paused — ${c.pausedFor || 'not on duty'}`; } else if (c.usedMin) { sub = `${fmtMin(c.leftMin)} left · not running`; }
   return (
     <div className={`ttm ${cls}${compact ? ' compact' : ''}`} title={HOURS_NOTE}>

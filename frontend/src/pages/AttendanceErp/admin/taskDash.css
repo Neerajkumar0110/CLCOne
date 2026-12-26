@@ -461,3 +461,25 @@
   .td-hero .td-btn { padding: 0 11px; }
 }
 .tdx-b.again { color: #c2410c; border-color: #fed7aa; background: #fff7ed; }
+
+/* Recent Tasks (2026-12-24): every column fits the card, no side scroll — long text ends in "…" */
+.td-recent .td-tbl-w { overflow-x: hidden; }
+.td-recent .td-tbl { table-layout: fixed; }
+.td-recent .td-tbl th:nth-child(1) { width: 34px; }
+.td-recent .td-tbl th:nth-child(3) { width: 15%; }
+.td-recent .td-tbl th:nth-child(4) { width: 84px; }
+.td-recent .td-tbl th:nth-child(5) { width: 96px; }
+.td-recent .td-tbl th:nth-child(6) { width: 16%; }
+.td-recent .td-tbl th:nth-child(7) { width: 70px; }
+.td-recent .td-tbl th:nth-child(8) { width: 84px; }
+.td-recent .td-tbl th:nth-child(9) { width: 34px; }
+.td-recent .td-tbl th { overflow: hidden; text-overflow: ellipsis; }
+.td-recent .td-tbl td { overflow: hidden; }
+.td-recent .td-tt { min-width: 0; max-width: none; }
+.td-recent .td-tbl td > span, .td-recent .td-who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.td-recent .td-who > span:last-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.td-recent .td-prog { min-width: 0; }
+.td-recent .td-prog > span { min-width: 28px; }
+@media (max-width: 900px) { .td-recent .td-tbl-w { overflow-x: auto; } .td-recent .td-tbl { table-layout: auto; } }
+.td-recent .td-mod { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.td-recent .td-mod::before { display: inline-block; margin-right: 6px; vertical-align: 1px; }
