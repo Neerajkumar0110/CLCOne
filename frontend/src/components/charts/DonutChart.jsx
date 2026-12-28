@@ -4,7 +4,7 @@ const SIZE = 176;
 const STROKE = 26;
 const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
-const GAP_DEGREES = 5; // visual gap between segments, filled by the surface
+const GAP_PX = 2.5; // 2px surface gap between flat slice ends (round caps overlapped the next slice)
 
 // Part-to-whole donut with a legend (identity never rides on color alone) and
 // a validated categorical palette (fixed hue order — see dataviz skill). With
@@ -15,7 +15,7 @@ export default function DonutChart({ segments }) {
   const total = segments.reduce((sum, s) => sum + (s.value || 0), 0);
   const hasData = total > 0;
 
-  const gapLength = (GAP_DEGREES / 360) * C;
+  const gapLength = segments.filter((s) => s.value > 0).length > 1 ? GAP_PX : 0;
   let offset = 0;
   const arcs = hasData
     ? segments
@@ -23,9 +23,9 @@ export default function DonutChart({ segments }) {
         .map((s) => {
           const frac = s.value / total;
           const rawDash = frac * C;
-          // Shrink for the gap (rounded caps fill the rest), advance by the
+          // Shrink for the gap, advance by the
           // full raw length so segments still tile the whole circle.
-          const dash = Math.max(rawDash - gapLength, 2);
+          const dash = Math.max(rawDash - gapLength, 1.5);
           const arc = { ...s, dash, gap: C - dash, offset };
           offset += rawDash;
           return arc;
@@ -55,7 +55,7 @@ export default function DonutChart({ segments }) {
               fill="none"
               stroke={a.color}
               strokeWidth={STROKE}
-              strokeLinecap="round"
+              strokeLinecap="butt"
               strokeDasharray={`${a.dash} ${a.gap}`}
               strokeDashoffset={-a.offset}
               transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}

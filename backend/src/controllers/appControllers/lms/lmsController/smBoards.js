@@ -991,6 +991,7 @@ async function learnerList(req, res) {
       batch: r.batch || '',
       course: r.course || '',
       status: r.status,
+      created: r.created || null,
       hasAccount: !!uid,
       onboarding: { done, total },
       consent: !policies.length ? 'n/a' : consented ? `${ver ? `v${ver} ` : ''}✓` : 'pending',

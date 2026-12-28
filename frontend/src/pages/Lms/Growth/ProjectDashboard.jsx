@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { message, Modal, Button } from 'antd';
 import api from './api';
-import { C, Chip, Btn, Av, Card, Row, Col, KPI, Donut, Screen, Loading, ErrorBox, useData, I } from './ui';
+import { C, Chip, Btn, Av, Card, Row, Col, KPI, Screen, Loading, ErrorBox, useData, I } from './ui';
 import './projectsX.css';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
 import { StatusChip, statusOf, TimePill, useNow } from './projectsShared';
 
 // Figma 2D "Project dashboard" (Mentor; Admin sees every batch). Live —
@@ -18,6 +19,11 @@ const MIX = [
   ['disqualified', 'Disqual.', C.er],
   ['extension', 'Extension', C.pk],
 ];
+
+// period + chart buckets (LMS gaps PDF #15, 2026-12-27)
+const paDate = (a) => a.allocatedAt || a.startAt || a.createdAt;
+const PA_COLOR = { allocated: VIZ.neutral, in_progress: SERIES[0], submitted: SERIES[3], under_review: SERIES[6], qualified: VIZ.good, not_qualified: VIZ.serious, disqualified: VIZ.critical, extension: SERIES[4] };
+const PA_GROUPS = MIX.map(([k, l]) => ({ key: k, label: l, color: PA_COLOR[k], test: (a) => statusOf(a) === k }));
 
 function actionFor(a) {
   const s = statusOf(a);
@@ -43,6 +49,7 @@ export default function ProjectDashboard({ go }) {
   const now = useNow(data && data.serverNow);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState(null); // allocation opened in the modal
+  const [per, setPer] = usePeriod('projects.allocation', 'all');
   useEffect(() => {
     const iv = setInterval(reload, 60000);
     return () => clearInterval(iv);
@@ -50,10 +57,8 @@ export default function ProjectDashboard({ go }) {
   if (loading && !data) return <Loading text="Loading projects…" />;
   if (error) return <ErrorBox text={error} />;
   const k = data.kpis;
-  const total = Object.entries(data.mix)
-    .filter(([s]) => s !== 'extension')
-    .reduce((s, [, n]) => s + n, 0);
-
+  const paRange = periodRange(per);
+  const shownRows = data.rows.filter((a) => inPeriod(paDate(a), paRange));
   const act = async (a) => {
     const [l] = actionFor(a);
     if (l === 'Remind') {
@@ -117,6 +122,9 @@ export default function ProjectDashboard({ go }) {
         <KPI i="checkc" label="Qualification rate" val={k.qualificationRate == null ? '—' : `${k.qualificationRate}%`} sub="of decided projects" tone="ok" bar={k.qualificationRate || 0} style={{ flex: 1 }} />
       </Row>
 
+      <PeriodFilter value={per} onChange={setPer} />
+      <InsightPanel title="Allocations" live rows={data.rows} dateOf={paDate} period={per} groups={PA_GROUPS} trend={['qualified', 'disqualified']} onPick={(s) => setFlt({ ...flt, status: s || '' })} picked={flt.status || null} donutTitle="Status split" trendTitle="Allocated per day" />
+
       <Row g={10} className="g-ac g-wrap pjx-filters">
         <span className="pjx-f-ic"><I n="filter" s={15} /></span>
         {sel('batch', 'Batch', 'layers', [['', 'All'], ...data.batches.map((b) => [b, b])])}
@@ -138,8 +146,8 @@ export default function ProjectDashboard({ go }) {
         <Card title="Allocations" i="list" sub="Live · refreshed every minute" style={{ flex: 1 }}>
           <div className="pjx-list">
             <div className="pjx-tr pjx-th"><span>Learner</span><span>Project</span><span>Status</span><span>Time left</span><span>Submission</span><span>Score</span><span /></div>
-            {data.rows.length === 0 && <div className="pjx-empty"><I n="folder" s={22} /><b>No allocations match</b><span>Create a project and allocate it.</span></div>}
-            {data.rows.map((a) => {
+            {shownRows.length === 0 && <div className="pjx-empty"><I n="folder" s={22} /><b>No allocations match</b><span>Create a project and allocate it.</span></div>}
+            {shownRows.map((a) => {
               const [l, kk] = actionFor(a);
               return (
                 <div key={a.id} className={`pjx-tr st-${statusOf(a)}`} role="button" tabIndex={0} onClick={() => setView(a)} onKeyDown={(e) => { if (e.key === 'Enter') setView(a); }}>
@@ -162,19 +170,6 @@ export default function ProjectDashboard({ go }) {
         </Card>
 
         <Col style={{ width: 300, flexShrink: 0 }}>
-          <Card title="Status mix" i="pie">
-            <Row g={12} className="g-ac">
-              <Donut segs={MIX.map(([s, , c]) => ({ v: data.mix[s] || 0, c }))} s={110} center={String(total)} cl="total" />
-              <Col g={4} style={{ width: 'auto' }}>
-                {MIX.map(([s, l, c]) => (
-                  <span key={s} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: C.sub }}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: c }} />
-                    {l} {data.mix[s] || 0}
-                  </span>
-                ))}
-              </Col>
-            </Row>
-          </Card>
           <Card title="Extension requests" i="clock" sub="Mentor decides · support can nudge">
             {data.extensions.length === 0 && <span className="g-s12 g-fa">No pending requests.</span>}
             {data.extensions.map((a) => (

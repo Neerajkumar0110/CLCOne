@@ -307,6 +307,7 @@ async function list(req, res) {
       course: String(r.course),
       batch: r.batch || '',
       dueDate: r.dueDate,
+      created: r.created,
       maxMarks: r.maxMarks,
       passingMarks: r.passingMarks,
       published: r.published,

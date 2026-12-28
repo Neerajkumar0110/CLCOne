@@ -8,7 +8,7 @@ module.exports = mongoose.model(
   featureSchema([
     { name: 'employee', type: 'String', required: true },
     { name: 'employeeId', type: 'String' },
-    { name: 'department', type: 'String', enum: ["Sales","Marketing","Operations","Engineering","HR","Finance","Support","Training","Admin"] },
+    { name: 'department', type: 'String', enum: ["Sales","Marketing","Operations","Engineering","HR","Finance","Support","Training","Admin","Software Development","AI Development","Sales/Business Development","Operations & Support","Placement","Academic Instructor","Human Resource","Information Technology","Freelance","Artificial Intelligence"] },
     { name: 'designation', type: 'String' },
     { name: 'manager', type: 'String' },
     { name: 'buddy', type: 'String' },

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Skeleton, message, Dropdown } from 'antd';
+import { UserAddOutlined, ClockCircleOutlined, ToolOutlined, CustomerServiceOutlined, CheckCircleOutlined, TeamOutlined, FormOutlined, StopOutlined, SyncOutlined, TrophyOutlined, WarningOutlined, FilterOutlined } from '@ant-design/icons';
 import { exportTable } from '../exportTable';
 import dayjs from 'dayjs';
 import cbtApi, { BAND_TONE, BAND_SHORT, FLAG_TONE, PRACTICAL_TONE, PRACTICAL_SHORT, LEVEL_TONE } from './api';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, periodLabel, STATUS, SERIES } from '@/components/LmsUi/Insights';
 import './cbt.css';
 
 // Computer Basic Test — Support / Admin side, same to same as design canvas
@@ -11,6 +13,20 @@ import './cbt.css';
 
 const errMsg = (r, fb) => (r && r.message) || fb;
 const day = (d, f = 'D MMM, h:mm a') => (d ? dayjs(d).format(f) : '');
+
+// period + chart buckets for the tracker (LMS gaps PDF #19, 2026-12-27)
+const cbtDate = (r) => r.submittedAt || r.startedAt || r.enrolledOn;
+const CBT_GROUPS = [
+  { key: 'overdue', label: 'Overdue', color: STATUS.critical, test: (r) => r.deadlineStatus === 'Overdue' },
+  { key: 'pass', label: 'Passed', color: STATUS.good, test: (r) => r.status === 'submitted' && r.passed === true },
+  { key: 'fail', label: 'Failed', color: STATUS.serious, test: (r) => r.status === 'submitted' && r.passed === false },
+  { key: 'done', label: 'Submitted', color: SERIES[0], test: (r) => r.status === 'submitted' },
+  { key: 'progress', label: 'In progress', color: SERIES[3], test: (r) => r.status === 'in_progress' },
+  { key: 'none', label: 'Not started', color: STATUS.neutral, test: () => true },
+];
+const avgOf = (rows, k) => { const v = rows.map((r) => Number(r[k])).filter((n) => Number.isFinite(n) && n > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+const passRate = (rows) => { const s = rows.filter((r) => r.status === 'submitted' && r.passed != null); return s.length ? Math.round((s.filter((r) => r.passed).length / s.length) * 100) : 0; };
+const cbtGroup = (r) => (CBT_GROUPS.find((g) => g.test(r)) || {}).key;
 
 /* same rules as the backend (lmsController/cbt.js) — live preview only */
 const practicalStatus = (t) => (t >= 16 ? 'Independent' : t >= 11 ? 'Needs minor guidance' : 'Needs support');
@@ -136,6 +152,9 @@ function Results() {
   const [stateF, setStateF] = useState('');
   const [dl, setDl] = useState('');
   const [hist, setHist] = useState(null); // { row, rows }
+  const [pick, setPick] = useState(null);
+  const [per, setPer] = usePeriod('cbt.results', 'all');
+  const range = useMemo(() => periodRange(per), [per]);
   const load = useCallback(async () => {
     const r = await cbtApi.results();
     if (r && r.success) setData(r.result);
@@ -156,9 +175,11 @@ function Results() {
       if (['Ready', 'Ready with Support', 'Support Required'].includes(f) && r.flag !== f) return false;
       if (stateF === 'Attempted' ? !r.attempted : stateF && r.state !== stateF) return false;
       if (dl && r.deadlineStatus !== dl) return false;
+      if (!inPeriod(cbtDate(r), range)) return false;
+      if (pick && cbtGroup(r) !== pick) return false;
       return true;
     });
-  }, [data, q, batch, plan, flag, card, stateF, dl]);
+  }, [data, q, batch, plan, flag, card, stateF, dl, range, pick]);
 
   if (open) return <Practical id={open} onBack={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />;
   if (!data) return <Skeleton active paragraph={{ rows: 10 }} />;
@@ -190,7 +211,7 @@ function Results() {
   const exportRows = () => rows.map((r) => ({ ...r, marksTxt: r.marks != null ? `${r.marks}/${r.maxMarks}` : '', result: r.passed == null ? '' : r.passed ? 'Pass' : 'Fail', practicalTxt: r.practical ? r.practical.total : '', attemptsTxt: `${r.attemptsUsed}/${r.attemptsAllowed}` }));
   const doExport = (format) => {
     if (format === 'csv') return exportCsv();
-    const filters = [['Batch', batch || 'All'], ['Plan', plan || 'All'], ['State', stateF || 'All'], ['Deadline', dl || 'All'], ['Flag', flag || (card !== 'all' ? card : 'All')], ['Search', q || '—'], ['Learners', String(rows.length)]];
+    const filters = [['Period', periodLabel(per)], ['Batch', batch || 'All'], ['Plan', plan || 'All'], ['State', stateF || 'All'], ['Deadline', dl || 'All'], ['Flag', flag || (card !== 'all' ? card : 'All')], ['Search', q || '—'], ['Learners', String(rows.length)]];
     return exportTable(format, { title: 'CBT tracking report', sheetName: 'CBT', filters, columns: COLS, rows: exportRows() }, `cbt-tracking-${dayjs().format('YYYY-MM-DD')}`);
   };
   const exportCsv = () => {
@@ -203,13 +224,6 @@ function Results() {
     aEl.click();
     setTimeout(() => URL.revokeObjectURL(aEl.href), 2000);
   };
-  const KPI = [
-    ['all', k.total, 'New learners', 'enrolled, CBT assigned', undefined],
-    ['not_started', k.notStarted, 'Not started', 'remind them', undefined],
-    ['pending', k.practicalPending, 'Practical pending', 'test done, checklist not', '#b45309'],
-    ['Support Required', k.supportRequired, 'Support required', 'session + recheck', '#b91c1c'],
-    ['Ready', k.ready, 'Ready', 'good to go', '#166534'],
-  ];
 
   return (
     <div className="cbt" style={{ gap: 20 }}>
@@ -224,23 +238,60 @@ function Results() {
         </Dropdown>
       </div>
 
-      <div className="cbt-kpis">
-        {KPI.map(([key, n, label, help, color]) => (
-          <button key={key} type="button" className={`cbt-kpi${card === key && !flag ? ' on' : ''}`} onClick={() => { setCard(key); setFlag(''); }}>
-            <b style={color ? { color, '--cbt-fg': color } : undefined}>{n}</b><span>{label}</span><small>{help}</small>
-          </button>
-        ))}
-      </div>
+      <PeriodFilter value={per} onChange={setPer} />
+      <InsightPanel title="CBT tracker" rows={data.rows} dateOf={cbtDate} period={per} groups={CBT_GROUPS}
+        trend={['pass', 'fail']} onPick={setPick} picked={pick} donutTitle="Where learners are" trendTitle="Activity per day"
+        kpis={[
+          { label: 'Avg time', value: Math.round(avgOf(data.rows.filter((r) => inPeriod(cbtDate(r), range)), 'timeSpentMin')), suffix: ' min', hint: 'per submitted test' },
+          { label: 'Pass rate', value: passRate(data.rows.filter((r) => inPeriod(cbtDate(r), range))), suffix: '%', hint: 'of submitted', tone: 'good' },
+        ]} />
 
-      <div className="cbt-kpis" aria-label="Attempt states">
-        {[['', k.total, 'All'], ['Attempted', k.attempted, 'Attempted'], ['Not attempted', k.notAttempted, 'Not attempted'], ['In progress', k.inProgress, 'In progress'], ['Completed', k.completed, 'Completed'], ['Overdue', k.overdue, 'Overdue']].map(([key, n, label]) => (
-          <button key={label} type="button" className={`cbt-kpi${stateF === key ? ' on' : ''}`} onClick={() => setStateF(key)}>
-            <b style={key === 'Overdue' && n ? { color: '#b91c1c', '--cbt-fg': '#b91c1c' } : undefined}>{n ?? 0}</b><span>{label}</span>{key === 'Completed' && <small>{k.passed || 0} pass · {k.failed || 0} fail</small>}
+      {(() => {
+        const tot = k.total || 0;
+        const pc = (n) => (tot ? Math.round(((n || 0) / tot) * 100) : 0);
+        const READY = [
+          ['all', k.total, 'New learners', 'enrolled, CBT assigned', '#4f46e5', UserAddOutlined],
+          ['not_started', k.notStarted, 'Not started', 'remind them', '#64748b', ClockCircleOutlined],
+          ['pending', k.practicalPending, 'Practical pending', 'test done, checklist not', '#d97706', ToolOutlined],
+          ['Support Required', k.supportRequired, 'Support required', 'session + recheck', '#dc2626', CustomerServiceOutlined],
+          ['Ready', k.ready, 'Ready', 'good to go', '#16a34a', CheckCircleOutlined],
+        ];
+        const STATES = [
+          ['', k.total, 'All', 'every learner', '#4f46e5', TeamOutlined],
+          ['Attempted', k.attempted, 'Attempted', 'opened the test', '#0891b2', FormOutlined],
+          ['Not attempted', k.notAttempted, 'Not attempted', 'not opened yet', '#64748b', StopOutlined],
+          ['In progress', k.inProgress, 'In progress', 'test running', '#7c3aed', SyncOutlined],
+          ['Completed', k.completed, 'Completed', `${k.passed || 0} pass · ${k.failed || 0} fail`, '#16a34a', TrophyOutlined],
+          ['Overdue', k.overdue, 'Overdue', 'deadline passed', '#dc2626', WarningOutlined],
+        ];
+        const Card = ([key, n, label, help, color, Ic], on, onClick) => (
+          <button key={label} type="button" className={`cbx-k${on ? ' on' : ''}${n ? '' : ' zero'}`} style={{ '--c': color }} onClick={onClick}>
+            <span className="cbx-k-ic"><Ic /></span>
+            <span className="cbx-k-body">
+              <span className="cbx-k-l">{label}</span>
+              <b className="cbx-k-v">{n ?? 0}</b>
+              <small className="cbx-k-h">{help}</small>
+            </span>
+            {key !== 'all' && key !== '' && <span className="cbx-k-pc">{pc(n)}%</span>}
+            <i className="cbx-k-bar"><span style={{ width: `${key === 'all' || key === '' ? 100 : pc(n)}%` }} /></i>
           </button>
-        ))}
-      </div>
+        );
+        return (
+          <div className="cbx-groups">
+            <section className="cbx-group">
+              <header><span className="cbx-g-dot" style={{ '--c': '#16a34a' }} />Readiness <small>click a card to filter the list</small></header>
+              <div className="cbx-row five">{READY.map((c) => Card(c, card === c[0] && !flag, () => { setCard(c[0]); setFlag(''); }))}</div>
+            </section>
+            <section className="cbx-group">
+              <header><span className="cbx-g-dot" style={{ '--c': '#0891b2' }} />Attempts</header>
+              <div className="cbx-row six">{STATES.map((c) => Card(c, stateF === c[0], () => setStateF(c[0])))}</div>
+            </section>
+          </div>
+        );
+      })()}
 
-      <div className="cbt-filters">
+      <div className="cbt-filters cbx-filters">
+        <span className="cbx-f-ic"><FilterOutlined /></span>
         <select className="cbt-in" aria-label="Deadline status" value={dl} onChange={(e) => setDl(e.target.value)}>
           <option value="">Any deadline status</option>
           <option value="Due">Due</option>
@@ -275,7 +326,7 @@ function Results() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <td><b>{r.name}</b><br /><small>{r.status === 'submitted' ? `Submitted ${day(r.submittedAt)}` : r.status === 'in_progress' ? `Started ${day(r.startedAt)}` : `Enrolled ${day(r.enrolledOn, 'D MMM')}`}</small></td>
+                <td><div className="cbx-who"><i>{String(r.name || '?').trim().slice(0, 1)}</i><span><b>{r.name}</b><small>{r.status === 'submitted' ? `Submitted ${day(r.submittedAt)}` : r.status === 'in_progress' ? `Started ${day(r.startedAt)}` : `Enrolled ${day(r.enrolledOn, 'D MMM')}`}</small></span></div></td>
                 <td>{r.batch || '—'}<br /><small>{r.plan}</small></td>
                 <td>
                   {r.deadlineAt ? day(r.deadlineAt, 'D MMM') : '—'}
@@ -292,7 +343,7 @@ function Results() {
                 <td>
                   {r.timeSpentMin != null ? `${r.timeSpentMin} min` : r.status === 'in_progress' ? `started ${day(r.startedAt, 'h:mm a')}` : '—'}
                   {r.passed != null && <><br /><small style={{ color: r.passed ? '#166534' : '#b91c1c', '--cbt-fg': r.passed ? '#166534' : '#b91c1c', fontWeight: 700 }}>{r.marks}/{r.maxMarks} · {r.passed ? 'Pass' : 'Fail'}</small></>}
-                  {r.attemptsUsed > 0 && <><br /><button type="button" className="cbt-btn sm line" style={{ marginTop: 4 }} onClick={() => openHistory(r)}>Attempts {r.attemptsUsed}/{r.attemptsAllowed}</button></>}
+                  {r.attemptsUsed > 0 && <><br /><button type="button" className="cbx-att" title="See attempt history" onClick={() => openHistory(r)}>↻ Attempts {r.attemptsUsed}/{r.attemptsAllowed}</button></>}
                 </td>
                 <td className={r.split ? 'num' : 'dash'}>{r.split ? r.split.join(' · ') : '—'}</td>
                 <td>

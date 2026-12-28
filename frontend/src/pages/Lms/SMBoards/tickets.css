@@ -597,3 +597,12 @@
 
 /* Ticket Management page: no grey page background (2026-12-21, user ask) — the cards sit on white */
 :root:not([data-theme='dark']) .ld-page.sm:has(> .tq.td-page) { background: transparent; padding: 8px 0 0; }
+
+/* Recent Tickets: Task Manager taskDash.css sizes .td-recent columns for its own 9-column table (col 1 = 34px
+   checkbox) and squeezed the ticket title to "t…" here (2026-12-27). Own widths for this 6-column table. */
+.td-recent .td-tbl.tkr th:nth-child(1) { width: auto; }
+.td-recent .td-tbl.tkr th:nth-child(2) { width: 17%; }
+.td-recent .td-tbl.tkr th:nth-child(3) { width: 12%; }
+.td-recent .td-tbl.tkr th:nth-child(4) { width: 13%; }
+.td-recent .td-tbl.tkr th:nth-child(5) { width: 17%; }
+.td-recent .td-tbl.tkr th:nth-child(6) { width: 13%; }

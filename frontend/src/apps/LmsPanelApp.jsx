@@ -50,6 +50,7 @@ import {
   ApartmentOutlined,
   RobotOutlined,
   DesktopOutlined,
+  SnippetsOutlined,
 } from '@ant-design/icons';
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -192,6 +193,8 @@ const GrReport = lazy(() => import('@/pages/Lms/Growth/Learner360Report'));
 const GrMyProjects = lazy(() => import('@/pages/Lms/Growth/MyProjects'));
 // tasks a Teacher gave this candidate (2026-12-21)
 const LearnerMyTasks = lazy(() => import('@/pages/Lms/MyTasks'));
+// Self Task workspace (2026-12-27): Teacher sees own + own candidates, Student only own
+const SelfTask = lazy(() => import('@/pages/SelfTask'));
 const GrPractice = lazy(() => import('@/pages/Lms/Growth/PracticeTracker'));
 // coding practice + practice tracker report (LMS gaps PDF 2026-12-13 #07)
 const CodingPractice = lazy(() => import('@/pages/Lms/CodingPractice'));
@@ -529,6 +532,7 @@ const TEACHER_NAV = [
   ['/teacher/messages', 'Messages', <CommentOutlined />, <TeamChat />],
   ['#TASKS'],
   ['/teacher/task-manager', 'Task Manager', <CheckSquareOutlined />, <TeacherTaskManager />],
+  ['/teacher/self-task', 'Self Task', <SnippetsOutlined />, <SelfTask />],
   ['#LEARNERS'],
   ['/teacher/students', 'Candidates', <TeamOutlined />, <PMCandidates />],
   ['/teacher/learner-360', 'Learner 360', <ProfileOutlined />, <PMLearner360 />],
@@ -588,6 +592,7 @@ const STUDENT_NAV = [
   ['/learn/projects', 'My Project', <ProjectOutlined />, <Projects />],
   ['/learn/project-tasks', 'Allocated projects', <FieldTimeOutlined />, <GrMyProjects />],
   ['/learn/my-tasks', 'My tasks', <CheckSquareOutlined />, <LearnerMyTasks />],
+  ['/learn/self-task', 'Self Task', <SnippetsOutlined />, <SelfTask />],
   ['/learn/practice', 'Practice Tracker', <FireOutlined />, <GrPractice />],
   ['/learn/coding-practice', 'Coding practice', <CodeOutlined />, <CodingPractice />],
   // PDF 2026-12-05 #17 — AI coding help (shows "not on yet" until Management turns it on)

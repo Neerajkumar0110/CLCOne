@@ -1791,6 +1791,7 @@ export default function Users({
                     <div className="hub-person">
                       <UserAvatar id={u._id} email={u.email} name={u.name} photo={u.photo} color={u.color}>{u.init}</UserAvatar>
                       {u.name}
+                      {u.created && Date.now() - new Date(u.created).getTime() < 3 * 864e5 && <span className="um-new-badge" title="Added in the last 3 days">New</span>}
                     </div>
                   </td>
                   <td>{u.email}</td>

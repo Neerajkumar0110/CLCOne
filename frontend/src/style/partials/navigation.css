@@ -373,3 +373,99 @@
 .navigation .nav-flat .ant-menu-item-group-title { color: rgba(203, 213, 225, 0.6) !important; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 14px 24px 4px !important; }
 .navigation .nav-flat.ant-menu-inline-collapsed .ant-menu-item-group-title { padding: 10px 0 2px !important; text-align: center; font-size: 0; border-top: 1px solid rgba(255,255,255,.08); margin: 4px 12px 0; }
 .navigation .nav-flat.ant-menu-inline-collapsed > .ant-menu-item-divider { margin: 6px 14px; border-color: rgba(255,255,255,.1); }
+
+/* ---- Collapsed sidebar flyout — premium look (2026-12-27): rounded glass panel,
+   section title, pill items with an icon chip, gradient active item, slide-in. */
+@keyframes nav-fly-in { from { opacity: 0; transform: translateX(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.ant-menu-submenu-popup > .ant-menu,
+.ant-menu-submenu-popup .ant-menu.ant-menu-sub {
+  background: radial-gradient(130% 70% at 0% 0%, rgba(43, 183, 163, 0.16), transparent 55%), linear-gradient(180deg, #111a2e 0%, #0b1220 100%) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  border-radius: 18px !important;
+  padding: 8px !important;
+  min-width: 236px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto !important;
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.02) inset !important;
+  animation: nav-fly-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+.ant-menu-submenu-popup .ant-menu.ant-menu-sub::-webkit-scrollbar { width: 6px; }
+.ant-menu-submenu-popup .ant-menu.ant-menu-sub::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+.ant-menu-submenu-popup .ant-menu-item,
+.ant-menu-submenu-popup .ant-menu-submenu-title {
+  position: relative;
+  height: 38px !important;
+  line-height: 38px !important;
+  margin: 2px 0 !important;
+  padding: 0 12px 0 8px !important;
+  border-radius: 12px !important;
+  color: #c7d0e0 !important;
+  font-weight: 600;
+  font-size: 13px;
+  transition: background 0.18s, color 0.18s, transform 0.18s, box-shadow 0.18s !important;
+}
+.ant-menu-submenu-popup .ant-menu-item .ant-menu-item-icon,
+.ant-menu-submenu-popup .ant-menu-item > .anticon,
+.ant-menu-submenu-popup .ant-menu-submenu-title .anticon {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  display: inline-grid !important;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.1);
+  color: #9fb0c8;
+  font-size: 13px !important;
+  margin-right: 10px !important;
+  transition: background 0.18s, color 0.18s;
+}
+.ant-menu-submenu-popup .ant-menu-item:hover,
+.ant-menu-submenu-popup .ant-menu-submenu-title:hover {
+  background: rgba(148, 163, 184, 0.1) !important;
+  color: #fff !important;
+  transform: translateX(3px);
+  box-shadow: none !important;
+}
+.ant-menu-submenu-popup .ant-menu-item:hover .anticon,
+.ant-menu-submenu-popup .ant-menu-submenu-title:hover .anticon {
+  background: rgba(43, 183, 163, 0.22);
+  color: #5eead4;
+}
+.ant-menu-submenu-popup .ant-menu-item-selected,
+.ant-menu-submenu-popup .ant-menu-item-selected:hover {
+  background: linear-gradient(120deg, #0e7490 0%, #0f766e 55%, #155e75 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 10px 22px -12px rgba(20, 184, 166, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  transform: none;
+}
+.ant-menu-submenu-popup .ant-menu-item-selected .anticon,
+.ant-menu-submenu-popup .ant-menu-item-selected .ant-menu-item-icon {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #fff !important;
+}
+.ant-menu-submenu-popup .ant-menu-item-selected::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #5eead4;
+  box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.25);
+  border: 0 !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+/* group headings inside a flyout (HRMS 360 groups) */
+.ant-menu-submenu-popup .ant-menu-item-group-title {
+  padding: 10px 12px 4px !important;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b !important;
+}

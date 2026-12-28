@@ -17,6 +17,9 @@ import lmsApi from '../api';
 import { LearnerListControls, useLearnerList } from '../components/LearnerListControls';
 import { extsFor, TYPE_HELP } from '../assignmentFiles';
 import AssignmentTracker from './Tracker';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+const asgDate = (r) => r.createdAt || r.created || r.publishedAt || r.dueDate;
 
 // live "due in 2d 4h" / "overdue by 3h" (LMS gaps PDF 2026-12-13 #05)
 function useTick(ms = 30000) {
@@ -58,6 +61,12 @@ function assignmentStatus(r) {
   return r.dueDate && new Date(r.dueDate) < new Date() ? 'overdue' : 'pending';
 }
 const PAGE_SIZE = 8;
+const ASG_GROUPS = [
+  { key: 'overdue', label: 'Overdue, no submission', color: VIZ.critical, test: (r) => assignmentStatus(r) === 'overdue' },
+  { key: 'submitted', label: 'Has submissions', color: VIZ.good, test: (r) => assignmentStatus(r) === 'submitted' },
+  { key: 'pending', label: 'Open', color: SERIES[0], test: (r) => assignmentStatus(r) === 'pending' },
+  { key: 'closed', label: 'Closed', color: VIZ.neutral, test: () => true },
+];
 
 // Same label-with-icon treatment as the CRM's generic Add/Edit modal
 // (components/CrudTab — see .crud-lbl / .crud-lbl-icon in featureHub.css),
@@ -84,7 +93,7 @@ function TeacherAssignments({ isManagerRole }) {
   const [loading, setLoading] = useState(true);
   const [form] = Form.useForm();
   const [editing, setEditing] = useState(null); // null | {} (new) | row
-  const [showTracker, setShowTracker] = useState(false); // LMS gaps PDF 2026-12-13 #05
+  const [showTracker, setShowTracker] = useState(() => new URLSearchParams(window.location.search).get('view') === 'tracker'); // LMS gaps PDF 2026-12-13 #05 (?view=tracker opens it)
   const [evaluators, setEvaluators] = useState([]);
   useEffect(() => {
     lmsApi.assignmentEvaluators().then((r) => setEvaluators((r && r.result) || [])).catch(() => {});
@@ -106,6 +115,7 @@ function TeacherAssignments({ isManagerRole }) {
   const [batchFilter, setBatchFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [per, setPer] = usePeriod('assignments.list', 'all');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -135,11 +145,12 @@ function TeacherAssignments({ isManagerRole }) {
     const needle = q.trim().toLowerCase();
     return rows.filter((r) => {
       if (batchFilter && r.batch !== batchFilter) return false;
+      if (!inPeriod(asgDate(r), periodRange(per))) return false;
       if (statusFilter && assignmentStatus(r) !== statusFilter) return false;
       if (needle && !`${r.title} ${r.batch} ${r.code}`.toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [rows, q, batchFilter, statusFilter]);
+  }, [rows, q, batchFilter, statusFilter, per]);
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
   const pageRows = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
@@ -234,6 +245,9 @@ function TeacherAssignments({ isManagerRole }) {
           <Card><Empty description={batches.length ? 'No assignments yet.' : isManagerRole ? 'No batches exist yet.' : 'You have no batches assigned.'} /></Card>
         ) : (
           <>
+        <PeriodFilter value={per} onChange={(v) => { setPer(v); setPage(1); }} />
+        <InsightPanel title="Assignments" rows={rows} dateOf={asgDate} period={per} groups={ASG_GROUPS} trend={['submitted']} onPick={(k) => { setStatusFilter(k || ''); setPage(1); }} picked={statusFilter || null} donutTitle="Assignment status" trendTitle="Created per day"
+          kpis={[{ label: 'Submissions', value: rows.filter((r) => inPeriod(asgDate(r), periodRange(per))).reduce((a, r) => a + (r.submissions.submitted || 0) + (r.submissions.evaluated || 0) + (r.submissions.resubmit_requested || 0), 0), hint: 'all learners' }, { label: 'Evaluated', value: rows.filter((r) => inPeriod(asgDate(r), periodRange(per))).reduce((a, r) => a + (r.submissions.evaluated || 0), 0), hint: 'marked', tone: 'good' }]} />
         <div className="filter-card">
           <div className="search-box">
             <SearchOutlined style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#9aa8bb', fontSize: 14 }} />

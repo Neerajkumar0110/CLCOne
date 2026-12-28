@@ -15,6 +15,7 @@ import TicketDashboard, { T_PRI_C, T_PRI_L, T_STAGE_C } from './TicketDashboard'
 import { Avatar } from '@/pages/AttendanceErp/admin/TaskDashboard';
 import { DashHero } from '@/pages/AttendanceErp/admin/TaskDashboard';
 import { AppstoreOutlined, UnorderedListOutlined, ProjectOutlined, BarChartOutlined, FolderOpenOutlined, WarningOutlined, FieldTimeOutlined, CheckCircleOutlined, SettingOutlined, DownloadOutlined } from '@ant-design/icons';
+import { PeriodFilter, usePeriod, periodRange as lmsRange } from '@/components/LmsUi/Insights';
 
 // S3 — ticket queue with SLA: filter pills (open / SLA at risk / unassigned
 // / waiting / restricted), table with P-level, owner, workflow status and SLA,
@@ -1046,18 +1047,10 @@ function pageList(cur, total) {
 
 // LMS gaps PDF 2026-12-13 #01 — weekly / monthly / custom period: the list
 // shows tickets raised in the period, the strip counts what happened in it.
-const monday = (d) => {
-  const x = dayjs(d).startOf('day');
-  return x.subtract((x.day() + 6) % 7, 'day');
-};
-function periodRange(p, custom) {
-  const now = dayjs();
-  if (p === 'week') return [monday(now), now.endOf('day')];
-  if (p === 'lastweek') return [monday(now).subtract(7, 'day'), monday(now).subtract(1, 'ms')];
-  if (p === 'month') return [now.startOf('month'), now.endOf('day')];
-  if (p === 'lastmonth') return [now.subtract(1, 'month').startOf('month'), now.subtract(1, 'month').endOf('month')];
-  if (p === 'custom' && custom && custom[0] && custom[1]) return [dayjs(custom[0]).startOf('day'), dayjs(custom[1]).endOf('day')];
-  return null;
+// one period filter for every LMS screen (2026-12-27): Today · Yesterday · 7/15/30 days · This week/month · Custom · All
+function periodRange(p) {
+  const r = lmsRange(p);
+  return r.from ? [dayjs(r.from), dayjs(r.to - 1)] : null;
 }
 const inRange = (at, r) => !!at && (!r || (dayjs(at).valueOf() >= r[0].valueOf() && dayjs(at).valueOf() <= r[1].valueOf()));
 // assigned in the period: an 'assigned' step in its history, or an owner given at creation (auto routing)
@@ -1086,8 +1079,7 @@ function PeriodCounts({ rows, range }) {
 
 export default function SMTickets() {
   const [filter, setFilter] = useState('open');
-  const [period, setPeriod] = useState('all');
-  const [custom, setCustom] = useState(null);
+  const [period, setPeriod] = usePeriod('sm.tickets', 'all');
   // "Sent to admin" view: which kind and which answer state
   const [reqKind, setReqKind] = useState('all');
   const [reqState, setReqState] = useState('all');
@@ -1108,7 +1100,7 @@ export default function SMTickets() {
   const [view, setViewS] = useState(() => { try { return localStorage.getItem('tk.view') || 'overview'; } catch (e) { return 'overview'; } });
   const setView = (v) => { setViewS(v); try { localStorage.setItem('tk.view', v); } catch (e) { /* blocked */ } };
   // any filter / search change starts again at page 1
-  useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState, period, custom, dept, ownerF, raiser]);
+  useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState, period, dept, ownerF, raiser]);
   const now = useNow(30000); // card counts follow the live SLA clock
   const me = useSelector(selectCurrentAdmin);
   const isSupport = !!me && me.role === 'Support';
@@ -1128,7 +1120,7 @@ export default function SMTickets() {
   if (loading && !data) return <Loading />;
   if (error) return <Alert type="error" showIcon message={error} style={{ margin: 24 }} />;
   const myId = me ? String(me._id || me.id || '') : '';
-  const range = periodRange(period, custom);
+  const range = periodRange(period);
   const allRows = ((data && data.rows) || []).map((t) => ({ ...t, live: liveSla(t.sla, now) || {} }));
   // sent to management: raised by Support (toMgmt) + queue tickets Support
   // transferred to an owner / Super Admin / Admin (transferred)
@@ -1239,20 +1231,7 @@ export default function SMTickets() {
           ))}
         </div>
         <div className="tq-period">
-          <div className="tq-seg" role="tablist" aria-label="Period">
-            {[['all', 'All time'], ['week', 'This week'], ['lastweek', 'Last week'], ['month', 'This month'], ['lastmonth', 'Last month'], ['custom', 'Custom']].map(([k, l]) => (
-              <button key={k} type="button" role="tab" aria-selected={period === k} className={period === k ? 'on' : ''} onClick={() => setPeriod(k)}>{l}</button>
-            ))}
-          </div>
-          {period === 'custom' && (
-            <DatePicker.RangePicker
-              value={custom}
-              onChange={(v) => setCustom(v)}
-              format="DD MMM YYYY"
-              allowClear
-              aria-label="Custom date range"
-            />
-          )}
+          <PeriodFilter value={period} onChange={setPeriod} />
           {range && <span className="ld-muted tq-period-lbl">{range[0].format('DD MMM YYYY')} – {range[1].format('DD MMM YYYY')}</span>}
         </div>
         {range && <PeriodCounts rows={rows} range={range} />}

@@ -262,6 +262,28 @@ h6 {
 .ant-modal-body .ant-input-number:hover {
   border-color: var(--hub-blue, #0e7490) !important;
 }
+/* One box per field (2026-12-27): an input that sits INSIDE an antd wrapper
+   (prefix / suffix / allowClear / password / search / showCount) must never draw
+   its own border, background or focus ring — the wrapper already draws them.
+   The modal rules here and page CSS that styles `.ant-input` (dark mode,
+   palettes, LMS, drawers, forms) otherwise gave it a second box inside the first.
+   :root:root + the repeated class only lift specificity above all of those. */
+:root:root .ant-input-affix-wrapper > .ant-input.ant-input.ant-input,
+:root:root .ant-input-affix-wrapper > .ant-input.ant-input.ant-input:hover,
+:root:root .ant-input-affix-wrapper > .ant-input.ant-input.ant-input:focus,
+:root:root .ant-input-affix-wrapper > .ant-input.ant-input.ant-input:focus-visible,
+:root:root .ant-input-affix-wrapper > .ant-input.ant-input.ant-input[disabled] {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  outline: none !important;
+  border-radius: 0 !important;
+}
+:root:root .ant-input-affix-wrapper > input.ant-input.ant-input.ant-input {
+  padding: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+}
 .ant-modal-body .ant-input:focus,
 .ant-modal-body .ant-input-affix-wrapper-focused,
 .ant-modal-body .ant-select-focused .ant-select-selector,

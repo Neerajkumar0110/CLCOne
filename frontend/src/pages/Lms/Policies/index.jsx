@@ -19,6 +19,7 @@ import '../components/LearnerDesign.css';
 import './StudentConsent.css';
 import './policyDesign.css';
 import { PolicyBody } from './PolicyConsentModal';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, groupsBy, STATUS } from '@/components/LmsUi/Insights';
 import './policyConsent.css';
 
 const { Text, Paragraph } = Typography;
@@ -85,6 +86,7 @@ function ViewPolicies({ canCreate, canDelete }) {
   const [view, setView] = useState(null);
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
+  const [per, setPer] = usePeriod('policies.admin', 'all');
   const navigate = useNavigate();
   const load = () =>
     lmsApi.listPolicies({ status: 'published' }).then((r) => {
@@ -109,7 +111,8 @@ function ViewPolicies({ canCreate, canDelete }) {
   if (loading) return <Skeleton active paragraph={{ rows: 5 }} style={{ padding: 24 }} />;
   const cats = [...new Set(rows.map((r) => r.category).filter(Boolean))].sort();
   const needle = q.trim().toLowerCase();
-  const shown = rows.filter((r) => (!cat || r.category === cat) && (!needle || `${r.title} ${r.category} ${r.content || ''} ${r.fileText || ''}`.toLowerCase().includes(needle)));
+  const polRange = periodRange(per);
+  const shown = rows.filter((r) => inPeriod(r.publishedAt || r.createdAt, polRange) && (!cat || r.category === cat) && (!needle || `${r.title} ${r.category} ${r.content || ''} ${r.fileText || ''}`.toLowerCase().includes(needle)));
   return (
     <div className="pol">
       <div className="pol-hero">
@@ -129,6 +132,9 @@ function ViewPolicies({ canCreate, canDelete }) {
         <div className="pol-stat"><span className="pol-stat-ic blue"><AppstoreOutlined /></span><div><b>{cats.length}</b><span>Categories</span></div></div>
         <div className="pol-stat"><span className="pol-stat-ic violet"><LinkOutlined /></span><div><b>{rows.filter((r) => r.fileUrl).length}</b><span>With document</span></div></div>
       </div>
+
+      {rows.length > 0 && <PeriodFilter value={per} onChange={setPer} />}
+      {rows.length > 0 && <InsightPanel title="Live policies" rows={rows} dateOf={(r) => r.publishedAt || r.createdAt} period={per} groups={groupsBy(rows, (r) => r.category || 'General')} trend={[]} onPick={(k) => setCat(k && k !== 'g:other' ? k.slice(2) : '')} picked={cat ? 'g:' + cat : null} donutTitle="By category" trendTitle="Published per day" kpis={[{ label: 'Mandatory', value: rows.filter((r) => r.mandatory !== false).length, hint: 'must accept', tone: 'warn' }, { label: 'With document', value: rows.filter((r) => r.fileUrl).length, hint: 'PDF / DOC attached' }]} />}
 
       {canCreate && <NewPolicyModal open={creating} onClose={() => setCreating(false)} onCreated={created} />}
 
@@ -209,6 +215,7 @@ function StudentPolicies() {
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState(null);
   const [q, setQ] = useState('');
+  const [per, setPer] = usePeriod('policies.mine', 'all');
 
   const load = useCallback(() => {
     setLoading(true);
@@ -230,7 +237,8 @@ function StudentPolicies() {
   const pendingN = rows.length - accepted.length;
   const needle = q.trim().toLowerCase();
   // keyword search reads the policy text too (LMS gaps PDF 2026-12-13 #02)
-  const shown = accepted.filter((r) => !needle || `${r.title} ${r.category || ''} ${r.content || ''} ${r.fileText || ''}`.toLowerCase().includes(needle));
+  const myRange = periodRange(per);
+  const shown = accepted.filter((r) => inPeriod(r.acknowledgedAt || r.publishedAt, myRange)).filter((r) => !needle || `${r.title} ${r.category || ''} ${r.content || ''} ${r.fileText || ''}`.toLowerCase().includes(needle));
 
   return (
     <div className="ld-page spv" style={{ gap: 18 }}>
@@ -246,6 +254,9 @@ function StudentPolicies() {
           {pendingN > 0 && <span className="warn"><b>{pendingN}</b><small>to accept</small></span>}
         </div>
       </div>
+
+      {rows.length > 0 && <PeriodFilter compact value={per} onChange={setPer} />}
+      {rows.length > 0 && <InsightPanel title="My policies" rows={rows} dateOf={(r) => r.acknowledgedAt || r.publishedAt} period={per} groups={[{ key: 'ok', label: 'Accepted', color: STATUS.good, test: (r) => r.status === 'acknowledged' }, { key: 'wait', label: 'To accept', color: STATUS.warning, test: () => true }]} trend={['ok']} donutTitle="Accepted vs pending" trendTitle="Accepted per day" />}
 
       {accepted.length > 0 && (
         <div className="spv-tools">

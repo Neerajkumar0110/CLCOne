@@ -6,6 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { Button, Tag, message } from 'antd';
 import { Link } from 'react-router-dom';
 import { request } from '@/request';
+import { InsightDonut } from '@/components/LmsUi/Insights';
+import { STATUS as VIZ } from '@/components/LmsUi/Insights';
 
 const fmt = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
@@ -58,6 +60,12 @@ export default function WhatsAppStatus() {
           Last 7 days: <b>{d.week.notices}</b> notices · <b style={{ color: '#047857' }}>{d.week.sent}</b> sent · <b style={{ color: d.week.failed ? '#b91c1c' : undefined }}>{d.week.failed}</b> failed{d.week.skipped ? ` · ${d.week.skipped} waiting / skipped` : ''}
           {d.failures.length > 0 && <Button size="small" type="link" onClick={() => setOpen((v) => !v)}>{open ? 'Hide failures' : 'Show failures'}</Button>}
         </div>
+        {d.week.notices > 0 && (
+          <div className="lin-card" style={{ padding: 12, maxWidth: 600 }}>
+            <div className="lin-card-h">Last 7 days · delivery</div>
+            <InsightDonut segments={[{ key: 'Sent', label: 'Sent', value: d.week.sent || 0, color: VIZ.good }, { key: 'Failed', label: 'Failed', value: d.week.failed || 0, color: VIZ.critical }, { key: 'Not sent yet', label: 'Not sent yet', value: Math.max(0, (d.week.notices || 0) - (d.week.sent || 0) - (d.week.failed || 0)), color: VIZ.neutral }]} />
+          </div>
+        )}
         {open && (
           <table className="ld-table" style={{ fontSize: 12 }}>
             <thead><tr><th>When</th><th>Batch</th><th>Learner</th><th>Phone</th><th>Reason</th></tr></thead>

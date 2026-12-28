@@ -62,6 +62,8 @@ app.use(cookieParser());
 app.use('/api/lms/reports/export', express.json({ limit: '20mb' }));
 // Build Your Website (2026-12-14): the client's site is saved with its photos and logo — larger body
 app.use('/api/website-build', express.json({ limit: '12mb' }));
+// Self Task (2026-12-27): spreadsheets / whiteboards with pasted images are saved whole
+app.use('/api/selftask', express.json({ limit: '16mb' }));
 // verify: stash the exact bytes so the cloud-call webhook can HMAC-check
 // the raw body. Harmless for every other route.
 app.use(
@@ -138,6 +140,11 @@ app.use('/api/lms-public', require('./routes/appRoutes/lms/lmsGrowthPublicApi'))
 const erpApi = require('./routes/appRoutes/erpApi');
 app.use('/api/erp-agent-public', erpApi.agentPublic);
 
+// Self Task inline files (images inside notes / sheets) — before the bearer gate;
+// the per-file unguessable token is the access (services/selfTask).
+const selfTaskApi = require('./routes/appRoutes/selfTaskApi');
+app.use('/api/selftask-public', selfTaskApi.publicRouter);
+
 // College Student Assessment & Hiring Portal — student pages, before the bearer
 // gate; the token in the student's email link is the access (routes/appRoutes/hireApi.js).
 const hireApi = require('./routes/appRoutes/hireApi');
@@ -151,12 +158,15 @@ const websiteApi = require('./routes/appRoutes/websiteApi');
 app.use('/api/website', websiteApi.publicRouter);
 // CLC corporate website: Build Your Website (requirements → generated site → drag-and-drop editor → admin review)
 app.use('/api/website-build', require('./routes/appRoutes/websiteBuildApi').publicRouter);
+// CLC Employee Onboarding Form — the joiner fills /join/:token with no login (services/hr360/joinForm.js, 2026-12-28)
+app.use('/api/hr-join-public', require('./routes/appRoutes/hrJoinPublicApi'));
 
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);
 app.use('/api', adminAuth.isValidAuthToken, erpApiRouter);
 // HRMS 360 screens (Figma "HRMS 360 Enterprise — Complete Product UI", 2026-12-20)
 app.use('/api/hr360', adminAuth.isValidAuthToken, require('./routes/appRoutes/hr360Api'));
+app.use('/api/selftask', adminAuth.isValidAuthToken, selfTaskApi.router);
 app.use('/api/calling', adminAuth.isValidAuthToken, callingApiRouter);
 app.use('/api/workday', adminAuth.isValidAuthToken, workdayApi.router);
 // Attendance ERP (HRMS › Work & Leave Tracker › Attendance ERP + /employee portal)

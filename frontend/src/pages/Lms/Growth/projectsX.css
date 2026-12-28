@@ -18,9 +18,12 @@
 
 /* allocation rows */
 .pjx-list { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
-.pjx-tr { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 50px 96px; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; cursor: pointer; }
+.pjx-tr { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 50px 96px; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; cursor: pointer; }
 .pjx-tr:last-child { border-bottom: 0; }
 .pjx-tr > span { min-width: 0; }
+/* time-left pill ran into the Submission text (2026-12-27) */
+.pjx-tr > span:nth-child(4) { overflow: hidden; }
+.pjx-tr > span:nth-child(4) > * { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pjx-tr:not(.pjx-th):hover { background: #f5f7ff; }
 .pjx-th { background: linear-gradient(90deg, #f8fafc, #eef2ff); font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; cursor: default; }
 .pjx-tr.st-disqualified, .pjx-tr.st-not_qualified { box-shadow: inset 3px 0 0 #ef4444; }

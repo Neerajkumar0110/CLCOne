@@ -68,6 +68,10 @@ const CATALOG = [
   { key: 'sales-missed-calls', group: G.sales, name: 'You missed calls today', to: 'Agent who missed routed calls', when: 'End of day, when an agent missed at least one call', vars: ['missed', 'date'] },
 
   // ── HR & accounts ─────────────────────────────────────────────────────────
+  { key: 'hr-onboarding-invite', group: G.hr, name: 'Onboarding form link', to: 'New joiner', when: 'HRMS › Joining forms › New link (with Send email) or Resend', vars: ['name', 'link', 'expires', 'department', 'designation'] },
+  { key: 'hr-onboarding-received', group: G.hr, name: 'Onboarding form received', to: 'New joiner', when: 'When the joiner submits the onboarding form', vars: ['name', 'department', 'designation', 'joining'] },
+  { key: 'hr-onboarding-pending', group: G.hr, name: 'Approve new joiner (onboarding form)', to: 'HR users (owner if no HR)', when: 'When a joiner submits the onboarding form', vars: ['name', 'department', 'designation', 'joining', 'docs', 'link'] },
+  { key: 'hr-onboarding-submitted', group: G.hr, name: 'New joiner (onboarding approved)', to: 'Department head + HR', when: 'When HR approves the onboarding form (login made)', vars: ['name', 'department', 'designation', 'joining', 'email', 'phone', 'login', 'docs', 'missing', 'link', 'roleNote'] },
   { key: 'hr-account-welcome', group: G.hr, name: 'Account ready (department staff)', to: 'New staff user', when: 'When a staff account is created', vars: ['name', 'department', 'loginEmail', 'loginLink'] },
   { key: 'hr-sales-welcome', group: G.hr, name: 'CRM account ready (sales)', to: 'New sales user', when: 'When a sales account is created', vars: ['name', 'loginEmail', 'loginLink'] },
   { key: 'hr-erp-invite', group: G.hr, name: 'Attendance ERP login (Employee Portal)', to: 'Sales user', when: 'All Users › envelope button, and when a sales account is created', vars: ['name', 'loginEmail', 'loginLink', 'shift', 'target'] },

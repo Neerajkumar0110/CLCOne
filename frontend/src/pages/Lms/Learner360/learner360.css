@@ -1,5 +1,5 @@
 /* Learner 360 batch report + modal (2026-12-14) */
-.l3 { display: grid; gap: 16px; padding: 4px; }
+.l3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 4px; }
 .l3-top { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
 .l3-top h2 { margin: 0; font-size: 22px; }
 .l3-top p { margin: 4px 0 0; color: #64748b; }

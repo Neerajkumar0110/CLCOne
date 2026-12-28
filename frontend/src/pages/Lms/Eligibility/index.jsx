@@ -14,6 +14,16 @@ import { request } from '@/request';
 import lmsApi from '../api';
 import { LearnerListControls, useLearnerList } from '../components/LearnerListControls';
 import './Eligibility.css';
+import { InsightPanel, STATUS } from '@/components/LmsUi/Insights';
+
+const ALL = { key: 'all' };
+const now = () => Date.now();
+const ELG_GROUPS = [
+  { key: 'Eligible', label: 'Eligible', color: STATUS.good, test: (r) => r.state === 'Eligible' },
+  { key: 'Action Required', label: 'Action required', color: STATUS.critical, test: (r) => r.state === 'Action Required' },
+  { key: 'Not Yet Eligible', label: 'Not yet eligible', color: STATUS.warning, test: () => true },
+];
+const avgScore = (rows) => (rows.length ? Math.round(rows.reduce((a, r) => a + (Number(r.score) || 0), 0) / rows.length) : 0);
 import '../Policies/policyDesign.css';
 import { tablePagination } from '../components/ui';
 import { eligShort, eligNote, statusOf } from '../components/eligStatus';
@@ -133,13 +143,14 @@ function ManageEligibility({ canEdit }) {
 
   const reportTab = (
     <div className="elg-tab">
-      <div className="elg-stats">
+      {report.length === 0 && <div className="elg-stats">
         {[['all', 'All candidates', report.length, 'violet'], ['Eligible', 'Eligible', counts.Eligible || 0, 'teal'], ['Not Yet Eligible', 'Not yet eligible', counts['Not Yet Eligible'] || 0, 'amber'], ['Action Required', 'Action required', counts['Action Required'] || 0, 'red']].map(([k, label, n, tone]) => (
           <button key={k} type="button" className={`elg-stat ${tone}${stateF === k ? ' on' : ''}`} onClick={() => setStateF(k)}>
             <b>{n}</b><span>{label}</span>
           </button>
         ))}
-      </div>
+      </div>}
+      {report.length > 0 && <InsightPanel title="Eligibility now" rows={report} dateOf={now} period={ALL} groups={ELG_GROUPS} showTrend={false} onPick={(k) => setStateF(k || 'all')} picked={stateF === 'all' ? null : stateF} donutTitle="Eligibility split" kpis={[{ label: 'Average score', value: avgScore(report), suffix: '%', hint: 'threshold ' + threshold + '%' }, { label: 'Items still needed', value: report.reduce((a, r) => a + (r.missing || []).length, 0), hint: 'across all candidates', tone: 'warn' }]} />}
       <div className="elg-tools">
         <Input allowClear prefix={<SearchOutlined />} placeholder="Search candidate" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 300 }} />
         <Button icon={<ReloadOutlined />} loading={running} onClick={loadReport}>Refresh</Button>

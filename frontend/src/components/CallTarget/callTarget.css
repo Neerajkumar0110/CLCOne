@@ -1,0 +1,38 @@
+/* header meter — today's calls vs the daily target (2026-12-28) */
+.ct-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 5px; margin: 0 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #fff; font: inherit; cursor: pointer; transition: background 0.15s, transform 0.15s, box-shadow 0.15s; }
+.ct-btn:hover { background: rgba(255, 255, 255, 0.16); transform: translateY(-1px); box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.5); }
+.ct-btn span { display: flex; flex-direction: column; line-height: 1.1; text-align: left; }
+.ct-btn small { font-size: 10.5px; font-weight: 600; opacity: 0.75; }
+.ct-btn b { font-size: 14px; font-weight: 800; letter-spacing: 0.01em; }
+.ct-ring { transform: rotate(-90deg); }
+.ct-ring circle { fill: none; stroke-width: 4; }
+.ct-ring .bg { stroke: rgba(255, 255, 255, 0.18); }
+.ct-ring .fg { stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.ct-ring.ok .fg { stroke: #34d399; }
+.ct-ring.mid .fg { stroke: #60a5fa; }
+.ct-ring.bad .fg { stroke: #fbbf24; }
+
+.ct-popover .ant-popover-inner { padding: 0 !important; border-radius: 20px !important; overflow: hidden; box-shadow: 0 24px 50px -18px rgba(15, 23, 42, 0.45) !important; }
+.ct-pop { width: 340px; font-family: Inter, system-ui, sans-serif; }
+.ct-pop * { font-weight: inherit; }
+.ct-hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 16px 18px 12px; color: #fff; background: linear-gradient(135deg, #4338ca, #6d5dfc 55%, #0ea5e9); }
+.ct-hero small { display: block; font-size: 11.5px; opacity: 0.85; font-weight: 600; }
+.ct-hero b { display: block; font-size: 26px; font-weight: 800; margin-top: 2px; }
+.ct-hero b em { font-style: normal; font-size: 15px; opacity: 0.75; font-weight: 600; }
+.ct-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: rgba(255, 255, 255, 0.18); }
+.ct-badge.ok { background: #10b981; }
+.ct-badge.bad { background: #f59e0b; }
+.ct-bar { position: relative; height: 8px; margin: 14px 18px 4px; border-radius: 99px; background: #eceaf8; }
+.ct-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #6d5dfc, #10b981); transition: width 0.6s; }
+.ct-bar u { position: absolute; top: -4px; width: 2px; height: 16px; border-radius: 2px; background: #1e1b4b; }
+.ct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 18px; }
+.ct-grid > div { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; padding: 9px 10px; border-radius: 12px; background: #f7f6ff; border: 1px solid #ecebfb; }
+.ct-grid .anticon { grid-row: span 2; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: #5046e5; background: #eeedff; }
+.ct-grid span { font-size: 11px; color: #6b6a85; }
+.ct-grid b { font-size: 15px; font-weight: 800; color: #1e1b4b; }
+.ct-nums { padding: 0 18px 6px; display: grid; gap: 6px; }
+.ct-nums > div { display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; font-size: 12px; color: #3f3e5a; }
+.ct-nums i { height: 6px; border-radius: 99px; background: #eceaf8; overflow: hidden; }
+.ct-nums i em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8b5cf6, #5046e5); }
+.ct-nums b { text-align: right; font-weight: 700; }
+.ct-note { margin: 0; padding: 10px 18px 14px; font-size: 11.5px; line-height: 1.45; color: #8a89a3; border-top: 1px solid #f0eff8; }

@@ -554,4 +554,4 @@ async function removeAll(me) {
   return { removed: r.modifiedCount || 0 };
 }
 
-module.exports = { list, get, put, remove, removeAll, isAdmin, isManager, canManage, headDept, recipients, startTask, forward, pass, passTeam, teamStats };
+module.exports = { list, get, put, remove, removeAll, isAdmin, isManager, canManage, headDept, recipients, startTask, forward, pass, passTeam, teamStats, teamIds };

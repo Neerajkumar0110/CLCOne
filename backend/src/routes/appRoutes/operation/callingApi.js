@@ -12,6 +12,11 @@ const router = express.Router();
 router.route('/status').get(catchErrors(c.status));
 router.route('/meta').get(catchErrors(c.meta));
 router.route('/dashboard').get(catchErrors(c.dashboard));
+// today's calls vs the daily target (services/calling/dailyTarget.js) — managers / TLs / admins
+router.route('/daily-target').get(
+  requireTier('manager'),
+  catchErrors(async (req, res) => res.json({ success: true, result: await require('../../../services/calling/dailyTarget').status() }))
+);
 
 // ── campaigns ──────────────────────────────────────────────────────────
 router.route('/campaigns').get(catchErrors(c.campaignList));

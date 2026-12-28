@@ -87,6 +87,7 @@ const FranchiseX = lazy(() => import('@/pages/FranchiseX'));
 const WebsiteEnquiries = lazy(() => import('@/pages/WebsiteEnquiries'));
 // owner / Super Admin / Admin: Tasks and Tickets as their own sidebar tabs (2026-12-17)
 const AdminTasks = lazy(() => import('@/pages/AdminTasks'));
+const SelfTask = lazy(() => import('@/pages/SelfTask'));
 const SM_SECTION = FEATURE_SECTIONS.find((s) => s.key === 'support-mgr');
 const SM_TICKETS = SM_SECTION && SM_SECTION.tabs.find((t) => t.key === 'tickets');
 const VercelManagement = lazy(() => import('@/pages/VercelManagement'));
@@ -213,6 +214,10 @@ let routes = {
     {
       path: '/tasks',
       element: <AdminTasks />,
+    },
+    {
+      path: '/self-task',
+      element: <SelfTask />,
     },
     {
       path: '/tickets',

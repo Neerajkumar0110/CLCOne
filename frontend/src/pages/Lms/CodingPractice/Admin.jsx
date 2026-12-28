@@ -11,6 +11,14 @@ import dayjs from 'dayjs';
 import { request } from '@/request';
 import { CodeArea } from './index';
 import './codingPractice.css';
+import { PeriodFilter, InsightPanel, usePeriod, periodQuery, periodLabel, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+import LineAreaChart from '@/components/charts/LineAreaChart';
+
+const PR_GROUPS = [
+  { key: 'solved', label: 'Solved exercises', color: VIZ.good, test: (r) => r.exercisesSolved > 0 },
+  { key: 'active', label: 'Practised', color: SERIES[0], test: (r) => r.practiceMin > 0 },
+  { key: 'none', label: 'No practice', color: VIZ.critical, test: () => true },
+];
 
 const api = {
   report: (q) => request.get({ entity: `lms/admin/practice/report?${new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString()}` }),
@@ -53,16 +61,18 @@ function Bar({ r }) {
 
 function Report() {
   const [batch, setBatch] = useState('');
-  const [range, setRange] = useState('30');
+  const [per, setPer] = usePeriod('practice.report', '30');
   const [q, setQ] = useState('');
+  const [pick, setPick] = useState(null);
   const [d, setD] = useState(null);
   const [who, setWho] = useState(null);
   const [atts, setAtts] = useState(null);
   const load = useCallback(async () => {
     setD(null);
-    const r = await api.report({ batch, range }).catch(() => null);
-    setD((r && r.result) || { rows: [], batches: [], totals: {} });
-  }, [batch, range]);
+    const pq = periodQuery(per);
+    const r = await api.report({ batch, ...(pq.from ? pq : { range: '90' }) }).catch(() => null);
+    setD((r && r.result) || { rows: [], batches: [], totals: {}, daily: [] });
+  }, [batch, per]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     if (!who || !who.learnerId) return;
@@ -71,21 +81,19 @@ function Report() {
   }, [who]);
   if (!d) return <Skeleton active paragraph={{ rows: 6 }} />;
   const needle = q.trim().toLowerCase();
-  const rows = d.rows.filter((r) => !needle || (r.name + ' ' + r.email).toLowerCase().includes(needle));
+  const rows = d.rows.filter((r) => (!needle || (r.name + ' ' + r.email).toLowerCase().includes(needle)) && (!pick || (PR_GROUPS.find((g) => g.test(r)) || {}).key === pick));
   const active = d.rows.filter((r) => r.practiceMin > 0);
   const avg = active.length ? Math.round(active.reduce((s, r) => s + r.practiceMin, 0) / active.length) : 0;
   const doExport = (format) => {
     if (format === 'csv') return csv(rows, d.days);
-    return exportTable(format, { title: 'Practice tracker report', sheetName: 'Practice', filters: [['Batch', batch || 'All batches'], ['Period', 'Last ' + d.days + ' days'], ['Learners', String(rows.length)]], columns: COLS, rows }, 'practice-tracker-' + d.days + 'd');
+    return exportTable(format, { title: 'Practice tracker report', sheetName: 'Practice', filters: [['Batch', batch || 'All batches'], ['Period', per.key === 'all' ? 'Last 90 days' : periodLabel(per)], ['Learners', String(rows.length)]], columns: COLS, rows }, 'practice-tracker-' + d.days + 'd');
   };
   return (
     <div className="cpa">
-      <div className="cpa-kpis">
-        <div><b>{d.totals.learners}</b><span>Learners</span></div>
-        <div><b style={{ color: '#047857' }}>{d.totals.active}</b><span>Practised</span></div>
-        <div><b style={{ color: d.totals.inactive ? '#b91c1c' : undefined }}>{d.totals.inactive}</b><span>No practice</span></div>
-        <div><b>{hm(avg)}</b><span>Avg. per active learner</span></div>
-      </div>
+      <PeriodFilter value={per} onChange={setPer} />
+      <InsightPanel title="Practice tracker" rows={d.rows} dateOf={() => Date.now()} period={{ key: 'all' }} showTrend={false} groups={PR_GROUPS} onPick={setPick} picked={pick} donutTitle="Learners by practice"
+        kpis={[{ label: 'Practice time', value: Math.round(d.rows.reduce((s, r) => s + r.practiceMin, 0) / 60), suffix: ' h', hint: per.key === 'all' ? 'last 90 days' : periodLabel(per) }, { label: 'Avg per active', value: hm(avg), hint: 'per learner' }, { label: 'Exercises solved', value: d.rows.reduce((s, r) => s + (r.exercisesSolved || 0), 0), hint: 'coding', tone: 'good' }]}
+        side={(d.daily || []).length > 0 ? { title: 'Practice hours per day · all learners', node: <LineAreaChart data={d.daily.map((x) => ({ day: dayjs(x.date).format('D MMM'), hrs: Math.round((x.min / 60) * 10) / 10 }))} seriesKeys={[{ key: 'hrs', label: 'Hours', color: SERIES[0] }]} xKey="day" /> } : null} />
       <div className="cpa-note">
         <b>Where the numbers come from:</b> the LMS counts a learner's time only while they really work (mouse / keyboard / a playing video, idle time not counted, one count even with two tabs).
         <b> Live classes</b> = the minutes the class attendance shows. <b>Other pages</b> = dashboard, schedule, support, profile. The parts add up to the total.
@@ -93,7 +101,6 @@ function Report() {
       <div className="cpa-bar">
         <Input allowClear placeholder="Search learner" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />
         <Select style={{ minWidth: 190 }} value={batch} onChange={setBatch} options={[{ value: '', label: 'All batches' }, ...d.batches.map((b) => ({ value: b, label: b }))]} />
-        <Select value={range} onChange={setRange} options={[{ value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }]} />
         <span className="cpa-legend">{KINDS.map(([, l, c]) => <span key={l}><i style={{ background: c }} />{l}</span>)}</span>
         <Dropdown disabled={!rows.length} menu={{ items: [{ key: 'xlsx', label: 'Excel (.xlsx)' }, { key: 'pdf', label: 'PDF' }, { key: 'docx', label: 'Word (.docx)' }, { key: 'csv', label: 'CSV' }], onClick: ({ key }) => doExport(key) }}>
           <Button style={{ marginLeft: 'auto' }}>⬇ Export ▾</Button>

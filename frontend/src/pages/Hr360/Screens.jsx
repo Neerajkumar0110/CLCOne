@@ -1,5 +1,6 @@
 // HRMS 360 › Phase 1 screens (Figma: Overview + People & organization).
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DownloadOutlined, UploadOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import SPEC from './spec.generated';
 import ModuleScreen, { Kpi, Bars, TopBar } from './ModuleScreen';
@@ -44,13 +45,13 @@ export function Dashboard({ ctx }) {
         </div>
         <div className="h3-actions">
           <button type="button" className="h3-btn" onClick={() => navigate('/hr/people/employees')}>
-            ↓ Export
+            <DownloadOutlined /> Export
           </button>
           <button type="button" className="h3-btn" onClick={() => ctx.open('import')}>
-            ↑ Import
+            <UploadOutlined /> Import
           </button>
           <button type="button" className="h3-btn pri" onClick={() => ctx.open('add')}>
-            + New record
+            <PlusOutlined /> New record
           </button>
         </div>
       </div>
@@ -209,8 +210,14 @@ export function Directory({ ctx }) {
       personCol('Employee'),
       { label: 'Employee ID', value: (r) => r.employeeId },
       { label: 'Department', value: (r) => r.department, type: 'enum' },
-      { label: 'Designation', value: (r) => r.designation },
+      { label: 'Designation', value: (r) => r.designation, render: (r) => (r.batches && r.batches.length ? (
+          <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.3, fontSize: 11 }}>
+            {r.designation || '—'}
+            <small style={{ color: '#5046e5', fontWeight: 600, fontSize: 10 }} title={r.batches.map((b) => b.name).join(', ')}>{r.batches.length} batch{r.batches.length > 1 ? 'es' : ''}</small>
+          </span>
+        ) : (r.designation || '—')) },
       { label: 'Location', value: (r) => r.location, type: 'enum' },
+      { label: 'Batches', value: (r) => (r.batches || []).map((b) => b.name).join(', '), hidden: true },
       { label: 'Employment type', value: (r) => r.employmentType, type: 'enum' },
       { label: 'Attendance', value: (r) => (r.attendance === null ? '' : `${r.attendance}%`), sortValue: (r) => (r.attendance === null ? -1 : r.attendance), type: 'number', render: (r) => (r.attendance === null ? <span style={{ color: '#94A3B8' }}>Not tracked</span> : `${r.attendance}%`) },
       statusCol,
@@ -228,6 +235,7 @@ export function Directory({ ctx }) {
       load={useCallback(() => api.screen('directory'), [])}
       columns={columns}
       filters={{ Company: (r) => r.company, Department: (r) => r.department, Location: (r) => r.location }}
+      searchExtra={(r) => [r.jobTitle, r.role, ...(r.batches || []).map((b) => b.name)].join(' ')}
       tabMatch={(r, t) => (t === 'Probation' ? !!r.probation && r.status === 'Active' : t === 'Notice period' ? r.status === 'Notice Period' : t === 'On leave' ? r.status === 'On Leave' : r.status === t)}
       kpiTabs={['All', 'Active', 'Probation', 'Notice period']}
       onPrimary={() => ctx.open('add')}

@@ -27,6 +27,8 @@ const EmployeePortal = lazy(() => import('@/pages/AttendanceErp/portal/EmployeeP
 const PublicKycForm = lazy(() => import('@/pages/Payments/PublicKycForm'));
 const VerifyCertificate = lazy(() => import('@/pages/Lms/VerifyCertificate'));
 const FinanceKycForm = lazy(() => import('@/pages/Payments/FinanceKycForm'));
+// CLC Employee Onboarding Form (/join/:token) — the link HR shares with a new joiner; no login
+const JoinForm = lazy(() => import('@/pages/JoinForm'));
 const PublicProfile = lazy(() => import('@/pages/Lms/Growth/PublicProfile'));
 const Verify360Page = lazy(() => import('@/pages/Lms/Growth/PublicProfile').then((m) => ({ default: m.Verify360 })));
 // College Student Assessment & Hiring Portal — public student pages (no login,
@@ -176,6 +178,18 @@ export default function IdurarOs() {
           <Routes>
             <Route path="/p/:token" element={<PublicProfile />} />
             <Route path="/verify-360/:code" element={<Verify360Page />} />
+          </Routes>
+        </Suspense>
+      </Localization>
+    );
+  }
+
+  if (location.pathname.startsWith('/join/')) {
+    return (
+      <Localization>
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            <Route path="/join/:token" element={<JoinForm />} />
           </Routes>
         </Suspense>
       </Localization>

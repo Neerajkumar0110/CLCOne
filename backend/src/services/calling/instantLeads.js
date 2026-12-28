@@ -6,6 +6,7 @@ const {
   releaseAgent,
   callReachedCustomer,
   last10,
+  withinCallingHours,
 } = require('./callingShared');
 const { NON_SALES_ROLES } = require('../../config/roles');
 
@@ -98,6 +99,10 @@ async function dispatchInstantLeads(provider) {
   if (!pending.length) return 0;
 
   const camp = await getOrCreateLeadPoolCampaign();
+  // Outside the Instant Lead Pool's calling hours (10:00–20:00) nobody is rung —
+  // users left "Available" overnight were getting these on their mobiles at
+  // 1, 3, 5, 7 am (2026-12-27). The lead stays pending and goes first at 10:00.
+  if (!withinCallingHours(camp)) return 0;
   const AgentCallState = mongoose.model('AgentCallState');
   const CallLead = mongoose.model('CallLead');
   const Admin = mongoose.model('Admin');

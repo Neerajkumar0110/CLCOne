@@ -48,6 +48,7 @@ import {
   MessageOutlined,
   AppstoreOutlined,
   CheckSquareOutlined,
+  SnippetsOutlined,
   CustomerServiceOutlined,
 } from '@ant-design/icons';
 // Same list as apps/Header/ChatChannels.jsx (who sees the ad-chat inbox).
@@ -209,6 +210,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     franchisex: '/franchisex',
     'website-enquiries': '/website-enquiries',
     tasks: '/tasks',
+    'self-task': '/self-task',
     tickets: '/tickets',
     // Analytics
     performance: '/performance',
@@ -402,6 +404,8 @@ function Sidebar({ collapsible, isMobile = false }) {
     // inside HRMS / Support Manager screens (user ask 2026-12-17)
     { key: 'tasks', icon: <CheckSquareOutlined />, label: withCount('Tasks', navCounts.tasks, 'Tasks submitted, waiting for your review') },
     { key: 'tickets', icon: <CustomerServiceOutlined />, label: withCount('Tickets', navCounts.tickets, 'Open and in-progress tickets') },
+    // Self Task — personal workspace for every employee (sheets, notes, tasks, files, planner, board)
+    { key: 'self-task', icon: <SnippetsOutlined />, label: 'Self Task' },
 
     // ---- New business sections ---- (Sales now carries Leads / Customers
     // as sub-tabs — see config/featureSections.js. Calling is its own
@@ -506,6 +510,7 @@ function Sidebar({ collapsible, isMobile = false }) {
     .filter((item) => !(item.key === 'support' && (role === 'Support' || (canView('LMS') && roleOk(FEATURE_SECTIONS.find((s) => s.key === 'support-mgr') || {})))))
     .filter((item) => item.key !== 'website-enquiries' || ['owner', 'Super Admin', 'Admin'].includes(role))
     .filter((item) => !['tasks', 'tickets'].includes(item.key) || SUPER_ADMIN_ROLES.includes(role))
+    .filter((item) => item.key !== 'self-task' || (!!role && !['Student', 'Learner'].includes(role)))
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
       if (item.salesMenu) return item.children ? item.children.length > 0 : true;

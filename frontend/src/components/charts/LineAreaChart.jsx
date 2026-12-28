@@ -6,6 +6,14 @@ const PAD = { top: 16, right: 16, bottom: 28, left: 40 };
 const PLOT_W = WIDTH - PAD.left - PAD.right;
 const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
 
+function niceStep(raw) {
+  if (raw <= 1) return 1;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const steps = mag < 10 ? [1, 2, 3, 4, 5, 6, 8, 10] : [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  return steps.map((s) => s * mag).find((s) => s >= raw);
+}
+
+// eslint-disable-next-line no-unused-vars
 function niceMax(peak) {
   if (peak <= 0) return 10;
   const magnitude = Math.pow(10, Math.floor(Math.log10(peak)));
@@ -41,7 +49,9 @@ export default function LineAreaChart({ data, seriesKeys, xKey }) {
   const peak = hasData
     ? Math.max(1, ...data.flatMap((d) => seriesKeys.map((s) => Number(d[s.key]) || 0)))
     : 1;
-  const max = hasData ? niceMax(peak * 1.15) : 10;
+  // 4 grid steps of a round size (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8 × 10^n; whole numbers below 10) —
+  // was 0, 0, 1, 1, 2 and 113, 338 (2026-12-27)
+  const max = hasData ? niceStep((peak * 1.15) / 4) * 4 : 10;
 
   const xFor = (i) => (n === 1 ? PAD.left + PLOT_W / 2 : PAD.left + (i / (n - 1)) * PLOT_W);
   const yFor = (v) => PAD.top + PLOT_H - (v / max) * PLOT_H;

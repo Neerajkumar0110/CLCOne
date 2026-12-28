@@ -103,6 +103,8 @@ const PLIVO_ADAPTER = {
 const POOL_LINES_PER_AGENT = Math.max(1, Math.min(4, parseInt(process.env.LEAD_POOL_LINES_PER_AGENT || '2', 10) || 1));
 const POOL_MAX_ABANDON_PCT = Math.max(0, parseFloat(process.env.LEAD_POOL_MAX_ABANDON_PCT || '5') || 0);
 let _abandonCache = { at: 0, byCamp: new Map() };
+// what the pool dialer did last — read by jobs/callingTargetTick.js for the stopped-dialer alert
+const poolPace = { lastDialAt: 0, lastNoLeadsAt: 0, lastFailAt: 0, lastFailError: '', lines: POOL_LINES_PER_AGENT, tooMany: false };
 async function poolLinesPerAgent(campaignId) {
   if (POOL_LINES_PER_AGENT <= 1) return 1;
   const key = String(campaignId);
@@ -110,13 +112,21 @@ async function poolLinesPerAgent(campaignId) {
   if (_abandonCache.byCamp.has(key)) return _abandonCache.byCamp.get(key);
   const CallRecord = mongoose.model('CallRecord');
   const since = new Date(Date.now() - 30 * 60 * 1000);
-  const base = { campaign: campaignId, removed: false, createdAt: { $gte: since }, answeredAt: { $ne: null } };
+  // CallRecord's date field is `created` (no mongoose timestamps) — until 2026-12-28 this read
+  // `createdAt`, matched nothing, and the abandoned-call cap never kicked in.
+  const base = { campaign: campaignId, removed: false, created: { $gte: since }, answeredAt: { $ne: null } };
   const [answered, abandoned] = await Promise.all([
     CallRecord.countDocuments(base),
     CallRecord.countDocuments({ ...base, agent: null, status: { $nin: ['dialing', 'ringing', 'connected', 'onhold'] } }),
   ]);
   const tooMany = answered >= 5 && (abandoned / answered) * 100 > POOL_MAX_ABANDON_PCT;
-  const lines = tooMany ? 1 : POOL_LINES_PER_AGENT;
+  // behind today's call target (services/calling/dailyTarget.js) → 1-2 extra lines, max 6;
+  // the abandoned-call cap above still wins
+  let boost = 0;
+  if (!tooMany) boost = await require('./dailyTarget').boostLines().catch(() => 0);
+  const lines = tooMany ? 1 : Math.min(6, POOL_LINES_PER_AGENT + boost);
+  poolPace.lines = lines;
+  poolPace.tooMany = tooMany;
   _abandonCache.byCamp.set(key, lines);
   return lines;
 }
@@ -881,7 +891,12 @@ class CloudCallProvider extends CallingProvider {
         let budget = availableAgents * perAgent - inFlight;
         while (budget > 0) {
           const r = await this.dialLeadPoolNext(camp);
-          if (!r.ok) break;
+          if (!r.ok) {
+            if (/No leads waiting/.test(r.error || '')) poolPace.lastNoLeadsAt = Date.now();
+            else (poolPace.lastFailAt = Date.now()), (poolPace.lastFailError = String(r.error || '').slice(0, 200));
+            break;
+          }
+          poolPace.lastDialAt = Date.now();
           advanced++;
           budget--;
           touched.add(String(camp._id));
@@ -957,3 +972,4 @@ class CloudCallProvider extends CallingProvider {
 }
 
 module.exports = CloudCallProvider;
+module.exports.poolPace = poolPace;

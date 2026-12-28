@@ -405,7 +405,9 @@ async function security(req, res) {
     userIds = (await M('Admin').find({ $or: [{ name: rx }, { surname: rx }, { email: new RegExp(`^${esc(userQ)}`, 'i') }] }).select('_id').limit(200).lean()).map((a) => a._id);
     lmsUsers = lmsUsers.filter((id) => userIds.some((u) => String(u) === String(id)));
   }
-  const logins = await M('LoginActivity').find({ removed: false, admin: { $in: lmsUsers }, loginAt: { $gte: from, $lt: to } }).sort({ loginAt: -1 }).limit(500).lean();
+  // 2026-12-27: 3000 (was 500 — a 7-day view showed exactly 500) + the true count
+  const lq = { removed: false, admin: { $in: lmsUsers }, loginAt: { $gte: from, $lt: to } };
+  const [logins, loginsTotal] = await Promise.all([M('LoginActivity').find(lq).sort({ loginAt: -1 }).limit(3000).lean(), M('LoginActivity').countDocuments(lq)]);
   const admins = await M('Admin').find({ _id: { $in: logins.map((l) => l.admin) } }, { role: 1 }).lean();
   const roleOf = new Map(admins.map((a) => [String(a._id), a.role]));
   const since = new Date(Date.now() - 12 * 3600 * 1000);
@@ -448,6 +450,7 @@ async function security(req, res) {
     // a readable label + the full record for the detail view
     audit: auditRows.map((r) => ({ ...auditRow(r), at: r.created, label: `${r.performedByName || 'System'} · ${String(r.action || '').replace(/[._-]+/g, ' ')} · ${r.module}${r.entityType ? ` (${r.entityType})` : ''}`, before: r.before || null, after: r.after || null, meta: r.meta || null, role: r.performedByRole || '' })),
     auditTotal,
+    loginsTotal,
     range: { from, to },
     modules: modules.filter((m) => !NOISY_AUDIT.includes(m)).sort(),
     retention: [
@@ -481,7 +484,8 @@ async function evidence(req, res) {
   const ranged = !!(dFrom || dTo);
   const dr = (field) => (ranged ? { [field]: { ...(dFrom ? { $gte: dFrom } : {}), ...(dTo ? { $lt: dTo } : {}) } } : {});
   const inRange = (t) => !ranged || (t && (!dFrom || new Date(t) >= dFrom) && (!dTo || new Date(t) < dTo));
-  const N = q || ranged ? 300 : type === 'All' ? 25 : 150;
+  // 2026-12-27: 300 per type always (25 per type under All made the type pie show 25 / 25 / 25)
+  const N = 300;
   const out = [];
   const id = (p, x) => `EV-${p}-${String(x).slice(-5).toUpperCase()}`;
   const full = isMgmt(req.admin);
@@ -545,7 +549,7 @@ async function evidence(req, res) {
   out.sort((a, b) => new Date(b.t || 0) - new Date(a.t || 0));
   const shown = q ? out.filter((r) => String(r.who || '').toLowerCase().includes(q) || (r.detail || []).some(([k, v]) => k === 'Email' && String(v || '').toLowerCase().startsWith(q))) : out;
   const list = shown.filter((r) => inRange(r.t));
-  return ok(res, { types: EV_TYPES, type, q, from: req.query.from || '', to: req.query.to || '', total: list.length, rows: list.slice(0, 1500) });
+  return ok(res, { types: EV_TYPES, type, q, from: req.query.from || '', to: req.query.to || '', total: list.length, perTypeCap: N, capped: [...new Set(out.map((x) => x.type))].filter((t) => out.filter((x) => x.type === t).length >= N), rows: list.slice(0, 1500) });
 }
 
 // POST /api/lms/admin/ops/evidence { title, learner, note, url, name } — keep an uploaded document as evidence

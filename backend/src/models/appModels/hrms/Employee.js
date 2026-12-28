@@ -11,7 +11,7 @@ module.exports = mongoose.model(
     { name: 'email', type: 'String' },
     { name: 'phone', type: 'String' },
     { name: 'personalEmail', type: 'String' },
-    { name: 'department', type: 'String', enum: ["Sales","Marketing","Operations","Engineering","HR","Finance","Support","Training","Admin"] },
+    { name: 'department', type: 'String', enum: ["Sales","Marketing","Operations","Software Development","AI Development","HR","Finance","Support","Admin","Engineering","Training","Sales/Business Development","Operations & Support","Placement","Academic Instructor","Human Resource","Information Technology","Freelance","Artificial Intelligence"] },
     { name: 'designation', type: 'String' },
     { name: 'reportingManager', type: 'String' },
     { name: 'employmentType', type: 'String', enum: ["Permanent","Contract","Probation","Intern","Consultant"], default: "Permanent" },
@@ -29,5 +29,18 @@ module.exports = mongoose.model(
     { name: 'emergencyContactPhone', type: 'String' },
     { name: 'address', type: 'String' },
     { name: 'skills', type: 'String' },
+    // how this person joined (2026-12-27): hired directly, or one of our own training candidates (LMS learner)
+    { name: 'hiredFrom', type: 'String', enum: ["Direct hire","CLC training candidate"], default: "Direct hire" },
+    { name: 'trainingStudentId', type: 'String' },
+    { name: 'trainingBatch', type: 'String' },
+    { name: 'trainingCourse', type: 'String' },
+    // CLC Employee Onboarding Form (2026-12-28, services/hr360/joinForm.js)
+    { name: 'temporaryAddress', type: 'String' },
+    { name: 'bankName', type: 'String' },
+    { name: 'bankAccountHolder', type: 'String' },
+    { name: 'bankIfsc', type: 'String' },
+    { name: 'linkedin', type: 'String' },
+    { name: 'socialFollowed', type: 'String' },
+    { name: 'joinFormId', type: 'String' },
   ])
 );

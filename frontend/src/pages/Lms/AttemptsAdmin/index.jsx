@@ -1,13 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Card, Row, Table, Select, Input, DatePicker, InputNumber, Space, Button, Typography, Dropdown } from 'antd';
+import { Card, Row, Table, Select, Input, InputNumber, Space, Button, Typography, Dropdown } from 'antd';
 import { exportTable } from '../exportTable';
 import { AuditOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import lmsApi from '@/pages/Lms/api';
 import KpiTile from '../components/KpiTile';
 import AttemptReport from './AttemptReport';
 import { PageHeading, StatusPill, tablePagination } from '../components/ui';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, periodLabel, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
 
-const { RangePicker } = DatePicker;
+// chart buckets (LMS gaps PDF #09, 2026-12-27)
+const AT_GROUPS = [
+  { key: 'SUSPENDED', label: 'Suspended', color: VIZ.critical, test: (a) => a.status === 'SUSPENDED' },
+  { key: 'q', label: 'Qualified', color: VIZ.good, test: (a) => a.status === 'SUBMITTED' && a.qualified === true },
+  { key: 'nq', label: 'Not qualified', color: VIZ.serious, test: (a) => a.status === 'SUBMITTED' && a.qualified === false },
+  { key: 'sub', label: 'Submitted', color: SERIES[0], test: (a) => a.status === 'SUBMITTED' },
+  { key: 'IN_PROGRESS', label: 'In progress', color: SERIES[3], test: () => true },
+];
+
 const { Text } = Typography;
 
 // Wired to GET /api/lms/assessments/admin/summary, GET .../admin/attempts and
@@ -36,6 +45,8 @@ export default function AttemptsAdmin() {
   const [summary, setSummary] = useState({});
   const [openReportId, setOpenReportId] = useState(null);
   const [reports, setReports] = useState({}); // attemptId -> { loading, breakdown }
+  const [per, setPer] = usePeriod('attempts.admin', '30');
+  const [chartRows, setChartRows] = useState(null);
 
   const query = useMemo(() => {
     const q = {
@@ -52,12 +63,31 @@ export default function AttemptsAdmin() {
       page,
       pageSize,
     };
-    if (applied.range && applied.range[0] && applied.range[1]) {
-      q.startDate = applied.range[0].startOf('day').toISOString();
-      q.endDate = applied.range[1].endOf('day').toISOString();
+    const pr = periodRange(per);
+    if (pr.from) {
+      q.startDate = new Date(pr.from).toISOString();
+      q.endDate = new Date(pr.to - 1).toISOString();
     }
     return q;
-  }, [applied, page, pageSize]);
+  }, [applied, page, pageSize, per]);
+
+  // every attempt of the period (same filters, up to 1,000) for the charts
+  useEffect(() => {
+    let cancelled = false;
+    setChartRows(null);
+    (async () => {
+      const all = [];
+      for (let p = 1; p <= 10; p += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const res = await lmsApi.adminAssessmentAttempts({ ...query, page: p, pageSize: 100 });
+        const data = (res && res.result) || {};
+        all.push(...(data.results || []));
+        if (!data.results || data.results.length < 100) break;
+      }
+      if (!cancelled) setChartRows(all);
+    })();
+    return () => { cancelled = true; };
+  }, [query.testType, query.status, query.qualified, query.attemptNumber, query.batch, query.minScore, query.maxScore, query.search, query.startDate, query.endDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let cancelled = false;
@@ -122,7 +152,7 @@ export default function AttemptsAdmin() {
     if (f.minScore != null) out.push(['Min score', f.minScore]);
     if (f.maxScore != null) out.push(['Max score', f.maxScore]);
     if (f.search) out.push(['Search', f.search]);
-    if (f.range && f.range[0] && f.range[1]) out.push(['Started', `${f.range[0].format('D MMM YYYY')} – ${f.range[1].format('D MMM YYYY')}`]);
+    out.push(['Started', periodLabel(per)]);
     out.push(['Sorted by', `${f.sortBy} (${f.sortOrder})`]);
     return out.length ? out : [['Filters', 'None (all attempts)']];
   };
@@ -196,6 +226,12 @@ export default function AttemptsAdmin() {
         <KpiTile title="Toughest Topic" value={summary.mostStruggledTopic ? summary.mostStruggledTopic.topic : '—'} tone="slate" span={{ xs: 24, sm: 8, lg: 4, xxl: 4 }} />
       </Row>
 
+      <div style={{ marginTop: 12, display: 'grid', gap: 12 }}>
+        <PeriodFilter value={per} onChange={(v) => { setPer(v); setPage(1); }} />
+        {chartRows ? <InsightPanel title="Attempts in this period" rows={chartRows} dateOf={(a) => a.startedAt} period={per} groups={AT_GROUPS} trend={['q', 'nq']} donutTitle="Result split" trendTitle="Attempts per day"
+          kpis={[{ label: 'Average score', value: (() => { const s = chartRows.filter((a) => a.status === 'SUBMITTED' && a.totalCount); return s.length ? Math.round(s.reduce((x, a) => x + (a.score / a.totalCount) * 100, 0) / s.length) : 0; })(), suffix: '%', hint: 'submitted attempts' }, { label: 'With warnings', value: chartRows.filter((a) => a.warningCount > 0).length, hint: 'proctoring', tone: 'warn' }]} /> : <div style={{ height: 120 }} />}
+      </div>
+
       <Card size="small" className="lms-toolbar" style={{ marginTop: 12, marginBottom: 12 }}>
         <Text type="secondary" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 10 }}>
           Filters
@@ -219,7 +255,6 @@ export default function AttemptsAdmin() {
           <InputNumber placeholder="Min score" value={filters.minScore} onChange={(v) => setFilters((f) => ({ ...f, minScore: v }))} />
           <InputNumber placeholder="Max score" value={filters.maxScore} onChange={(v) => setFilters((f) => ({ ...f, maxScore: v }))} />
           <Input placeholder="Search name or email" style={{ width: 200 }} value={filters.search} onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))} />
-          <RangePicker value={filters.range} onChange={(v) => setFilters((f) => ({ ...f, range: v }))} />
           <Select style={{ width: 160 }} value={filters.sortBy} onChange={(v) => setFilters((f) => ({ ...f, sortBy: v }))}
             options={[{ value: 'startedAt', label: 'Sort: Start Date' }, { value: 'submittedAt', label: 'Sort: Submit Date' }, { value: 'score', label: 'Sort: Score' }]} />
           <Select style={{ width: 130 }} value={filters.sortOrder} onChange={(v) => setFilters((f) => ({ ...f, sortOrder: v }))}

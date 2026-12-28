@@ -5,6 +5,16 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { request } from '@/request';
 import { SMPage, useLoad, Loading, res, downloadCsv, errText } from './shared';
 import './studyHours.css';
+import { InsightPanel, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+import LineAreaChart from '@/components/charts/LineAreaChart';
+
+const SH_GROUPS = [
+  { key: 'below', label: 'Below target', color: VIZ.critical, test: (r) => r.below && r.fullWeek },
+  { key: 'mid', label: 'Joined mid-week', color: VIZ.neutral, test: (r) => !r.fullWeek },
+  { key: 'ok', label: 'On target', color: VIZ.good, test: () => true },
+];
+const ALL = { key: 'all' };
+const now = () => Date.now();
 
 // Weekly study hours (LMS Pending Implementation PDF 2026-12-05 #21): every
 // active learner's ACTIVE learning time per day for a week (heartbeat with
@@ -71,12 +81,9 @@ export default function StudyHours() {
           <li>Same numbers everywhere: this board, the learner's Practice Tracker, the Practice tracker report and the exports all read the same daily records.</li>
         </ul>
       </details>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-        <div className="sm-st"><b>{data.rows.length}</b><span>Active learners</span></div>
-        <div className="sm-st"><b style={{ color: '#991b1b' }}>{data.below}</b><span>Below {data.targetHours} h</span></div>
-        <div className="sm-st"><b>{hm(data.rows.length ? data.rows.reduce((x, r) => x + r.hours, 0) / data.rows.length : 0)}</b><span>Average per learner</span></div>
-        <div className="sm-st"><b style={{ color: '#166534' }}>{data.rows.filter((r) => !r.below).length}</b><span>On target</span></div>
-      </div>
+      <InsightPanel title="This week" rows={data.rows} dateOf={now} period={ALL} showTrend={false} groups={SH_GROUPS} onPick={(k) => setOnlyLow(k === 'below')} picked={onlyLow ? 'below' : null} donutTitle="Learners vs target"
+        kpis={[{ label: 'Average per learner', value: hm(data.rows.length ? data.rows.reduce((x, r) => x + r.hours, 0) / data.rows.length : 0), hint: 'target ' + data.targetHours + ' h' }, { label: 'Total study time', value: Math.round(data.rows.reduce((x, r) => x + r.hours, 0)), suffix: ' h', hint: 'all learners' }]}
+        side={{ title: 'Study hours per day · all learners', node: <LineAreaChart data={DAYS.map((d, i) => ({ day: d + ' ' + label(addDays(data.weekKey, i)), hours: Math.round(data.rows.reduce((x, r) => x + (r.daily[i] || 0), 0) * 10) / 10 }))} seriesKeys={[{ key: 'hours', label: 'Hours', color: SERIES[0] }]} xKey="day" /> }} />
       <section className="ld-card" aria-label="Study hours">
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button type="button" className="ld-btn2" onClick={() => setWeek(addDays(data.weekKey, -7))}>‹ Previous week</button>

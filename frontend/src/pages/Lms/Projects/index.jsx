@@ -26,6 +26,22 @@ import { tablePagination } from '../components/ui';
 import { PROJECT_ACCEPT, PROJECT_FILES_LABEL } from '../projectFiles';
 import ActivityRules from '../components/ActivityRules';
 import ProjectDocs from './ProjectDocs';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+// period + chart buckets for Project assigning (LMS gaps PDF #04/#15, 2026-12-27)
+const pjDate = (p) => p.created || p.createdAt || p.startedAt;
+const pjOpen = (p) => !['approved', 'rejected'].includes(p.status);
+const PJ_GROUPS = [
+  { key: 'overdue', label: 'Overdue', color: VIZ.critical, test: (p) => pjOpen(p) && p.dueDate && new Date(p.dueDate).getTime() < Date.now() && !['submitted', 'in_review'].includes(p.status) },
+  { key: 'approved', label: 'Qualified', color: VIZ.good, test: (p) => p.status === 'approved' },
+  { key: 'rejected', label: 'Not qualified', color: VIZ.serious, test: (p) => p.status === 'rejected' },
+  { key: 'review', label: 'Submitted / in review', color: SERIES[3], test: (p) => ['submitted', 'in_review'].includes(p.status) },
+  { key: 'revision', label: 'Revision asked', color: SERIES[4], test: (p) => p.status === 'revision_requested' },
+  { key: 'progress', label: 'In progress', color: SERIES[0], test: (p) => p.status === 'in_progress' },
+  { key: 'assigned', label: 'Assigned, not started', color: VIZ.neutral, test: () => true },
+];
+const pjGroup = (p) => (PJ_GROUPS.find((g) => g.test(p)) || {}).key;
+const avgScoreOf = (rows) => { const v = rows.map((p) => Number(p.finalScore)).filter(Number.isFinite); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : '—'; };
 // One "Projects" tab for every project screen (user ask 2026-12-14): the
 // Learner Growth project screens open here as inner tabs.
 const ProjectsHub = lazy(() => import('../Growth/ProjectsHub'));
@@ -170,6 +186,8 @@ function ManageProjects() {
   const [reviewOpen, setReviewOpen] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [per, setPer] = usePeriod('projects.assign', 'all');
+  const [pick, setPick] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -255,9 +273,11 @@ function ManageProjects() {
           {pTab === 'allocation' ? <ProjectsHub /> : pTab === 'requests' ? <ProjectRequests /> : <StatusFlow />}
         </Suspense>
       )}
-      {['allocation', 'requests', 'automations'].includes(pTab) ? null : pTab === 'docs' ? <ProjectDocs /> : rows.length === 0 ? <Card><Empty description="No projects yet." /></Card> : (
+      {['allocation', 'requests', 'automations'].includes(pTab) ? null : pTab === 'docs' ? <ProjectDocs /> : rows.length === 0 ? <Card><Empty description="No projects yet." /></Card> : (<>
+        <PeriodFilter value={per} onChange={setPer} />
+        <InsightPanel title="Project assigning" rows={rows} dateOf={pjDate} period={per} groups={PJ_GROUPS} trend={['approved', 'overdue']} onPick={setPick} picked={pick} donutTitle="Where projects are" trendTitle="Assigned per day" kpis={[{ label: 'Average score', value: avgScoreOf(rows.filter((p) => inPeriod(pjDate(p), periodRange(per)))), suffix: '%', hint: 'reviewed projects' }]} />
         <Table
-          rowKey="id" dataSource={rows} pagination={tablePagination({ defaultPageSize: 12 })} onRow={(r) => ({ onClick: () => openDetail(r), style: { cursor: 'pointer' } })}
+          rowKey="id" dataSource={rows.filter((p) => inPeriod(pjDate(p), periodRange(per)) && (!pick || pjGroup(p) === pick))} pagination={tablePagination({ defaultPageSize: 12 })} onRow={(r) => ({ onClick: () => openDetail(r), style: { cursor: 'pointer' } })}
           columns={[
             { title: 'Project ID', dataIndex: 'code', render: (v) => v || '—' },
             { title: 'Candidate', dataIndex: 'student' },
@@ -293,7 +313,7 @@ function ManageProjects() {
               : []),
           ]}
         />
-      )}
+      </>)}
 
       <Modal
         className="crud-modal"
@@ -1022,6 +1042,7 @@ function MyProjects() {
           </div>
         )}
       </div>
+      {rows.length > 1 && <InsightPanel title="My projects at a glance" rows={rows} dateOf={pjDate} period={{ key: 'all' }} groups={PJ_GROUPS} showTrend={false} donutTitle="Where my projects are" />}
 
       {/* PDF 2026-12-05 #14 — eligibility + request a project */}
       <ProjectRequestCard />

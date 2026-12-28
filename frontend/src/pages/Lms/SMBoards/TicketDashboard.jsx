@@ -254,7 +254,7 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
             {recent.length > 8 && <button type="button" className="td-link" onClick={() => setAll((v) => !v)}>{all ? 'Show less' : `View all (${recent.length})`}</button>}
           </div>
           <div className="td-tbl-w">
-            <table className="td-tbl">
+            <table className="td-tbl tkr">
               <thead><tr><th>Ticket</th><th>Department</th><th>Priority</th><th>Status</th><th>Assigned To</th><th>Time Left</th></tr></thead>
               <tbody>
                 {recent.length === 0 && <tr><td colSpan={6} className="td-empty">No ticket here</td></tr>}

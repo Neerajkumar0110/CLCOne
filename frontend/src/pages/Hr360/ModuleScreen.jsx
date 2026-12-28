@@ -4,9 +4,10 @@
 // dropdowns, advanced filters, columns, saved views, table/cards, export,
 // pagination). Words come from spec.generated.js; data from /api/hr360.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SearchOutlined, CalendarOutlined, InboxOutlined, DownloadOutlined, UploadOutlined, PlusOutlined, AppstoreOutlined, TableOutlined, FilterOutlined, ColumnWidthOutlined, StarOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import SPEC from './spec.generated';
-import { api, Check, Drawer, Field, In, MultiSelect, Pill, RowMenu, Toasts, downloadCsv, money, dash, usePop, toast, Avatar } from './ui';
+import { api, Check, Drawer, Field, In, MultiSelect, Pill, RowMenu, Toasts, downloadCsv, money, dash, usePop, toast, Avatar, KpiIcon } from './ui';
 import './hr360.css';
 
 const KPI_TONE = { '#5046E5': ['#EEEDFF', '#5046E5'], '#087E66': ['#E6F6EF', '#087E66'], '#2777A7': ['#E7F2FF', '#2777A7'], '#A35E0B': ['#FFF1DA', '#A35E0B'] };
@@ -80,7 +81,7 @@ function TopBar({ crumb, people }) {
       </div>
       <div style={{ position: 'relative' }} ref={ref}>
         <label className="h3-gsearch">
-          ⌕
+          <SearchOutlined />
           <input id="h3-gsearch" placeholder="Search modules, people…" value={q} onChange={(e) => (setQ(e.target.value), setOpen(true))} onFocus={() => setOpen(true)} aria-label="Search people" />
           <kbd>Ctrl K</kbd>
         </label>
@@ -100,10 +101,10 @@ function TopBar({ crumb, people }) {
         )}
       </div>
       <button type="button" className="h3-btn" title="Data as of today" style={{ cursor: 'default' }}>
-        ▦ {month}
+        <CalendarOutlined /> {month}
       </button>
       <button type="button" className="h3-btn" onClick={() => navigate('/hr/people/movements?tab=Pending')}>
-        Inbox
+        <InboxOutlined /> Inbox
       </button>
     </div>
   );
@@ -119,7 +120,7 @@ export function Kpi({ spec, data, onClick }) {
     <Tag className="h3-kpi" onClick={onClick} type={onClick ? 'button' : undefined}>
       <div className="h3-kpi-label">{(data && data.label) || spec.label}</div>
       <span className="h3-kpi-icon" style={{ background: bg, color: fg }} aria-hidden>
-        {spec.icon}
+        <KpiIcon label={(data && data.label) || spec.label} />
       </span>
       {data ? <div className="h3-kpi-val">{v}</div> : <div className="h3-skel" style={{ height: 30, width: 80, marginTop: 16 }} />}
       <div className="h3-kpi-foot">
@@ -392,7 +393,7 @@ function SavedViews({ id, current, onPick }) {
   return (
     <div className="h3-ms" ref={ref}>
       <button type="button" className="h3-btn dd" onClick={() => setOpen((o) => !o)}>
-        Saved views
+        <StarOutlined /> Saved views
       </button>
       {open && (
         <div className="h3-pop right" style={{ width: 260 }}>
@@ -455,6 +456,8 @@ export default function ModuleScreen({
   people = [],
   bulkActions,
   cardOf,
+  searchExtra,
+  topSlot, // e.g. a view switch under the top bar (Onboarding & probation, 2026-12-28)
 }) {
   const spec = SPEC[specId];
   const loc = useLocation();
@@ -508,7 +511,7 @@ export default function ModuleScreen({
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     let out = rows.filter((r) => matchTab(r, tab));
-    if (needle) out = out.filter((r) => columns.some((c) => String(c.value(r) ?? '').toLowerCase().includes(needle)) || String(r.email || '').toLowerCase().includes(needle));
+    if (needle) out = out.filter((r) => columns.some((c) => String(c.value(r) ?? '').toLowerCase().includes(needle)) || String(r.email || '').toLowerCase().includes(needle) || (searchExtra && String(searchExtra(r) || '').toLowerCase().includes(needle)));
     for (const [label, vals] of Object.entries(sel)) if (vals.length && filters[label]) out = out.filter((r) => vals.includes(String(filters[label](r) ?? '')));
     if (adv) out = out.filter((r) => testGroup(r, adv, colMap));
     if (sort) {
@@ -522,7 +525,7 @@ export default function ModuleScreen({
       out = out.slice().sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * (sort.dir === 'asc' ? 1 : -1));
     }
     return out;
-  }, [rows, tab, q, sel, adv, sort, columns, filters, colMap, matchTab]);
+  }, [rows, tab, q, sel, adv, sort, columns, filters, colMap, matchTab, searchExtra]);
 
   const shownCols = layout.order.filter((l) => !layout.hidden.includes(l)).map((l) => colMap[l]).filter(Boolean);
   const pages = Math.max(1, Math.ceil(filtered.length / size));
@@ -556,6 +559,7 @@ export default function ModuleScreen({
     <div className="h3">
       <Toasts />
       <TopBar crumb={spec.crumb} people={people} />
+      {topSlot}
       <div className="h3-head">
         <div>
           <div className="h3-eyebrow">{spec.crumb}</div>
@@ -564,16 +568,16 @@ export default function ModuleScreen({
         </div>
         <div className="h3-actions">
           <button type="button" className="h3-btn" onClick={() => exportRows(rows, '')} disabled={!rows.length}>
-            ↓ Export
+            <DownloadOutlined /> Export
           </button>
           {onImport && (
             <button type="button" className="h3-btn" onClick={onImport}>
-              ↑ Import
+              <UploadOutlined /> Import
             </button>
           )}
           {onPrimary && (
             <button type="button" className="h3-btn pri" onClick={onPrimary}>
-              {primaryLabel || spec.primary}
+              <PlusOutlined /> {String(primaryLabel || spec.primary || '').replace(/^\+\s*/, '')}
             </button>
           )}
         </div>
@@ -606,7 +610,7 @@ export default function ModuleScreen({
           <div style={{ display: 'flex', gap: 8 }}>
             <SavedViews id={specId} current={state} onPick={applyState} />
             <button type="button" className="h3-btn" onClick={() => setCards((c) => !c)}>
-              {cards ? '▦ Card view' : '▦ Table view'}
+              {cards ? <><AppstoreOutlined /> Card view</> : <><TableOutlined /> Table view</>}
             </button>
           </div>
         </div>
@@ -620,7 +624,7 @@ export default function ModuleScreen({
         </div>
         <div className="h3-tools">
           <label className="h3-search">
-            ⌕
+            <SearchOutlined />
             <input placeholder="Search records..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search records" />
           </label>
           {spec.records.filters.map((label) =>
@@ -644,13 +648,13 @@ export default function ModuleScreen({
           )}
           <span className="sp" />
           <button type="button" className={`h3-btn ${adv ? 'on' : ''}`} onClick={() => setDrawer('filters')}>
-            ☷ Filters{adv ? ` · ${countConds(adv)}` : ''}
+            <FilterOutlined /> Filters{adv ? ` · ${countConds(adv)}` : ''}
           </button>
           <button type="button" className="h3-btn" onClick={() => setDrawer('columns')}>
-            ▥ Columns
+            <ColumnWidthOutlined /> Columns
           </button>
           <button type="button" className="h3-btn" style={{ minWidth: 154 }} onClick={() => exportRows(filtered, '-filtered')} disabled={!filtered.length}>
-            ↓ Export filtered
+            <DownloadOutlined /> Export filtered
           </button>
         </div>
         {chips.length > 0 && (
@@ -672,7 +676,7 @@ export default function ModuleScreen({
           <div className="h3-chips" style={{ alignItems: 'center' }}>
             <b style={{ fontSize: 12 }}>{picked.length} selected</b>
             <button type="button" className="h3-btn sm" onClick={() => exportRows(rows.filter((r, i) => picked.includes(keyOf(r, i))), '-selected')}>
-              ↓ Export selected
+              <DownloadOutlined /> Export selected
             </button>
             {(bulkActions || []).map((b) => (
               <button key={b.label} type="button" className="h3-btn sm" onClick={() => b.onClick(rows.filter((r, i) => picked.includes(keyOf(r, i))), () => (setPicked([]), reload()))}>

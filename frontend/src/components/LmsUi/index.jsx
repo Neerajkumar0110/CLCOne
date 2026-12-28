@@ -101,3 +101,4 @@ export default function LmsUi({ children }) {
     </ConfigProvider>
   );
 }
+export { PeriodFilter, InsightPanel, usePeriod, periodRange, periodQuery, inPeriod, periodLabel, CountUp, groupsBy, SERIES, STATUS, istDay } from './Insights';

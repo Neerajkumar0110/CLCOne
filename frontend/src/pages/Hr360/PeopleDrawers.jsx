@@ -2,12 +2,18 @@
 // Employee 360° profile · Add new employee · Bulk import (6 steps) ·
 // Employee document upload · New employee movement.
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AppstoreOutlined, UserOutlined, IdcardOutlined, ScheduleOutlined, CalendarOutlined, WalletOutlined, FileTextOutlined,
+  StarOutlined, ReadOutlined, LaptopOutlined, HistoryOutlined, SearchOutlined, DownloadOutlined, CloseOutlined, TeamOutlined,
+} from '@ant-design/icons';
 import { API_BASE_URL } from '@/config/serverApiConfig';
 import storePersist from '@/redux/storePersist';
 import { api, Avatar, Drawer, Field, In, Pill, dash, fmtDate, money, toast } from './ui';
 import { readXlsx } from './xlsxLite';
 
 // ------------------------------------------------------------------ Employee 360°
+const TAB_ICONS = { Overview: AppstoreOutlined, Personal: UserOutlined, Employment: IdcardOutlined, Attendance: ScheduleOutlined, Leave: CalendarOutlined, Payroll: WalletOutlined, Documents: FileTextOutlined, Performance: StarOutlined, Learning: ReadOutlined, Assets: LaptopOutlined, History: HistoryOutlined };
 const TABS = ['Overview', 'Personal', 'Employment', 'Attendance', 'Leave', 'Payroll', 'Documents', 'Performance', 'Learning', 'Assets', 'History'];
 const PERSONAL = [
   ['name', 'Full legal name'],
@@ -21,6 +27,8 @@ const PERSONAL = [
   ['emergencyContactPhone', 'Emergency phone'],
 ];
 const EMPLOYMENT = [
+  ['hiredFrom', 'How this person joined', 'training'],
+  ['trainingStudentId', '', 'hidden'],
   ['employeeId', 'Employee ID'],
   ['department', 'Department', 'enum'],
   ['designation', 'Designation'],
@@ -58,17 +66,173 @@ const fromPerson = (p) => ({
   uan: p.uan,
   bankAccount: p.bankAccount,
   skills: p.skills,
+  hiredFrom: p.hiredFrom || 'Direct hire',
+  trainingStudentId: p.trainingStudentId || '',
+  trainingBatch: p.trainingBatch || '',
+  trainingCourse: p.trainingCourse || '',
 });
+
+// "How did this person join?" — hired directly, or one of our own training candidates
+// (an LMS learner). Batch + course come from the learner record (2026-12-27).
+export function TrainingPick({ form, set, onLearner, disabled }) {
+  const training = form.hiredFrom === 'CLC training candidate';
+  const [q, setQ] = useState('');
+  const [rows, setRows] = useState(null);
+  const [open, setOpen] = useState(false);
+  // Esc closes only this picker, not the drawer/modal behind it
+  useEffect(() => {
+    if (!open) return undefined;
+    const k = (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [open]);
+  const [picked, setPicked] = useState(form.trainingStudentId ? { id: form.trainingStudentId, name: form.trainingName || form.name, batch: form.trainingBatch, course: form.trainingCourse } : null);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true;
+    const t = setTimeout(() => api.learners(q).then((r) => live && setRows(r && r.success ? r.result : [])), 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q, open]);
+  const choose = (kind) => {
+    if (disabled) return;
+    set('hiredFrom', kind);
+    if (kind !== 'Direct hire' && !picked) setOpen(true);
+    if (kind === 'Direct hire') {
+      set('trainingStudentId', '');
+      setPicked(null);
+    }
+  };
+  const pick = (l) => {
+    setPicked(l);
+    setQ('');
+    setOpen(false);
+    set('trainingStudentId', l.id);
+    set('trainingBatch', l.batch);
+    set('trainingCourse', l.course);
+    onLearner && onLearner(l);
+  };
+  return (
+    <div className="h3-tp">
+      <div className="h3-tp-q">How did this person join?</div>
+      <div className="h3-tp-cards">
+        {[
+          ['Direct hire', '🧑‍💼', 'Hired directly', 'Interview, referral, job portal…'],
+          ['CLC training candidate', '🎓', 'From our training', 'A candidate who trained with us (LMS learner)'],
+        ].map(([k, ic, t, sub]) => (
+          <button key={k} type="button" disabled={disabled} className={`h3-tp-card ${(form.hiredFrom || 'Direct hire') === k ? 'on' : ''}`} onClick={() => choose(k)}>
+            <span className="ic">{ic}</span>
+            <b>{t}</b>
+            <small>{sub}</small>
+            <i className="dot" />
+          </button>
+        ))}
+      </div>
+      {training && (
+        <div className="h3-tp-pick">
+          {picked ? (
+            <div className="h3-tp-sel">
+              <Avatar name={picked.name} />
+              <div>
+                <b>{picked.name}</b>
+                <small>{[picked.batch && `Batch ${picked.batch}`, picked.course].filter(Boolean).join(' · ') || 'Training candidate'}</small>
+              </div>
+              {!disabled && (
+                <button type="button" className="h3-btn sm" onClick={() => setOpen(true)}>
+                  Change
+                </button>
+              )}
+            </div>
+          ) : (
+            <button type="button" className="h3-tp-open" onClick={() => setOpen(true)} disabled={disabled}>
+              <span className="ic">
+                <SearchOutlined />
+              </span>
+              <span className="tx">
+                <b>Choose the training candidate</b>
+                <small>Search our LMS learners by name, email, batch or course</small>
+              </span>
+              <i className="go">›</i>
+            </button>
+          )}
+        </div>
+      )}
+      {open &&
+        createPortal(
+          <div className="h3-portal">
+            <div className="h3-scrim top" onClick={() => setOpen(false)} />
+            <div className="h3-pm" role="dialog" aria-modal="true" aria-label="Choose training candidate">
+              <div className="h3-pm-head">
+                <span className="h3-pm-ic">
+                  <TeamOutlined />
+                </span>
+                <div>
+                  <h4>Choose training candidate</h4>
+                  <p>{rows ? `${rows.length} learner${rows.length === 1 ? '' : 's'} shown` : 'Loading learners…'}</p>
+                </div>
+                <button type="button" className="h3-pm-x" onClick={() => setOpen(false)} aria-label="Close">
+                  <CloseOutlined />
+                </button>
+              </div>
+              <label className="h3-tp-search">
+                <SearchOutlined />
+                <input autoFocus placeholder="Search candidate by name, email, batch or course" value={q} onChange={(e) => setQ(e.target.value)} />
+              </label>
+              <div className="h3-tp-list">
+                {!rows ? (
+                  [0, 1, 2, 3].map((i) => <div key={i} className="h3-skel" style={{ height: 46 }} />)
+                ) : rows.length ? (
+                  rows.map((l) => (
+                    <button key={l.id} type="button" className={`h3-tp-row ${picked && picked.id === l.id ? 'on' : ''}`} onClick={() => pick(l)}>
+                      <Avatar name={l.name} />
+                      <span className="tx">
+                        <b>{l.name}</b>
+                        <small>{[l.batch && `Batch ${l.batch}`, l.course, l.status].filter(Boolean).join(' · ')}</small>
+                      </span>
+                      {l.hired && <em>Already an employee</em>}
+                    </button>
+                  ))
+                ) : (
+                  <div className="h3-tp-empty">
+                    <span>🎓</span>
+                    <b>No training candidate matches</b>
+                    <small>Try another name, email, batch or course.</small>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
+
+// positions of a department (all positions when none is picked)
+const desigList = (opts, dept) => {
+  const d = (opts && opts.designations) || {};
+  return dept && d[dept] ? d[dept] : [...new Set(Object.values(d).flat())];
+};
 
 function FormFields({ list, form, set, opts, masked }) {
   return (
     <div className="h3-grid2" style={{ gap: '0 16px' }}>
       {list.map(([k, label, type]) => {
         const locked = masked && masked.includes(k);
+        if (type === 'hidden') return null;
+        if (type === 'training') return <div key={k} style={{ gridColumn: '1 / -1' }}><TrainingPick form={form} set={set} /></div>;
         return (
           <Field key={k} label={label}>
             {type === 'enum' ? (
               <In options={(opts && opts.enums && opts.enums[k === 'workLocation' ? 'workLocation' : k]) || []} value={form[k]} onChange={(v) => set(k, v)} placeholder={`Select ${label.toLowerCase()}`} />
+            ) : k === 'designation' ? (
+              <In value={form[k]} onChange={(v) => set(k, v)} placeholder="Select or enter designation" list={desigList(opts, form.department)} />
             ) : type === 'people' ? (
               <In value={form[k]} onChange={(v) => set(k, v)} placeholder={`Select or enter ${label.toLowerCase()}`} list={opts ? opts.people.map((p) => p.name) : []} />
             ) : (
@@ -174,12 +338,16 @@ export function Employee360({ personKey, opts, onClose, onSaved, startTab = 'Ove
             </div>
             <Pill>{p.status}</Pill>
           </div>
-          <div className="h3-tabgrid" role="tablist">
-            {TABS.map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={tab === t} className={`h3-btn ${tab === t ? 'pri' : ''}`} onClick={() => setTab(t)}>
-                {t}
-              </button>
-            ))}
+          <div className="h3-ptabs" role="tablist">
+            {TABS.map((t) => {
+              const Ic = TAB_ICONS[t] || AppstoreOutlined;
+              return (
+                <button key={t} type="button" role="tab" aria-selected={tab === t} className={`h3-ptab ${tab === t ? 'on' : ''}`} onClick={() => setTab(t)}>
+                  <Ic />
+                  <span>{t}</span>
+                </button>
+              );
+            })}
           </div>
           {tab === 'Overview' && (
             <>
@@ -190,6 +358,8 @@ export function Employee360({ personKey, opts, onClose, onSaved, startTab = 'Ove
                   ['Location', p.location],
                   ['Joining date', fmtDate(p.joinDate) + (p.joinDateSource === 'login' ? ' (login)' : '')],
                   ['Employment type', p.employmentType],
+                  ['Joined as', p.hiredFrom === 'CLC training candidate' ? `Our training candidate${p.trainingBatch ? ` · batch ${p.trainingBatch}` : ''}` : 'Direct hire'],
+                  ...(p.batches && p.batches.length ? [['Batches', `${p.batches.length} batch${p.batches.length > 1 ? 'es' : ''} · ${p.batches.map((b) => b.name).join(', ')}`]] : []),
                   ['Attendance', p.attendance === null ? 'Not tracked' : `${p.attendance}% · ${p.daysPresent}/${p.workdays} days`],
                   ['Leave taken this year', `${d.summary.leaveTaken} days`],
                   ['Document status', d.summary.docStatus],
@@ -240,7 +410,12 @@ export function Employee360({ personKey, opts, onClose, onSaved, startTab = 'Ove
             />
           )}
           {tab === 'Performance' && <Mini head={['Cycle', 'Manager', 'Final rating', 'Status']} rows={d.appraisals.map((a) => [a.cycle, dash(a.manager), dash(a.ratingLabel || a.finalRating), <Pill key="s">{a.status}</Pill>])} empty="No appraisals yet." />}
-          {tab === 'Learning' && <div className="h3-empty">Training is recorded per programme, not per person yet. Learning & development comes in a later phase.</div>}
+          {tab === 'Learning' &&
+            (p.batches && p.batches.length ? (
+              <Mini head={['Batch', 'Status', 'Role']} rows={p.batches.map((b) => [b.name, <Pill key="s">{b.status || 'Running'}</Pill>, 'Trainer'])} empty="" />
+            ) : (
+              <div className="h3-empty">No LMS batches for this person. A teacher's batches show here on their own (Batch trainer = this name).</div>
+            ))}
           {tab === 'Assets' && <Mini head={['Asset', 'Category', 'Issued', 'Condition', 'Status']} rows={d.assets.map((a) => [a.assetTag || a.model, a.category, fmtDate(a.issueDate), dash(a.condition), <Pill key="s">{a.status}</Pill>])} empty="No assets assigned." />}
           {tab === 'History' && (
             <ul className="h3-timeline">
@@ -262,7 +437,7 @@ export function Employee360({ personKey, opts, onClose, onSaved, startTab = 'Ove
 const STEPS = ['personal and organization details', 'compensation and statutory details', 'review'];
 export function AddEmployee({ opts, onClose, onSaved }) {
   const [step, setStep] = useState(0);
-  const [f, setF] = useState({ employmentType: 'Probation', workLocation: 'Office', status: 'Active' });
+  const [f, setF] = useState({ employmentType: 'Probation', workLocation: 'Office', status: 'Active', hiredFrom: 'Direct hire' });
   const [errs, setErrs] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
@@ -270,6 +445,7 @@ export function AddEmployee({ opts, onClose, onSaved }) {
   const check = () => {
     const x = {};
     if (step === 0) {
+      if (f.hiredFrom === 'CLC training candidate' && !f.trainingStudentId) x.trainingStudentId = 'Pick the training candidate';
       if (!f.name) x.name = 'Required';
       if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) x.email = 'Not a valid email';
       if (f.employeeId && opts && opts.people.some((p) => p.employeeId === f.employeeId)) x.employeeId = 'Already used';
@@ -310,6 +486,12 @@ export function AddEmployee({ opts, onClose, onSaved }) {
     >
       {step === 0 && (
         <>
+          <TrainingPick
+            form={f}
+            set={set}
+            onLearner={(l) => setF((x) => ({ ...x, name: x.name || l.name, email: x.email || l.email, phone: x.phone || l.phone, trainingName: l.name }))}
+          />
+          {errs.trainingStudentId && <div className="h3-ferr" style={{ margin: '-6px 0 12px' }}>{errs.trainingStudentId}</div>}
           <div className="h3-grid2" style={{ gap: '0 6px' }}>
             {fld('employeeId', 'Employee ID', <In value={f.employeeId} onChange={(v) => set('employeeId', v)} placeholder="Select or enter employee id" bad={errs.employeeId} />)}
             {fld('name', 'Full legal name', <In value={f.name} onChange={(v) => set('name', v)} placeholder="Select or enter full legal name" bad={errs.name} />, true)}
@@ -319,7 +501,7 @@ export function AddEmployee({ opts, onClose, onSaved }) {
             {fld('company', 'Company', <In value={f.company} onChange={(v) => set('company', v)} placeholder="Select or enter company" list={opts ? opts.companies : []} />)}
             {fld('department', 'Department', <In options={e.department || []} value={f.department} onChange={(v) => set('department', v)} placeholder="Select or enter department" />)}
             {fld('workLocation', 'Location', <In options={e.workLocation || []} value={f.workLocation} onChange={(v) => set('workLocation', v)} placeholder="Select or enter location" />)}
-            {fld('designation', 'Designation', <In value={f.designation} onChange={(v) => set('designation', v)} placeholder="Select or enter designation" />)}
+            {fld('designation', 'Designation', <In value={f.designation} onChange={(v) => set('designation', v)} placeholder="Select or enter designation" list={desigList(opts, f.department)} />)}
             {fld('reportingManager', 'Manager', <In value={f.reportingManager} onChange={(v) => set('reportingManager', v)} placeholder="Select or enter manager" list={opts ? opts.people.map((p) => p.name) : []} />)}
             {fld('dateOfJoining', 'Joining date', <In type="date" value={f.dateOfJoining} onChange={(v) => set('dateOfJoining', v)} />)}
             {fld('employmentType', 'Employment type', <In options={e.employmentType || []} value={f.employmentType} onChange={(v) => set('employmentType', v)} placeholder="Select or enter employment type" />)}
@@ -344,6 +526,7 @@ export function AddEmployee({ opts, onClose, onSaved }) {
           <div className="h3-facts">
             {[
               ['Name', f.name],
+              ['Joined as', f.hiredFrom === 'CLC training candidate' ? `Our training candidate${f.trainingBatch ? ` · batch ${f.trainingBatch}` : ''}` : 'Direct hire'],
               ['Employee ID', f.employeeId],
               ['Email', f.email],
               ['Department', f.department],
@@ -517,7 +700,7 @@ export function BulkImport({ onClose, onDone }) {
             Download the template, fill one employee per row and upload it. Columns: {IMPORT_TARGETS.map((t) => t[1]).join(', ')}. Only “Employee name” is required. Existing employee IDs and emails are flagged as duplicates and are not imported.
           </div>
           <button type="button" className="h3-btn" style={{ marginTop: 16 }} onClick={sample}>
-            ↓ Download template
+            <DownloadOutlined /> Download template
           </button>
         </div>
       )}

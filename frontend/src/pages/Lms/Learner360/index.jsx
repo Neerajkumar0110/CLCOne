@@ -10,6 +10,17 @@ import dayjs from 'dayjs';
 import { request } from '@/request';
 import lmsApi from '../api';
 import './learner360.css';
+import { InsightDonut } from '@/components/LmsUi/Insights';
+import { InsightPanel, STATUS as VIZ } from '@/components/LmsUi/Insights';
+
+const ALL = { key: 'all' };
+const now = () => Date.now();
+const L3_GROUPS = [
+  { key: 'Eligible', label: 'Eligible', color: VIZ.good, test: (r) => r.eligibilityState === 'Eligible' },
+  { key: 'Action Required', label: 'Action required', color: VIZ.critical, test: (r) => r.eligibilityState === 'Action Required' },
+  { key: 'Not Yet Eligible', label: 'Not yet eligible', color: VIZ.warning, test: () => true },
+];
+const sumOf = (rows, f) => rows.reduce((a, r) => a + (f(r) || 0), 0);
 
 const STATE = { Eligible: ['#047857', '#ecfdf5'], 'Not Yet Eligible': ['#b45309', '#fffbeb'], 'Action Required': ['#b91c1c', '#fef2f2'] };
 const fmt = (v, f = 'D MMM YYYY, h:mm A') => (v ? dayjs(v).format(f) : '—');
@@ -158,12 +169,18 @@ function Detail({ courseId, row, onClose }) {
                 key: 'pol',
                 label: `Policies (${s ? s.policyCounts.acknowledged : 0}/${s ? s.policyCounts.total : 0})`,
                 children: !s || s.policies.length === 0 ? <Empty description="No policy assigned to this learner." /> : (
+                  <>
+                  <div className="lin-card" style={{ padding: 12, maxWidth: 600, marginBottom: 10 }}>
+                    <div className="lin-card-h">Policy acknowledgement</div>
+                    <InsightDonut segments={[{ key: 'Accepted', label: 'Accepted', value: s.policyCounts.acknowledged || 0, color: VIZ.good }, { key: 'Pending', label: 'Pending', value: Math.max(0, (s.policyCounts.total || 0) - (s.policyCounts.acknowledged || 0)), color: VIZ.warning }]} />
+                  </div>
                   <Table size="small" rowKey={(r, i) => i} dataSource={s.policies} pagination={false} columns={[
                     { title: 'Policy', dataIndex: 'title', render: (v, r) => <span>{v}{r.kind !== 'Policy' ? <small style={{ color: '#64748b' }}> · {r.kind}</small> : null}</span> },
                     { title: 'Version', dataIndex: 'version', render: (v) => `v${v}` },
                     { title: 'Status', dataIndex: 'status', render: (v) => <Tag color={v === 'Acknowledged' ? 'green' : 'orange'}>{v}</Tag> },
                     { title: 'Accepted on', dataIndex: 'acknowledgedAt', render: (v) => fmt(v) },
                   ]} />
+                  </>
                 ),
               },
               {
@@ -171,6 +188,12 @@ function Detail({ courseId, row, onClose }) {
                 label: `Tickets & concerns (${s ? s.ticketCounts.total : 0})`,
                 children: !s ? <Empty /> : (
                   <>
+                    {s.ticketCounts.total > 0 && (
+                      <div className="lin-card" style={{ padding: 12, maxWidth: 600, marginBottom: 10 }}>
+                        <div className="lin-card-h">Tickets</div>
+                        <InsightDonut segments={[{ key: 'Open', label: 'Open', value: s.ticketCounts.open || 0, color: VIZ.warning }, { key: 'Resolved', label: 'Resolved', value: s.ticketCounts.resolved || 0, color: VIZ.good }, { key: 'Other', label: 'Other', value: Math.max(0, (s.ticketCounts.total || 0) - (s.ticketCounts.open || 0) - (s.ticketCounts.resolved || 0)), color: VIZ.neutral }]} />
+                      </div>
+                    )}
                     <div className="l3-note">{s.ticketCounts.total} tickets · {s.ticketCounts.open} open · {s.ticketCounts.resolved} resolved · {s.concernCounts.total} concerns raised in feedback</div>
                     {s.tickets.length === 0 ? <Empty description="No tickets raised." /> : (
                       <Table size="small" rowKey="id" dataSource={s.tickets} pagination={{ pageSize: 8 }} columns={[
@@ -263,14 +286,17 @@ export default function Learner360() {
         </Space>
       </div>
 
-      <div className="l3-kpis">
+      {rows.length === 0 && <div className="l3-kpis">
         <Kpi label="Learners" value={shown.length} />
         <Kpi label="Avg. attendance" value={avg('att') == null ? '—' : `${avg('att')}%`} color={tone(avg('att'))} hint="classes attended" />
         <Kpi label="Avg. curriculum" value={avg('cur') == null ? '—' : `${avg('cur')}%`} />
         <Kpi label="Eligible" value={count('Eligible')} color="#047857" />
         <Kpi label="Not yet eligible" value={count('Not Yet Eligible')} color="#b45309" />
         <Kpi label="Action required" value={count('Action Required')} color="#b91c1c" />
-      </div>
+      </div>}
+
+      {rows.length > 0 && <InsightPanel title="Learners in this internship" rows={rows.filter((r) => (!batch || r.batch === batch))} dateOf={now} period={ALL} showTrend={false} groups={L3_GROUPS} onPick={(k) => setState(k || '')} picked={state || null} donutTitle="Eligibility"
+        kpis={[{ label: 'Avg. attendance', value: avg('att') == null ? '—' : avg('att'), suffix: '%', hint: 'classes attended', tone: avg('att') >= 90 ? 'good' : avg('att') >= 75 ? 'warn' : 'bad' }, { label: 'Avg. curriculum', value: avg('cur') == null ? '—' : avg('cur'), suffix: '%', hint: 'topics covered' }, { label: 'Policies accepted', value: (() => { const t = sumOf(shown, (r) => r.policies && r.policies.total); return t ? Math.round((sumOf(shown, (r) => r.policies && r.policies.done) / t) * 100) : 0; })(), suffix: '%', hint: 'of assigned policies', tone: 'good' }]} />}
 
       <div className="l3-bar">
         <Input allowClear prefix={<SearchOutlined />} placeholder="Search learner" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 240 }} />

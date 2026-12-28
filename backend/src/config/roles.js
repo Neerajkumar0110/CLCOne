@@ -31,8 +31,8 @@ const LMS_STUDENT_ROLES = ['Student'];
 const LMS_PANEL_ROLES = [...LMS_TEACHER_ROLES, ...LMS_STUDENT_ROLES];
 
 // Only shown/stored when role === 'Finance'.
-// Department names shown (2026-12-21): IT = "Web Development", LMS = "AI Development"; keys stay IT / LMS
-const DEPT_LABELS = { IT: 'Web Development', LMS: 'AI Development' };
+// Department names shown (2026-12-21; IT renamed "Software Development" 2026-12-27): keys stay IT / LMS
+const DEPT_LABELS = { IT: 'Software Development', LMS: 'AI Development' };
 const deptName = (d) => DEPT_LABELS[d] || d;
 const FINANCE_SUB_ROLES = ['Finance Manager', 'Finance Executive', 'Finance Support'];
 // Support and HR get the same three positions (user ask 2026-12-21)

@@ -206,6 +206,23 @@ const P = {
     const h = L('../../jobs/missedCallDailySummaryTick').emailHtml.summaryHtml(3, 'Mon, 17 Nov');
     return { subject: 'You missed 3 calls today', html: h, vars: { missed: 3, date: 'Mon, 17 Nov' } };
   },
+  'hr-onboarding-invite': () => {
+    const j = L('../hr360/joinForm');
+    const vars = { name: NAME, link: j.linkOf('sample-token-0000000000'), expires: '4 Jan 2027', department: 'Sales/Business Development', designation: 'Business Development Executive' };
+    return { subject: 'Your CLC onboarding form — please fill it in', html: j._emailHtml.inviteHtml(vars), vars };
+  },
+  'hr-onboarding-received': () => {
+    const vars = { name: NAME, department: 'Finance', designation: 'Executive - Finance', joining: '2 Jan 2027' };
+    return { subject: 'We received your onboarding form', html: L('../hr360/joinForm')._emailHtml.receivedHtml(vars), vars };
+  },
+  'hr-onboarding-pending': () => {
+    const vars = { name: NAME, department: 'Finance', designation: 'Executive - Finance', joining: '2 Jan 2027', docs: 7, link: 'https://example.com/hr/talent-acquisition/onboarding' };
+    return { subject: `Approve new joiner — ${NAME} (Finance)`, html: L('../hr360/joinForm')._emailHtml.pendingHtml(vars), vars };
+  },
+  'hr-onboarding-submitted': () => {
+    const vars = { name: NAME, department: 'Finance', designation: 'Executive - Finance', joining: '2 Jan 2027', email: EMAIL, phone: '98xxxxxx10', login: 'Finance · Finance Executive', docs: 7, missing: 5, link: 'https://example.com/hr/talent-acquisition/onboarding', roleNote: '' };
+    return { subject: `New joiner — ${NAME} (Finance)`, html: L('../hr360/joinForm')._emailHtml.submittedHtml(vars), vars };
+  },
   'hr-account-welcome': () => {
     const w = L('../auth/departmentWelcomeEmail');
     const loginLink = L('../sales/salesWelcomeEmail').loginUrl();

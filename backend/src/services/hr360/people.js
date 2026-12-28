@@ -10,25 +10,33 @@ const mongoose = require('mongoose');
 
 const M = (n) => mongoose.model(n);
 
+// Departments + positions = the CLC Employee Onboarding Form (config/onboardingForm.js, 2026-12-28)
+const JOIN = require('../../config/onboardingForm');
 // Department a login belongs to when its HR record does not say.
 const ROLE_DEPT = {
   owner: 'Admin',
   'Super Admin': 'Admin',
   Admin: 'Admin',
-  'Sales Manager': 'Sales',
-  'Team Manager': 'Sales',
-  'Senior Executive': 'Sales',
-  Executive: 'Sales',
-  'Team Leader': 'Sales',
-  'Assistant Team Leader': 'Sales',
-  'Sales Intern': 'Sales',
-  Support: 'Support',
+  'Sales Manager': 'Sales/Business Development',
+  'Team Manager': 'Sales/Business Development',
+  'Senior Executive': 'Sales/Business Development',
+  Executive: 'Sales/Business Development',
+  'Team Leader': 'Sales/Business Development',
+  'Assistant Team Leader': 'Sales/Business Development',
+  'Sales Intern': 'Sales/Business Development',
+  Support: 'Operations & Support',
   Finance: 'Finance',
-  HR: 'HR',
-  'Web Developer': 'Engineering',
-  'AI Intern': 'Engineering',
-  Teacher: 'Training',
+  HR: 'Human Resource',
+  'Web Developer': 'Information Technology',
+  'AI Intern': 'Artificial Intelligence',
+  Teacher: 'Academic Instructor',
 };
+// a title that puts a login in a department whatever its role (deptHead.js TITLE_HEADS)
+const TITLE_DEPT = { 'IT Manager': 'Information Technology' };
+// older HR records saved under earlier names show under the form's names
+const DEPT_ALIAS = JOIN.DEPT_ALIAS;
+// positions per department (pickers in Add employee / profile; free text still allowed)
+const DESIGNATIONS = JOIN.DESIGNATIONS;
 
 // Who sees pay and identity numbers unmasked.
 const PAY_ROLES = ['owner', 'Super Admin', 'Admin', 'HR', 'Finance'];
@@ -37,16 +45,19 @@ const ID_ROLES = ['owner', 'Super Admin', 'Admin', 'HR'];
 const HR_ADMIN_ROLES = ['owner', 'Super Admin', 'Admin', 'HR'];
 
 const EMPLOYEE_ENUMS = {
-  department: ['Sales', 'Marketing', 'Operations', 'Engineering', 'HR', 'Finance', 'Support', 'Training', 'Admin'],
+  department: JOIN.DEPARTMENTS,
   employmentType: ['Permanent', 'Contract', 'Probation', 'Intern', 'Consultant'],
   workLocation: ['Office', 'Remote', 'Hybrid'],
   status: ['Active', 'On Leave', 'Notice Period', 'Suspended', 'Resigned', 'Terminated'],
   gender: ['Male', 'Female', 'Other', 'Prefer not to say'],
+  hiredFrom: ['Direct hire', 'CLC training candidate'],
 };
 const EDITABLE = [
   'name', 'employeeId', 'email', 'phone', 'personalEmail', 'department', 'designation', 'reportingManager',
   'employmentType', 'workLocation', 'dateOfJoining', 'dateOfBirth', 'gender', 'status', 'ctc', 'pan', 'uan',
   'bankAccount', 'emergencyContactName', 'emergencyContactPhone', 'address', 'skills',
+  'hiredFrom', 'trainingStudentId', 'trainingBatch', 'trainingCourse',
+  'temporaryAddress', 'bankName', 'bankAccountHolder', 'bankIfsc', 'linkedin', 'socialFollowed',
 ];
 
 const istDayKey = (d) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
@@ -90,7 +101,7 @@ async function loadPeople(viewer, { days = 30 } = {}) {
   const [admins, emps, profiles, sessions, erpSessions, leaves, holidays] = await Promise.all([
     M('Admin')
       .find({ removed: false, role: { $ne: 'Student' } })
-      .select('name surname email phone role businessName enabled created lastSeenAt photo')
+      .select('name surname email phone role subRole jobTitle businessName enabled created lastSeenAt photo')
       .lean(),
     M('Employee').find({ removed: false }).lean(),
     M('ErpProfile').find({}).select('admin shiftName').lean(),
@@ -99,6 +110,9 @@ async function loadPeople(viewer, { days = 30 } = {}) {
     M('LeaveRequest').find({ removed: false, status: 'Approved', toDate: { $gte: new Date(now.getTime() - 86400000) } }).lean(),
     M('Holiday').find({ removed: false }).lean(),
   ]);
+  // LMS batches a person teaches (Batch.trainer = their name) — every new teacher gets theirs the same way
+  const batchRows = await M('Batch').find({ removed: { $ne: true } }).select('name trainer status').lean().catch(() => []);
+  const batchesOf = (name) => batchRows.filter((b) => lc(b.trainer) && lc(b.trainer) === lc(name)).map((b) => ({ name: b.name, status: b.status || '' }));
   const holidayKeys = new Set(holidays.map((h) => h.date && istDayKey(new Date(h.date))).filter(Boolean));
   const workdays = workingDays(fromKey, toKey, holidayKeys);
   const tracked = new Set(profiles.map((p) => String(p.admin)));
@@ -149,8 +163,8 @@ async function loadPeople(viewer, { days = 30 } = {}) {
       loginEnabled: a ? a.enabled !== false : false,
       company: (a && a.businessName) || 'CLC',
       employeeId: (e && e.employeeId) || '',
-      department: (e && e.department) || (a && ROLE_DEPT[a.role]) || '',
-      designation: (e && e.designation) || (a && a.role) || '',
+      department: (e && e.department && JOIN.canonDept(e.department)) || (a && (TITLE_DEPT[a.jobTitle] || ROLE_DEPT[a.role])) || '',
+      designation: (e && e.designation) || (a && (a.jobTitle || a.subRole || a.role)) || '',
       manager: (e && e.reportingManager) || '',
       employmentType: (e && e.employmentType) || '',
       location: (e && e.workLocation) || '',
@@ -161,6 +175,17 @@ async function loadPeople(viewer, { days = 30 } = {}) {
       personalEmail: (e && e.personalEmail) || '',
       address: (e && e.address) || '',
       skills: (e && e.skills) || '',
+      hiredFrom: (e && e.hiredFrom) || 'Direct hire',
+      trainingBatch: (e && e.trainingBatch) || '',
+      trainingCourse: (e && e.trainingCourse) || '',
+      trainingStudentId: (e && e.trainingStudentId) || '',
+      temporaryAddress: (e && e.temporaryAddress) || '',
+      bankName: (e && e.bankName) || '',
+      bankAccountHolder: (e && e.bankAccountHolder) || '',
+      bankIfsc: e && e.bankIfsc ? (canId ? e.bankIfsc : mask(e.bankIfsc)) : '',
+      linkedin: (e && e.linkedin) || '',
+      socialFollowed: (e && e.socialFollowed) || '',
+      joinFormId: (e && e.joinFormId) || '',
       emergencyContactName: (e && e.emergencyContactName) || '',
       emergencyContactPhone: (e && e.emergencyContactPhone) || '',
       ctc: e && e.ctc ? (canPay ? e.ctc : 'Restricted') : canPay ? 0 : 'Restricted',
@@ -176,6 +201,8 @@ async function loadPeople(viewer, { days = 30 } = {}) {
       updated: (e && e.updated) || (a && a.lastSeenAt) || null,
       status,
     };
+    p.batches = batchesOf(name);
+    if (!p.batches.length && a && a.name && lc(a.name) !== lc(name)) p.batches = batchesOf(a.name);
     if (status === 'Active' && todayLeave(p)) p.status = 'On Leave';
     p.probation = p.employmentType === 'Probation';
     return p;
@@ -234,6 +261,7 @@ function cleanFields(body) {
       out[f] = undefined;
       continue;
     }
+    if (f === 'department') v = JOIN.canonDept(v);
     if (EMPLOYEE_ENUMS[f] && !EMPLOYEE_ENUMS[f].includes(v)) {
       throw Object.assign(new Error(`${f}: "${v}" is not one of ${EMPLOYEE_ENUMS[f].join(', ')}.`), { status: 400 });
     }
@@ -259,8 +287,22 @@ async function assertUniqueEmployeeId(employeeId, exceptId) {
   if (await M('Employee').exists(q)) throw Object.assign(new Error(`Employee ID ${employeeId} is already used.`), { status: 409 });
 }
 
+// a hire from our own training must point at a real LMS learner; batch + course are copied from it
+async function fillTraining(f) {
+  if (f.hiredFrom !== 'CLC training candidate') {
+    if (f.hiredFrom === 'Direct hire') Object.assign(f, { trainingStudentId: undefined, trainingBatch: undefined, trainingCourse: undefined });
+    return f;
+  }
+  if (!f.trainingStudentId || !/^[a-f0-9]{24}$/i.test(f.trainingStudentId)) throw Object.assign(new Error('Pick the training candidate.'), { status: 400 });
+  const st = await M('Student').findOne({ _id: f.trainingStudentId, removed: { $ne: true } }).select('batch course').lean();
+  if (!st) throw Object.assign(new Error('That training candidate was not found.'), { status: 400 });
+  f.trainingBatch = st.batch || '';
+  f.trainingCourse = st.course || '';
+  return f;
+}
+
 async function createEmployee(body) {
-  const f = cleanFields(body);
+  const f = await fillTraining(cleanFields(body));
   if (!f.name) throw Object.assign(new Error('Full legal name is required.'), { status: 400 });
   await assertUniqueEmployeeId(f.employeeId);
   if (f.email && (await M('Employee').exists({ removed: false, email: new RegExp(`^${f.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }))) {
@@ -271,7 +313,7 @@ async function createEmployee(body) {
 
 async function updatePerson(key, body, by) {
   const e = await ensureEmployee(key, by);
-  const f = cleanFields(body);
+  const f = await fillTraining(cleanFields(body));
   if ('employeeId' in f) await assertUniqueEmployeeId(f.employeeId, e._id);
   for (const [k, v] of Object.entries(f)) e[k] = v;
   e.updated = new Date();
@@ -288,6 +330,7 @@ module.exports = {
   updatePerson,
   cleanFields,
   EMPLOYEE_ENUMS,
+  DESIGNATIONS,
   ROLE_DEPT,
   PAY_ROLES,
   istDayKey,

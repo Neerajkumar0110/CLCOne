@@ -8,6 +8,7 @@ import {
 import { request } from '@/request';
 import lmsApi from '../api';
 import { useLoad, Loading, fmtTime } from './shared';
+import { PeriodFilter, InsightPanel, usePeriod, periodQuery, groupsBy } from '@/components/LmsUi/Insights';
 import './mgmt.css';
 import './reports.css';
 import ReportPreview from './ReportPreview';
@@ -39,6 +40,11 @@ const REPORT_LOOK = [
 const lookOf = (name) => (REPORT_LOOK.find(([re]) => re.test(name)) || [null, BarChartOutlined, 'g3']).slice(1);
 const FMT_TONE = { csv: 'csv', xlsx: 'xlsx', pdf: 'pdf', docx: 'pdf' }; // every report in Excel / PDF / Word / CSV (LMS gaps PDF 2026-12-13 #10)
 
+function perDates(p) {
+  const q = periodQuery(p);
+  return q.from ? q : { from: '2024-01-01', to: new Date(Date.now() + 19800000).toISOString().slice(0, 10) };
+}
+// eslint-disable-next-line no-unused-vars
 function rangeDates(key, custom) {
   if (key === 'custom' && custom && custom.from && custom.to) return { from: custom.from, to: custom.to };
   const now = new Date();
@@ -53,15 +59,15 @@ export default function Reports() {
   // several batches at once; custom dates; field set; preview (LMS testing report #22)
   const [batches, setBatches] = useState([]);
   const batch = batches.length ? batches.join(',') : 'all';
-  const [range, setRange] = useState('30');
-  const [custom, setCustom] = useState({ from: '', to: '' });
+  // 2026-12-27: the one LMS period filter (Today … Custom … All)
+  const [per, setPer] = usePeriod('ops.reports', '30');
   const [fields, setFields] = useState('role');
   const [busy, setBusy] = useState('');
   const [preview, setPreview] = useState(null);
   const [pvReport, setPvReport] = useState(null); // the report whose preview is open
   const [pvDay, setPvDay] = useState(null); // one day (YYYY-MM-DD) or null = whole period
   const [pvLoading, setPvLoading] = useState(false);
-  const params = () => ({ batch, fields, ...rangeDates(range, custom) });
+  const params = () => ({ batch, fields, ...perDates(per) });
   const showPreview = async (r, day = null) => {
     setBusy(`${r.key}.preview`);
     setPvReport(r);
@@ -87,7 +93,7 @@ export default function Reports() {
       setBusy('');
     }
   };
-  const rd = rangeDates(range, custom);
+  const rd = perDates(per);
 
   return (
     <div className="mg rp">
@@ -112,25 +118,14 @@ export default function Reports() {
       <Loading loading={loading} err={err} data={data}>
         {data && (
           <>
+            <PeriodFilter value={per} onChange={setPer} />
+            {data.log.length > 0 && <InsightPanel title="Exports" rows={data.log} dateOf={(l) => l.at} period={per} groups={groupsBy(data.log, (l) => l.report)} trend={[]} donutTitle="Exports by report" trendTitle="Exports per day" kpis={[{ label: 'Sensitive exports', value: data.log.filter((l) => l.sensitive).length, hint: 'flagged for review', tone: 'warn' }, { label: 'Rows exported', value: data.log.reduce((x, l) => x + (Number(l.rows) || 0), 0), hint: 'all exports' }]} />}
             <section className="rp-filters">
               <span className="mg-hd-ic g2"><FilterOutlined /></span>
               <div className="rp-f">
                 <small>Batches</small>
                 <Select mode="multiple" allowClear aria-label="Batches" style={{ minWidth: 240 }} placeholder="All batches" value={batches} onChange={setBatches} options={data.batches.map((b) => ({ value: b, label: b }))} maxTagCount="responsive" />
               </div>
-              <div className="rp-f">
-                <small>Period</small>
-                <Select value={range} onChange={setRange} style={{ minWidth: 160 }} options={RANGES.map((r) => ({ value: r.key, label: r.label }))} />
-              </div>
-              {range === 'custom' && (
-                <div className="rp-f">
-                  <small>From – to</small>
-                  <span style={{ display: 'flex', gap: 6 }}>
-                    <input type="date" className="mg-date rp-date" aria-label="From" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
-                    <input type="date" className="mg-date rp-date" aria-label="To" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
-                  </span>
-                </div>
-              )}
               <div className="rp-f">
                 <small>Fields</small>
                 <Select value={fields} onChange={setFields} style={{ minWidth: 230 }} options={[{ value: 'role', label: 'All allowed for my role' }, { value: 'basic', label: 'Without contact details' }]} />

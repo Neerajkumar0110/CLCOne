@@ -8,6 +8,9 @@ import { usePeopleOptions } from './ModuleScreen';
 import { Dashboard, Workforce, Analytics, Directory, Org, Movements, Documents, Quality } from './Screens';
 import { Employee360, AddEmployee, BulkImport, DocumentUpload, MovementDrawer } from './PeopleDrawers';
 import { toast } from './ui';
+import RecordScreen from './RecordScreen';
+import OnboardingHub from './OnboardingHub';
+import { HR360_RECORD_SCREENS } from '@/config/hr360Nav';
 import './hr360.css';
 
 export const HR360_SCREENS = {
@@ -19,6 +22,8 @@ export const HR360_SCREENS = {
   movements: Movements,
   documents: Documents,
   quality: Quality,
+  // Onboarding & probation = joining forms (link → submit → HR approve → user) + the probation tracker
+  onboarding: OnboardingHub,
 };
 
 const authHeader = () => {
@@ -26,8 +31,11 @@ const authHeader = () => {
   return a && a.current && a.current.token ? { Authorization: `Bearer ${a.current.token}` } : {};
 };
 
+// every HRMS.pdf blueprint screen on the record engine (2026-12-27)
+const RecordView = ({ ctx, screen }) => <RecordScreen key={screen} ctx={ctx} screen={screen} />;
+
 export default function Hr360({ screen }) {
-  const Screen = HR360_SCREENS[screen];
+  const Screen = HR360_SCREENS[screen] || (HR360_RECORD_SCREENS.includes(screen) ? RecordView : null);
   const loc = useLocation();
   const navigate = useNavigate();
   const [optsKey, setOptsKey] = useState(0);
@@ -52,7 +60,8 @@ export default function Hr360({ screen }) {
   // ?open=<personKey> (from the top-bar search) opens the 360° profile
   useEffect(() => {
     const key = new URLSearchParams(loc.search).get('open');
-    if (key) setDrawer({ kind: 'profile', props: { personKey: key } });
+    // joining forms use ?open=<form id> for their own modal; only person keys open the 360
+    if (key && /^(a|e):/.test(key)) setDrawer({ kind: 'profile', props: { personKey: key } });
   }, [loc.search]);
 
   const ctx = {
@@ -87,7 +96,7 @@ export default function Hr360({ screen }) {
   const p = drawer ? drawer.props : {};
   return (
     <>
-      <Screen ctx={ctx} />
+      <Screen ctx={ctx} screen={screen} />
       {drawer && drawer.kind === 'profile' && <Employee360 key={p.personKey + (p.startTab || '')} personKey={p.personKey} startTab={p.startTab} opts={opts} onClose={close} onSaved={refresh} />}
       {drawer && drawer.kind === 'add' && (
         <AddEmployee

@@ -6,6 +6,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DatePicker, Empty, Input, Modal, Select, Skeleton, Space, Table, Tag, message } from 'antd';
 import dayjs from 'dayjs';
 import { request } from '@/request';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, groupsBy, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+const AD_GROUPS = [
+  { key: 'Disqualified', label: 'Disqualified', color: VIZ.critical, test: (r) => r.status === 'Disqualified' || r.status === 'Not qualified' },
+  { key: 'Overdue', label: 'Overdue / missed', color: VIZ.serious, test: (r) => r.status === 'Overdue' || r.status === 'Missed' },
+  { key: 'Due', label: 'Due', color: SERIES[0], test: (r) => r.status === 'Due' || r.status === 'Re-attempt open' || r.status === 'Resubmit' },
+  { key: 'Submitted', label: 'Submitted', color: SERIES[3], test: (r) => r.status === 'Submitted' },
+  { key: 'Done', label: 'Done', color: VIZ.good, test: (r) => r.status === 'Done' },
+  { key: 'Waived', label: 'Waived / other', color: VIZ.neutral, test: () => true },
+];
+const adGroup = (r) => (AD_GROUPS.find((g) => g.test(r)) || {}).key;
 
 const fmt = (v) => (v ? dayjs(v).format('D MMM YYYY, h:mm A') : '—');
 const TONE = { Due: 'blue', Overdue: 'red', Missed: 'volcano', Disqualified: 'red', Submitted: 'gold', Done: 'green', Waived: 'default', 'Re-attempt open': 'orange', Resubmit: 'orange', 'Not qualified': 'red' };
@@ -27,12 +38,13 @@ export function AllDeadlines() {
   const [batch, setBatch] = useState('');
   const [d, setD] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [per, setPer] = usePeriod('deadlines.all', 'all');
   const load = useCallback(async () => {
     setD(null);
-    const qs = new URLSearchParams(Object.entries({ activity, status, batch }).filter(([, v]) => v)).toString();
+    const qs = new URLSearchParams(Object.entries({ activity, batch }).filter(([, v]) => v)).toString();
     const r = await request.get({ entity: `lms/admin/deadlines/all${qs ? `?${qs}` : ''}` }).catch(() => null);
     setD((r && r.result) || { rows: [], counts: {} });
-  }, [activity, status, batch]);
+  }, [activity, batch]);
   useEffect(() => { load(); }, [load]);
   const save = async () => {
     if (!edit.due) return message.error('Pick the new due date.');
@@ -46,26 +58,24 @@ export function AllDeadlines() {
     }
   };
   if (!d) return <Skeleton active paragraph={{ rows: 6 }} />;
-  const c = d.counts || {};
+  const adRange = periodRange(per);
+  const adRows = d.rows.filter((r) => inPeriod(r.dueAt, adRange) && (!status || adGroup(r) === status));
   const batches = [...new Set((d.rows || []).map((r) => r.batch).filter(Boolean))].sort();
   return (
     <section className="ld-card" style={{ padding: 16, display: 'grid', gap: 10 }} aria-label="All deadlines">
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {[['', 'All', c.total], ['Due', 'Due', c.due], ['Overdue', 'Overdue', c.overdue], ['Missed', 'Missed', c.missed], ['Disqualified', 'Disqualified', c.disqualified], ['Submitted', 'Submitted', c.submitted], ['Done', 'Done', c.done]].map(([k, l, n]) => (
-          <button key={l} type="button" className={`ld-pill${status === k ? ' on' : ''}`} onClick={() => setStatus(k)}>{l}{n ? ` · ${n}` : ''}</button>
-        ))}
-      </div>
+      <PeriodFilter value={per} onChange={setPer} />
+      <InsightPanel title="All deadlines" rows={d.rows} dateOf={(r) => r.dueAt} period={per} groups={AD_GROUPS} trend={['Done', 'Overdue']} onPick={(k) => setStatus(k || '')} picked={status || null} donutTitle="Deadline status" trendTitle="Due per day" />
       <Space wrap>
         <Select value={activity} onChange={setActivity} style={{ minWidth: 170 }} options={[{ value: '', label: 'All activities' }, { value: 'test', label: 'Tests' }, { value: 'assignment', label: 'Assignments' }, { value: 'project', label: 'Projects' }]} />
         <Select value={batch} onChange={setBatch} style={{ minWidth: 190 }} options={[{ value: '', label: 'All batches' }, ...batches.map((b) => ({ value: b, label: b }))]} />
       </Space>
-      {d.rows.length === 0 ? (
+      {adRows.length === 0 ? (
         <Empty description="No deadlines for these filters." />
       ) : (
         <Table
           size="small"
           rowKey={(r, i) => `${r.activity}:${r.id}:${r.email}:${i}`}
-          dataSource={d.rows}
+          dataSource={adRows}
           pagination={{ pageSize: 25, showSizeChanger: true }}
           scroll={{ x: 1000 }}
           columns={[
@@ -106,19 +116,22 @@ function diffText(r) {
 }
 export function DeadlineHistory() {
   const [rows, setRows] = useState(null);
+  const [per, setPer] = usePeriod('deadlines.history', '30');
   useEffect(() => {
     request.get({ entity: 'lms/admin/deadlines/history' }).then((r) => setRows((r && r.result) || [])).catch(() => setRows([]));
   }, []);
   if (!rows) return <Skeleton active paragraph={{ rows: 5 }} />;
   return (
-    <section className="ld-card" style={{ padding: 16 }} aria-label="Deadline change history">
-      {rows.length === 0 ? (
+    <section className="ld-card" style={{ padding: 16, display: 'grid', gap: 10 }} aria-label="Deadline change history">
+      <PeriodFilter value={per} onChange={setPer} />
+      {rows.length > 0 && <InsightPanel title="Changes" rows={rows} dateOf={(r) => r.at} period={per} groups={groupsBy(rows, (r) => ACTION[r.action] || r.action)} donutTitle="What changed" trendTitle="Changes per day" />}
+      {rows.filter((r) => inPeriod(r.at, periodRange(per))).length === 0 ? (
         <Empty description="No changes recorded yet." />
       ) : (
         <Table
           size="small"
           rowKey={(r, i) => `${r.at}:${i}`}
-          dataSource={rows}
+          dataSource={rows.filter((r) => inPeriod(r.at, periodRange(per)))}
           pagination={{ pageSize: 20 }}
           columns={[
             { title: 'When', dataIndex: 'at', render: fmt },

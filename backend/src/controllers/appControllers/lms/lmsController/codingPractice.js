@@ -202,9 +202,20 @@ async function adminRemove(req, res) {
 // practice attempts / solved, assessment programs answered, last activity
 async function report(req, res) {
   if (!isStaff(req.admin)) return bad(res, 403, 'Not allowed.');
-  const days = [7, 30, 90].includes(Number(req.query.range)) ? Number(req.query.range) : 30;
-  const since = new Date(Date.now() - days * 86400000);
-  const sinceDate = new Date(since.getTime() + 330 * 60000).toISOString().slice(0, 10);
+  let days = [7, 30, 90].includes(Number(req.query.range)) ? Number(req.query.range) : 30;
+  let since = new Date(Date.now() - days * 86400000);
+  let sinceDate = new Date(since.getTime() + 330 * 60000).toISOString().slice(0, 10);
+  // 2026-12-27: any IST day range (LMS period filter: today, yesterday, custom …)
+  let until = null;
+  let untilDate = '9999-12-31';
+  const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+  if (isDay(req.query.from) && isDay(req.query.to) && req.query.from <= req.query.to) {
+    since = new Date(req.query.from + 'T00:00:00+05:30');
+    until = new Date(new Date(req.query.to + 'T00:00:00+05:30').getTime() + 86400000);
+    sinceDate = req.query.from;
+    untilDate = req.query.to;
+    days = Math.round((until - since) / 86400000);
+  }
   const q = { removed: { $ne: true }, status: { $nin: ['Dropped', 'Withdrawn', 'Archived'] } };
   if (req.query.batch) q.batch = String(req.query.batch);
   const roster = await M('Student').find(q).select('name email batch').limit(3000).lean();
@@ -213,10 +224,10 @@ async function report(req, res) {
   const idOf = new Map(admins.map((a) => [String(a.email).toLowerCase(), a._id]));
   const ids = admins.map((a) => a._id);
   // live class time = attendance minutes, not the live-page heartbeat (2026-12-14)
-  const liveBy = await require('../../../../services/lms/liveMinutes').liveSecondsByDay(ids, since, null);
+  const liveBy = await require('../../../../services/lms/liveMinutes').liveSecondsByDay(ids, since, until);
   const [act, atts] = await Promise.all([
-    M('LmsActivityDay').find({ crmUser: { $in: ids }, date: { $gte: sinceDate } }).select('crmUser date activeSec byKind lastAt').lean(),
-    M('LmsPracticeAttempt').find({ learner: { $in: ids }, created: { $gte: since } }).select('learner exercise solved created').lean(),
+    M('LmsActivityDay').find({ crmUser: { $in: ids }, date: { $gte: sinceDate, $lte: untilDate } }).select('crmUser date activeSec byKind lastAt').lean(),
+    M('LmsPracticeAttempt').find({ learner: { $in: ids }, created: { $gte: since, ...(until ? { $lt: until } : {}) } }).select('learner exercise solved created').lean(),
   ]);
   const byUser = new Map();
   const get = (id) => {
@@ -238,13 +249,21 @@ async function report(req, res) {
   for (const [uid, days2] of liveBy) {
     const u = get(uid);
     for (const [date, sec] of days2) {
-      if (date < sinceDate) continue;
+      if (date < sinceDate || date > untilDate) continue;
       u.activeSec += sec;
       u.kinds.live = (u.kinds.live || 0) + sec;
       daySec.set(`${uid}|${date}`, (daySec.get(`${uid}|${date}`) || 0) + sec);
     }
   }
   for (const [k, sec] of daySec) if (sec >= 60) get(k.split('|')[0]).days.add(k.split('|')[1]);
+  // per IST day: minutes and learners who practised (for the trend chart)
+  const perDay = {};
+  for (const [k, sec] of daySec) {
+    const d = k.split('|')[1];
+    if (!perDay[d]) perDay[d] = { date: d, min: 0, learners: 0 };
+    perDay[d].min += Math.round(sec / 60);
+    if (sec >= 60) perDay[d].learners += 1;
+  }
   atts.forEach((a) => {
     const u = get(a.learner);
     u.attempts += 1;
@@ -280,7 +299,7 @@ async function report(req, res) {
   });
   rows.sort((a, b) => b.practiceMin - a.practiceMin || String(a.name).localeCompare(String(b.name)));
   const batches = await M('Student').distinct('batch', { removed: { $ne: true } });
-  return ok(res, { days, rows, batches: batches.filter(Boolean).sort(), totals: { learners: rows.length, active: rows.filter((r) => r.practiceMin > 0).length, inactive: rows.filter((r) => !r.practiceMin).length } });
+  return ok(res, { days, from: sinceDate, to: until ? untilDate : null, daily: Object.values(perDay).sort((a, b) => (a.date < b.date ? -1 : 1)), rows, batches: batches.filter(Boolean).sort(), totals: { learners: rows.length, active: rows.filter((r) => r.practiceMin > 0).length, inactive: rows.filter((r) => !r.practiceMin).length } });
 }
 
 async function adminAttempts(req, res) {

@@ -13,6 +13,16 @@ import '../AdminOps/mgmt.css';
 import '../AdminOps/opsPages.css';
 import './smDesign.css';
 import './learners.css';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+// welcome email + onboarding buckets (LMS gaps PDF #18, 2026-12-27)
+const WL_GROUPS = [
+  { key: 'failed', label: 'Welcome not delivered', color: VIZ.critical, test: (r) => r.welcome && r.welcome.status !== 'sent' },
+  { key: 'none', label: 'Welcome not sent', color: VIZ.warning, test: (r) => !r.welcome },
+  { key: 'done', label: 'Sent · onboarding done', color: VIZ.good, test: (r) => r.onboarding && r.onboarding.total && r.onboarding.done >= r.onboarding.total },
+  { key: 'sent', label: 'Sent · onboarding open', color: SERIES[0], test: () => true },
+];
+const wlGroup = (r) => (WL_GROUPS.find((g) => g.test(r)) || {}).key;
 
 // S9 — learner management: status pills with counts, roster (onboarding,
 // consent, open tickets), status change with the rule for each status
@@ -63,8 +73,10 @@ export default function SMLearners() {
   // every hook must sit above the early returns below — this one sat after
   // them and blanked the page once the data loaded (fixed 2026-12-15)
   const [bulk, setBulk] = useState(null); // { batch, onlyUnsent, results }
+  const [per, setPer] = usePeriod('sm.learners', 'all');
+  const [wl, setWl] = useState(null);
   const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smLearners()), []);
-  const rows = useMemo(() => ((data && data.rows) || []).filter((r) => (!status || r.status === status) && (!q || `${r.name} ${r.email} ${r.enrollmentId}`.toLowerCase().includes(q.toLowerCase()))), [data, status, q]);
+  const rows = useMemo(() => ((data && data.rows) || []).filter((r) => inPeriod(r.created, periodRange(per)) && (!wl || wlGroup(r) === wl) && (!status || r.status === status) && (!q || `${r.name} ${r.email} ${r.enrollmentId}`.toLowerCase().includes(q.toLowerCase()))), [data, status, q, per, wl]);
   if (loading && !data) return <Loading />;
   if (error) return <Alert type="error" showIcon message={error} style={{ margin: 24 }} />;
   const cur = sel && data.rows.find((r) => r.id === sel);
@@ -186,6 +198,10 @@ export default function SMLearners() {
           return <button key={s} type="button" className={`lrx-st-b ${tone}${status === s ? ' on' : ''}`} onClick={() => setStatus(s)}><span className="lrx-st-ic"><Ic /></span><b>{data.counts[s] || 0}</b><small>{s}</small></button>;
         })}
       </div>
+
+      <PeriodFilter value={per} onChange={setPer} />
+      <InsightPanel title="Welcome email & onboarding" rows={data.rows} dateOf={(r) => r.created} period={per} groups={WL_GROUPS} trend={['sent']} onPick={setWl} picked={wl} donutTitle="Welcome / onboarding" trendTitle="New learners per day"
+        kpis={[{ label: 'Open tickets', value: data.rows.reduce((a, r) => a + (r.openTickets || 0), 0), hint: 'from learners', tone: 'warn' }, { label: 'Consent pending', value: data.rows.filter((r) => r.consent === 'pending').length, hint: 'policies', tone: 'bad' }]} />
 
       <section className="mg-card lrx-list">
         <div className="mg-hd">

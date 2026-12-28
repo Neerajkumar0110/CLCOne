@@ -5,6 +5,15 @@ import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import { request } from '@/request';
 import { AllDeadlines, DeadlineHistory } from './AllDeadlines';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+const TD_GROUPS = [
+  { key: 'disqualified', label: 'Disqualified', color: VIZ.critical, test: (d) => d.status === 'disqualified' },
+  { key: 'missed', label: 'Missed — review', color: VIZ.serious, test: (d) => d.status === 'missed' },
+  { key: 'due', label: 'Due', color: SERIES[0], test: (d) => d.status === 'due' },
+  { key: 'attempted', label: 'Attempted', color: VIZ.good, test: (d) => d.status === 'attempted' },
+  { key: 'waived', label: 'Waived', color: VIZ.neutral, test: () => true },
+];
 
 // Assessment deadlines (LMS Pending Implementation PDF 2026-12-05 #9 / #10):
 // the rules (first attempt within N h, due reminder, re-attempt window,
@@ -27,15 +36,16 @@ function TestDeadlines() {
   const [s, setS] = useState(null);
   const [waive, setWaive] = useState(null);
   const load = useCallback(async () => {
-    const r = await request.get({ entity: `lms/admin/assessment-deadlines${status ? `?status=${status}` : ''}` }).catch((e) => ({ success: false, message: e.message }));
+    const r = await request.get({ entity: 'lms/admin/assessment-deadlines' }).catch((e) => ({ success: false, message: e.message }));
     if (!r || r.success === false) return setErr((r && r.message) || 'Could not load.');
     setErr('');
     setData(r.result);
     setS((x) => x || r.result.settings);
-  }, [status]);
+  }, []);
   useEffect(() => {
     load();
   }, [load]);
+  const [per, setPer] = usePeriod('deadlines.tests', 'all');
   if (err) return <Alert type="error" showIcon message={err} style={{ margin: 16 }} />;
   if (!data || !s) return <Skeleton active paragraph={{ rows: 6 }} style={{ padding: 16 }} />;
   const changed = ['firstAttemptHours', 'remindBeforeHours', 'retakeMaxDays', 'autoDisqualify'].some((k) => s[k] !== data.settings[k]);
@@ -59,7 +69,8 @@ function TestDeadlines() {
     setWaive(null);
     load();
   };
-  const c = data.counts || {};
+  const tdRange = periodRange(per);
+  const rowsShown = data.rows.filter((d) => inPeriod(d.openedAt, tdRange) && (!status || d.status === status));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <section className="ld-card" aria-label="Deadline rules" style={{ padding: 16 }}>
@@ -76,17 +87,14 @@ function TestDeadlines() {
         {data.settings.activeSince && <div className="ld-muted" style={{ fontSize: 12, marginTop: 6 }}>Deadlines apply to tests opened after {fmt(data.settings.activeSince)}.</div>}
       </section>
       <section className="ld-card" aria-label="Learner deadlines" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[['', 'All'], ['due', 'Due'], ['missed', 'Missed'], ['disqualified', 'Disqualified'], ['attempted', 'Attempted'], ['waived', 'Waived']].map(([k, l]) => (
-            <button key={k || 'all'} type="button" className={`ld-pill${status === k ? ' on' : ''}`} onClick={() => setStatus(k)}>{l}{k && c[k] ? ` · ${c[k]}` : ''}</button>
-          ))}
-        </div>
+        <PeriodFilter value={per} onChange={setPer} />
+        <InsightPanel title="Learner test deadlines" rows={data.rows} dateOf={(d) => d.openedAt} period={per} groups={TD_GROUPS} trend={['attempted', 'missed']} onPick={(k) => setStatus(k || '')} picked={status || null} donutTitle="Deadline status" trendTitle="Tests opened per day" />
         <div style={{ overflowX: 'auto', marginTop: 10 }}>
           <table className="ld-table" style={{ fontSize: 12 }}>
             <thead><tr><th>Learner</th><th>Test</th><th>Opened</th><th>First attempt due</th><th>Status</th><th>Re-attempt</th><th /></tr></thead>
             <tbody>
-              {data.rows.length === 0 && <tr><td colSpan={7} className="ld-muted">Nothing here yet — deadlines start once the rule is turned on.</td></tr>}
-              {data.rows.map((d) => (
+              {rowsShown.length === 0 && <tr><td colSpan={7} className="ld-muted">Nothing here yet — deadlines start once the rule is turned on.</td></tr>}
+              {rowsShown.map((d) => (
                 <tr key={d.id}>
                   <td><b>{d.learner}</b><div className="ld-muted">{d.batch}</div></td>
                   <td>{d.testType.replace('_', ' ')}</td>

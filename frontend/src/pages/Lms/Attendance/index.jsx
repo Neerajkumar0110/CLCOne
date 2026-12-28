@@ -20,6 +20,16 @@ import '../AdminOps/reports.css';
 import '../SMBoards/smDesign.css';
 import '../components/LearnerDesign.css';
 import { tablePagination } from '../components/ui';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, periodQuery, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+import dayjs from 'dayjs';
+
+const AT_GROUPS = [
+  { key: 'PRESENT', label: 'Present', color: VIZ.good, test: (r) => r.status === 'PRESENT' },
+  { key: 'LATE', label: 'Late', color: VIZ.warning, test: (r) => r.status === 'LATE' },
+  { key: 'PARTIAL', label: 'Partial', color: VIZ.serious, test: (r) => r.status === 'PARTIAL' },
+  { key: 'EXCUSED', label: 'Excused', color: SERIES[0], test: (r) => r.status === 'EXCUSED' },
+  { key: 'ABSENT', label: 'Absent', color: VIZ.critical, test: () => true },
+];
 
 const MGR = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Support'];
 const SC = { PRESENT: 'green', LATE: 'gold', PARTIAL: 'orange', ABSENT: 'default', EXCUSED: 'blue' };
@@ -36,8 +46,11 @@ function Dashboard({ role }) {
   // f = what is typed / picked; applied = what the list shows. Dropdowns and dates
   // apply at once, text boxes on Enter / Apply (they reloaded on every key before) — 2026-12-14
   const EMPTY_F = { courseTitle: '', batchName: '', teacherName: '', student: '', status: undefined, from: null, to: null };
-  const [f, setF] = useState(EMPTY_F);
-  const [applied, setApplied] = useState(EMPTY_F);
+  // 2026-12-27: the one LMS period filter drives from / to
+  const [per, setPer] = usePeriod('attendance.' + role, '30');
+  const perFT = (p) => { const r = periodRange(p); return r.from ? { from: dayjs(r.from), to: dayjs(r.to - 1) } : { from: null, to: null }; };
+  const [f, setF] = useState(() => ({ ...EMPTY_F, ...perFT(per) }));
+  const [applied, setApplied] = useState(() => ({ ...EMPTY_F, ...perFT(per) }));
   const pickNow = (patch) => { setF((x) => ({ ...x, ...patch })); setApplied((x) => ({ ...x, ...patch })); };
   const query = (a) => ({
     courseTitle: a.courseTitle || undefined,
@@ -91,26 +104,38 @@ function Dashboard({ role }) {
   const anyFilter = JSON.stringify(applied) !== JSON.stringify(EMPTY_F);
 
   const avg = k.avgAttendancePct || 0;
+  const recs = (k.present || 0) + (k.partial || 0) + (k.absent || 0);
+  const pctOf = (n) => (recs ? Math.round((n / recs) * 100) : 0);
+  const held = k.completedClasses || 0, totalCls = k.totalClasses || 0;
+  const heldPct = totalCls ? Math.round((held / totalCls) * 100) : 0;
+  // [icon, gradient, value, label, tone, hint, bar %]
   const tiles = [
-    [TeamOutlined, 'g1', k.totalStudents || 0, 'Candidates', 'none'],
-    [CheckCircleOutlined, 'g3', k.present || 0, 'Present', 'ok'],
-    [ClockCircleOutlined, 'g4', k.partial || 0, 'Partial', k.partial ? 'mid' : 'none'],
-    [CloseCircleOutlined, 'g6', k.absent || 0, 'Absent', k.absent ? 'bad' : 'none'],
-    [PercentageOutlined, 'g2', `${avg}%`, 'Avg attendance', avg >= 80 ? 'ok' : avg >= 50 ? 'mid' : 'bad'],
-    [CalendarOutlined, 'g5', `${k.completedClasses || 0}/${k.totalClasses || 0}`, 'Classes held', 'none'],
+    [TeamOutlined, 'g1', k.totalStudents || 0, 'Candidates', 'info', `${recs} records`, null],
+    [CheckCircleOutlined, 'g3', k.present || 0, 'Present', 'ok', `${pctOf(k.present || 0)}% of total`, pctOf(k.present || 0)],
+    [ClockCircleOutlined, 'g4', k.partial || 0, 'Partial', k.partial ? 'mid' : 'none', `${pctOf(k.partial || 0)}% of total`, pctOf(k.partial || 0)],
+    [CloseCircleOutlined, 'g6', k.absent || 0, 'Absent', k.absent ? 'bad' : 'none', `${pctOf(k.absent || 0)}% of total`, pctOf(k.absent || 0)],
+    [PercentageOutlined, 'g2', `${avg}%`, 'Avg attendance', avg >= 80 ? 'ok' : avg >= 50 ? 'mid' : 'bad', avg >= 80 ? 'On track' : avg >= 50 ? 'Watch' : 'Low', avg],
+    [CalendarOutlined, 'g5', `${held}/${totalCls}`, 'Classes held', 'info', totalCls ? `${heldPct}% done` : 'No classes', heldPct],
   ];
 
   return (
     <div className="mg op attx">
-      <div className="mg-kpis op-kpis">
-        {tiles.map(([Ic, g, v, label, tone]) => (
-          <div className={`mg-k ${tone}`} key={label}>
-            <div className="mg-k-top"><span className={`mg-k-ic ${g}`}><Ic /></span></div>
-            <b className="mg-k-v">{v}</b>
-            <span className="mg-k-l">{label}</span>
+      <div className="attx-kpis">
+        {tiles.map(([Ic, g, v, label, tone, hint, bar]) => (
+          <div className={`attx-k ${tone}`} key={label}>
+            <span className={`mg-k-ic ${g}`}><Ic /></span>
+            <div className="attx-k-body">
+              <span className="attx-k-l">{label}</span>
+              <b className="attx-k-v">{v}</b>
+              <small className="attx-k-h">{hint}</small>
+            </div>
+            {bar !== null && <i className="attx-k-bar"><span style={{ width: `${Math.min(100, bar)}%` }} /></i>}
           </div>
         ))}
       </div>
+
+      <PeriodFilter value={per} onChange={(p) => { setPer(p); pickNow(perFT(p)); }} />
+      {rows.length > 0 && <InsightPanel title={data && data.total > rows.length ? `Attendance · latest ${rows.length} of ${data.total}` : "Attendance"} rows={rows} dateOf={(r) => r.date} period={per} groups={AT_GROUPS} trend={['PRESENT', 'ABSENT']} onPick={(k) => pickNow({ status: k || undefined })} picked={applied.status || null} donutTitle="Attendance status" trendTitle="Records per day" />}
 
       <Space wrap className="rp-filters attx-filters">
         <span className="mg-hd-ic g3"><FilterOutlined /></span>
@@ -127,9 +152,8 @@ function Dashboard({ role }) {
         <Select allowClear placeholder="Status" style={{ width: 130 }} value={f.status}
           onChange={(v) => pickNow({ status: v })}
           options={['PRESENT', 'LATE', 'PARTIAL', 'ABSENT', 'EXCUSED'].map((s) => ({ value: s, label: s }))} />
-        <DatePicker.RangePicker value={f.from && f.to ? [f.from, f.to] : null} format="D MMM YYYY" onChange={(v) => pickNow({ from: v ? v[0] : null, to: v ? v[1] : null })} />
         <Button type="primary" icon={<ReloadOutlined />} onClick={() => (dirty ? setApplied(f) : load())}>{dirty ? 'Apply' : 'Refresh'}</Button>
-        {anyFilter && <Button onClick={() => { setF(EMPTY_F); setApplied(EMPTY_F); }}>Reset</Button>}
+        {anyFilter && <Button onClick={() => { const n = { ...EMPTY_F, ...perFT(per) }; setF(n); setApplied(n); }}>Reset</Button>}
         <Button icon={<DownloadOutlined />} onClick={() => lmsApi.attendanceExport(role, { ...query(applied), format: 'csv' })}>CSV</Button>
         <Button icon={<DownloadOutlined />} onClick={() => lmsApi.attendanceExport(role, { ...query(applied), format: 'xlsx' })}>Excel</Button>
       </Space>
@@ -272,8 +296,11 @@ function MyAttendance() {
   const [batchOptions, setBatchOptions] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
   const [sessionSearch, setSessionSearch] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // 2026-12-27: Today / Yesterday / 7 / 15 / 30 days / week / month / custom / all
+  const [lper, setLperRaw] = usePeriod('attendance.mine', 'all');
+  const [dateFrom, setDateFrom] = useState(() => periodQuery(lper).from || '');
+  const [dateTo, setDateTo] = useState(() => periodQuery(lper).to || '');
+  const setLper = (p) => { setLperRaw(p); const q = periodQuery(p); setDateFrom(q.from || ''); setDateTo(q.to || ''); };
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [required, setRequired] = useState(null);
@@ -404,6 +431,9 @@ function MyAttendance() {
         </div>
       </div>
 
+      <PeriodFilter compact value={lper} onChange={setLper} />
+      {allClasses.length > 0 && <InsightPanel title="My classes" rows={allClasses} dateOf={(c) => c.date} period={lper} groups={AT_GROUPS} trend={['PRESENT', 'ABSENT']} onPick={(k) => setStatusFilter(k || '')} picked={statusFilter || null} donutTitle="My attendance" trendTitle="Classes per day" />}
+
       <div className="ld-grid attendance-session-grid" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, flex: 1, alignItems: 'stretch', width: '100%' }}>
         <section className="ld-card attendance-session-card" aria-label="Session-wise" style={{ flex: '1 1 560px', minWidth: 0, width: '100%' }}>
           <div className="ld-hd" style={{ flexWrap: 'wrap' }}>
@@ -416,16 +446,13 @@ function MyAttendance() {
                 <option value="">All statuses</option>
                 {['PRESENT', 'LATE', 'PARTIAL', 'ABSENT', 'EXCUSED'].map((status) => <option key={status} value={status}>{status}</option>)}
               </select>
-              <input className="ld-inp" type="date" value={dateFrom} max={dateTo || undefined} onChange={(e) => setDateFrom(e.target.value)} aria-label="Start date" />
-              <input className="ld-inp" type="date" value={dateTo} min={dateFrom || undefined} onChange={(e) => setDateTo(e.target.value)} aria-label="End date" />
               {(sessionSearch || course || batch || statusFilter || dateFrom || dateTo) && (
                 <Button size="small" onClick={() => {
                   setSessionSearch('');
                   setCourse('');
                   setBatch('');
                   setStatusFilter('');
-                  setDateFrom('');
-                  setDateTo('');
+                  setLper({ key: 'all' });
                   setPage(1);
                 }}>
                   Clear filters

@@ -6,6 +6,10 @@ import {
 } from '@ant-design/icons';
 import lmsApi from '../api';
 import { useLoad, act, Loading, fmtTime } from './shared';
+import { InsightPanel, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+const ALL = { key: 'all' };
+const now = () => Date.now();
 import './mgmt.css';
 import './automation.css';
 import WhatsAppStatus from './WhatsAppStatus'; // LMS gaps PDF 2026-12-13 #16
@@ -102,6 +106,14 @@ export default function Automation() {
       <Loading loading={loading} err={err} data={data}>
         {data && (
           <>
+            <InsightPanel title="Automation health" live rows={rows} dateOf={now} period={ALL} showTrend={false} onPick={(k) => setF(k || 'all')} picked={f === 'all' ? null : f} donutTitle="Workflows"
+              groups={[
+                { key: 'failed', label: 'Last run failed', color: VIZ.critical, test: (r) => r.lastResult && !r.lastResult.ok },
+                { key: 'running', label: 'Running', color: VIZ.good, test: (r) => stateOf(r) === 'running' },
+                { key: 'paused', label: 'Paused', color: VIZ.warning, test: (r) => stateOf(r) === 'paused' },
+                { key: 'manual', label: 'Manual', color: SERIES[0], test: () => true },
+              ]}
+              kpis={[{ label: 'Automated', value: pct, suffix: '%', hint: (data.running || 0) + ' of ' + (data.total || 0) + ' running', tone: 'good' }]} />
             <div className="au-tools">
               <Input allowClear prefix={<SearchOutlined />} placeholder="Search workflow, trigger, job…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 300 }} />
               <div className="au-pills">

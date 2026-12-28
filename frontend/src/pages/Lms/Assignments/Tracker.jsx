@@ -2,20 +2,22 @@
 // assignment — assigned, due, submitted, status, marks, evaluator, evaluated.
 // Admin / Support see every assignment; a teacher sees the ones they own or evaluate.
 import React, { useCallback, useEffect, useState } from 'react';
-import { Card, Empty, Select, Skeleton, Table, Tag, DatePicker, Button, Space } from 'antd';
+import { Card, Empty, Select, Skeleton, Table, Tag, Button, Space } from 'antd';
 import dayjs from 'dayjs';
 import lmsApi from '../api';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
 
 const fmt = (v) => (v ? dayjs(v).format('D MMM YYYY, HH:mm') : '—');
 const TONE = { 'Not submitted': 'default', Overdue: 'red', Submitted: 'blue', 'Submitted late': 'volcano', Evaluated: 'green', 'Resubmission requested': 'orange' };
-const CARDS = [
-  ['', 'All', 'total'],
-  ['Not submitted', 'Not submitted', 'notSubmitted'],
-  ['Overdue', 'Overdue', 'overdue'],
-  ['Submitted', 'Waiting for evaluation', 'submitted'],
-  ['Evaluated', 'Evaluated', 'evaluated'],
-  ['Resubmission requested', 'Resubmission requested', 'resubmit'],
+const TRK_GROUPS = [
+  { key: 'Overdue', label: 'Overdue', color: VIZ.critical, test: (r) => r.status === 'Overdue' },
+  { key: 'Not submitted', label: 'Not submitted', color: VIZ.neutral, test: (r) => r.status === 'Not submitted' },
+  { key: 'Submitted', label: 'Waiting for evaluation', color: SERIES[0], test: (r) => r.status === 'Submitted' },
+  { key: 'Submitted late', label: 'Submitted late', color: VIZ.serious, test: (r) => r.status === 'Submitted late' },
+  { key: 'Resubmission requested', label: 'Resubmission asked', color: SERIES[4], test: (r) => r.status === 'Resubmission requested' },
+  { key: 'Evaluated', label: 'Evaluated', color: VIZ.good, test: (r) => r.status === 'Evaluated' },
 ];
+const avgPct = (rows) => { const v = rows.filter((r) => r.marks != null && r.maxMarks).map((r) => (r.marks / r.maxMarks) * 100); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0; };
 
 function csv(rows) {
   const cols = [['Assignment', 'assignment'], ['Code', 'code'], ['Batch', 'batch'], ['Learner', 'learner'], ['Email', 'email'], ['Assigned', 'assignedAt'], ['Due', 'dueDate'], ['Submitted', 'submittedAt'], ['Attempt', 'attempt'], ['Status', 'status'], ['Marks', 'marks'], ['Max', 'maxMarks'], ['Grade', 'grade'], ['Evaluator', 'evaluator'], ['Evaluated by', 'evaluatedBy'], ['Evaluated on', 'evaluatedAt']];
@@ -32,38 +34,33 @@ function csv(rows) {
 
 export default function AssignmentTracker() {
   const [batch, setBatch] = useState('');
-  const [status, setStatus] = useState('');
-  const [range, setRange] = useState(null);
+  const [status, setStatus] = useState(null);
+  const [per, setPer] = usePeriod('assignments.tracker', '30');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  // 2026-12-27: one period filter for the whole LMS (Today … Custom); status is a
+  // tile / slice click and filters here, so the chart always shows every status
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await lmsApi.assignmentTracker({ batch, status, from: range && range[0] ? range[0].startOf('day').toISOString() : '', to: range && range[1] ? range[1].endOf('day').toISOString() : '' }).catch(() => null);
+    const r0 = periodRange(per);
+    const r = await lmsApi.assignmentTracker({ batch, status: '', from: r0.from ? new Date(r0.from).toISOString() : '', to: r0.to ? new Date(r0.to - 1).toISOString() : '' }).catch(() => null);
     setData((r && r.result) || { rows: [], counts: {}, batches: [] });
     setLoading(false);
-  }, [batch, status, range]);
+  }, [batch, per]);
   useEffect(() => { load(); }, [load]);
 
   if (loading && !data) return <Skeleton active paragraph={{ rows: 6 }} />;
-  const counts = (data && data.counts) || {};
-  const rows = (data && data.rows) || [];
+  const all = (data && data.rows) || [];
+  const rows = status ? all.filter((r) => r.status === status) : all;
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-        {CARDS.map(([k, label, ck]) => (
-          <button key={label} type="button" onClick={() => setStatus(k)} aria-pressed={status === k}
-            style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 10, border: `1px solid ${status === k ? '#0e7490' : '#e2e8f0'}`, background: status === k ? '#ecfeff' : '#fff', cursor: 'pointer' }}>
-            <b style={{ fontSize: 20, display: 'block' }}>{counts[ck] || 0}</b>
-            <span style={{ fontSize: 12.5, color: '#475569' }}>{label}</span>
-          </button>
-        ))}
-      </div>
-      <Space wrap>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
+      <PeriodFilter value={per} onChange={setPer} extra={<Space wrap>
         <Select style={{ minWidth: 200 }} value={batch} onChange={setBatch} options={[{ value: '', label: 'All batches' }, ...((data && data.batches) || []).map((b) => ({ value: b, label: b }))]} />
-        <DatePicker.RangePicker value={range} onChange={setRange} format="DD MMM YYYY" placeholder={['Assigned from', 'to']} />
         <Button onClick={() => csv(rows)} disabled={!rows.length}>⬇ Export CSV</Button>
         <span style={{ color: '#64748b', fontSize: 13 }}>{rows.length} row{rows.length === 1 ? '' : 's'}</span>
-      </Space>
+      </Space>} />
+      <InsightPanel title="Assignment tracker" rows={all} dateOf={(r) => r.assignedAt} period={per} groups={TRK_GROUPS} trend={['Evaluated', 'Overdue']} onPick={setStatus} picked={status} donutTitle="Submission status" trendTitle="Assigned per day"
+        kpis={[{ label: 'Average marks', value: avgPct(all), suffix: '%', hint: 'of evaluated' }, { label: 'Late submissions', value: all.filter((r) => r.status === 'Submitted late').length, hint: 'after the due time', tone: 'warn' }]} />
       {rows.length === 0 ? (
         <Card><Empty description="Nothing to show for these filters." /></Card>
       ) : (

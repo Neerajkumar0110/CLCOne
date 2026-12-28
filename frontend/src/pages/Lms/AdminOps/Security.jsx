@@ -10,6 +10,13 @@ import { useLoad, Loading } from './shared';
 import './mgmt.css';
 import './reports.css';
 import './security.css';
+import { PeriodFilter, InsightPanel, usePeriod, periodQuery, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+const LG_GROUPS = [
+  { key: 'new', label: 'New device / IP', color: VIZ.serious, test: (l) => l.newDevice || l.newIp },
+  { key: 'mobile', label: 'Mobile', color: SERIES[1], test: (l) => /android|iphone|ipad|mobile/i.test(l.device || '') },
+  { key: 'desktop', label: 'Desktop', color: SERIES[0], test: () => true },
+];
 
 // Design A9 · Login, device, IP & audit (LMS testing report #29): a date range,
 // a user / learner filter, audit search on any text, readable labels, a
@@ -58,8 +65,12 @@ function auditSentence(r) {
 }
 
 export default function Security() {
-  const [f, setF] = useState({ from: iso(Date.now() - 7 * 86400000), to: iso(Date.now()), user: '', q: '', module: 'all' });
+  // 2026-12-27: one period filter (Today … Custom) instead of From / To boxes
+  const [per, setPerRaw] = usePeriod('security', '7');
+  const toFT = (p) => { const q = periodQuery(p); return q.from ? q : { from: '2024-01-01', to: iso(Date.now()) }; };
+  const [f, setF] = useState(() => ({ ...toFT(per), user: '', q: '', module: 'all' }));
   const [applied, setApplied] = useState(f);
+  const setPer = (p) => { setPerRaw(p); const n = { ...f, ...toFT(p) }; setF(n); setApplied(n); };
   const [open, setOpen] = useState(null);
   const [loginF, setLoginF] = useState('all');
   const { data, loading, err, reload } = useLoad(() => lmsApi.opsSecurity(applied), [JSON.stringify(applied)]);
@@ -96,7 +107,7 @@ export default function Security() {
         </div>
         {data && (
           <div className="rp-hero-stats">
-            <span><b>{logins.length}</b><small>logins</small></span>
+            <span><b>{(data && data.loginsTotal) || logins.length}</b><small>logins</small></span>
             <span><b>{openN}</b><small>open now</small></span>
             <span><b>{newN}</b><small>new device / IP</small></span>
             <span><b>{data.alerts.length}</b><small>alerts</small></span>
@@ -105,10 +116,11 @@ export default function Security() {
       </div>
       <LearnerDevices />
 
+      <PeriodFilter value={per} onChange={setPer} />
+      {data && <InsightPanel title={data.loginsTotal > logins.length ? `Logins · latest ${logins.length} of ${data.loginsTotal}` : "Logins"} live rows={logins} dateOf={(l) => l.at} period={per} groups={LG_GROUPS} trend={['new']} onPick={(k) => setLoginF(k === 'new' ? 'new' : 'all')} picked={loginF === 'new' ? 'new' : null} donutTitle="Login devices" trendTitle="Logins per day"
+        kpis={[{ label: 'Open now', value: openN, hint: 'active sessions' }, { label: 'Alerts', value: data.alerts.length, hint: 'to review', tone: data.alerts.length ? 'bad' : 'good' }, { label: 'Audit changes', value: (data.audit || []).length, hint: 'recorded' }]} />}
       <form className="rp-filters" onSubmit={apply}>
         <span className="mg-hd-ic g2"><FilterOutlined /></span>
-        <div className="rp-f"><small>From</small><input type="date" className="mg-date rp-date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></div>
-        <div className="rp-f"><small>To</small><input type="date" className="mg-date rp-date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></div>
         <div className="rp-f"><small>User / learner</small><Input prefix={<UserOutlined />} style={{ width: 210 }} placeholder="Name or email" value={f.user} onChange={(e) => setF({ ...f, user: e.target.value })} aria-label="User filter" /></div>
         <div className="rp-f"><small>Audit search</small><Input prefix={<SearchOutlined />} style={{ width: 240 }} placeholder="Actor, action, reason, event ID" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label="Audit search" /></div>
         <div className="rp-f"><small>Object</small><Select style={{ minWidth: 150 }} value={f.module} onChange={(v) => setF({ ...f, module: v })} options={[{ value: 'all', label: 'All objects' }, ...((data && data.modules) || []).map((m) => ({ value: m, label: m }))]} /></div>

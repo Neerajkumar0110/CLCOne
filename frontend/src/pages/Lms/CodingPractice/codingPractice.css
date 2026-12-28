@@ -1,5 +1,5 @@
 /* Coding practice (LMS gaps PDF 2026-12-13 #07) */
-.cp { padding: 24px 28px; display: grid; gap: 16px; }
+.cp { padding: 24px 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .cp-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .cp-hero h1 { margin: 0; font-size: 22px; }
 .cp-hero p { margin: 4px 0 0; color: #64748b; }
@@ -34,7 +34,7 @@
 .cp-link { border: 0; background: none; color: #0e7490; cursor: pointer; font: inherit; font-size: 12.5px; padding: 0 0 0 6px; }
 
 /* staff: practice report + exercise form (2026-12-14 redesign) */
-.cpa { display: grid; gap: 14px; }
+.cpa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .cpa-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .cpa-kpis > div { background: var(--ld-card, #fff); border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
 .cpa-kpis b { font-size: 24px; line-height: 1.1; color: #0f172a; }

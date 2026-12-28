@@ -3,6 +3,15 @@ import { Empty, Skeleton, message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import lmsApi from '../api';
 import '../components/LearnerDesign.css';
+import { InsightPanel, STATUS as VIZ } from '@/components/LmsUi/Insights';
+
+const ALL = { key: 'all' };
+const now = () => Date.now();
+const OB_GROUPS = [
+  { key: 'done', label: 'Done', color: VIZ.good, test: (s) => s.state === 'done' },
+  { key: 'blocked', label: 'Blocked', color: VIZ.critical, test: (s) => s.state === 'blocked' },
+  { key: 'todo', label: 'Pending', color: VIZ.neutral, test: () => true },
+];
 
 // Learner onboarding checklist (design L10, backend lmsController/
 // onboarding.js). Policies / batch / readiness come from real records; the
@@ -95,6 +104,8 @@ export default function Onboarding() {
           </div>
         </div>
       </div>
+
+      <InsightPanel title="My setup" rows={d.steps} dateOf={now} period={ALL} showTrend={false} groups={OB_GROUPS} donutTitle="Checklist progress" kpis={[{ label: 'Complete', value: d.total ? Math.round((d.done / d.total) * 100) : 0, suffix: '%', hint: d.done + ' of ' + d.total + ' steps', tone: d.done === d.total ? 'good' : 'warn' }]} />
 
       <div className="ld-grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) 380px', flex: 1 }}>
         <section className="ld-card" aria-label="Checklist">

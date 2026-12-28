@@ -179,6 +179,7 @@ const DB_MAP = {
   DemoLink: 'hrmsDb',
   // Task Manager / My Tasks (services/hr/erpTasks.js, 2026-12-01)
   ErpTask: 'hrmsDb',
+  SelfTaskDoc: 'hrmsDb', // Self Task workspace: sheets, notes, own tasks, files, planner, whiteboard (2026-12-27)
   // College Student Assessment & Hiring Portal (services/hr/hireAssessment.js, 2026-12-01)
   HireCandidate: 'hrmsDb',
   HireQuestion: 'hrmsDb',
@@ -197,6 +198,8 @@ const DB_MAP = {
   TrainingProgram: 'hrmsDb',
   // HRMS 360 design build (2026-12-20): transfers / promotions / confirmations
   HrMovement: 'hrmsDb',
+  Hr360Record: 'hrmsDb', // HRMS 360 record engine: every blueprint screen's own records (2026-12-27)
+  HrJoinForm: 'hrmsDb', // CLC Employee Onboarding Form links + submissions (2026-12-28)
 
   // ---- operationDb ----
   AgentCallState: 'operationDb',

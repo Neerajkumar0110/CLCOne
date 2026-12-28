@@ -71,6 +71,19 @@ function initSocket(server) {
     // immediately, instead of waiting on each of their next presence event.
     socket.emit('presence:snapshot', { userIds: [...onlineCounts.keys()] });
 
+    // Self Task (2026-12-27): watch one workspace's live changes — only if allowed to view it
+    socket.on('selftask:watch', async ({ owner } = {}) => {
+      try {
+        if (!/^[0-9a-f]{24}$/i.test(String(owner || ''))) return;
+        const me = await require('mongoose').model('Admin').findOne({ _id: adminId, removed: false }).lean();
+        if (me && (await require('./services/selfTask').canWatch(me, owner))) socket.join(`selftask:${owner}`);
+      } catch (e) {
+        /* ignore */
+      }
+    });
+    socket.on('selftask:unwatch', ({ owner } = {}) => {
+      if (/^[0-9a-f]{24}$/i.test(String(owner || ''))) socket.leave(`selftask:${owner}`);
+    });
     socket.on('typing', ({ to }) => {
       if (to) socket.to(`user:${to}`).emit('typing', { from: adminId });
     });

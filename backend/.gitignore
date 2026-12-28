@@ -22,3 +22,6 @@ downloads/
 
 # College assessment resumes — private, never served or committed
 uploads-private/
+
+# Self Task files (services/selfTask) — private, on the box disk only
+storage/

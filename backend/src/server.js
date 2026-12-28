@@ -130,6 +130,10 @@ if (!RUN_BACKGROUND_JOBS) {
   const startCallingDialerTick = require('./jobs/callingDialerTick');
   startCallingDialerTick();
 
+  // Daily call target (min 1000/day across all numbers): pace / stopped-dialer alerts only
+  const startCallingTargetTick = require('./jobs/callingTargetTick');
+  startCallingTargetTick();
+
   // Rings scheduled callbacks at the time the agent promised the customer,
   // waiting for that same agent to be free. See the job file for why it is
   // deliberately stricter than the campaign dialer above.

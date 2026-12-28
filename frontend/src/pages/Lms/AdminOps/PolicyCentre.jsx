@@ -7,6 +7,17 @@ import lmsApi from '../api';
 import NewPolicyModal, { confirmDeletePolicy } from '../Policies/NewPolicyModal';
 import { useLoad, act, fmtDate } from './shared';
 import '../Policies/policyDesign.css';
+import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS, SERIES } from '@/components/LmsUi/Insights';
+
+// period + chart buckets (LMS gaps PDF #02/#06, 2026-12-27)
+const pcDate = (p) => p.updatedAt || p.requestedAt || p.approvalRequestedAt || p.publishedAt || p.createdAt;
+const PC_GROUPS = [
+  { key: 'back', label: 'Sent back', color: STATUS.critical, test: (p) => p.draftId && stateOf(p) === 'back' },
+  { key: 'requested', label: 'Waiting approval', color: STATUS.warning, test: (p) => p.draftId && stateOf(p) === 'requested' },
+  { key: 'approved', label: 'Approved, to publish', color: SERIES[0], test: (p) => p.draftId && stateOf(p) === 'approved' },
+  { key: 'draft', label: 'Draft', color: SERIES[6], test: (p) => p.draftId && stateOf(p) === 'draft' },
+  { key: 'live', label: 'Live', color: STATUS.good, test: () => true },
+];
 
 // Design A5 · Policy centre (publish & track). Writing the policy text stays
 // in LMS → Policies (NewPolicyModal). Flow (2026-11-27):
@@ -55,6 +66,8 @@ export default function PolicyCentre() {
   const [backOpen, setBackOpen] = useState(false);
   const [backNote, setBackNote] = useState('');
   const [busy, setBusy] = useState('');
+  const [per, setPer] = usePeriod('policy.centre', 'all');
+  const [pick, setPick] = useState(null);
   useEffect(() => {
     if (!sel) return;
     setF({
@@ -99,14 +112,16 @@ export default function PolicyCentre() {
 
   const at = stageOf(sel);
   const isDraft = sel && sel.status === 'draft';
-  const list = (data && data.list) || [];
+  const allList = (data && data.list) || [];
+  const pcRange = periodRange(per);
+  const list = allList.filter((p) => inPeriod(pcDate(p), pcRange) && (!pick || (PC_GROUPS.find((g) => g.test(p)) || {}).key === pick));
   const isAdmin = !!(data && data.isAdmin);
   const me = data && data.me;
   const approvers = (data && data.approvers) || [];
   const mine = (p) => p.requestedAt && !p.approvedAt && (!p.approverId || p.approverId === me);
-  const forMe = list.filter(mine);
-  const waiting = list.filter((p) => p.requestedAt && !p.approvedAt);
-  const ready = list.filter((p) => p.draftId && p.approvedAt);
+  const forMe = allList.filter(mine);
+  const waiting = allList.filter((p) => p.requestedAt && !p.approvedAt);
+  const ready = allList.filter((p) => p.draftId && p.approvedAt);
   const loaded = sel && (!id || sel.id === id) && !loading;
   const acks = data && data.acks;
   const ackDone = acks ? acks.batches.reduce((n, b) => n + b.done, 0) : 0;
@@ -157,6 +172,9 @@ export default function PolicyCentre() {
         <div className="pol-stat"><span className="pol-stat-ic amber"><RocketOutlined /></span><div><b>{ready.length}</b><span>Approved — ready to publish</span></div></div>
       </div>
 
+      {allList.length > 0 && <PeriodFilter value={per} onChange={setPer} />}
+      {allList.length > 0 && <InsightPanel title="Policy pipeline" rows={allList} dateOf={pcDate} period={per} groups={PC_GROUPS} trend={['live']} onPick={setPick} picked={pick} donutTitle="Where each policy is" trendTitle="Changes per day" kpis={acks ? [{ label: 'Accepted by learners', value: ackTotal ? Math.round((ackDone / ackTotal) * 100) : 0, suffix: '%', hint: ackDone + ' of ' + ackTotal, tone: 'good' }] : []} />}
+
       {isAdmin && forMe.length > 0 && (
         <div className="pol-alert info">
           <ExclamationCircleOutlined />
@@ -174,7 +192,7 @@ export default function PolicyCentre() {
 
       {loading && !data ? (
         <div className="pol-loading"><Spin /></div>
-      ) : list.length === 0 ? (
+      ) : allList.length === 0 ? (
         <div className="pol-empty">
           <span className="pol-empty-ic"><FileProtectOutlined /></span>
           <b>No policy yet</b>

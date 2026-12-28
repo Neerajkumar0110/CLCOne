@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, message, Button, Input, DatePicker } from 'antd';
+import { Modal, message, Button, Input } from 'antd';
 import dayjs from 'dayjs';
 import {
   FolderOpenOutlined, SearchOutlined, UploadOutlined, CloudServerOutlined, DatabaseOutlined, DashboardOutlined,
@@ -12,6 +12,7 @@ import lmsApi from '../api';
 import { useLoad, Loading, fmtDate, fmtTime } from './shared';
 import './mgmt.css';
 import './evidence.css';
+import { PeriodFilter, InsightPanel, usePeriod, periodQuery, periodLabel, groupsBy } from '@/components/LmsUi/Insights';
 
 // Design A10 · Central evidence repository — one list over the records that
 // already prove each decision (acceptances, corrections, attempts, uploads,
@@ -47,10 +48,11 @@ export default function Evidence() {
   const [runs, setRuns] = useState(null);
   const [up, setUp] = useState({ title: '', learner: '', note: '', url: '', name: '', busy: false });
   // date / date-range filter (LMS gaps PDF 2026-12-13 #12)
-  const [range, setRange] = useState(null);
+  // 2026-12-27: the one LMS period filter (Today, Yesterday, 7/15/30 days, week, month, custom, all)
+  const [per, setPer] = usePeriod('evidence', 'all');
+  const range = per.key !== 'all';
   const [shownN, setShownN] = useState(100);
-  const from = range && range[0] ? range[0].format('YYYY-MM-DD') : undefined;
-  const to = range && range[1] ? range[1].format('YYYY-MM-DD') : undefined;
+  const { from, to } = periodQuery(per);
   const { data, loading, err, reload } = useLoad(() => lmsApi.opsEvidence(type, q || undefined, from, to), [type, q, from, to]);
   const pickFile = async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -137,20 +139,16 @@ export default function Evidence() {
           );
         })}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 10px' }} aria-label="Date filter">
-        <span style={{ fontSize: 13, fontWeight: 600 }}>Date</span>
-        {[['Today', 0], ['Last 7 days', 6], ['Last 30 days', 29]].map(([l, n]) => (
-          <button key={l} type="button" className="ev-type" onClick={() => { setRange([dayjs().subtract(n, 'day'), dayjs()]); setShownN(100); }}>{l}</button>
-        ))}
-        <DatePicker.RangePicker value={range} onChange={(v) => { setRange(v); setShownN(100); }} format="D MMM YYYY" allowClear placeholder={['From date', 'To date']} />
-        {range && <Button size="small" onClick={() => setRange(null)}>Clear date</Button>}
+      <div style={{ margin: '0 0 10px', display: 'grid', gap: 10 }}>
+        <PeriodFilter value={per} onChange={(v) => { setPer(v); setShownN(100); }} />
+        {rows.length > 0 && <InsightPanel title={data && (data.capped || []).length ? `Evidence · latest ${data.perTypeCap} each for ${data.capped.join(", ")}` : "Evidence"} rows={rows} dateOf={(r) => r.t} period={per} groups={groupsBy(rows, (r) => r.type)} onPick={(k) => setType(k && k !== 'g:other' ? k.slice(2) : 'All')} picked={type === 'All' ? null : 'g:' + type} donutTitle="Evidence by type" trendTitle="Records per day" />}
       </div>
 
       <Loading loading={loading} err={err} data={data}>
         <section className="mg-card ev-list">
           <div className="mg-hd">
             <span className="mg-hd-ic g2"><FileTextOutlined /></span>
-            <div><b>{type === 'All' ? 'All evidence' : type} · {(data && data.total) || rows.length}{range ? ` · ${range[0].format('D MMM')} – ${range[1].format('D MMM YYYY')}` : ''}</b><small>Click a record to see everything it proves · only records your role may see</small></div>
+            <div><b>{type === 'All' ? 'All evidence' : type} · {(data && data.total) || rows.length}{range ? ` · ${periodLabel(per)}` : ''}</b><small>Click a record to see everything it proves · only records your role may see</small></div>
           </div>
           <div className="mg-tbl">
             <div className="mg-tr ev-tr mg-th"><span>Evidence</span><span>Learner</span><span>Linked to</span><span>Ver</span><span>Source</span><span>Time</span><span>Scope · retention</span></div>

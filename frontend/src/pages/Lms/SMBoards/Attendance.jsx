@@ -10,6 +10,17 @@ import '../AdminOps/mgmt.css';
 import '../AdminOps/opsPages.css';
 import '../AdminOps/reports.css';
 import './smDesign.css';
+import { InsightPanel, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
+
+const ALL = { key: 'all' };
+const now = () => Date.now();
+const ATT_GROUPS = [
+  { key: 'PRESENT', label: 'Present', color: VIZ.good, test: (r) => r.status === 'PRESENT' },
+  { key: 'LATE', label: 'Late', color: VIZ.warning, test: (r) => r.status === 'LATE' },
+  { key: 'PARTIAL', label: 'Partial', color: VIZ.serious, test: (r) => r.status === 'PARTIAL' },
+  { key: 'EXCUSED', label: 'Excused', color: SERIES[0], test: (r) => r.status === 'EXCUSED' },
+  { key: 'ABSENT', label: 'Absent', color: VIZ.critical, test: () => true },
+];
 
 // S2 — attendance for one class (join / leave / minutes / reconnects /
 // status / overall), correction with old → new + mandatory reason (existing
@@ -186,6 +197,9 @@ export default function SMAttendance() {
           <div className="rp-f smx-class"><small>Class</small><Select value={s ? s.id : ''} onChange={(v) => { setFix(null); setSid(v); }} style={{ width: '100%' }} showSearch optionFilterProp="label" options={data.recent.map((c) => ({ value: c.id, label: `${c.title} · ${fmtDay(c.start)}` }))} /></div>
         )}
       </div>
+
+      {s && live.length > 0 && <InsightPanel title="This class" rows={live} dateOf={now} period={ALL} showTrend={false} groups={ATT_GROUPS} donutTitle="Attendance status"
+        kpis={[{ label: 'Attendance', value: Math.round((present / live.length) * 100), suffix: '%', hint: present + ' of ' + live.length + ' present', tone: present / live.length >= 0.9 ? 'good' : 'warn' }, { label: 'Below 90% overall', value: live.filter((r) => r.overall < 90).length, hint: 'learners', tone: 'bad' }, { label: 'Avg minutes', value: Math.round(live.reduce((a, r) => a + (r.minutes || 0), 0) / live.length), suffix: ' min', hint: 'in class' }]} />}
 
       <div className="smx-att-grid">
         <section className="mg-card" aria-label="Class attendance">
