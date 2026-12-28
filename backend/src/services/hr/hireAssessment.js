@@ -284,6 +284,45 @@ async function register(body, file) {
   return { email: doc.email, again: false };
 }
 
+// HRMS › Interviews: an Assessment round on the CLC portal puts the candidate straight into
+// Students (no registration form) and emails the personal test link. The same email registering
+// later on /aptitudetest gets this record's link again (register → existing → resendFor).
+async function inviteFromInterview({ name, email, mobile, position, interviewId }, by = '') {
+  const mail = String(email || '').trim().toLowerCase();
+  if (!mail) throw err(400, 'The candidate has no email — add it to send the test.');
+  const existing = await C().findOne({ email: mail, removed: false });
+  if (existing) {
+    const done = existing.status === 'Evaluated' || (existing.attempt && existing.attempt.startedAt);
+    if (!done) {
+      await C().updateOne({ _id: existing._id }, { $set: { source: existing.source || 'Interview', interviewId: interviewId || existing.interviewId || '', invitedBy: by || existing.invitedBy || '', updated: new Date() } });
+      await resendFor(existing);
+    }
+    const fresh = await C().findById(existing._id).lean();
+    return { id: String(fresh._id), studentId: fresh.studentId, status: fresh.status, again: true, alreadyTaken: !!done };
+  }
+  const S = await getSettings();
+  const now = new Date();
+  const token = newToken();
+  const doc = await C().create({
+    name: String(name || '').trim().slice(0, 120) || mail,
+    email: mail,
+    mobile: String(mobile || '').replace(/[^\d+]/g, '').slice(-10),
+    course: String(position || '').slice(0, 80) || undefined,
+    college: 'Interview — Career Lab Consulting',
+    studentId: await nextStudentId(),
+    tokenHashes: [hash(token)],
+    linkExpires: endOfDayIST(now, S.linkValidDays),
+    status: 'Registered',
+    timeline: { registeredAt: now },
+    source: 'Interview',
+    interviewId: String(interviewId || ''),
+    invitedBy: by,
+  });
+  await sendLink(doc, token);
+  const fresh = await C().findById(doc._id).lean();
+  return { id: String(fresh._id), studentId: fresh.studentId, status: fresh.status, again: false };
+}
+
 // a new link (the old ones keep working); an expired, never-started link gets a fresh validity
 async function resendFor(doc) {
   if (doc.status === 'Evaluated' || (doc.attempt && doc.attempt.startedAt && !doc.attempt.submittedAt)) return false;
@@ -851,6 +890,7 @@ module.exports = {
   formOptions,
   validateRegistration,
   register,
+  inviteFromInterview,
   resendFor,
   resendByEmail,
   byToken,

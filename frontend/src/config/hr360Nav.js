@@ -144,7 +144,7 @@ Object.assign(NEW, {
   release: R('release', 'Release readiness', RocketOutlined),
   master: R('master', 'Policy & master setup', ControlOutlined),
 });
-export const HR360_RECORD_SCREENS = Object.values(NEW).filter((t) => !['dashboard', 'workforce', 'analytics', 'employees', 'org', 'movements', 'documents', 'quality'].includes(t.key)).map((t) => t.key);
+export const HR360_RECORD_SCREENS = Object.values(NEW).filter((t) => !['dashboard', 'workforce', 'analytics', 'employees', 'org', 'movements', 'documents', 'quality', 'interviews'].includes(t.key)).map((t) => t.key);
 
 // group key, design label, icon, members (NEW screen ids or old HRMS tab keys)
 const GROUPS = [

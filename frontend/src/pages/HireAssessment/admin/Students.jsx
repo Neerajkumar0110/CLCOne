@@ -177,6 +177,11 @@ export default function Students({ onOpen }) {
                           >
                             {r.name}
                           </button>
+                          {r.source === 'Interview' && (
+                            <span className="hpa-src" title={`Assessment sent from HRMS › Interviews${r.invitedBy ? ` by ${r.invitedBy}` : ''}`}>
+                              From interview{r.invitedBy ? ` · ${r.invitedBy}` : ''}
+                            </span>
+                          )}
                           <span style={{ fontSize: 12, color: '#64748B' }}>{r.email}</span>
                         </div>
                       </div>

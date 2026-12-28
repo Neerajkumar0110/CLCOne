@@ -368,52 +368,89 @@ export function Movements({ ctx }) {
 }
 
 // ---------------------------------------------------------------- Document vault
+// 2026-12-28 (user ask: one name kept repeating): one row per employee. Every document they
+// have — and every required one still missing — is a chip inside the row. Click a chip to open
+// that file (or upload the missing one); the row menu verifies / rejects each document.
+const DOC_TONE = { Verified: 'ok', Pending: 'wait', 'Expiring soon': 'warn', Expired: 'bad', Rejected: 'bad', Missing: 'miss' };
+function DocChips({ r, onOpen, onUpload, canEdit }) {
+  return (
+    <div className="h3-dchips">
+      {r.docs.map((d) => (
+        <button key={d.id} type="button" className={`h3-dchip ${DOC_TONE[d.status] || 'wait'}`} title={`${d.document} · ${d.status}${d.expiryDate ? ` · expires ${fmtDate(d.expiryDate)}` : ''}${d.fileId || d.fileUrl ? ' — click to open' : ''}`} onClick={(e) => { e.stopPropagation(); onOpen(d); }}>
+          <i />
+          {d.document}
+        </button>
+      ))}
+      {r.missingDocs.map((t) => (
+        <button key={t} type="button" className="h3-dchip miss" disabled={!canEdit} title={`${t} is missing${canEdit ? ' — click to upload' : ''}`} onClick={(e) => { e.stopPropagation(); onUpload(t); }}>
+          <i />
+          {t}
+        </button>
+      ))}
+      {!r.docs.length && !r.missingDocs.length ? <span className="h3-dnone">No documents</span> : null}
+    </div>
+  );
+}
 export function Documents({ ctx }) {
   const map = byKey(ctx.opts);
+  const upload = (r, docType) => ctx.canEdit && ctx.open('document', { personKey: r.personKey, docType });
+  const openFile = (d) => {
+    if (d.fileUrl) window.open(d.fileUrl, '_blank', 'noopener');
+    else if (d.fileId) ctx.download(d.fileId);
+    else toast('No file attached to this document');
+  };
   const columns = useMemo(
     () => [
-      personCol('Employee', (r) => r.category),
-      { label: 'Document', value: (r) => r.document, render: (r) => <b>{r.document}</b> },
-      { label: 'Category', value: (r) => r.category, type: 'enum' },
-      { label: 'Version', value: (r) => r.version },
-      { label: 'Expiry date', value: (r) => r.expiryDate, render: (r) => fmtDate(r.expiryDate), type: 'date' },
+      personCol('Employee', (r) => (map[r.personKey] || {}).designation || (map[r.personKey] || {}).department || `${r.uploaded} document${r.uploaded === 1 ? '' : 's'}`),
+      { label: 'Documents', value: (r) => r.document, render: (r) => <DocChips r={r} canEdit={ctx.canEdit} onOpen={openFile} onUpload={(t) => upload(r, t)} />, csv: (r) => r.document },
+      {
+        label: 'Verified',
+        value: (r) => `${r.verified}/${r.uploaded + r.missingDocs.length}`,
+        render: (r) => {
+          const total = r.uploaded + r.missingDocs.length;
+          const pct = total ? Math.round((r.verified / total) * 100) : 0;
+          return (
+            <div className="h3-dprog" title={`${r.verified} verified · ${r.pendingDocs} pending · ${r.missingDocs.length} missing`}>
+              <b>{r.verified}/{total} verified</b>
+              <span><i style={{ width: `${pct}%` }} /></span>
+            </div>
+          );
+        },
+      },
+      { label: 'Missing', value: (r) => r.missingDocs.length, render: (r) => (r.missingDocs.length ? <span className="h3-dmiss">{r.missingDocs.length} missing</span> : <span className="h3-dfull">All required</span>), type: 'number' },
+      { label: 'Next expiry', value: (r) => r.expiryDate, render: (r) => fmtDate(r.expiryDate), type: 'date' },
       { label: 'Verifier', value: (r) => r.verifier },
       statusCol,
     ],
-    []
+    [map, ctx.canEdit]
   );
-  const setStatus = async (r, status, reload) => {
-    const res = await api.documentStatus(r.id, status);
+  const setStatus = async (d, status, reload) => {
+    const res = await api.documentStatus(d.id, status);
     if (res && res.success) {
-      toast(`Marked ${status.toLowerCase()}`);
+      toast(`${d.document} marked ${status.toLowerCase()}`);
       reload();
     }
-  };
-  const open = (r) => {
-    if (r.fileUrl) window.open(r.fileUrl, '_blank', 'noopener');
-    else if (r.fileId) ctx.download(r.fileId);
   };
   return (
     <ModuleScreen
       specId="documents"
       load={useCallback(() => api.screen('documents'), [])}
       columns={columns}
-      filters={{ Employee: (r) => r.name, Department: (r) => (map[r.personKey] || {}).department, 'Document type': (r) => r.category }}
-      tabMatch={(r, t) => (t === 'Pending' ? r.status === 'Pending' : r.status === t)}
+      filters={{ Employee: (r) => r.name, Department: (r) => (map[r.personKey] || {}).department, 'Document type': (r) => r.docs.map((d) => d.category).concat(r.missingDocs) }}
+      tabMatch={(r, t) => (t === 'Pending' ? r.pendingDocs > 0 : t === 'Missing' ? r.missing : t === 'Expiring soon' ? r.expiringDocs > 0 : t === 'Verified' ? r.uploaded > 0 && r.verified === r.uploaded && !r.missing : r.status === t)}
       kpiTabs={['All', 'Pending', 'Expiring soon', 'Missing']}
       onPrimary={ctx.canEdit ? () => ctx.open('document') : undefined}
       primaryLabel="+ Upload document"
-      onRowClick={(r) => (r.missing ? ctx.canEdit && ctx.open('document', { personKey: r.personKey, docType: r.category }) : r.personKey && ctx.open('profile', { personKey: r.personKey, startTab: 'Documents' }))}
-      rowMenu={(r, reload) =>
-        r.missing
-          ? [{ label: 'Upload this document', disabled: !ctx.canEdit, onClick: () => ctx.open('document', { personKey: r.personKey, docType: r.category }) }]
-          : [
-              { label: 'Open file', disabled: !r.fileId && !r.fileUrl, onClick: () => open(r) },
-              { label: 'Mark verified', disabled: !ctx.canEdit || r.rawStatus === 'Verified', onClick: () => setStatus(r, 'Verified', reload) },
-              { label: 'Mark pending', disabled: !ctx.canEdit || r.rawStatus === 'Pending', onClick: () => setStatus(r, 'Pending', reload) },
-              { label: 'Reject', danger: true, disabled: !ctx.canEdit || r.rawStatus === 'Rejected', onClick: () => setStatus(r, 'Rejected', reload) },
-            ]
-      }
+      onRowClick={(r) => (r.personKey ? ctx.open('profile', { personKey: r.personKey, startTab: 'Documents' }) : r.missing && upload(r, r.missingDocs[0]))}
+      rowMenu={(r, reload) => [
+        ...(r.personKey ? [{ label: 'Open all documents (360° profile)', onClick: () => ctx.open('profile', { personKey: r.personKey, startTab: 'Documents' }) }] : []),
+        ...r.missingDocs.map((t) => ({ label: `Upload ${t}`, disabled: !ctx.canEdit, onClick: () => upload(r, t) })),
+        ...r.docs.flatMap((d) => [
+          { label: `Open ${d.document}`, disabled: !d.fileId && !d.fileUrl, onClick: () => openFile(d) },
+          ...(d.rawStatus !== 'Verified' ? [{ label: `Verify ${d.document}`, disabled: !ctx.canEdit, onClick: () => setStatus(d, 'Verified', reload) }] : []),
+          ...(d.rawStatus !== 'Rejected' ? [{ label: `Reject ${d.document}`, danger: true, disabled: !ctx.canEdit, onClick: () => setStatus(d, 'Rejected', reload) }] : []),
+        ]),
+      ]}
       reloadKey={ctx.reloadKey}
       people={ctx.opts ? ctx.opts.people : []}
     />
@@ -421,13 +458,35 @@ export function Documents({ ctx }) {
 }
 
 // ---------------------------------------------------------------- Data quality centre
+// 2026-12-28: one row per employee — every open issue is a chip inside it (red = high).
+const SEV_TONE = { High: 'bad', Medium: 'warn', Low: 'wait', Normal: 'wait' };
 export function Quality({ ctx }) {
   const map = byKey(ctx.opts);
+  const fixTab = (field) => (field === 'Phone' ? 'Personal' : 'Employment');
   const columns = useMemo(
     () => [
-      personCol('Employee', (r) => (map[r.personKey] || {}).designation),
-      { label: 'Issue', value: (r) => r.issue },
-      { label: 'Field', value: (r) => r.field, type: 'enum' },
+      personCol('Employee', (r) => (map[r.personKey] || {}).designation || `${r.issues} issue${r.issues === 1 ? '' : 's'}`),
+      {
+        label: 'Issues',
+        value: (r) => r.issue,
+        csv: (r) => r.issue,
+        render: (r) => (
+          <div className="h3-dchips">
+            {r.items.slice(0, 4).map((x) => (
+              <button key={x.issue} type="button" className={`h3-dchip ${SEV_TONE[x.severity] || 'wait'}`} title={`${x.severity} — click to fix in the 360° profile`} onClick={(e) => { e.stopPropagation(); ctx.open('profile', { personKey: r.personKey, startTab: fixTab(x.field) }); }}>
+                <i />
+                {x.issue}
+              </button>
+            ))}
+            {r.items.length > 4 && (
+              <span className="h3-dchip more" title={r.items.slice(4).map((x) => x.issue).join('\n')}>
+                +{r.items.length - 4} more
+              </span>
+            )}
+          </div>
+        ),
+      },
+      { label: 'Open', value: (r) => r.issues, render: (r) => <span className={r.severity === 'High' ? 'h3-dmiss' : 'h3-dwarn'}>{r.issues} open</span>, type: 'number' },
       { label: 'Severity', value: (r) => r.severity, render: (r) => <Pill>{r.severity}</Pill>, type: 'enum' },
       { label: 'Owner', value: (r) => r.owner },
       { label: 'Last updated', value: (r) => r.updated, render: (r) => fmtDate(r.updated), type: 'date' },
@@ -435,16 +494,15 @@ export function Quality({ ctx }) {
     ],
     [map]
   );
-  const fixTab = (r) => (r.field === 'Phone' ? 'Personal' : 'Employment');
   return (
     <ModuleScreen
       specId="quality"
       load={useCallback(() => api.screen('quality'), [])}
       columns={columns}
-      filters={{ Company: (r) => (map[r.personKey] || {}).company, Department: (r) => (map[r.personKey] || {}).department, Field: (r) => r.field }}
+      filters={{ Company: (r) => (map[r.personKey] || {}).company, Department: (r) => (map[r.personKey] || {}).department, Field: (r) => r.fields }}
       tabMatch={(r, t) => (t === 'Ready' ? false : t === 'In progress' ? r.severity === 'Medium' : r.status === t)}
-      onRowClick={(r) => ctx.open('profile', { personKey: r.personKey, startTab: fixTab(r) })}
-      rowMenu={(r) => [{ label: 'Fix in 360° profile', onClick: () => ctx.open('profile', { personKey: r.personKey, startTab: fixTab(r) }) }]}
+      onRowClick={(r) => ctx.open('profile', { personKey: r.personKey, startTab: fixTab(r.items[0] && r.items[0].field) })}
+      rowMenu={(r) => r.items.map((x) => ({ label: `Fix: ${x.issue}`, onClick: () => ctx.open('profile', { personKey: r.personKey, startTab: fixTab(x.field) }) }))}
       personRow="No data quality issues. Every record is complete."
       reloadKey={ctx.reloadKey}
       people={ctx.opts ? ctx.opts.people : []}

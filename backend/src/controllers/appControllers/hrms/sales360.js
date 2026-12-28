@@ -912,6 +912,24 @@ async function build(q) {
   totals.sales = salesOf(null);
   totals.pay = pay.total;
   totals.prev = callsPrevOf(pc.totals[0]);
+  // 2026-12-28 (user ask: header "Customer calls today" said 125, Total calls 53): the whole-team
+  // view also counts the auto dialer's customer calls that no user got (the customer never picked
+  // up, so no agent was put on the call) — the same calls the header meter counts.
+  totals.autoNoUser = 0;
+  if (!q.adminId && !q.team && !q.role && !q._leaderTeam && !callAnd.length) {
+    // user ask 2026-12-28 'total me sab gino': every call with no user — outgoing the customer
+    // never picked up AND incoming nobody took — is in Total calls too
+    const noUser = (a, b, dir) => mongoose.model('CallRecord').countDocuments({ removed: false, agent: null, created: { $gte: a, $lte: b }, ...(dir ? { direction: dir } : {}) });
+    const [out, inn, pn] = await Promise.all([noUser(from, to, 'Outbound'), noUser(from, to, 'Inbound'), noUser(prevFrom, prevTo)]);
+    totals.autoNoUser = out + inn;
+    totals.noUserOut = out;
+    totals.noUserIn = inn;
+    totals.userCalls = totals.calls || 0;
+    totals.calls = (totals.calls || 0) + out + inn;
+    totals.outbound = (totals.outbound || 0) + out;
+    totals.inbound = (totals.inbound || 0) + inn;
+    totals.prev.calls = (totals.prev.calls || 0) + pn;
+  }
 
   const tBy = new Map(f.trend.map((x) => [x._id, x]));
   const dBy = new Map(f.byDay.map((x) => [x._id, x]));

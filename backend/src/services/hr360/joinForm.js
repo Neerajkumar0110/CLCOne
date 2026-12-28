@@ -72,6 +72,8 @@ async function createInvite(by, body = {}) {
     expiresAt: new Date(Date.now() + days * DAY),
     createdBy: by.name,
     createdById: String(by._id),
+    source: body.source === 'Interview' ? 'Interview' : '',
+    interviewId: body.source === 'Interview' ? String(body.interviewId || '') : '',
   });
   if (body.sendEmail && invite.email) await sendInviteEmail(f).catch((e) => console.error('[join] invite email failed:', e.message));
   return row(f.toObject(), by);
@@ -112,6 +114,8 @@ function row(f, viewer) {
     created: f.created,
     mails: f.mails || [],
     note: (f.invite && f.invite.note) || '',
+    source: f.source || '',
+    interviewId: f.interviewId || '',
     canSeeIds: !!(viewer && ID_ROLES.includes(viewer.role)),
   };
 }
@@ -677,6 +681,7 @@ function receivedHtml({ name, department, designation, joining }) {
 }
 
 module.exports = {
+  stateOf,
   createInvite,
   list,
   detail,

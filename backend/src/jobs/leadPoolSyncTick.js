@@ -144,12 +144,15 @@ async function autoPickBiggest(camp) {
   const sizes = [];
   for (const stage of STAGE_NAMES) {
     if (stage === FRESH_STAGE || AUTO_PICK_SKIP.includes(stage) || current.includes(stage)) continue;
-    const n = await Lead.countDocuments({
+    // count only leads the dialer can really ring (2026-12-28) — a stage full of numbers that
+    // were already spoken to / never connected 5 times would be picked and dial nothing
+    const phones = (await Lead.find({
       removed: false,
       stage,
       'instantDispatch.status': { $nin: ['pending', 'calling'] },
       ...(dnc.length ? { phoneNormalized: { $nin: dnc } } : {}),
-    });
+    }).select('phone').lean()).map((l) => l.phone);
+    const n = phones.length ? await dialableCount(`pick:${stage}`, phones) : 0;
     if (n > 0) sizes.push({ stage, n });
   }
   if (!sizes.length) return null;
@@ -201,10 +204,14 @@ async function queueStageLeads(camp, stage, limit = BATCH_LIMIT, redialStages = 
   const { contactedSet } = require('../services/marketing/chatDialQueue');
   const { spokeEntry } = require('../services/calling/redialGuard');
   const spoke = await contactedSet(fresh.map((l) => l.phone));
+  // 2026-12-28: also numbers redialGuard would close on the spot (already spoke / ${N} not connected
+  // in a row) — they used to become CallLeads that were closed without a call, and the dialer
+  // screen counted them as "waiting"
+  const blocked = await require('../services/calling/redialGuard').blockedSet(fresh.map((l) => l.phone)).catch(() => new Set());
   const docs = fresh
     .filter((l) => last10(l.phone).length >= 8)
     // a conversation logged on the lead (redialGuard.spokeEntry — "Not connected" is not one)
-    .filter((l) => !spoke.has(last10(l.phone)) && !(l.callHistory || []).some(spokeEntry))
+    .filter((l) => !spoke.has(last10(l.phone)) && !blocked.has(last10(l.phone)) && !(l.callHistory || []).some(spokeEntry))
     .map((l) => ({
       campaign: camp._id,
       crmLead: l._id,
@@ -273,6 +280,41 @@ async function advanceAndQueue(camp, limit = BATCH_LIMIT) {
   return { stage: active, queued: 0 };
 }
 
+// How many of these CRM leads / queued CallLeads the dialer can really ring (not blocked for good).
+// Cached per key for 2 min — the blocked check reads every call of those numbers.
+const _dialCache = new Map();
+async function dialableCount(key, phones) {
+  const hit = _dialCache.get(key);
+  if (hit && Date.now() - hit.at < 2 * 60 * 1000 && hit.n === phones.length) return hit.v;
+  const blocked = await require('../services/calling/redialGuard').blockedSet(phones).catch(() => new Set());
+  const v = phones.filter((p) => !blocked.has(last10(p))).length;
+  _dialCache.set(key, { at: Date.now(), n: phones.length, v });
+  return v;
+}
+// Queued CallLeads the dialer may ring right now (due + not blocked) and the ones held for later.
+// cached 15 s per campaign — every agent's dialer screen polls this
+const _waitCache = new Map();
+async function waitingNow(camp) {
+  const ck = String(camp._id);
+  const c0 = _waitCache.get(ck);
+  if (c0 && Date.now() - c0.at < 15000) return c0.v;
+  const v = await waitingNowRaw(camp);
+  _waitCache.set(ck, { at: Date.now(), v });
+  return v;
+}
+async function waitingNowRaw(camp) {
+  const CallLead = mongoose.model('CallLead');
+  const base = { campaign: camp._id, removed: false, status: { $in: ['New', 'Queued'] } };
+  const [due, later] = await Promise.all([
+    CallLead.find({ ...base, ...DUE_NOW() }).select('phone').lean(),
+    CallLead.find({ ...base, nextAttemptAt: { $gt: new Date() } }).select('phone nextAttemptAt').sort({ nextAttemptAt: 1 }).lean(),
+  ]);
+  const blocked = await require('../services/calling/redialGuard').blockedSet([...due, ...later].map((c) => c.phone)).catch(() => new Set());
+  const ok = (c) => !blocked.has(last10(c.phone));
+  const laterOk = later.filter(ok);
+  return { now: due.filter(ok).length, later: laterOk.length, nextAt: laterOk.length ? laterOk[0].nextAttemptAt : null, blocked: due.length + later.length - due.filter(ok).length - laterOk.length };
+}
+
 // Leads still to dial per picked stage (for the Calls page) — cached ~15s,
 // the status endpoint is polled by every agent.
 let _queueCache = { at: 0, key: '', value: null };
@@ -282,9 +324,28 @@ async function stageQueueSummary(camp) {
   const Lead = mongoose.model('Lead');
   const CallLead = mongoose.model('CallLead');
   const waiting = { campaign: camp._id, removed: false, status: { $in: ['New', 'Queued'] } };
-  const freshWaiting = await CallLead.countDocuments({ ...waiting, priority: FRESH_PRIORITY });
-  const pending = (await CallLead.countDocuments(waiting)) - freshWaiting;
-  const freshLeft = freshWaiting + (await Lead.countDocuments(stageLeadFilter(camp, FRESH_STAGE)));
+  // only New Leads the dialer will really ring (user ask 2026-12-28: "agar yaha par ab deal nhi hoga to yaha show nhi ho") —
+  // already spoke / 5 not connected / no number are left out of the count
+  const freshCl = await CallLead.find({ ...waiting, priority: FRESH_PRIORITY }).select('phone nextAttemptAt').sort({ nextAttemptAt: 1 }).lean();
+  const freshBlocked = await require('../services/calling/redialGuard').blockedSet(freshCl.map((c) => c.phone)).catch(() => new Set());
+  const freshAll = freshCl.filter((c) => !freshBlocked.has(last10(c.phone)));
+  // each waiting call is shown under the stage its lead is in NOW (a New Lead that
+  // the agent moved to No Response still rings, but counts under No Response)
+  const stageOfPhone = new Map();
+  if (freshAll.length) {
+    const ps = [...new Set(freshAll.map((c) => last10(c.phone)).filter(Boolean))];
+    const ls = await Lead.find({ removed: false, $or: ps.map((p) => ({ phone: { $regex: `${p}$` } })) }).select('phone stage').lean();
+    ls.forEach((l) => stageOfPhone.set(last10(l.phone), l.stage));
+  }
+  const stageOfCall = (c) => stageOfPhone.get(last10(c.phone)) || FRESH_STAGE;
+  const freshOk = freshAll.filter((c) => stageOfCall(c) === FRESH_STAGE);
+  const freshWaiting = freshOk.length;
+  const movedOn = {};
+  freshAll.forEach((c) => { const st = stageOfCall(c); if (st !== FRESH_STAGE) movedOn[st] = (movedOn[st] || 0) + 1; });
+  const wn = await waitingNow(camp);
+  const pending = Math.max(0, wn.now - Math.min(wn.now, freshAll.filter((c) => !c.nextAttemptAt || new Date(c.nextAttemptAt) <= new Date()).length));
+  const freshNotQueued = (await Lead.find(stageLeadFilter(camp, FRESH_STAGE)).select('phone').lean()).map((l) => l.phone).filter((p) => last10(p).length >= 8);
+  const freshLeft = freshWaiting + (await dialableCount('fresh', freshNotQueued));
   // New Leads show as dialing whenever any are left — they go first.
   const active = freshLeft ? FRESH_STAGE : camp.leadPoolStage || 'New Lead';
   const value = [];
@@ -309,12 +370,14 @@ async function stageQueueSummary(camp) {
         else breakdown.queuedSoon += 1; // the next sync tick (≤30 s) puts it in the line
       }
       // waiting first-priority dials held by the 2-hour re-dial gap (redialGuard) — when the next one goes
-      const held = await CallLead.find({ ...waiting, priority: FRESH_PRIORITY, nextAttemptAt: { $gt: new Date() } }).select('nextAttemptAt').sort({ nextAttemptAt: 1 }).lean();
+      const held = freshOk.filter((c) => c.nextAttemptAt && new Date(c.nextAttemptAt) > new Date());
       value.push({ stage, left: freshLeft, active: stage === active, pinned: true, total: inStage.length, breakdown, held: held.length, nextAt: held.length ? held[0].nextAttemptAt : null });
       continue;
     }
-    const notQueued = await Lead.countDocuments(stageLeadFilter(camp, stage));
-    value.push({ stage, left: notQueued + (stage === (camp.leadPoolStage || 'New Lead') ? pending : 0), active: stage === active });
+    // only leads the dialer can really ring (2026-12-28) — not ones it would close without a call
+    const phones = (await Lead.find(stageLeadFilter(camp, stage)).select('phone').lean()).map((l) => l.phone);
+    const notQueued = await dialableCount(`stage:${stage}:${camp.leadPoolStageSetAt ? new Date(camp.leadPoolStageSetAt).getTime() : 0}`, phones);
+    value.push({ stage, left: notQueued + (movedOn[stage] || 0) + (stage === (camp.leadPoolStage || 'New Lead') ? pending : 0), active: stage === active });
   }
   _queueCache = { at: Date.now(), key, value };
   return value;
@@ -395,6 +458,7 @@ function startLeadPoolSyncTick() {
 module.exports = startLeadPoolSyncTick;
 module.exports.fillLeadPoolNow = fillLeadPoolNow;
 module.exports.stageQueueSummary = stageQueueSummary;
+module.exports.waitingNow = waitingNow;
 module.exports.stagesOf = stagesOf;
 module.exports.stageLeadFilter = stageLeadFilter;
 module.exports.advanceAndQueue = advanceAndQueue;

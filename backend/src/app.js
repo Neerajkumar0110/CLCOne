@@ -160,6 +160,8 @@ app.use('/api/website', websiteApi.publicRouter);
 app.use('/api/website-build', require('./routes/appRoutes/websiteBuildApi').publicRouter);
 // CLC Employee Onboarding Form — the joiner fills /join/:token with no login (services/hr360/joinForm.js, 2026-12-28)
 app.use('/api/hr-join-public', require('./routes/appRoutes/hrJoinPublicApi'));
+// candidate's interview join link (HRMS › Interviews & assessments, 2026-12-28)
+app.use('/api/hr-interview-public', require('./routes/appRoutes/hrInterviewPublicApi'));
 
 app.use('/api', coreAuthRouter);
 app.use('/api', adminAuth.isValidAuthToken, coreApiRouter);

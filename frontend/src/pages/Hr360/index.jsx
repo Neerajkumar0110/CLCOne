@@ -10,6 +10,7 @@ import { Employee360, AddEmployee, BulkImport, DocumentUpload, MovementDrawer } 
 import { toast } from './ui';
 import RecordScreen from './RecordScreen';
 import OnboardingHub from './OnboardingHub';
+import InterviewBoard from './InterviewBoard';
 import { HR360_RECORD_SCREENS } from '@/config/hr360Nav';
 import './hr360.css';
 
@@ -24,6 +25,8 @@ export const HR360_SCREENS = {
   quality: Quality,
   // Onboarding & probation = joining forms (link → submit → HR approve → user) + the probation tracker
   onboarding: OnboardingHub,
+  // Interviews & assessments = resume → schedule with meeting → done → select / reject / next round
+  interviews: InterviewBoard,
 };
 
 const authHeader = () => {

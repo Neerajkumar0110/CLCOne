@@ -68,9 +68,17 @@
 .jf-progress i { display: block; height: 100%; border-radius: 999px; background: var(--jf-grad); transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 .jf-grid1 { display: grid; gap: 4px; }
-.jf-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+.jf-grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; }
 .jf-span { grid-column: 1 / -1; }
-.jf-docgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+.jf-docgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 18px; }
+/* two-line titles must not push one card lower than its neighbour: the upload box sits at the bottom */
+.jf-docgrid > .jf-q { display: flex; flex-direction: column; min-width: 0; }
+.jf-docgrid > .jf-q > .jf-file, .jf-docgrid > .jf-q > .jf-drop { margin-top: auto; }
+.jf-q { min-width: 0; }
+/* every document repeats "applicable only for full time employee" — the banner above the grid says it once */
+.jf-docgrid .jf-help { display: none; }
+.jf-file { min-width: 0; }
+.jf-file .jf-ibtn { flex: none; }
 
 /* questions */
 .jf-q { margin-bottom: 16px; animation: jf-in 0.35s both; }
@@ -121,7 +129,7 @@ button.jf-in.h3-pk .h3-pk-val { font-size: 14px; }
 .jf-ibtn.danger:hover { background: #fdeceb; color: var(--jf-bad); }
 
 /* review */
-.jf-review { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+.jf-review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 20px; }
 .jf-review section { padding: 14px 16px; border-radius: 16px; background: #fafbff; box-shadow: inset 0 0 0 1px #eceef6; }
 .jf-review section.wide { grid-column: 1 / -1; }
 .jf-review header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }

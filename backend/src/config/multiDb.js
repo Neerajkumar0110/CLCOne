@@ -200,6 +200,7 @@ const DB_MAP = {
   HrMovement: 'hrmsDb',
   Hr360Record: 'hrmsDb', // HRMS 360 record engine: every blueprint screen's own records (2026-12-27)
   HrJoinForm: 'hrmsDb', // CLC Employee Onboarding Form links + submissions (2026-12-28)
+  HrInterview: 'hrmsDb', // Interviews & assessments: resume, rounds, meeting, decision (2026-12-28)
 
   // ---- operationDb ----
   AgentCallState: 'operationDb',

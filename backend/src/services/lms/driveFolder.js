@@ -35,7 +35,7 @@ function authUrl(state) {
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('scope', SCOPE);
   url.searchParams.set('access_type', 'offline');
-  url.searchParams.set('prompt', 'consent');
+  url.searchParams.set('prompt', 'consent select_account'); // account chooser every time (2026-12-28)
   url.searchParams.set('state', state);
   return url.toString();
 }

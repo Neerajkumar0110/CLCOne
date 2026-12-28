@@ -663,7 +663,14 @@ export default function JoiningForms({ ctx, switcher }) {
                       <span className="h3-person">
                         <Avatar name={r.name || '?'} />
                         <span>
-                          <b>{r.name || 'Not filled yet'}</b>
+                          <b>
+                            {r.name || 'Not filled yet'}
+                            {r.source === 'Interview' && (
+                              <a className="jn-src" href={`/hr/talent-acquisition/interviews?open=${r.interviewId}`} onClick={(e) => e.stopPropagation()} title="Sent after the interview selection — open the interview">
+                                From interview
+                              </a>
+                            )}
+                          </b>
                           <small>{r.email || r.phone || 'No contact given'}</small>
                         </span>
                       </span>

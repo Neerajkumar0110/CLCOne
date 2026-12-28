@@ -215,6 +215,22 @@ const P = {
     const vars = { name: NAME, department: 'Finance', designation: 'Executive - Finance', joining: '2 Jan 2027' };
     return { subject: 'We received your onboarding form', html: L('../hr360/joinForm')._emailHtml.receivedHtml(vars), vars };
   },
+  'hr-interview-invite': () => {
+    const vars = { name: NAME, position: 'Business Development Executive', type: 'HR screening', when: 'Mon, 4 Jan 2027, 11:00 am', duration: 45, mode: 'CLC room', link: 'https://example.com/api/hr-interview-public/sample/join?r=1', location: '', interviewers: 'Neha (HR)', note: 'Keep your resume handy.' };
+    return { subject: 'Interview with Career Lab Consulting — ' + vars.when, html: L('../hr360/interviews')._emailHtml.inviteHtml(vars), vars };
+  },
+  'hr-interview-panel': () => {
+    const vars = { name: NAME, position: 'Business Development Executive', type: 'Technical', when: 'Mon, 4 Jan 2027, 11:00 am', duration: 45, mode: 'CLC room', location: '', phone: '', crmLink: 'https://example.com/hr/talent-acquisition/interviews' };
+    return { subject: 'Interview: ' + NAME + ' — Technical', html: L('../hr360/interviews')._emailHtml.panelHtml(vars), vars };
+  },
+  'hr-interview-selected': () => {
+    const vars = { name: NAME, position: 'Business Development Executive', note: '', onboarding: true };
+    return { subject: 'Congratulations — you are selected at Career Lab Consulting', html: L('../hr360/interviews')._emailHtml.selectedHtml(vars), vars };
+  },
+  'hr-interview-rejected': () => {
+    const vars = { name: NAME, position: 'Business Development Executive', note: '' };
+    return { subject: 'Your interview with Career Lab Consulting', html: L('../hr360/interviews')._emailHtml.rejectedHtml(vars), vars };
+  },
   'hr-onboarding-pending': () => {
     const vars = { name: NAME, department: 'Finance', designation: 'Executive - Finance', joining: '2 Jan 2027', docs: 7, link: 'https://example.com/hr/talent-acquisition/onboarding' };
     return { subject: `Approve new joiner — ${NAME} (Finance)`, html: L('../hr360/joinForm')._emailHtml.pendingHtml(vars), vars };

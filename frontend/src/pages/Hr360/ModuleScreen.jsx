@@ -435,7 +435,8 @@ function SavedViews({ id, current, onPick }) {
 
 // ---------------------------------------------------------------- the screen
 // columns: [{ label (spec word), key, value(row) for filter/sort/csv, render(row), type: text|enum|number|date, className }]
-// filters: { [spec filter label]: row => value }
+// filters: { [spec filter label]: row => value } — a row may give a list (one employee, many document types)
+const fvals = (v) => (Array.isArray(v) ? (v.length ? v.map((x) => String(x ?? '')) : ['']) : [String(v ?? '')]);
 export default function ModuleScreen({
   specId,
   load,
@@ -512,7 +513,7 @@ export default function ModuleScreen({
     const needle = q.trim().toLowerCase();
     let out = rows.filter((r) => matchTab(r, tab));
     if (needle) out = out.filter((r) => columns.some((c) => String(c.value(r) ?? '').toLowerCase().includes(needle)) || String(r.email || '').toLowerCase().includes(needle) || (searchExtra && String(searchExtra(r) || '').toLowerCase().includes(needle)));
-    for (const [label, vals] of Object.entries(sel)) if (vals.length && filters[label]) out = out.filter((r) => vals.includes(String(filters[label](r) ?? '')));
+    for (const [label, vals] of Object.entries(sel)) if (vals.length && filters[label]) out = out.filter((r) => fvals(filters[label](r)).some((v) => vals.includes(v)));
     if (adv) out = out.filter((r) => testGroup(r, adv, colMap));
     if (sort) {
       const c = colMap[sort.label];
@@ -636,8 +637,9 @@ export default function ModuleScreen({
                 onChange={(v) => setSel((s) => ({ ...s, [label]: v }))}
                 options={Object.entries(
                   rows.reduce((m, r) => {
-                    const v = String(filters[label](r) ?? '');
-                    m[v] = (m[v] || 0) + 1;
+                    fvals(filters[label](r)).forEach((v) => {
+                      m[v] = (m[v] || 0) + 1;
+                    });
                     return m;
                   }, {})
                 )

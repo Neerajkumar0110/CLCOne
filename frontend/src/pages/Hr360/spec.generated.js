@@ -644,61 +644,6 @@ const SPEC = {
    "avatar": false
   }
  },
- "interviews": {
-  "id": "interviews",
-  "group": "Talent acquisition",
-  "crumb": "TALENT ACQUISITION",
-  "title": "Interviews & assessments",
-  "subtitle": "Schedule panels, collect feedback and scorecards",
-  "primary": "+ New record",
-  "kpis": [
-   {
-    "label": "Scheduled",
-    "icon": "✦",
-    "tone": "#5046E5"
-   },
-   {
-    "label": "Completed",
-    "icon": "↗",
-    "tone": "#087E66"
-   },
-   {
-    "label": "Feedback pending",
-    "icon": "▥",
-    "tone": "#2777A7"
-   },
-   {
-    "label": "Assessments",
-    "icon": "◷",
-    "tone": "#A35E0B"
-   }
-  ],
-  "records": {
-   "title": "All interviews & assessments records",
-   "tabs": [
-    "All",
-    "Active",
-    "Pending",
-    "Approved",
-    "In progress"
-   ],
-   "filters": [
-    "Job",
-    "Recruiter",
-    "Interviewer"
-   ],
-   "columns": [
-    "Candidate",
-    "Role",
-    "Panel",
-    "Interview date",
-    "Assessment",
-    "Scorecard",
-    "Status"
-   ],
-   "avatar": true
-  }
- },
  "offers": {
   "id": "offers",
   "group": "Talent acquisition",

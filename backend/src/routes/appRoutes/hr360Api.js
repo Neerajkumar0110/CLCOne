@@ -309,6 +309,29 @@ router.get('/join/:id', canEdit, wrap(async (req, res) => ok(res, await joinForm
 router.post('/join/:id/resend', canEdit, wrap(async (req, res) => ok(res, await joinForm.resend(req.params.id, req.body), 'Link renewed.')));
 router.post('/join/:id/cancel', canEdit, wrap(async (req, res) => ok(res, await joinForm.cancel(req.params.id), 'Link cancelled.')));
 router.post('/join/:id/delete', canEdit, wrap(async (req, res) => ok(res, await joinForm.remove(req.params.id), 'Deleted.')));
+// ---- Attendance console → an employee's month calendar (services/hr360/attCalendar.js, 2026-12-28)
+router.get('/attendance-calendar', wrap(async (req, res) => ok(res, await require('../../services/hr360/attCalendar').calendar(String(req.query.person || ''), req.query.month, req.admin))));
+// ---- Interviews & assessments: resume → details, rounds + meeting, done, select / reject (services/hr360/interviews.js, 2026-12-28)
+const iv = require('../../services/hr360/interviews');
+const resumeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+const sendFile = (res, file, inline = true) => {
+  res.set({ 'Content-Type': file.mime || 'application/octet-stream', 'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${String(file.name || 'resume').replace(/[^\w.\- ]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.send(file.data && file.data.buffer ? Buffer.from(file.data.buffer) : file.data);
+};
+router.get('/interviews', wrap(async (req, res) => ok(res, await iv.list(req.admin))));
+router.post('/interviews/parse', canEdit, resumeUpload.single('file'), wrap(async (req, res) => ok(res, await iv.parseUpload(req.admin, req.file), 'Resume read.')));
+router.get('/interviews/draft-file/:fileId', canEdit, wrap(async (req, res) => sendFile(res, await iv.draftFile(req.params.fileId, req.admin))));
+router.post('/interviews', canEdit, wrap(async (req, res) => ok(res, await iv.create(req.admin, req.body), 'Interview scheduled.')));
+router.get('/interviews/:id', wrap(async (req, res) => ok(res, await iv.detail(req.params.id, req.admin))));
+router.get('/interviews/:id/resume', wrap(async (req, res) => sendFile(res, await iv.resumeFile(req.params.id))));
+router.get('/interviews/:id/join', wrap(async (req, res) => ok(res, await iv.panelJoin(req.params.id, req.query.r, req.admin))));
+router.post('/interviews/:id/done', canEdit, wrap(async (req, res) => ok(res, await iv.markDone(req.params.id, req.body, req.admin), 'Marked done.')));
+router.post('/interviews/:id/next', canEdit, wrap(async (req, res) => ok(res, await iv.nextRound(req.params.id, req.body, req.admin), 'Next round scheduled.')));
+router.post('/interviews/:id/reschedule', canEdit, wrap(async (req, res) => ok(res, await iv.reschedule(req.params.id, req.body, req.admin), 'Moved.')));
+router.post('/interviews/:id/decide', canEdit, wrap(async (req, res) => ok(res, await iv.decide(req.params.id, req.body, req.admin), 'Saved.')));
+router.post('/interviews/:id/onboarding', canEdit, wrap(async (req, res) => ok(res, await iv.sendOnboarding(req.params.id, req.body, req.admin), 'Onboarding form sent.')));
+router.post('/interviews/:id/cancel', canEdit, wrap(async (req, res) => ok(res, await iv.cancel(req.params.id, req.admin), 'Cancelled.')));
+router.post('/interviews/:id/delete', canEdit, wrap(async (req, res) => ok(res, await iv.remove(req.params.id), 'Deleted.')));
 router.post('/join/:id/approve', canEdit, wrap(async (req, res) => ok(res, await joinForm.approve(req.params.id, req.body, req.admin), 'Approved — the user is made.')));
 router.post('/join/:id/reject', canEdit, wrap(async (req, res) => ok(res, await joinForm.reject(req.params.id, req.body, req.admin), 'Rejected.')));
 router.get('/join/:id/file/:key', canEdit, wrap(async (req, res) => {

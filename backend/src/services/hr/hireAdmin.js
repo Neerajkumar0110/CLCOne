@@ -63,6 +63,10 @@ function rowOf(d, now = new Date()) {
     score: (d.status === 'Evaluated' || d.status === 'Test Ended') && d.result ? d.result.pct : null,
     eligibility: d.status === 'Test Ended' ? 'Not eligible' : d.status === 'Evaluated' && d.result ? (d.result.eligible ? 'Eligible' : 'Not eligible') : null,
     flags: d.eventCount || 0,
+    // sent from HRMS › Interviews (an Assessment round) rather than self-registered
+    source: d.source || '',
+    interviewId: d.interviewId || '',
+    invitedBy: d.invitedBy || '',
     attempt: running ? 'In progress' : d.attemptsUsed ? `${d.attemptsUsed} / ${d.attemptsAllowed || 1}` : '—',
   };
 }
@@ -78,7 +82,7 @@ async function list(q = {}) {
     .sort({ created: -1 })
     .skip((page - 1) * size)
     .limit(size)
-    .select('studentId name email mobile college course specialization created status linkExpires result attempt.startedAt attempt.submittedAt attemptsUsed attemptsAllowed eventCount')
+    .select('source interviewId invitedBy studentId name email mobile college course specialization created status linkExpires result attempt.startedAt attempt.submittedAt attemptsUsed attemptsAllowed eventCount')
     .lean();
   const now = new Date();
   const [colleges, courses, all] = await Promise.all([C().distinct('college', { removed: false }), C().distinct('course', { removed: false }), C().countDocuments({ removed: false })]);

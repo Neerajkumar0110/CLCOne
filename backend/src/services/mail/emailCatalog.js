@@ -70,6 +70,10 @@ const CATALOG = [
   // ── HR & accounts ─────────────────────────────────────────────────────────
   { key: 'hr-onboarding-invite', group: G.hr, name: 'Onboarding form link', to: 'New joiner', when: 'HRMS › Joining forms › New link (with Send email) or Resend', vars: ['name', 'link', 'expires', 'department', 'designation'] },
   { key: 'hr-onboarding-received', group: G.hr, name: 'Onboarding form received', to: 'New joiner', when: 'When the joiner submits the onboarding form', vars: ['name', 'department', 'designation', 'joining'] },
+  { key: 'hr-interview-invite', group: G.hr, name: 'Interview scheduled (candidate)', to: 'Candidate', when: 'HRMS › Interviews — schedule / next round / new time', vars: ['name', 'position', 'type', 'when', 'duration', 'mode', 'link', 'location', 'interviewers', 'note'] },
+  { key: 'hr-interview-panel', group: G.hr, name: 'You are interviewing (panel)', to: 'Interviewers', when: 'HRMS › Interviews — when a round is scheduled', vars: ['name', 'position', 'type', 'when', 'duration', 'mode', 'location', 'crmLink'] },
+  { key: 'hr-interview-selected', group: G.hr, name: 'Selected after interview', to: 'Candidate', when: 'HRMS › Interviews › Select', vars: ['name', 'position', 'note'] },
+  { key: 'hr-interview-rejected', group: G.hr, name: 'Not selected after interview', to: 'Candidate', when: 'HRMS › Interviews › Reject', vars: ['name', 'position', 'note'] },
   { key: 'hr-onboarding-pending', group: G.hr, name: 'Approve new joiner (onboarding form)', to: 'HR users (owner if no HR)', when: 'When a joiner submits the onboarding form', vars: ['name', 'department', 'designation', 'joining', 'docs', 'link'] },
   { key: 'hr-onboarding-submitted', group: G.hr, name: 'New joiner (onboarding approved)', to: 'Department head + HR', when: 'When HR approves the onboarding form (login made)', vars: ['name', 'department', 'designation', 'joining', 'email', 'phone', 'login', 'docs', 'missing', 'link', 'roleNote'] },
   { key: 'hr-account-welcome', group: G.hr, name: 'Account ready (department staff)', to: 'New staff user', when: 'When a staff account is created', vars: ['name', 'department', 'loginEmail', 'loginLink'] },

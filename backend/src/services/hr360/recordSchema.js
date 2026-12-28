@@ -35,13 +35,6 @@ const S = {
     kpis: [['count', { status: ['Active', 'In progress'] }], ['count', { status: 'Pending' }], ['sum', 'positions'], ['sum', 'filled']],
     charts: { pie: 'status', bar: 'department', trend: 'created' },
   },
-  interviews: {
-    noun: 'Interview',
-    fields: ['*candidate|Candidate|text', 'role|Role|text', 'panel|Panel|text', 'interviewDate|Interview date|date', 'assessment|Assessment|enum|Not needed,Sent,Taken,Passed,Failed', 'scorecard|Scorecard|enum|Pending,Strong yes,Yes,No,Strong no', 'status|Status|status', 'job|Job|text|hidden', 'recruiter|Recruiter|person|hidden', 'interviewer|Interviewer|person|hidden', 'feedback|Feedback|long|hidden'],
-    statuses: 'Active,Pending,Approved,In progress,Completed,Cancelled',
-    kpis: [['count', { status: ['Active', 'Pending'] }, 'Scheduled'], ['count', { status: 'Completed' }], ['count', { scorecard: 'Pending' }], ['count', { assessment: ['Sent', 'Taken', 'Passed', 'Failed'] }]],
-    charts: { pie: 'scorecard', bar: 'assessment', trend: 'interviewDate' },
-  },
   offers: {
     noun: 'Offer',
     fields: ['*candidate|Candidate|text', 'role|Role|text', 'proposedCtc|Proposed CTC|money', 'offerDate|Offer date|date', 'joiningDate|Joining date|date', 'bgv|BGV|enum|Not started,Consent pending,In progress,Clear,Discrepancy', 'status|Status|status', 'job|Job|text|hidden', 'recruiter|Recruiter|person|hidden', 'offerStatus|Offer status|enum|Draft,Released,Accepted,Declined,Revoked|hidden'],

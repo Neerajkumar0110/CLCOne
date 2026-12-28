@@ -13,7 +13,7 @@ const shiftSchedule = require('../../../../config/shiftSchedule');
 const { istDateKey, isWithinJoinWindow, activeBreakWindow } = require('../../../../services/calling/shiftHelpers');
 const { FULL_ACCESS_ROLES } = require('../../../../services/access/salesScope');
 const { STAGE_NAMES } = require('../../../../config/leadStages');
-const { fillLeadPoolNow, stageQueueSummary, stagesOf, stageLeadFilter } = require('../../../../jobs/leadPoolSyncTick');
+const { fillLeadPoolNow, stageQueueSummary, stagesOf, stageLeadFilter, waitingNow } = require('../../../../jobs/leadPoolSyncTick');
 const MAX_POOL_STAGES = 5;
 const connectModes = require('../../../../services/calling/connectModes');
 const { fixMojibake } = require('../../../../utils/fixMojibake');
@@ -280,8 +280,10 @@ const status = async (req, res) => {
         : null,
   };
 
-  const [leadsWaiting, participants, recentCalls] = await Promise.all([
-    CallLead.countDocuments({ campaign: camp._id, removed: false, status: { $in: ['New', 'Queued'] } }),
+  // 2026-12-28 (user ask): only leads the dialer can ring NOW — not ones waiting for a retry gap
+  // nor numbers it never rings again (spoken to / not connected 5 times in a row)
+  const [wait, participants, recentCalls] = await Promise.all([
+    waitingNow(camp).catch(async () => ({ now: await CallLead.countDocuments({ campaign: camp._id, removed: false, status: { $in: ['New', 'Queued'] } }), later: 0, nextAt: null, blocked: 0 })),
     // Same count as Leads › Team Activity "In Lead Pool" (teamActivity.js): enabled Sales
     // users whose pool presence isn't Offline. A deactivated / non-Sales user's stale
     // "Available" row used to be counted here (4 here vs 3 there).
@@ -307,9 +309,12 @@ const status = async (req, res) => {
     result: {
       on,
       myStatus: myState ? myState.status : 'Offline',
-      leadsWaiting,
+      leadsWaiting: wait.now,
+      leadsLater: wait.later,
+      leadsLaterAt: wait.nextAt,
+      leadsBlocked: wait.blocked,
       participants,
-      poolExhausted: leadsWaiting === 0,
+      poolExhausted: wait.now === 0,
       stage: camp.leadPoolStage || 'New Lead',
       stages: stagesOf(camp),
       stageQueue: await stageQueueSummary(camp).catch(() => []),

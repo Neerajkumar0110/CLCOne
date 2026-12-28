@@ -129,7 +129,7 @@ function buildOAuthDialogUrl({ redirectUri, state, scope }) {
   // refresh_token back — without prompt=consent, Google only issues one on
   // the account's very first-ever authorization for this app.
   url.searchParams.set('access_type', 'offline');
-  url.searchParams.set('prompt', 'consent');
+  url.searchParams.set('prompt', 'consent select_account'); // always show the account chooser — else the browser's signed-in Google account is picked silently (2026-12-28)
   url.searchParams.set('state', state);
   return url.toString();
 }

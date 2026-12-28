@@ -328,7 +328,13 @@ export default function AutoDialer() {
                 <span>Calling hours 10:00–20:00</span>
               </div>
               <div className="sv3-dc-prog" role="img" aria-label={`${Math.round(callingDone())}% of calling hours done`}><b style={{ width: `${callingDone()}%` }} /></div>
-              {st?.poolExhausted && <div className="sv3-dc-warn">Every stage in the order is finished — nothing left to dial.</div>}
+              {st?.poolExhausted && (
+                <div className="sv3-dc-warn">
+                  {st.leadsLater
+                    ? `No lead can be dialled right now — ${nf(st.leadsLater)} wait for their retry gap, next at ${new Date(st.leadsLaterAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true })}.`
+                    : "Every stage in the order is finished — nothing left to dial."}
+                </div>
+              )}
             </div>
           </section>
 
@@ -405,8 +411,8 @@ export default function AutoDialer() {
             <div className="row" style={{ gap: 8 }}>
               {queue.map((q, i) => (
                 // New Lead shows the same number as the Leads page (leads in the stage); the dial line is in the tooltip
-                <span key={q.stage} className={q.active || i === 0 ? "b tl" : "b gy"} title={q.pinned ? `${q.total} in New Lead (same as Leads page) · ${q.left} in the dial line${q.held ? ` · ${q.held} waiting for the 2-hour re-dial gap` : ""}` : q.left != null ? `${q.left} left` : undefined}>
-                  {i + 1} · {q.stage}{q.pinned && q.total != null ? ` ${nf(q.total)}` : q.left != null ? ` ${nf(q.left)}` : ""}
+                <span key={q.stage} className={q.active || i === 0 ? "b tl" : "b gy"} title={q.pinned ? `${q.left} will be dialled · ${q.total} in New Lead on the Leads page (the rest: already spoke, 5 not connected or no number)${q.held ? ` · ${q.held} waiting for the 2-hour re-dial gap` : ""}` : q.left != null ? `${q.left} left` : undefined}>
+                  {i + 1} · {q.stage}{q.left != null ? ` ${nf(q.left)}` : ""}
                 </span>
               ))}
             </div>

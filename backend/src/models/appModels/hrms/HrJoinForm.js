@@ -68,6 +68,9 @@ const schema = new mongoose.Schema({
   mails: [{ to: String, kind: String, at: Date, ok: Boolean, _id: false }],
   createdBy: String,
   createdById: String,
+  // where the link came from: HR (Onboarding screen) or an interview selection
+  source: { type: String, default: '' },
+  interviewId: { type: String, default: '' },
   created: { type: Date, default: Date.now },
   updated: { type: Date, default: Date.now },
 });

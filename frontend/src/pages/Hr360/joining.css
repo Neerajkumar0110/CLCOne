@@ -113,3 +113,5 @@
 .jn-approve .jn-role { grid-template-columns: 1fr 1fr auto auto; margin-top: 14px; }
 .jn-reject { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 14px; }
 .h3-btn.danger { color: #c0293b; }
+.h3 .jn-src { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: linear-gradient(135deg, #eeedff, #e7f2ff); color: #4338ca; font-size: 10.5px; font-weight: 700; text-decoration: none; vertical-align: 2px; }
+.h3 .jn-src:hover { background: linear-gradient(135deg, #7c6cff, #4338ca); color: #fff; }

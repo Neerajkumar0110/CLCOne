@@ -115,6 +115,10 @@ const schema = new mongoose.Schema({
   reviewerNoteBy: { type: String },
   reviewerNoteAt: { type: Date },
 
+  // invited from HRMS › Interviews (an Assessment round) instead of self-registering
+  source: { type: String, default: '' },
+  interviewId: { type: String, default: '' },
+  invitedBy: { type: String, default: '' },
   removed: { type: Boolean, default: false },
   created: { type: Date, default: Date.now },
   updated: { type: Date, default: Date.now },

@@ -376,7 +376,6 @@ async function documents(viewer) {
   const docs = await M('HrDocument').find({ removed: false }).sort({ created: -1 }).lean();
   const now = new Date();
   const soon = new Date(now.getTime() + 60 * DAY);
-  const ofPerson = (p) => docs.filter((d) => d.personKey === p.key || (lc(d.employee) && lc(d.employee) === lc(p.name)));
   const docStatus = (d) => {
     if (d.status === 'Rejected') return 'Rejected';
     if (d.expiryDate && new Date(d.expiryDate) < now) return 'Expired';
@@ -384,11 +383,8 @@ async function documents(viewer) {
     if (d.status === 'Verified') return 'Verified';
     return 'Pending';
   };
-  const rows = docs.map((d) => ({
-    key: String(d._id),
+  const docRow = (d) => ({
     id: String(d._id),
-    name: d.employee,
-    personKey: d.personKey || '',
     document: d.title || d.docType,
     category: d.docType,
     version: d.version || 'v1.0',
@@ -400,23 +396,50 @@ async function documents(viewer) {
     fileUrl: /^https?:/.test(d.fileUrl || '') ? d.fileUrl : null,
     rawStatus: d.status,
     status: docStatus(d),
-  }));
-  // a missing required document is a row too, so HR can see the gap
-  let missingPeople = 0;
+  });
+  // 2026-12-28 (user ask: one name kept repeating): ONE row per employee — their documents
+  // (uploaded + the required ones still missing) sit inside the row as chips.
+  const groups = new Map();
+  const groupOf = (personKey, name) => {
+    const k = personKey || `name:${lc(name)}`;
+    if (!groups.has(k)) groups.set(k, { key: k, personKey: personKey || '', name: name || '—', docs: [], missingDocs: [] });
+    return groups.get(k);
+  };
+  const keyOfName = new Map(staff.map((p) => [lc(p.name), p.key]));
+  for (const d of docs) groupOf(d.personKey || keyOfName.get(lc(d.employee)) || '', d.employee).docs.push(docRow(d));
   for (const p of staff) {
-    const have = new Set(ofPerson(p).map((d) => d.docType));
-    const miss = REQUIRED_DOCS.filter((t) => !have.has(t));
-    if (miss.length) missingPeople++;
-    for (const t of miss) {
-      rows.push({ key: `miss:${p.key}:${t}`, name: p.name, personKey: p.key, document: t, category: t, version: '—', expiryDate: null, verifier: '—', status: 'Missing', missing: true });
-    }
+    const g = groupOf(p.key, p.name);
+    g.name = p.name;
+    const have = new Set(g.docs.filter((x) => x.rawStatus !== 'Rejected').map((x) => x.category));
+    g.missingDocs = REQUIRED_DOCS.filter((t) => !have.has(t));
   }
+  const RANK = ['Missing', 'Rejected', 'Expired', 'Expiring soon', 'Pending', 'Verified'];
+  const rows = [...groups.values()].map((g) => {
+    const states = g.docs.map((x) => x.status).concat(g.missingDocs.length ? ['Missing'] : []);
+    const status = RANK.find((r) => states.includes(r)) || 'Missing';
+    const exp = g.docs.map((x) => x.expiryDate).filter(Boolean).sort((x, y) => new Date(x) - new Date(y))[0] || null;
+    const verifiers = [...new Set(g.docs.map((x) => x.verifier).filter((v) => v && v !== '—'))];
+    return {
+      ...g,
+      status,
+      missing: g.missingDocs.length > 0,
+      uploaded: g.docs.length,
+      verified: g.docs.filter((x) => x.status === 'Verified').length,
+      pendingDocs: g.docs.filter((x) => x.status === 'Pending').length,
+      expiringDocs: g.docs.filter((x) => x.status === 'Expiring soon' || x.status === 'Expired').length,
+      document: g.docs.map((x) => x.document).concat(g.missingDocs.map((t) => `${t} (missing)`)).join(', '),
+      category: [...new Set(g.docs.map((x) => x.category).concat(g.missingDocs))].join(', '),
+      expiryDate: exp,
+      verifier: verifiers.join(', ') || '—',
+    };
+  });
+  const missingDocs = rows.reduce((n, r) => n + r.missingDocs.length, 0);
   return {
     kpis: [
-      kpi('Documents', docs.length),
+      kpi('Documents', docs.length, { note: `${rows.length} people` }),
       kpi('Pending verification', docs.filter((d) => ['Pending', 'Received'].includes(d.status)).length),
-      kpi('Expiring soon', rows.filter((r) => r.status === 'Expiring soon').length, { note: 'within 60 days' }),
-      kpi('Missing documents', rows.filter((r) => r.missing).length, { note: `${missingPeople} people · ${REQUIRED_DOCS.join(', ')}` }),
+      kpi('Expiring soon', rows.reduce((n, r) => n + r.expiringDocs, 0), { note: 'within 60 days' }),
+      kpi('Missing documents', missingDocs, { note: `${rows.filter((r) => r.missing).length} people · ${REQUIRED_DOCS.join(', ')}` }),
     ],
     rows,
     requiredDocs: REQUIRED_DOCS,
@@ -465,14 +488,26 @@ async function quality(viewer) {
   const checksRun = staff.length * QUALITY_CHECKS.length;
   const failed = rows.filter((r) => !r.key.startsWith('dup:')).length;
   const docs = await documents(viewer);
+  // 2026-12-28 (user ask: one name kept repeating): ONE row per employee, every issue inside it
+  const SEV = ['High', 'Medium', 'Low', 'Normal'];
+  const byPerson = new Map();
+  for (const r of rows) {
+    if (!byPerson.has(r.personKey)) byPerson.set(r.personKey, { key: r.personKey, name: r.name, personKey: r.personKey, owner: 'HR', updated: r.updated, items: [] });
+    byPerson.get(r.personKey).items.push({ issue: r.issue, field: r.field, severity: r.severity });
+  }
+  const grouped = [...byPerson.values()].map((g) => {
+    g.items.sort((x, y) => SEV.indexOf(x.severity) - SEV.indexOf(y.severity));
+    const severity = g.items[0].severity;
+    return { ...g, severity, issues: g.items.length, issue: g.items.map((x) => x.issue).join(', '), field: [...new Set(g.items.map((x) => x.field))].join(', '), fields: [...new Set(g.items.map((x) => x.field))], status: severity === 'High' ? 'Overdue' : 'Pending review' };
+  }).sort((x, y) => SEV.indexOf(x.severity) - SEV.indexOf(y.severity) || y.issues - x.issues);
   return {
     kpis: [
       kpi('Completeness', checksRun ? `${Math.round(((checksRun - failed) / checksRun) * 1000) / 10}%` : null, { note: `${QUALITY_CHECKS.length} checks per person` }),
       kpi('Duplicate records', dupCount),
       kpi('Missing documents', docs.kpis[3].value),
-      kpi('Open corrections', rows.length),
+      kpi('Open corrections', rows.length, { note: `${grouped.length} people` }),
     ],
-    rows,
+    rows: grouped,
   };
 }
 

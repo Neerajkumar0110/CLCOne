@@ -123,7 +123,11 @@ export default function Dashboard({ ownOnly, go }) {
     ["Prospects (qualified)", nf(sales.prospects), { text: "moved to Prospects in range", cls: "d mut" }, "check"],
     ["Enrolled (converted)", nf(enrolled), { text: "in Enrolled now", cls: "d mut" }, "check"],
     ["Conversion rate", totalLeads ? `${((enrolled / totalLeads) * 100).toFixed(1)}%` : "—", { text: "enrolled ÷ leads", cls: "d mut" }, "pct"],
-    ["Total calls", nf(t.calls), delta(t.calls || 0, t.prev?.calls) || { text: "in range", cls: "d mut" }, "phone"],
+    // same count as the header "Customer calls today" meter: outgoing incl. auto-dialer calls nobody picked up
+    ["Total calls", nf(t.calls), (() => {
+      const d = delta(t.calls || 0, t.prev?.calls) || { text: "in range", cls: "d mut" };
+      return t.autoNoUser ? { ...d, text: `${d.text} · ${nf(t.outbound)} out, ${nf(t.inbound)} in · ${nf(t.autoNoUser)} with no user` } : d;
+    })(), "phone"],
     ["Connected calls", nf(t.connected), { text: `${t.calls ? Math.round(((t.connected || 0) / t.calls) * 100) : 0}% connect rate`, cls: "d mut" }, "phone"],
     ["Revenue collected", inr(t.pay?.collected), { text: "payments received", cls: "d mut" }, "money"],
     ["Active sales users", nf(t.activeUsers), { text: "made a call in range", cls: "d mut" }, "users"],

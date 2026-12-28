@@ -732,7 +732,8 @@ async function ensureEmployeeCode(adminId) {
 }
 
 async function trackedEmployees({ includeDisabled = false, includeUntracked = false } = {}) {
-  const q = { removed: false, role: { $nin: NEVER_TRACKED_ROLES } };
+  // task demo logins (demo.*@demo.invalid) are never staff — keep them out of every people list
+  const q = { removed: false, role: { $nin: NEVER_TRACKED_ROLES }, demoAccount: { $ne: true } };
   if (!includeDisabled) q.enabled = true;
   const admins = await mongoose.model('Admin').find(q).select('name surname email role enabled photo phone created reportsTo').lean();
   const profiles = await mongoose.model('ErpProfile').find({ admin: { $in: admins.map((a) => a._id) } }).lean();

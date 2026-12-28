@@ -145,6 +145,50 @@ async function neverAgain(phone) {
   if (!(STOP_AFTER_NOT_CONNECTED > 0)) return false;
   return (await notConnectedStreak(phone)) >= STOP_AFTER_NOT_CONNECTED;
 }
+// Many numbers at once → Set of last-10 numbers the auto dialer will NEVER ring again:
+// someone already spoke to them, or STOP_AFTER_NOT_CONNECTED calls in a row went unanswered
+// (same rules as autoDialCheck's final holds). Used so the dialer screen only counts leads it
+// can really dial (2026-12-28, user ask: "agar koi lead nhi hai to show nhi ho").
+async function blockedSet(phones) {
+  const ps = [...new Set((phones || []).map(last10).filter((p) => p.length === 10))];
+  const out = await spokeSet(ps);
+  if (!(STOP_AFTER_NOT_CONNECTED > 0)) return out;
+  const rest = ps.filter((p) => !out.has(p));
+  let unblocked = {};
+  try {
+    unblocked = ((await require('./noResponseNudge').config()) || {}).unblocked || {};
+  } catch (e) {
+    unblocked = {};
+  }
+  for (let i = 0; i < rest.length; i += 400) {
+    const chunk = rest.slice(i, i + 400);
+    const rows = await mongoose
+      .model('CallRecord')
+      .find({ phone: { $in: chunk.flatMap(variants) }, removed: { $ne: true } })
+      .select('phone direction status providerCallId answeredAt agentLegAnswered created')
+      .sort({ created: -1 })
+      .lean();
+    const by = new Map();
+    for (const r of rows) {
+      const k = last10(r.phone);
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(r);
+    }
+    for (const [p, list] of by) {
+      const from = unblocked[p] && unblocked[p].at ? new Date(unblocked[p].at) : null;
+      let n = 0;
+      for (const r of list) {
+        if (from && new Date(r.created) <= from) break;
+        if (r.direction === 'Inbound') break;
+        if (r.answeredAt && r.agentLegAnswered) break;
+        if (placedCall(r) && !['queued', 'dialing', 'ringing', 'connected', 'onhold'].includes(r.status)) n++;
+        if (n >= STOP_AFTER_NOT_CONNECTED) break;
+      }
+      if (n >= STOP_AFTER_NOT_CONNECTED) out.add(p);
+    }
+  }
+  return out;
+}
 // the customer tapped "Just Call Now" in the last 24 h → they want the call
 async function customerAskedRecently(phone) {
   const p = last10(phone);
@@ -290,6 +334,7 @@ async function callbackDialCheck(cb, now = Date.now()) {
 }
 
 module.exports = {
+  blockedSet,
   autoDialCheck,
   dialCheck,
   callbackDialCheck,

@@ -11,6 +11,11 @@ import SPEC from './spec.generated';
 import ModuleScreen from './ModuleScreen';
 import { Pill, Person, fmtDate, money, dash, toast, Select, Combo } from './ui';
 import './recordScreen.css';
+import AttendanceCalendar from './AttendanceCalendar';
+
+// Time & attendance screens: the employee opens their month calendar (2026-12-28, user ask)
+const CAL_SCREENS = ['attendance', 'punches', 'timesheets', 'leave', 'ledger', 'roster'];
+const CAL_ON_CLICK = ['attendance', 'punches'];
 
 // ---------- API
 export const recApi = {
@@ -590,6 +595,18 @@ export default function RecordScreen({ ctx, screen, topSlot }) {
   const canEdit = ctx.canEdit;
   const canDelete = !!(ctx.opts && ctx.opts.access && ctx.opts.access.del);
   const reload = () => setBump((b) => b + 1);
+  const [cal, setCal] = useState(null);
+  const personOf = (r) => {
+    const d = (r && r.data) || {};
+    const v = r.personKey || d.employee || d.name || '';
+    const p = people.find((x) => x.key === v) || people.find((x) => String(x.name || '').trim().toLowerCase() === String(v).trim().toLowerCase());
+    return p ? { key: p.key, name: p.name } : null;
+  };
+  const openCal = (r) => {
+    const p = personOf(r);
+    if (p) setCal(p);
+    else toast('This employee is not in HRMS people yet.', true);
+  };
 
   useEffect(() => {
     if (!undo) return undefined;
@@ -713,8 +730,9 @@ export default function RecordScreen({ ctx, screen, topSlot }) {
         tabMatch={tabMatch}
         onPrimary={canEdit ? () => setModal({ kind: 'edit', row: null }) : undefined}
         primaryLabel={`+ Add ${schema.noun.toLowerCase()}`}
-        onRowClick={(r) => setModal({ kind: 'edit', row: r })}
+        onRowClick={(r) => (CAL_ON_CLICK.includes(screen) && personOf(r) ? openCal(r) : setModal({ kind: 'edit', row: r }))}
         rowMenu={(r) => [
+          ...(CAL_SCREENS.includes(screen) && personOf(r) ? [{ label: 'Attendance calendar', onClick: () => openCal(r) }] : []),
           { label: r.editable && canEdit ? 'Open / edit' : 'View details', onClick: () => setModal({ kind: 'edit', row: r }) },
           ...(canEdit ? [{ label: 'Duplicate', onClick: () => setModal({ kind: 'edit', row: r, copy: true }) }] : []),
           ...(canEdit && r.editable && (!r.id.startsWith('src:') || (r.editableFields || []).includes('status'))
@@ -737,6 +755,7 @@ export default function RecordScreen({ ctx, screen, topSlot }) {
           </div>
         )}
       />
+      {cal && <AttendanceCalendar personKey={cal.key} name={cal.name} onClose={() => setCal(null)} />}
       {modal && modal.kind === 'edit' && (
         <RecordModal
           key={(modal.row ? modal.row.id : 'new') + (modal.copy ? 'c' : '')}
