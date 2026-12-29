@@ -157,6 +157,8 @@ let blockedCache = { at: 0, rows: null };
 async function blockedNumbers() {
   if (blockedCache.rows && Date.now() - blockedCache.at < 5 * 60 * 1000) return blockedCache.rows;
   const { STOP_AFTER_NOT_CONNECTED } = require('../../../../services/calling/redialGuard');
+  // rule switched off → no number is on the "never call again" list
+  if (!(STOP_AFTER_NOT_CONNECTED > 0)) return [];
   const nudge = require('../../../../services/calling/noResponseNudge');
   const unblocked = (await nudge.config({ fresh: true })).unblocked || {};
   // all in the database: last-10 digits, newest first; per number the last

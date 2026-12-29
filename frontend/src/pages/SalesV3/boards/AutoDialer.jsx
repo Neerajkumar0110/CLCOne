@@ -413,7 +413,7 @@ export default function AutoDialer() {
             <div className="row" style={{ gap: 8 }}>
               {queue.map((q, i) => (
                 // New Lead shows the same number as the Leads page (leads in the stage); the dial line is in the tooltip
-                <span key={q.stage} className={q.active || i === 0 ? "b tl" : "b gy"} title={q.pinned ? `${q.left} will be dialled · ${q.total} in New Lead on the Leads page (the rest: already spoke, 5 not connected or no number)${q.held ? ` · ${q.held} waiting for the 2-hour re-dial gap` : ""}` : q.left != null ? `${q.left} left` : undefined}>
+                <span key={q.stage} className={q.active || i === 0 ? "b tl" : "b gy"} title={q.pinned ? `${q.left} will be dialled · ${q.total} in New Lead on the Leads page (the rest: already spoke or no number)${q.held ? ` · ${q.held} waiting for the 2-hour re-dial gap` : ""}` : q.left != null ? `${q.left} left` : undefined}>
                   {i + 1} · {q.stage}{q.left != null ? ` ${nf(q.left)}` : ""}
                 </span>
               ))}

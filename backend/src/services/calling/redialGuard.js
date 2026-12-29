@@ -118,7 +118,9 @@ async function spokeSet(phones) {
 // the last time the CUSTOMER rang us — either one starts the count again.
 // A customer who taps "Just Call Now" (noResponseNudge) asked for the call,
 // so their callback still goes out.
-const STOP_AFTER_NOT_CONNECTED = Number(process.env.DIAL_STOP_AFTER_NOT_CONNECTED || 5);
+// 2026-12-29 user ask: "5-time call validation restriction remove" — OFF by default (0).
+// Set DIAL_STOP_AFTER_NOT_CONNECTED=5 to bring it back.
+const STOP_AFTER_NOT_CONNECTED = Number(process.env.DIAL_STOP_AFTER_NOT_CONNECTED || 0);
 const placedCall = (r) => !!r.providerCallId && !/^cloud-/.test(String(r.providerCallId)) && r.status !== 'cancelled';
 async function notConnectedStreak(phone) {
   const p = last10(phone);

@@ -474,7 +474,8 @@ function Blocked({ onTotal }) {
       load();
     } else message.error(r?.message || "Could not unblock");
   };
-  const stop = res?.stopAfter || 5;
+  const stop = res ? Number(res.stopAfter) || 0 : 5;
+  const ruleOff = !!res && !stop;
   const anyFilter = q || agent || min || days;
   const opts = res?.options || { agents: [] };
 
@@ -542,7 +543,15 @@ function Blocked({ onTotal }) {
       <div className="nr-note">
         <StopOutlined />
         <span>
-          These numbers were called <b>{stop} or more times in a row</b> and nobody ever spoke. The dialer does not call them again. A call where someone speaks, or the customer calling us, starts the count again.
+          {ruleOff ? (
+            <>
+              The <b>“not connected in a row”</b> stop is <b>off</b> — every number can be called again, however many times it went unanswered. Only the per-day limits (3 calls a day, gaps after a cut / no answer) still apply.
+            </>
+          ) : (
+            <>
+              These numbers were called <b>{stop} or more times in a row</b> and nobody ever spoke. The dialer does not call them again. A call where someone speaks, or the customer calling us, starts the count again.
+            </>
+          )}
         </span>
       </div>
       <section className="nr-filters" aria-label="Filters">
