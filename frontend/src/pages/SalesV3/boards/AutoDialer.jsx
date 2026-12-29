@@ -425,7 +425,7 @@ export default function AutoDialer() {
               return <p className="mut" style={{ fontSize: 12, margin: "8px 0 0" }}>{nf(nl.held)} new chat lead{nl.held === 1 ? "" : "s"} already rang once — a number rings again only after 2 hours (max 3 a day). Next one at {at}.</p>;
             })()}
             <p className="mut" style={{ fontSize: 12, margin: "8px 0 0" }}>Dial order: Facebook instant lead → callback due / inbound waiting → these stages.</p>
-            {["owner", "Super Admin", "Admin"].includes(me?.role) && (
+            {(["owner", "Super Admin", "Admin"].includes(me?.role) || !!me?.salesFullAccess) && (
               <div className="sv3-unr">
                 <div>
                   <b>Called, never reached</b>

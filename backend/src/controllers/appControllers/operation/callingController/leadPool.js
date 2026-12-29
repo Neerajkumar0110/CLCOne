@@ -111,7 +111,7 @@ async function setPoolMembership(agent, on, by = null) {
 // only. Switching INTO alwaysOn calls every agent already in the pool;
 // switching OUT of it hangs their standing lines up.
 const setConnectMode = async (req, res) => {
-  if (!CRM_ADMIN_ROLES.includes(req.admin.role)) {
+  if (!CRM_ADMIN_ROLES.includes(req.admin.role) && !req.admin.salesFullAccess) {
     return res.status(403).json({ success: false, result: null, message: 'Only Admin / Super Admin can change how calls connect.' });
   }
   const mode = String((req.body && req.body.mode) || '');
@@ -234,7 +234,7 @@ const status = async (req, res) => {
         stageQueue: [],
         maxStages: MAX_POOL_STAGES,
         stageOptions: STAGE_NAMES,
-        canSetStage: POOL_STAGE_ROLES.includes(req.admin.role),
+        canSetStage: POOL_STAGE_ROLES.includes(req.admin.role) || !!req.admin.salesFullAccess,
         recentCalls: [],
         shift: {
           targetWorkMinutes: shiftSchedule.targetWorkMinutes,
@@ -322,11 +322,11 @@ const status = async (req, res) => {
       stageSetByName: camp.leadPoolStageSetByName || null,
       connectMode: camp.leadPoolConnectMode || 'classic',
       connectModeSetByName: camp.leadPoolConnectModeSetByName || null,
-      canSetConnectMode: CRM_ADMIN_ROLES.includes(req.admin.role),
+      canSetConnectMode: CRM_ADMIN_ROLES.includes(req.admin.role) || !!req.admin.salesFullAccess,
       myLineLive: !!(myState && myState.agentLineLive),
       myBrowserReady: !!(myState && myState.browserReadyAt && Date.now() - new Date(myState.browserReadyAt).getTime() < 75000),
       stageOptions: STAGE_NAMES,
-      canSetStage: POOL_STAGE_ROLES.includes(req.admin.role),
+      canSetStage: POOL_STAGE_ROLES.includes(req.admin.role) || !!req.admin.salesFullAccess,
       shift,
       recentCalls: recentCalls.map((c) => ({
         _id: c._id,
@@ -349,7 +349,7 @@ const status = async (req, res) => {
 // leadPoolSyncTick starts queuing the new stage on its next tick — including
 // leads the pool already dialed under an earlier pick (leadPoolStageSetAt).
 const setStage = async (req, res) => {
-  if (!POOL_STAGE_ROLES.includes(req.admin.role)) {
+  if (!POOL_STAGE_ROLES.includes(req.admin.role) && !req.admin.salesFullAccess) {
     return res.status(403).json({ success: false, result: null, message: 'Only management can change the dialing stage.' });
   }
   // { stages: [...] } in priority order (1-5), or the older { stage }.
@@ -899,7 +899,7 @@ const myCallDetail = async (req, res) => {
 // left / finished) and what came of the dialed ones. A "round" starts every
 // time the order is saved (leadPoolStageSetAt).
 const stageStats = async (req, res) => {
-  if (!POOL_STAGE_ROLES.includes(req.admin.role)) {
+  if (!POOL_STAGE_ROLES.includes(req.admin.role) && !req.admin.salesFullAccess) {
     return res.status(403).json({ success: false, result: null, message: 'Not allowed.' });
   }
   const Lead = mongoose.model('Lead');

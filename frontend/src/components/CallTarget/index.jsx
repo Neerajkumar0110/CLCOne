@@ -22,7 +22,7 @@ function Ring({ pct, tone }) {
   );
 }
 
-function Body({ s }) {
+export function Body({ s }) {
   const pct = s.target ? s.total / s.target : 0;
   const behind = s.behindBy > 0 && !s.done;
   return (

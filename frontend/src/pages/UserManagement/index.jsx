@@ -63,7 +63,7 @@ function DeletedUsers() {
   }, []);
 
   const currentAdmin = useSelector(selectCurrentAdmin);
-  const canPurge = ["owner", "Super Admin", "Admin"].includes(currentAdmin?.role);
+  const canPurge = ["owner", "Super Admin", "Admin"].includes(currentAdmin?.role) || !!currentAdmin?.salesFullAccess; // full Sales access TL: Sales people only (server checks)
   const [purge, setPurge] = useState(null); // { user, preview, busy, typed }
   const openPurge = async (user) => {
     setPurge({ user, preview: null, busy: true, typed: "" });

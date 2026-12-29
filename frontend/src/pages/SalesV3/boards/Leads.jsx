@@ -74,7 +74,7 @@ const cameIn = (d) => {
 
 export default function Leads() {
   const me = useSelector(selectCurrentAdmin);
-  const leadAdmin = LEAD_ADMIN.includes(me?.role);
+  const leadAdmin = LEAD_ADMIN.includes(me?.role) || !!me?.salesFullAccess;
   const manager = MANAGEMENT.includes(me?.role);
   const { admins, teamNames } = useSalesSetup();
   const salesUsers = admins.filter((a) => a.enabled !== false && DEPARTMENT_ROLES.Sales.includes(a.role));

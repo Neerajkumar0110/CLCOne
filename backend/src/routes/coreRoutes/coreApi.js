@@ -42,8 +42,14 @@ router.route('/admin/delete/:id').delete(catchErrors(adminController.delete));
 // GET = what would be deleted (dry run), DELETE = delete it for good.
 const purgeRoute = (dryRun) =>
   catchErrors(async (req, res) => {
-    const { CRM_ADMIN_ROLES } = require('../../config/roles');
-    if (!req.admin || !CRM_ADMIN_ROLES.includes(req.admin.role)) return res.status(403).json({ success: false, result: null, message: 'Only owner / Super Admin / Admin can delete permanently.' });
+    const { CRM_ADMIN_ROLES, SALES_ROLES } = require('../../config/roles');
+    // full Sales access Team Leader (2026-12-29): Sales people only
+    let salesOk = false;
+    if (req.admin && req.admin.salesFullAccess) {
+      const t = await require('mongoose').model('Admin').findById(req.params.id).select('role').lean();
+      salesOk = !!(t && SALES_ROLES.includes(t.role));
+    }
+    if (!req.admin || (!CRM_ADMIN_ROLES.includes(req.admin.role) && !salesOk)) return res.status(403).json({ success: false, result: null, message: 'Only owner / Super Admin / Admin can delete permanently.' });
     const r = await require('../../services/users/purgeUser').purgeUser(req.params.id, { by: req.admin, dryRun });
     if (!r.ok) return res.status(400).json({ success: false, result: null, message: r.error });
     return res.status(200).json({ success: true, result: r, message: dryRun ? 'Preview ready.' : 'User deleted permanently.' });

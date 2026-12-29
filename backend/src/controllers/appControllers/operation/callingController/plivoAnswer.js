@@ -233,11 +233,31 @@ async function claimLeadPoolAgent(campaignId, callRecordId) {
     const query = { campaign: campaignId, status: 'Available', awaitingOutcome: null, enquiryHold: { $ne: true }, ...eligibleAgentFilter(await getConnectMode()) };
     if (skip.length) query.agent = { $nin: skip };
 
-    const state = await AgentCallState.findOneAndUpdate(
-      query,
-      { $set: { status: 'Ringing', since: new Date(), currentCall: callRecordId || null } },
-      { sort: { since: 1 }, new: true }
-    );
+    // Fewest connected calls today first (every person 100 connected a day —
+    // services/calling/agentTarget.js, 2026-12-29); each try is still the same
+    // atomic Available -> Ringing claim, and the old "free the longest" order is
+    // the fallback.
+    let state = null;
+    try {
+      const free = await AgentCallState.find(query).select('_id agent since').limit(50).lean();
+      const ordered = await require('../../../../services/calling/agentTarget').orderForClaim(free);
+      for (const f of ordered.slice(0, 5)) {
+        state = await AgentCallState.findOneAndUpdate(
+          { ...query, _id: f._id },
+          { $set: { status: 'Ringing', since: new Date(), currentCall: callRecordId || null } },
+          { new: true }
+        );
+        if (state) break;
+      }
+    } catch (e) {
+      state = null;
+    }
+    if (!state)
+      state = await AgentCallState.findOneAndUpdate(
+        query,
+        { $set: { status: 'Ringing', since: new Date(), currentCall: callRecordId || null } },
+        { sort: { since: 1 }, new: true }
+      );
     if (!state) return null; // nobody claimable
 
     const admin = await Admin.findById(state.agent)

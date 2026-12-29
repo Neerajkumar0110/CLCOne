@@ -1319,7 +1319,7 @@ function CameInBar({ filters, arrivals, onPick }) {
 
 function AllLeads() {
   const currentAdmin = useSelector(selectCurrentAdmin);
-  const isFullAccess = LEAD_ADMIN_TAB_ROLES.includes(currentAdmin?.role);
+  const isFullAccess = (LEAD_ADMIN_TAB_ROLES.includes(currentAdmin?.role) || !!currentAdmin?.salesFullAccess);
   // Lead Owner (assign / bulk-assign) — same management set as the backend
   // (leadController/assignOwner.js FULL_ACCESS_ROLES, incl. Sales Manager).
   const canAssignOwner = TEAM_ACTIVITY_ROLES.includes(currentAdmin?.role);
@@ -3369,7 +3369,7 @@ function ImportExport() {
 
 export default function Leads() {
   const currentAdmin = useSelector(selectCurrentAdmin);
-  const isLeadAdmin = LEAD_ADMIN_TAB_ROLES.includes(currentAdmin?.role);
+  const isLeadAdmin = (LEAD_ADMIN_TAB_ROLES.includes(currentAdmin?.role) || !!currentAdmin?.salesFullAccess);
   const isTeamActivityAdmin = TEAM_ACTIVITY_ROLES.includes(currentAdmin?.role);
   const [tab, setTab] = useState("all");
 

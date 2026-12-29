@@ -7,7 +7,8 @@ const { CRM_ADMIN_ROLES } = require('../../../../config/roles');
 //   GET /api/calling/demos/join  — Admin, Super Admin, Team Manager, Sales
 //                                   Manager: today's room as host
 const JOIN_ROLES = [...CRM_ADMIN_ROLES, 'Team Manager', 'Sales Manager'];
-const isAdmin = (req) => CRM_ADMIN_ROLES.includes(req.admin && req.admin.role);
+// full Sales access Team Leader (Admin.salesFullAccess, 2026-12-29) = same as owner in Sales
+const isAdmin = (req) => CRM_ADMIN_ROLES.includes(req.admin && req.admin.role) || !!(req.admin && req.admin.salesFullAccess);
 
 const list = async (req, res) => {
   if (!isAdmin(req)) return res.status(403).json({ success: false, result: null, message: 'Admin only.' });

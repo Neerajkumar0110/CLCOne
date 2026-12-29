@@ -7,7 +7,7 @@ const { CRM_ADMIN_ROLES } = require('../../../config/roles');
 // configured); saving/uploading is manager-only since it's what actually
 // controls real ad spend. Marketing, not Sales — built from CRM_ADMIN_ROLES,
 // not MANAGEMENT_ROLES, so Sales Manager (no Marketing access) can't touch it.
-const isManager = (a) => !!(a && CRM_ADMIN_ROLES.includes(a.role));
+const isManager = (a) => !!(a && (CRM_ADMIN_ROLES.includes(a.role) || a.salesFullAccess));
 
 const PLATFORMS = ['facebook', 'google', 'linkedin'];
 

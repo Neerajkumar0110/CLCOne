@@ -51,7 +51,7 @@ export default function Calling() {
   const meta = useCallingMeta();
   const isManager = meta.tier === "manager" || meta.tier === "admin";
   const me = useSelector(selectCurrentAdmin);
-  const isAdmin = ADMIN_ROLES.includes(me?.role);
+  const isAdmin = ADMIN_ROLES.includes(me?.role) || !!me?.salesFullAccess;
   const TABS = BASE_TABS.filter((t) => (!t.managerOnly || isManager) && (!t.adminOnly || isAdmin));
   // Team Manager / Sales Manager: "Join live demo" while today's demo is open.
   const [demoJoin, setDemoJoin] = useState(false);

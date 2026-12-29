@@ -70,7 +70,8 @@ const loginWithPassword = async (req, res, { userModel }) => {
       _id: user._id,
       name: user.name,
       surname: user.surname,
-      role: user.role,
+      // full Sales access Team Leader (2026-12-29): the app treats them as Sales Manager, header keeps Team Leader
+      ...(user.salesFullAccess && user.role === "Team Leader" ? { role: "Sales Manager", roleLabel: "Team Leader", salesFullAccess: true } : { role: user.role }),
       email: user.email,
       photo: user.photo,
       token,

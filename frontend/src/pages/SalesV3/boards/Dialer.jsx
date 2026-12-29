@@ -157,7 +157,7 @@ export default function Dialer({ go }) {
       <div className="g2">
         <div className="card">
           <input ref={inRef} className="sv3-dialnum" type="tel" inputMode="tel" autoComplete="off" aria-label="Phone number" placeholder="Enter phone number" value={num} onChange={(e) => setNum(clean(e.target.value))} onKeyDown={(e) => e.key === "Enter" && !dialing && callTyped()} />
-          {isCloud && CAN_SEE_AGENT_NUMBER.includes(me?.role) && <div className="mut" style={{ fontSize: 12.5, textAlign: "center", marginTop: 6 }}>Rings this agent at: <b style={{ color: "#0F1E2B" }}>{agentPhone || "No phone number on file — add one in Settings"}</b></div>}
+          {isCloud && (CAN_SEE_AGENT_NUMBER.includes(me?.role) || !!me?.salesFullAccess) && <div className="mut" style={{ fontSize: 12.5, textAlign: "center", marginTop: 6 }}>Rings this agent at: <b style={{ color: "#0F1E2B" }}>{agentPhone || "No phone number on file — add one in Settings"}</b></div>}
           <div style={{ height: 14 }} />
           <div className="sv3-pad">
             {KEYS.slice(0, 11).map((k) => <button key={k} type="button" onClick={() => { setNum((p) => clean(p + k)); inRef.current?.focus(); }}>{k}</button>)}

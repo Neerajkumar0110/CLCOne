@@ -123,7 +123,14 @@ async function poolLinesPerAgent(campaignId) {
   // behind today's call target (services/calling/dailyTarget.js) → 1-2 extra lines, max 6;
   // the abandoned-call cap above still wins
   let boost = 0;
-  if (!tooMany) boost = await require('./dailyTarget').boostLines().catch(() => 0);
+  if (!tooMany) {
+    const [dayBoost, personBoost] = await Promise.all([
+      require('./dailyTarget').boostLines().catch(() => 0),
+      // every person 100 connected a day (services/calling/agentTarget.js, 2026-12-29)
+      require('./agentTarget').boostLines().catch(() => 0),
+    ]);
+    boost = Math.max(dayBoost, personBoost);
+  }
   const lines = tooMany ? 1 : Math.min(6, POOL_LINES_PER_AGENT + boost);
   poolPace.lines = lines;
   poolPace.tooMany = tooMany;

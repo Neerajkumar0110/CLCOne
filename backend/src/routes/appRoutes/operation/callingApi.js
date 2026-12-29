@@ -18,6 +18,18 @@ router.route('/daily-target').get(
   catchErrors(async (req, res) => res.json({ success: true, result: await require('../../../services/calling/dailyTarget').status() }))
 );
 
+// every Sales person 100 connected calls a day (services/calling/agentTarget.js, 2026-12-29):
+// own numbers for everyone, plus the whole floor for managers / Team Leaders / admins
+router.route('/agent-target').get(
+  catchErrors(async (req, res) => {
+    const T = require('../../../services/calling/agentTarget');
+    const { callingTier } = require('../../../controllers/appControllers/operation/callingController/permissions');
+    const lead = ['admin', 'manager'].includes(callingTier(req)) || req.admin.role === 'Team Leader';
+    const [me, team] = await Promise.all([T.mine(req.admin._id), lead ? T.teamStatus() : null]);
+    res.json({ success: true, result: { me, team } });
+  })
+);
+
 // ── campaigns ──────────────────────────────────────────────────────────
 router.route('/campaigns').get(catchErrors(c.campaignList));
 router.route('/campaigns').post(requireTier('manager'), catchErrors(c.campaignCreate));

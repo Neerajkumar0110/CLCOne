@@ -62,7 +62,7 @@ const PlayIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="cur
 export default function CallHistory() {
   const me = useSelector(selectCurrentAdmin);
   const ts = useTeamScope(); // Team Leader: me / team / one member
-  const seesAll = FULL_ACCESS_ROLES.includes(me?.role);
+  const seesAll = FULL_ACCESS_ROLES.includes(me?.role) || !!me?.salesFullAccess;
   const meta = useCallingMeta();
   const [campaigns, setCampaigns] = useState([]);
   const [draft, setDraft] = useState(BLANK);

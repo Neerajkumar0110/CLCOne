@@ -59,6 +59,49 @@ async function runOnce() {
     }
   }
 
+  // 1b) every person 100 connected a day (services/calling/agentTarget.js, 2026-12-29):
+  //     each person who is behind hears it themselves; management + Team Leaders get the list
+  const A = require('../services/calling/agentTarget');
+  if (A.TARGET) {
+    for (const h of [12, 15, 18]) {
+      if (mins >= h * 60 && mins < h * 60 + 30 && once(`people${h}`)) {
+        const exp = A.expectedNow(mins);
+        const rows = await A.people();
+        const behind = rows.filter((r) => !r.done && r.connected < exp * 0.9);
+        const { notifyUser } = require('../notify');
+        for (const r of behind) {
+          await notifyUser({
+            recipient: r._id,
+            module: 'Calling',
+            type: 'calling.target',
+            title: `Connected calls: ${r.connected} / ${A.TARGET}`,
+            body: `By ${h}:00 you should have about ${exp} connected calls — ${exp - r.connected} behind. Stay Available on the auto dialer; the next answered customers come to you first.`,
+            link: '/sales-v3/auto',
+          }).catch(() => {});
+        }
+        if (behind.length) {
+          const list = behind.slice(0, 15).map((r) => `${r.name} ${r.connected}`).join(' · ');
+          await tell(
+            `${behind.length} of ${rows.length} people behind on connected calls (${h}:00)`,
+            `Each person needs ${A.TARGET} connected a day — about ${exp} by now. Behind: ${list}${behind.length > 15 ? ` +${behind.length - 15} more` : ''}.`
+          );
+        }
+      }
+    }
+    if (mins >= T.END + 5 && mins < T.END + 60 && once('peopleResult')) {
+      const rows = await A.people();
+      if (rows.length) {
+        const done = rows.filter((r) => r.done);
+        const miss = rows.filter((r) => !r.done);
+        const fmt = (list) => list.map((r) => `${r.name} ${r.connected}`).join(' · ');
+        await tell(
+          `Connected target: ${done.length} of ${rows.length} people reached ${A.TARGET} today`,
+          `${miss.length ? `Missed: ${fmt(miss)}. ` : ''}${done.length ? `Reached: ${fmt(done)}.` : ''}`
+        );
+      }
+    }
+  }
+
   // 2) dialer stopped while people wait
   const s0 = T.START;
   if (mins >= s0 + 15 && mins < T.END && Date.now() - bootAt > STALL_MS && Date.now() - lastStallAlertAt > 60 * 60 * 1000) {

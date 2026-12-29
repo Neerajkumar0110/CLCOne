@@ -79,12 +79,14 @@ export default function ErpCrmApp() {
   const sidebarGap = isNavMenuClose ? 80 : 256;
   // /sales-v3 = Sales One Place (v3 design): its own sidebar, no CRM chrome.
   const { pathname, search } = useLocation();
-  const { canView, role } = usePermission();
+  const { canView, role, salesFull } = usePermission();
   // Every Sales user's screens / clicks / idle time — Sales roles only: POST
   // /workday/track is salesOnly, so it answered 403 to admins on every send.
   useActivityTracker(DEPARTMENT_ROLES.Sales.includes(role));
-  const salesAgent =canView('Sales') && !SALES_MANAGEMENT.includes(role);
-  const v3Target = salesAgent ? v3Path(pathname, search) : null;
+  // full Sales access Team Leader: Sales screens inside the CRM layout too (sidebar lists every Sales tab)
+  const salesAgent = canView('Sales') && (!SALES_MANAGEMENT.includes(role) || !!salesFull);
+  // full Sales access Team Leader: the main Dashboard is not in their sidebar (it is the Sales Dashboard) — land there
+  const v3Target = salesAgent ? (salesFull && (pathname === '/' || pathname === '/dashboard') ? '/sales-v3/dashboard' : v3Path(pathname, search)) : null;
   const isSalesV3 = pathname === '/sales-v3' || pathname.startsWith('/sales-v3/');
   // Only one tab (CRM or Sales One Place) runs the phone + call popups.
   const phoneTab = usePhoneTab();

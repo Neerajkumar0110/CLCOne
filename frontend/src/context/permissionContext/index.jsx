@@ -125,14 +125,14 @@ export function PermissionProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [current?.email, current?.role]);
+  }, [current?.email, current?.role, current?.salesFullAccess]);
 
   const canView = (moduleName) => matrix?.[moduleName]?.view ?? false;
   const canEdit = (moduleName) => matrix?.[moduleName]?.edit ?? false;
   const canDelete = (moduleName) => matrix?.[moduleName]?.delete ?? false;
 
   return (
-    <PermissionContext.Provider value={{ matrix, loading, role: current?.role, canView, canEdit, canDelete }}>
+    <PermissionContext.Provider value={{ matrix, loading, role: current?.role, salesFull: !!current?.salesFullAccess, canView, canEdit, canDelete }}>
       {children}
     </PermissionContext.Provider>
   );

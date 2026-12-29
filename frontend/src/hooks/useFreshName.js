@@ -8,13 +8,14 @@ import { selectCurrentAdmin } from '@/redux/auth/selectors';
 import * as actionTypes from '@/redux/auth/types';
 import { request } from '@/request';
 
-let done = false;
+// once per page load PER USER: logging out and in as someone else (no reload) reads the new profile too
+let doneFor = null;
 export default function useFreshName() {
   const me = useSelector(selectCurrentAdmin);
   const dispatch = useDispatch();
   useEffect(() => {
-    if (done || !me || !me._id || me.demoAccount) return;
-    done = true;
+    if (!me || !me._id || me.demoAccount || doneFor === String(me._id)) return;
+    doneFor = String(me._id);
     request.get({ entity: 'admin/profile/me' }).then((r) => {
       const p = r && r.success && r.result;
       if (!p || String(p._id) !== String(me._id)) return;

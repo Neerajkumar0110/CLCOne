@@ -49,7 +49,7 @@ async function findUnreached(q = {}, ids = null) {
 
 // GET /api/calling/lead-pool/unreached-new?from&to&source&stage&minCalls
 async function list(req, res) {
-  if (!CRM_ADMIN_ROLES.includes(req.admin.role)) return deny(res);
+  if (!CRM_ADMIN_ROLES.includes(req.admin.role) && !req.admin.salesFullAccess) return deny(res);
   const minCalls = Math.max(1, Number(req.query.minCalls) || 1);
   const all = await findUnreached({ ...req.query, source: '', stage: '' });
   const pick = all.filter(
@@ -78,7 +78,7 @@ async function list(req, res) {
 
 // POST /api/calling/lead-pool/unreached-new/requeue { ids: [] }
 async function requeue(req, res) {
-  if (!CRM_ADMIN_ROLES.includes(req.admin.role)) return deny(res);
+  if (!CRM_ADMIN_ROLES.includes(req.admin.role) && !req.admin.salesFullAccess) return deny(res);
   const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.slice(0, 2000).map(String) : [];
   if (!ids.length) return res.status(400).json({ success: false, result: null, message: 'Pick at least one lead.' });
   // checked again here — a lead someone spoke to since the list loaded is skipped

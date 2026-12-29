@@ -107,7 +107,7 @@ function Sidebar({ collapsible, isMobile = false }) {
   const { state: stateApp, appContextAction } = useAppContext();
   const { isNavMenuClose } = stateApp;
   const { navMenu } = appContextAction;
-  const { canView, canEdit, canDelete, role } = usePermission();
+  const { canView, canEdit, canDelete, role, salesFull } = usePermission();
   const { tickets } = useTickets();
   const openTicketsCount = tickets.filter((t) => t.status === 'Open').length;
   const { totalUnread } = useMessages();
@@ -337,13 +337,14 @@ function Sidebar({ collapsible, isMobile = false }) {
     const MY = { dashboard: 'My Day', 'team-360': 'My Attendance' };
     // Agents: only the new Sales design — its tabs right here under Sales, each
     // screen inside the CRM layout (no old Sales menu, no new tab).
-    if (ownOnly && canSales) {
+    // full Sales access Team Leader (2026-12-29): every Sales tab right here in the sidebar, inside the CRM
+    if ((ownOnly || salesFull) && canSales) {
       const Ic = section.Icon;
       const svg = (d) => (
         <span role="img" className="anticon"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg></span>
       );
-      const groups = sv3Groups(canView, role).map(([name, items]) => {
-        const kids = items.map(([k, l, ic]) => ({ key: `sales-v3/${k}`, icon: svg(SV3_ICON[ic]), label: SV3_MY[k] || l }));
+      const groups = sv3Groups(canView, role, !!salesFull).map(([name, items]) => {
+        const kids = items.map(([k, l, ic]) => ({ key: `sales-v3/${k}`, icon: svg(SV3_ICON[ic]), label: (ownOnly && SV3_MY[k]) || l }));
         return name === 'More' ? { key: 'sales-v3-more', label: 'More', icon: <AppstoreOutlined />, children: kids } : { type: 'group', key: `sales-v3-g-${name}`, label: name, children: kids };
       });
       return { key: 'sales', icon: Ic ? <Ic /> : undefined, label, children: groups, salesMenu: true };
@@ -511,6 +512,9 @@ function Sidebar({ collapsible, isMobile = false }) {
     .filter((item) => item.key !== 'website-enquiries' || ['owner', 'Super Admin', 'Admin'].includes(role))
     .filter((item) => !['tasks', 'tickets'].includes(item.key) || SUPER_ADMIN_ROLES.includes(role))
     .filter((item) => item.key !== 'self-task' || (!!role && !['Student', 'Learner'].includes(role)))
+    // full Sales access Team Leader (user ask 2026-12-29): these live inside Sales already (Reports, Performance, Finance Payments,
+    // User Management, Lead Capture Form) — no separate Reports / Finance / User Management / Support / Marketing sections
+    .filter((item) => !salesFull || !['reports-group', 'finance-group', 'user-management', 'support', 'marketing', 'dashboard', 'self-task'].includes(item.key)) // Dashboard + Self Task are Sales tabs too (no double tab)
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
       if (item.salesMenu) return item.children ? item.children.length > 0 : true;

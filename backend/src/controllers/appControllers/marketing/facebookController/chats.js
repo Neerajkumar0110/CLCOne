@@ -24,7 +24,7 @@ function allowed(req, res) {
 }
 // admin-only actions (e.g. re-queue every uncontacted chat lead)
 function adminOnly(req, res) {
-  if (req.admin && CRM_ADMIN_ROLES.includes(req.admin.role)) return true;
+  if (req.admin && (CRM_ADMIN_ROLES.includes(req.admin.role) || req.admin.salesFullAccess)) return true;
   res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin and Admin can do this.' });
   return false;
 }

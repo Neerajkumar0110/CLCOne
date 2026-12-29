@@ -17,7 +17,7 @@ import ChatChannels from './ChatChannels';
 import WhatsAppButton from './WhatsAppButton';
 import WorkdayWidget from '@/components/Workday';
 import TargetsButton from '@/components/TaskTargets';
-import CallTargetMeter from '@/components/CallTarget';
+import TargetsMenu from '@/components/CallTarget/TargetsMenu';
 import EnquiryQueueButton from '@/components/EnquiryQueue';
 import AssignedTickets from '@/components/AssignedTickets';
 import TeamTasksButton from '@/components/TeamTasksButton';
@@ -196,7 +196,8 @@ export default function HeaderContent() {
       {/* Sales targets set on tasks (2026-12-14) — shows only when the user has one */}
       <TargetsButton />
       {/* today's customer calls vs the daily target (min 1000) — managers / TLs (2026-12-28) */}
-      <CallTargetMeter />
+      {/* one Targets dropdown (2026-12-29): every Sales person 100 connected a day + min 1000 calls a day */}
+      <TargetsMenu />
       {/* enquiry-form leads — Sales Team Leaders call first (2026-12-18) */}
       <EnquiryQueueButton />
       {/* tickets Support gave this person — any department (2026-12-15) */}

@@ -138,7 +138,7 @@ export default function Dialer() {
   // looks it up fresh from Admin.phone when bridging), so a manual-entry
   // box here would just be misleading. Update it from Settings/HRMS instead.
   const currentAdmin = useSelector(selectCurrentAdmin);
-  const canSeeAgentNumber = CAN_SEE_AGENT_NUMBER_ROLES.includes(currentAdmin?.role);
+  const canSeeAgentNumber = CAN_SEE_AGENT_NUMBER_ROLES.includes(currentAdmin?.role) || !!currentAdmin?.salesFullAccess;
   const [agentPhone, setAgentPhone] = useState("");
   useEffect(() => {
     if (!currentAdmin?._id) return;

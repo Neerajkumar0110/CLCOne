@@ -107,8 +107,8 @@ const list = async (req, res) => {
       pages: Math.max(1, Math.ceil(total / limit)),
       options: { leaders: opt(leaderIds), agents: opt(agentIdsAll), hasAuto: agentIdsAll.some((x) => !x) },
       today: { sent: sentToday, limit: cfg.dailyMax, left: Math.max(0, cfg.dailyMax - sentToday) },
-      config: MANAGE.includes(req.admin.role) ? { enabled: cfg.enabled, dailyMax: cfg.dailyMax, withFiles: cfg.withFiles } : { enabled: cfg.enabled },
-      canManage: MANAGE.includes(req.admin.role),
+      config: (MANAGE.includes(req.admin.role) || !!req.admin.salesFullAccess) ? { enabled: cfg.enabled, dailyMax: cfg.dailyMax, withFiles: cfg.withFiles } : { enabled: cfg.enabled },
+      canManage: (MANAGE.includes(req.admin.role) || !!req.admin.salesFullAccess),
       rows: rows.map((r) => {
         const cb = r.callback && cbOf.get(String(r.callback));
         return {
@@ -250,7 +250,7 @@ const blocked = async (req, res) => {
       pages: Math.max(1, Math.ceil(total / limit)),
       options: { agents: [...agentMap].map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name)), hasAuto },
       stopAfter: STOP_AFTER_NOT_CONNECTED,
-      canManage: MANAGE.includes(req.admin.role),
+      canManage: (MANAGE.includes(req.admin.role) || !!req.admin.salesFullAccess),
       rows: rows.map((r) => {
         const l = leadOf.get(r.phone);
         return { ...r, name: (l && l.name) || r.contactName || '', stage: (l && l.stage) || '' };
@@ -260,7 +260,7 @@ const blocked = async (req, res) => {
 };
 
 const unblock = async (req, res) => {
-  if (!MANAGE.includes(req.admin.role)) return bad(res, 403, 'Only owner / Super Admin / Admin can do this.');
+  if (!(MANAGE.includes(req.admin.role) || !!req.admin.salesFullAccess)) return bad(res, 403, 'Only owner / Super Admin / Admin can do this.');
   try {
     await require('../../../../services/calling/noResponseNudge').unblock(req.body && req.body.phone, fullName(req.admin));
   } catch (e) {
@@ -271,7 +271,7 @@ const unblock = async (req, res) => {
 };
 
 const saveConfig = async (req, res) => {
-  if (!MANAGE.includes(req.admin.role)) return bad(res, 403, 'Only owner / Super Admin / Admin can change this.');
+  if (!(MANAGE.includes(req.admin.role) || !!req.admin.salesFullAccess)) return bad(res, 403, 'Only owner / Super Admin / Admin can change this.');
   const cfg = await require('../../../../services/calling/noResponseNudge').saveConfig(req.body || {}, fullName(req.admin));
   return res.status(200).json({ success: true, result: { enabled: cfg.enabled, dailyMax: cfg.dailyMax, withFiles: cfg.withFiles }, message: 'Saved' });
 };
