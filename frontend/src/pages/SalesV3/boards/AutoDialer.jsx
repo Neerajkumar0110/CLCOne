@@ -572,9 +572,18 @@ export default function AutoDialer() {
 
 // pie (call result) · line (calls per day / hour) · bar (by user) for the picked range — latest 1,000 calls
 function DialerCharts({ range, cr, agent }) {
-  const [from, to] = range === "custom" ? [dayStart(cr.from), dayEnd(cr.to)] : (RANGES.find((r) => r[0] === range) || RANGES[0])[2]();
+  // A range that ends "now" used new Date() on every render — the URL changed each time the
+  // page re-rendered (polls every few seconds), so the charts reloaded forever and stayed on the
+  // skeleton (2026-12-29). Now it ends at the end of today (stable) and refreshes once a minute.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => !document.hidden && setTick((n) => n + 1), 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+  let [from, to] = range === "custom" ? [dayStart(cr.from), dayEnd(cr.to)] : (RANGES.find((r) => r[0] === range) || RANGES[0])[2]();
+  if (to.getTime() > Date.now() - 60 * 1000) to = new Date(ist0(1).getTime() - 1);
   const qs = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), ...(agent ? { agent } : {}) }).toString();
-  const sample = useSample(`calling/history?${qs}`, undefined, [], { items: 200, maxPages: 5 });
+  const sample = useSample(`calling/history?${qs}`, undefined, [tick], { items: 200, maxPages: 5 });
   const key = { month: "month", lastmonth: "custom", "90": "custom", "365": "custom", all: "all" }[range] || range;
   const period = key === "custom" ? { key: "custom", from: range === "custom" ? cr.from : from.toISOString().slice(0, 10), to: range === "custom" ? cr.to : to.toISOString().slice(0, 10) } : { key };
   return (

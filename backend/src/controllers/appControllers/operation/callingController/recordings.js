@@ -85,6 +85,7 @@ const list = async (req, res) => {
 
   const [rows, count, facets] = await Promise.all([
     CallRecord.find(filter)
+      .select('-providerRaw.secret') // the webhook secret never goes to the browser
       .sort({ endedAt: -1, created: -1 })
       .skip((page - 1) * items)
       .limit(items)

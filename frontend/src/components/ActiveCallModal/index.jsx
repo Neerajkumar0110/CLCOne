@@ -138,6 +138,12 @@ const TIMELINES = [
   "Exploring Options",
 ];
 
+// Talked 3 min or more → the customer's real name + email are a must (user ask 2026-12-29)
+const MUST_CONTACT_SEC = 180;
+const isPlaceholderName = (n) => { const t = String(n || "").trim(); return !t || /^(whatsapp|instagram|facebook|messenger)\s*user$|^unknown|^customer$|^lead$|^n\/?a$|^\+?\d[\d\s-]*$/i.test(t); };
+const isEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || "").trim());
+const talkOf = (c) => (c?.answeredAt ? Number(c.duration) || Math.max(0, Math.round(((c.endedAt ? new Date(c.endedAt) : new Date()) - new Date(c.answeredAt)) / 1000)) : 0);
+
 // Format duration seconds to MM:SS
 // Instant Lead Pool re-dials of No Response / Not Interested leads are shown to
 // the user as a FRESH lead — the old negative stage / response stays hidden so
@@ -191,6 +197,71 @@ function playCallChime() {
     osc2.stop(now + 0.6);
   } catch (e) {
     // Audio autoplay policy guard
+  }
+}
+
+// Ringback while an outbound call is dialling / ringing (user ask 2026-12-29): the customer is
+// called first and the user's line joins only when they answer, so the user heard silence.
+// Now the browser plays the Indian ring-back tone — 400 Hz with a 25 Hz flutter, ring 0.4 s,
+// gap 0.2 s, ring 0.4 s, pause 2 s — until the customer answers or the call ends.
+function startRingback() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return () => {};
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(ctx.destination);
+    const tone = ctx.createOscillator();
+    tone.type = "sine";
+    tone.frequency.value = 400;
+    // 25 Hz amplitude flutter — what an Indian phone network ring-back sounds like
+    const am = ctx.createGain();
+    am.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 25;
+    const lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0.5;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(am.gain);
+    tone.connect(am);
+    am.connect(out);
+    tone.start();
+    lfo.start();
+    const VOL = 0.16;
+    const CYCLE = 3.0; // 0.4 on · 0.2 off · 0.4 on · 2.0 off
+    let next = ctx.currentTime + 0.05;
+    const schedule = () => {
+      while (next < ctx.currentTime + 6) {
+        const g = out.gain;
+        g.setValueAtTime(0, next);
+        g.linearRampToValueAtTime(VOL, next + 0.02);
+        g.setValueAtTime(VOL, next + 0.38);
+        g.linearRampToValueAtTime(0, next + 0.4);
+        g.setValueAtTime(0, next + 0.6);
+        g.linearRampToValueAtTime(VOL, next + 0.62);
+        g.setValueAtTime(VOL, next + 0.98);
+        g.linearRampToValueAtTime(0, next + 1.0);
+        next += CYCLE;
+      }
+    };
+    schedule();
+    const timer = setInterval(schedule, 2000);
+    return () => {
+      clearInterval(timer);
+      try {
+        out.gain.cancelScheduledValues(ctx.currentTime);
+        out.gain.setValueAtTime(0, ctx.currentTime);
+        tone.stop();
+        lfo.stop();
+      } catch (e) {
+        /* already stopped */
+      }
+      ctx.close().catch(() => {});
+    };
+  } catch (e) {
+    return () => {};
   }
 }
 
@@ -585,6 +656,13 @@ export default function ActiveCallModal() {
     // The customer picked up: an outcome must be picked when the call is
     // submitted, or the lead keeps its old stage (e.g. "No Response · Ringing"
     // from an earlier call) although they talked (2026-12-24, 7067913602).
+    if (closeAfter && talkOf(callData) >= MUST_CONTACT_SEC) {
+      const miss = [isPlaceholderName(contactName) && "the customer's full name", !isEmail(email) && "a valid email"].filter(Boolean);
+      if (miss.length) {
+        message.warning(`You talked ${Math.floor(talkOf(callData) / 60)} min — fill ${miss.join(" and ")} before you submit.`);
+        return;
+      }
+    }
     if (closeAfter && callData.answeredAt && !disposition) {
       message.warning("The customer picked up — pick what happened on the call (Call outcome) before you submit.");
       return;
@@ -674,6 +752,19 @@ export default function ActiveCallModal() {
     return () => window.removeEventListener("clc:call-alert", on);
   }, []);
   const callWindowShown = (isOpen || !!(callData && ["connected", "onhold", "ringing", "dialing"].includes(callData.status))) && !isMinimized;
+  // ring-back tone while our outbound call is dialling / ringing and nobody answered yet
+  const ringbackOn = !!(callData && callData.direction !== "Inbound" && ["dialing", "ringing"].includes(callData.status));
+  useEffect(() => {
+    if (!ringbackOn) return undefined;
+    const stop = startRingback();
+    // safety: a call that never reports back stops ringing after 60 s
+    const cap = setTimeout(stop, 60 * 1000);
+    return () => {
+      clearTimeout(cap);
+      stop();
+    };
+  }, [ringbackOn, callData?._id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     window.__clcCallWindow = callWindowShown;
     window.dispatchEvent(new CustomEvent("clc:call-window", { detail: { open: callWindowShown } }));
@@ -760,6 +851,10 @@ export default function ActiveCallModal() {
       ? (now - new Date(callData.answeredAt).getTime()) / 1000
       : (new Date(callData.endedAt || now).getTime() - new Date(callData.answeredAt).getTime()) / 1000
     : 0;
+
+  const mustContact = talkSeconds >= MUST_CONTACT_SEC;
+  const nameMissing = mustContact && isPlaceholderName(contactName);
+  const emailMissing = mustContact && !isEmail(email);
 
   // An ended call nobody answered must not keep saying "Dialing…" — say why it ended.
   const notConnectedText = (() => {
@@ -1051,9 +1146,10 @@ export default function ActiveCallModal() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <div>
                   <label className="incall-field-label">
-                    Full Name
+                    Full Name {mustContact && <span className="incall-req" title="Talked 3 min+ — required">* required</span>}
                   </label>
                   <Input
+                    status={nameMissing ? "error" : undefined}
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Enter customer name"
@@ -1075,9 +1171,10 @@ export default function ActiveCallModal() {
 
                 <div>
                   <label className="incall-field-label">
-                    Email Address
+                    Email Address {mustContact && <span className="incall-req" title="Talked 3 min+ — required">* required</span>}
                   </label>
                   <Input
+                    status={emailMissing ? "error" : undefined}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Customer email"

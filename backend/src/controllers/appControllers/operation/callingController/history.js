@@ -57,13 +57,27 @@ const list = async (req, res) => {
     if (q.to) filter.created.$lte = new Date(q.to);
   }
 
+  // providerRaw (Plivo's whole raw payload) is half of every row and the screens read only
+  // three of its fields — leave it out of the big read and fetch just those three (2026-12-29:
+  // the charts pull up to 1,000 rows and waited on it).
+  // One read: the page of rows with providerRaw cut down to those three fields.
+  if (typeof filter.campaign === 'string' && mongoose.isValidObjectId(filter.campaign)) filter.campaign = new mongoose.Types.ObjectId(filter.campaign);
   const [result, count] = await Promise.all([
-    CallRecord.find(filter)
-      .sort({ created: -1 })
-      .skip((page - 1) * items)
-      .limit(items)
-      .populate('campaign', 'name')
-      .lean(),
+    CallRecord.aggregate([
+      { $match: filter },
+      { $sort: { created: -1 } },
+      { $skip: (page - 1) * items },
+      { $limit: items },
+      {
+        $addFields: {
+          // $mergeObjects builds a NEW object (a plain {...} here would merge into the old one) —
+          // also keeps the webhook secret inside providerRaw out of the browser
+          providerRaw: {
+            $mergeObjects: [{ CallStatus: '$providerRaw.CallStatus', HangupCauseName: '$providerRaw.HangupCauseName', HangupCause: '$providerRaw.HangupCause' }],
+          },
+        },
+      },
+    ]).then((rows) => CallRecord.populate(rows, { path: 'campaign', select: 'name' })),
     CallRecord.countDocuments(filter),
   ]);
 

@@ -34,7 +34,8 @@ export function useSample(url, pick = (r) => r.result || [], deps = [], paged = 
   useEffect(() => {
     if (!url) return undefined;
     let live = true;
-    setS((x) => ({ ...x, loading: true, error: false }));
+    // refresh with data already on screen: keep it showing (no skeleton flash) until the new rows arrive
+    setS((x) => ({ ...x, loading: !x.rows.length, error: false }));
     const sep = url.includes("?") ? "&" : "?";
     const pageUrl = (n) => (paged ? `${url}${sep}page=${n}&${paged.itemsParam || "items"}=${paged.items}` : url);
     request.get({ entity: pageUrl(1) }).then(async (r) => {

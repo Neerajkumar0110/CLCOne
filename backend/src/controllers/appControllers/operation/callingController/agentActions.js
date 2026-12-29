@@ -293,6 +293,20 @@ const logDetails = async (req, res) => {
     if (missing.length) return res.status(400).json({ success: false, result: null, message: `Fill these before marking a prospect: ${missing.join(', ')}.` });
   }
 
+  // Talked 3 minutes or more (user ask 2026-12-29): the customer's real name and email are a
+  // must before the outcome is submitted — a placeholder like "WhatsApp user" does not count.
+  if (b.submitOutcome && !(hangupCall && LIVE_CALL_STATUSES.includes(rec.status))) {
+    const talk = rec.answeredAt ? Number(rec.duration) || Math.round(((rec.endedAt ? new Date(rec.endedAt) : new Date()) - new Date(rec.answeredAt)) / 1000) : 0;
+    if (talk >= 180) {
+      const nm = String(contactName || '').trim();
+      const placeholder = !nm || /^(whatsapp|instagram|facebook|messenger)\s*user$|^unknown|^customer$|^lead$|^n\/?a$|^\+?\d[\d\s-]*$/i.test(nm);
+      const em = String(email || '').trim();
+      const badEmail = !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em);
+      const miss = [placeholder && "the customer's full name", badEmail && 'a valid email'].filter(Boolean);
+      if (miss.length) return res.status(400).json({ success: false, result: null, message: `You talked ${Math.floor(talk / 60)} min — fill ${miss.join(' and ')} before you submit.` });
+    }
+  }
+
   if (contactName) rec.contactName = String(contactName).trim();
   if (notes != null) rec.notes = String(notes);
   if (dispCode) rec.disposition = dispCode;
