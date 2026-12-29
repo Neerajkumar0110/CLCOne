@@ -66,6 +66,9 @@ with open(path, 'w') as f:
 print("badge inserted")
 PYEOF
 
+echo "==> Product name -> CLC Code (title bar, About, Welcome)"
+node "$SRC_DIR/brand-editor.js" "$OVSC_DIR"
+
 echo "==> Restarting openvscode-server"
 systemctl restart openvscode-server
 sleep 1

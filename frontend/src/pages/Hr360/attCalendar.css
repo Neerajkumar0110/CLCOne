@@ -80,3 +80,17 @@ i.late { background: #f59e0b; } i.early { background: #ef4444; } i.pend { backgr
 .ac .ac-legend span { font-size: 10px; }
 .ac .ac-dayc dt, .ac .ac-dayc dd { font-size: 12px; line-height: 1.5; }
 .ac .ac-dayc dt { font-weight: 500; }
+
+/* approve / reject + add leave (2026-12-28) */
+.ac-lv { align-items: center; }
+.ac-lv > div { flex: 1; min-width: 0; }
+.ac-dec { display: inline-flex; gap: 4px; flex: none; }
+.ac-btn { height: 24px; padding: 0 8px; border-radius: 7px; border: 1px solid #dfe4ee; background: #fff; font: inherit; font-size: 10.5px; font-weight: 700; color: #172339; cursor: pointer; }
+.ac-btn:disabled { opacity: 0.6; cursor: default; }
+.ac-btn.ok { border: 0; color: #fff; background: #10b981; }
+.ac-btn.pri { border: 0; color: #fff; background: #5046e5; }
+.ac-add { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #eceef6; }
+.ac-add > b { display: block; font-size: 11px; margin-bottom: 6px; }
+.ac-add > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.ac-add select, .ac-add input { height: 26px; border: 1px solid #dfe4ee; border-radius: 7px; padding: 0 6px; font: inherit; font-size: 11px; background: #fff; color: #172339; }
+.ac-add input { flex: 1; min-width: 90px; }

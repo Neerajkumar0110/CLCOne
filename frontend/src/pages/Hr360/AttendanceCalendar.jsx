@@ -1,10 +1,12 @@
 // HRMS 360 › Attendance console → click an employee → their month calendar (2026-12-28).
 // Data: GET /api/hr360/attendance-calendar?person=<key>&month=YYYY-MM (services/hr360/attCalendar.js)
-// — desktop agent + dialer login + leaves + holidays + HR entries, read-only.
+// — desktop agent + dialer login + leaves + holidays + HR entries.
+// HR with edit access (canDecide) approves / rejects pending leave and adds leave
+// for a picked day right here (2026-12-28); both go through HRMS › Leave management.
 import React, { useEffect, useMemo, useState } from 'react';
 import { LeftOutlined, RightOutlined, CalendarOutlined } from '@ant-design/icons';
 import { request } from '@/request';
-import { Drawer, Avatar } from './ui';
+import { Drawer, Avatar, toast } from './ui';
 import './attCalendar.css';
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -46,8 +48,40 @@ const monthName = (m) => new Date(`${m}-01T00:00:00`).toLocaleDateString('en-IN'
 const dmy = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '');
 const todayKey = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
-export default function AttendanceCalendar({ personKey, name, onClose }) {
+const LEAVE_TYPES = ['Casual', 'Sick', 'Earned', 'Emergency', 'Comp-off', 'Half day', 'Unpaid', 'Other'];
+const leaveApi = {
+  status: (id, status) => request.post({ entity: `hr360/records/leave/${encodeURIComponent(`src:leave:0:${id}`)}/status`, jsonData: { status } }),
+  create: (body) => request.post({ entity: 'hr360/records/leave', jsonData: body }),
+};
+
+export default function AttendanceCalendar({ personKey, name, onClose, canDecide = false, onChanged }) {
   const [month, setMonth] = useState(todayKey().slice(0, 7));
+  const [rk, setRk] = useState(0);
+  const [busy, setBusy] = useState(null);
+  const [add, setAdd] = useState({ type: 'Casual', reason: '' });
+  const changed = () => {
+    setRk((k) => k + 1);
+    onChanged && onChanged();
+  };
+  const decide = async (l, status) => {
+    setBusy(l.id);
+    const r = await leaveApi.status(l.id, status);
+    setBusy(null);
+    if (r && r.success) {
+      toast(status === 'Approved' ? 'Leave approved' : 'Leave rejected');
+      changed();
+    } else toast((r && r.message) || 'Could not update the leave.', true);
+  };
+  const addLeave = async (dayKey) => {
+    setBusy('add');
+    const r = await leaveApi.create({ employee: name, leaveType: add.type, startDate: dayKey, endDate: dayKey, days: add.type === 'Half day' ? 0.5 : 1, reason: add.reason || undefined, status: 'Pending' });
+    setBusy(null);
+    if (r && r.success) {
+      toast('Leave added — waiting for approval');
+      setAdd({ type: 'Casual', reason: '' });
+      changed();
+    } else toast((r && r.message) || 'Could not add the leave.', true);
+  };
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [pick, setPick] = useState(null);
@@ -61,13 +95,13 @@ export default function AttendanceCalendar({ personKey, name, onClose }) {
       if (r && r.success) {
         setData(r.result);
         const t = todayKey();
-        setPick(r.result.days.find((d) => d.dayKey === t) || null);
+        setPick((cur) => r.result.days.find((d) => d.dayKey === (cur ? cur.dayKey : t)) || null);
       } else setError((r && r.message) || 'Could not load the calendar.');
     });
     return () => {
       live = false;
     };
-  }, [personKey, month]);
+  }, [personKey, month, rk]);
 
   const cells = useMemo(() => {
     if (!data) return [];
@@ -246,6 +280,22 @@ export default function AttendanceCalendar({ personKey, name, onClose }) {
                       )}
                       {pick.leave && <div className="ac-note leave">On {pick.leave.type} leave{pick.leave.reason ? ` — ${pick.leave.reason}` : ''}</div>}
                       {pick.pending && <div className="ac-note pend">{pick.pending} leave request waiting for approval</div>}
+                      {canDecide && !pick.leave && (
+                        <div className="ac-add">
+                          <b>Add leave on {dmy(`${pick.dayKey}T00:00:00`)}</b>
+                          <div>
+                            <select value={add.type} onChange={(e) => setAdd((a) => ({ ...a, type: e.target.value }))} aria-label="Leave type">
+                              {LEAVE_TYPES.map((t) => (
+                                <option key={t}>{t}</option>
+                              ))}
+                            </select>
+                            <input value={add.reason} onChange={(e) => setAdd((a) => ({ ...a, reason: e.target.value }))} placeholder="Reason (optional)" aria-label="Reason" />
+                            <button type="button" className="ac-btn pri" disabled={busy === 'add'} onClick={() => addLeave(pick.dayKey)}>
+                              {busy === 'add' ? 'Adding…' : '+ Add'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </>
                   ) : (
                     <p className="ac-hint">Click a day to see login, logout, hours and leave.</p>
@@ -283,7 +333,18 @@ export default function AttendanceCalendar({ personKey, name, onClose }) {
                             {dmy(l.to) !== dmy(l.from) ? ` – ${dmy(l.to)}` : ''} ({l.days || 1}d)
                           </b>
                           {l.reason && <small>{l.reason}</small>}
+                          {l.decisionBy && l.status !== 'Pending' && <small>by {l.decisionBy}</small>}
                         </div>
+                        {canDecide && l.status === 'Pending' && (
+                          <span className="ac-dec">
+                            <button type="button" className="ac-btn ok" disabled={busy === l.id} onClick={() => decide(l, 'Approved')}>
+                              Approve
+                            </button>
+                            <button type="button" className="ac-btn" disabled={busy === l.id} onClick={() => decide(l, 'Rejected')}>
+                              Reject
+                            </button>
+                          </span>
+                        )}
                       </div>
                     ))
                   ) : (

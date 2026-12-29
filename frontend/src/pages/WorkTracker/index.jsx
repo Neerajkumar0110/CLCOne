@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { FieldTimeOutlined, RiseOutlined } from "@ant-design/icons";
+import "@/style/partials/hubPremium.css";
 // Shared modal look (lv-close, wm-modal, keyframes) + this page's styles — Sales 360° uses them.
 import "@/components/Workday/workday.css";
 import "./worktracker.css";
@@ -58,7 +59,7 @@ export default function WorkTracker() {
   if (erpTab === "tasks" && ["owner", "Super Admin", "Admin"].includes(me && me.role)) return <Navigate to="/tasks" replace />;
 
   return (
-    <div className="hub-stack">
+    <div className="hub-stack hub-premium" data-page="worktracker">
       <div className="wt-seg" role="tablist" aria-label="Work & Leave Tracker">
         {TABS.map(([k, l, Icon, sub]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>

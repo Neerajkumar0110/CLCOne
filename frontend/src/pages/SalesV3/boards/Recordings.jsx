@@ -5,6 +5,9 @@ import { useSelector } from "react-redux";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
 import { useTeamScope } from "../teamScope";
+import SalesInsights, { useSample } from "../components/SalesInsights";
+// the charts panel's period for a range filter
+const periodOf = (f) => (f.range === "custom" ? { key: "custom", from: f.from, to: f.to } : { key: { "7d": "7", "15d": "15", "30d": "30" }[f.range] || f.range });
 
 // v3 design — S3Recordings (+ C7 Recording popup). Data, same as before:
 //   GET calling/recordings?q&agent&direction&status&campaign&from&to&page&items
@@ -12,8 +15,11 @@ import { useTeamScope } from "../teamScope";
 //   GET calling/recordings/:id → { url, durationSec, status } for the player
 const RANGES = [
   ["today", "Today"],
+  ["yesterday", "Yesterday"],
   ["7d", "7 days"],
+  ["15d", "15 days"],
   ["30d", "30 days"],
+  ["month", "This month"],
   ["all", "All time"],
   ["custom", "Custom"],
 ];
@@ -26,8 +32,11 @@ const istDayStart = (days) => {
 };
 const rangeParams = (f) => {
   if (f.range === "today") return { from: istDayStart(0).toISOString() };
+  if (f.range === "yesterday") return { from: istDayStart(1).toISOString(), to: new Date(istDayStart(0).getTime() - 1).toISOString() };
   if (f.range === "7d") return { from: istDayStart(6).toISOString() };
+  if (f.range === "15d") return { from: istDayStart(14).toISOString() };
   if (f.range === "30d") return { from: istDayStart(29).toISOString() };
+  if (f.range === "month") return { from: new Date(`${new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 8)}01T00:00:00+05:30`).toISOString() };
   if (f.range === "custom") {
     const out = {};
     if (f.from) out.from = new Date(`${f.from}T00:00:00+05:30`).toISOString();
@@ -116,6 +125,13 @@ export default function Recordings() {
   useEffect(() => {
     request.get({ entity: "calling/campaigns?items=100" }).then((r) => r?.success && setCampaigns(r.result || []));
   }, []);
+  const sampleQs = (() => {
+    const p = new URLSearchParams();
+    ["q", "agent", "direction", "campaign", "status"].forEach((k) => f[k] && p.set(k, f[k]));
+    Object.entries(rangeParams(f)).forEach(([k, v]) => p.set(k, v));
+    return p.toString();
+  })();
+  const sample = useSample(`calling/recordings?${sampleQs}`, undefined, [tick], { items: 200, maxPages: 5 });
   useEffect(() => {
     let live = true;
     setD((x) => ({ ...x, loading: true, error: false }));
@@ -224,6 +240,23 @@ export default function Recordings() {
           </div>
         </div>
       </section>
+      <SalesInsights
+        title="Recordings overview"
+        noun="recording"
+        drill="calls"
+        rows={sample.rows}
+        total={sample.total}
+        loading={sample.loading}
+        error={sample.error}
+        period={periodOf(f)}
+        dateOf={(r) => r.at}
+        donutOf={(r) => (STATUS[r.recordingStatus] || [r.recordingStatus || "—"])[0]}
+        donutColors={{ Recorded: "#0aac23", Processing: "#98a2b3", "Not recorded": "#dc3c3d" }}
+        donutTitle="Recording status"
+        trendTitle="Calls per day"
+        barOf={(r) => r.agentName || "—"}
+        barTitle="Calls by user"
+      />
 
       <div className="g2" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,320px),1fr))" }}>
         <div style={{ gridColumn: d.seesAll ? "span 2" : "1 / -1", minWidth: 0 }} className="tw sv3-rec">

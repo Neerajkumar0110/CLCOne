@@ -1,10 +1,13 @@
 import React, { Suspense, lazy, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePermission } from "@/context/permissionContext";
+import { useSelector } from "react-redux";
+import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import SalesTheme from "@/components/SalesTheme";
 import "./sv3.css";
 import "./sv3-app.css";
 import "./popups.css";
+import "./sv3-premium.css"; // radius + gradient on every Sales screen (2026-12-28)
 import "./sv3-theme.css"; // follows the CRM theme picker (dark mode / palettes)
 import { PopupProvider } from "./popups/Popups";
 import HeaderContent from "@/apps/Header/HeaderContainer";
@@ -33,6 +36,16 @@ const Team = lazy(() => import("./boards/Team"));
 const Payments = lazy(() => import("./boards/Payments"));
 const TeamTasks = lazy(() => import("@/pages/AttendanceErp/admin/LeaderTaskManager"));
 const AdChatInbox = lazy(() => import("@/pages/Leads/AdChatInbox"));
+// Sales screens that live elsewhere in the CRM too (same component, both places — 2026-12-28)
+const UserManagement = lazy(() => import("@/pages/UserManagement"));
+const WorkTracker = lazy(() => import("@/pages/WorkTracker"));
+const CrmReports = lazy(() => import("@/pages/Reports"));
+const Performance = lazy(() => import("@/pages/Performance"));
+const CaptureHub = lazy(() => import("@/pages/CaptureHub"));
+const FinancePayments = lazy(() => import("@/pages/FinancePayments"));
+const AdminTasks = lazy(() => import("@/pages/AdminTasks"));
+const SelfTask = lazy(() => import("@/pages/SelfTask"));
+const SHARED = { users: UserManagement, worktracker: WorkTracker, allreports: CrmReports, performance: Performance, capture: CaptureHub, finpayments: FinancePayments, crmtasks: AdminTasks, selftask: SelfTask };
 import { D, GROUPS, MY, MANAGEMENT, visibleGroups } from "./nav";
 
 // One screen failing (a runtime error, or a screen file that no longer exists after a new deploy)
@@ -63,6 +76,14 @@ class BoardGuard extends React.Component {
 }
 
 function Board({ k, ownOnly, go, keys }) {
+  const Shared = SHARED[k];
+  if (Shared) {
+    return (
+      <div className="sv3-embed sv3-shared" data-screen={k}>
+        <Shared inSales />
+      </div>
+    );
+  }
   switch (k) {
     case "dashboard":
       return <Dashboard ownOnly={ownOnly} go={go} />;
@@ -112,8 +133,9 @@ export default function SalesV3({ embedded = false }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { canView, role } = usePermission();
+  const me = useSelector(selectCurrentAdmin);
   const ownOnly = !MANAGEMENT.includes(role);
-  const groups = visibleGroups(canView, role);
+  const groups = visibleGroups(canView, role, !!me?.salesFullAccess);
   const keys = groups.flatMap(([, items]) => items.map(([k]) => k));
   const want = pathname.split("/")[2] || "dashboard";
   const active = keys.includes(want) ? want : keys[0] || "dashboard";

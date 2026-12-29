@@ -7,6 +7,8 @@ import useBusinessLock from "@/hooks/useBusinessLock";
 import { useCallingMeta, openTel, CAMPAIGN_TYPES, PRIORITIES } from "@/pages/Calling/shared";
 import { Head, Modal, Pager, Skel, Empty, Fail, nf, fmtDay } from "../ui";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
+import SalesInsights, { PeriodFilter, usePeriod, periodRange, inPeriod, useSample } from "../components/SalesInsights";
+import CallsInPeriod from "../components/CallsInPeriod";
 
 // v3 design — S3More: Live Demos · Candidates · Calls Dashboard · Campaigns (+ C8 campaign
 // edit + add lead). Each tab is its own sidebar item; the tab row switches between them.
@@ -28,13 +30,17 @@ function Demos() {
   const [d, setD] = useState({ data: null, loading: true, error: false });
   const [joining, setJoining] = useState(false);
   const [day, setDay] = useState("");
+  const [period, setPeriod] = usePeriod("sales.demos", "all"); // by demo day
+  const pRange = useMemo(() => periodRange(period), [period]);
+  const demoAt = (b) => (b.date ? `${b.date}T18:00:00+05:30` : b.created);
   const load = () => request.get({ entity: "calling/demos" }).then((r) => setD(r?.success ? { data: r.result, loading: false, error: false } : { data: null, loading: false, error: true }));
   useEffect(() => {
     load();
     const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, []);
-  const items = d.data?.items || [];
+  const itemsAll = d.data?.items || [];
+  const items = itemsAll.filter((b) => inPeriod(demoAt(b), pRange));
   const days = useMemo(() => [...new Set(items.map((b) => b.date))].sort((a, b) => (a < b ? 1 : -1)), [items]);
   const rows = items.filter((b) => !day || b.date === day).sort((a, b) => (a.date < b.date ? 1 : -1));
   const cnt = (s) => items.filter((b) => b.status === s).length;
@@ -49,11 +55,15 @@ function Demos() {
   const dayLabel = (k) => (k === d.data?.today ? "Today 6 PM" : dayjs(k).format("D MMM"));
   return (
     <>
+      <div className="row"><PeriodFilter value={period} onChange={(v) => { setPeriod(v); setDay(""); }} /></div>
       <div className="kpis">
         {[["Booked", cnt("booked")], ["Joined", cnt("attended")], ["Cancelled", cnt("cancelled")], ["Missed twice", cnt("missed")]].map(([l, v]) => (
           <div key={l} className="kpi"><div className="l">{l}</div><div className="v">{d.loading ? <span className="skel" style={{ display: "block", height: 26, width: "50%" }} /> : nf(v)}</div></div>
         ))}
       </div>
+      <SalesInsights title="Demos overview" noun="demo" rows={items} loading={d.loading} error={d.error} period={period} dateOf={demoAt}
+        donutOf={(b) => (DEMO[b.status] || DEMO.booked)[0]} donutColors={{ Booked: "#257de0", Joined: "#0aac23", "Missed twice": "#dc3c3d", Cancelled: "#98a2b3" }} donutTitle="Demo status"
+        trendTitle="Demos per day" barOf={(b) => b.agentName || "—"} barTitle="Demos booked by user" />
       <div className="card">
         <div className="ch">
           <div><h3>Live Demo — Mon–Sat, 6:00–7:00 PM</h3><p>{d.data ? <>Today: <b>{WINDOW[d.data.todayWindow] || ""}</b>{d.data.todayLive ? " · ● Live" : ""}</> : "Same list, same copy-link and status actions"}</p></div>
@@ -97,6 +107,10 @@ function Demos() {
 function Candidates({ ownOnly = false }) {
   const subs = subStatusesFor("Enrolled") || [];
   const BL = { q: "", sub: "", owner: "" };
+  const [period, setPeriod] = usePeriod("sales.candidates", "all"); // by enrolled date
+  const pr = periodRange(period);
+  const istKey = (ms) => new Date(ms + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const enrolledQs = pr.from ? { enrolledFrom: istKey(pr.from), enrolledTo: istKey(pr.to - 1) } : {};
   const [draft, setDraft] = useState(BL);
   const [f, setF] = useState(BL);
   const [page, setPage] = useState(1);
@@ -117,6 +131,7 @@ function Candidates({ ownOnly = false }) {
     if (f.sub) p.set("subStatus", f.sub);
     if (ownOnly) p.set("teamView", "mine");
     else if (f.owner) p.set("assignedUser", f.owner);
+    Object.entries(enrolledQs).forEach(([k, v]) => p.set(k, v));
     request.get({ entity: `lead/by-stage?${p}` }).then((r) => {
       if (!live) return;
       setD(r?.success ? { rows: r.result || [], count: r.pagination?.count || 0, pages: r.pagination?.pages || 1, loading: false, error: false } : { rows: [], count: 0, pages: 1, loading: false, error: true });
@@ -124,7 +139,9 @@ function Candidates({ ownOnly = false }) {
     return () => {
       live = false;
     };
-  }, [f, page, per, tick, ownOnly]);
+  }, [f, page, per, tick, ownOnly, enrolledQs.enrolledFrom, enrolledQs.enrolledTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chartQs = new URLSearchParams({ stage: "Enrolled", pool: "all", ...(f.q ? { q: f.q } : {}), ...(f.sub ? { subStatus: f.sub } : {}), ...(ownOnly ? { teamView: "mine" } : f.owner ? { assignedUser: f.owner } : {}), ...enrolledQs }).toString();
+  const sample = useSample(`lead/by-stage?${chartQs}`, undefined, [tick], { items: 200, maxPages: 5 });
   const apply = (n) => {
     setF(n);
     setDraft(n);
@@ -133,6 +150,10 @@ function Candidates({ ownOnly = false }) {
   const name = (a) => [a.name, a.surname].filter(Boolean).join(" ");
   return (
     <>
+      <div className="row"><PeriodFilter value={period} onChange={(v) => { setPeriod(v); setPage(1); }} /></div>
+      <SalesInsights title="Candidates overview" noun="candidate" rows={sample.rows} total={sample.total} loading={sample.loading} error={sample.error} period={period}
+        dateOf={(l) => l.enrolledAt || l.updated || l.created} donutOf={(l) => l.subStatus || "Enrolled"} donutTitle="Candidate status"
+        trendTitle="Enrolled per day" barOf={(l) => l.assignedUserName || l.assignedUser?.name || "—"} barTitle="Candidates by counsellor" />
       <section className="fp" aria-label="Filters">
         <div className="fgrid">
           <label className="fld">Search<input className="in" placeholder="Name, email, phone…" value={draft.q} onChange={(e) => setDraft({ ...draft, q: e.target.value })} onKeyDown={(e) => e.key === "Enter" && apply({ ...draft, q: e.currentTarget.value })} /></label>
@@ -237,6 +258,7 @@ function CallsDash() {
         )}
         <div className="legend"><span><i className="dot" style={{ background: "#0F766E" }} />This period</span><span><i className="dot" style={{ background: "#94A3B8" }} />Previous period</span></div>
       </div>
+      <CallsInPeriod storageKey="sales.callsdash" title="Calls in a period" barOf={(r) => r.agentName || "—"} barTitle="Calls by agent" />
       <div className="also"><b style={{ color: "#0F1E2B" }}>Moved, not lost:</b><a href="/sales-v3/reports">KPI tiles, calls by agent, status split → Call Reports</a><a href="/sales-v3/history">Calls table → Call History</a></div>
     </>
   );
@@ -415,6 +437,7 @@ function Campaigns({ modal, setModal }) {
   };
   return (
     <>
+      <CallsInPeriod storageKey="sales.campaigns" title="Campaign calls" barOf={(r) => r.campaign?.name || (r.direction === "Inbound" ? "Inbound" : "No campaign")} barTitle="Calls by campaign" />
       <div className="row">
         <label className="srch" style={{ flex: "0 1 360px" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6B79" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.3-4.3" /></svg>

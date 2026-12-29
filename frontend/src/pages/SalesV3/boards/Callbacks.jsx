@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import SalesInsights from "../components/SalesInsights";
 import { message } from "antd";
 import { useSelector } from "react-redux";
 import { request } from "@/request";
@@ -40,6 +41,7 @@ const RANGES = [
   ["7", "7 days"],
   ["15", "15 days"],
   ["30", "30 days"],
+  ["month", "This month"],
   ["custom", "Custom"],
   ["all", "All"],
 ];
@@ -55,6 +57,7 @@ function rangeOf(key, custom) {
     return [dayStart(y), dayEnd(y)];
   }
   if (key === "custom") return custom.from && custom.to ? [dayStart(custom.from), dayEnd(custom.to)] : null;
+  if (key === "month") return [dayStart(`${today.slice(0, 8)}01`), dayEnd(today)];
   const n = parseInt(key, 10);
   return [dayStart(istDay(Date.now() - (n - 1) * 864e5)), dayEnd(today)];
 }
@@ -153,6 +156,22 @@ export default function Callbacks() {
           </button>
         ))}
       </div>
+
+      <SalesInsights
+        title="Callbacks overview"
+        noun="callback"
+        rows={data ? TABS.flatMap(([k, l]) => (data[k] || []).map((cb) => ({ ...cb, _list: l }))) : []}
+        loading={!data && !failed}
+        error={failed && !data}
+        period={{ key: range, from: custom.from, to: custom.to }}
+        dateOf={(cb) => cb.scheduledAt}
+        donutOf={(cb) => cb._list}
+        donutColors={{ Overdue: "#dc3c3d", Today: "#257de0", Upcoming: "#6a4ce2", Completed: "#0aac23" }}
+        donutTitle="Callback lists"
+        trendTitle="Callbacks per day"
+        barOf={(cb) => cb.assignedAgentName || "—"}
+        barTitle="Callbacks by user"
+      />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {!data && !failed && [0, 1, 2].map((i) => <div key={i} className="skel" style={{ height: 64 }} />)}

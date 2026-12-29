@@ -69,6 +69,9 @@ const routerApp = (entity, controllerIn) => {
   if (entity === 'team') {
     router.route(`/${entity}/mine`).get(catchErrors(controller['mine']));
     router.route(`/${entity}/all`).get(catchErrors(controller['all']));
+    router.route(`/${entity}/my-pool`).get(catchErrors(controller['myPool']));
+    router.route(`/${entity}/my-add`).post(catchErrors(controller['myAdd']));
+    router.route(`/${entity}/my-remove`).post(catchErrors(controller['myRemove']));
   }
 
   if (entity === 'call') {

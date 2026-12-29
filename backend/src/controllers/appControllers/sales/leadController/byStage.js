@@ -113,6 +113,7 @@ async function buildLeadListFilter(q, scopeUsers = null) {
   if (!filter.callBackAt) range('callBackAt', q.callbackFrom, q.callbackTo);
   range('nextFollowUpAt', q.followUpFrom, q.followUpTo);
   range('created', q.createdFrom, q.createdTo);
+  range('enrolledAt', q.enrolledFrom, q.enrolledTo); // Sales › Candidates date filter (2026-12-28)
   // `filter` may already hold the search box's own top-level $or.
   return and.length ? { $and: [filter, ...and] } : filter;
 }

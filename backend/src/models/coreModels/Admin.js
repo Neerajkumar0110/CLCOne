@@ -54,6 +54,10 @@ const adminSchema = new Schema({
     default: 'owner',
     enum: ROLES,
   },
+  // 2026-12-29 (user ask: "amit team leader ko sales ka sab kuch"): a Team Leader with this on keeps
+  // the Team Leader title but every Sales screen treats them as Sales Manager (company-wide Sales data),
+  // plus Ad Chats and Finance Payments. Applied per request in createAuthMiddleware/isValidAuthToken.js.
+  salesFullAccess: { type: Boolean, default: false },
   // Only meaningful when role === 'Finance' — picks which finance position
   // ("Finance Manager" / "Finance Executive" / "Finance Support") this user holds.
   subRole: {

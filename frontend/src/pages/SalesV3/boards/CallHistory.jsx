@@ -12,6 +12,7 @@ import { CallerDetail, SendProspect } from "../popups/CallPopups";
 import { RecordingModal } from "./Recordings";
 import { codeText } from "@/utils/callResponse";
 import { useTeamScope } from "../teamScope";
+import SalesInsights, { useSample } from "../components/SalesInsights";
 
 // v3 design — S3CallHistory. Data: GET calling/history (q, campaign, agent, status,
 // disposition, direction, from, to, page, items). Play = C7 Recording
@@ -33,7 +34,7 @@ const RESULT = {
 // "Connected" only when the customer answered, the user's own leg answered and there was talk time.
 // A call the customer answered but no user ever picked up is "Not picked", not Connected, and busy /
 // no-answer stored as "failed" + what the provider said read as Busy / Not answered.
-function resultOf(r) {
+export function resultOf(r) {
   const said = String(r.providerRaw?.CallStatus || "").toLowerCase();
   if (["connected", "completed"].includes(r.status)) {
     if (r.missedByAgent && r.agentName) return ["User didn't pick", "b rd", `The customer picked up and waited ${r.duration || 0}s — ${r.agentName}'s phone was not answered. No talk happened.`];
@@ -44,11 +45,16 @@ function resultOf(r) {
   return RESULT[r.status] || [r.status || "—", "b gy"];
 }
 const RANGES = [
-  ["today", "Today", () => dayjs().startOf("day")],
-  ["7d", "7 days", () => dayjs().subtract(6, "day").startOf("day")],
-  ["30d", "30 days", () => dayjs().subtract(29, "day").startOf("day")],
+  ["today", "Today", () => [dayjs().startOf("day"), null]],
+  ["yesterday", "Yesterday", () => [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")]],
+  ["7d", "7 days", () => [dayjs().subtract(6, "day").startOf("day"), null]],
+  ["15d", "15 days", () => [dayjs().subtract(14, "day").startOf("day"), null]],
+  ["30d", "30 days", () => [dayjs().subtract(29, "day").startOf("day"), null]],
+  ["month", "This month", () => [dayjs().startOf("month"), null]],
   ["custom", "Custom", null],
 ];
+// the charts panel's period for a range filter
+const periodOf = (f) => (f.range === "custom" ? { key: "custom", from: f.from, to: f.to } : { key: { "7d": "7", "15d": "15", "30d": "30" }[f.range] || f.range });
 const BLANK = { q: "", status: "", agent: "", direction: "", campaign: "", disposition: "", range: "7d", from: "", to: "" };
 const typeOf = (r) => (r.instantLead ? "Facebook lead" : r.direction === "Inbound" ? "Inbound" : /pool/i.test(r.campaign?.name || "") ? "Lead pool" : "Dialer / callbacks");
 const PlayIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>;
@@ -78,7 +84,11 @@ export default function CallHistory() {
     if (f.range === "custom") {
       if (f.from) p.set("from", dayjs(f.from).startOf("day").toISOString());
       if (f.to) p.set("to", dayjs(f.to).endOf("day").toISOString());
-    } else p.set("from", (RANGES.find((r) => r[0] === f.range) || RANGES[1])[2]().toISOString());
+    } else {
+      const [a, b] = (RANGES.find((r) => r[0] === f.range) || RANGES[2])[2]();
+      p.set("from", a.toISOString());
+      if (b) p.set("to", b.toISOString());
+    }
     request.get({ entity: `calling/history?${p}` }).then((r) => {
       if (!live) return;
       if (r?.success) setD({ rows: r.result || [], count: r.pagination?.count || 0, pages: r.pagination?.pages || 1, loading: false, error: false });
@@ -89,6 +99,20 @@ export default function CallHistory() {
     };
   }, [f, page, per, tick]);
 
+  const sampleQs = (() => {
+    const p = new URLSearchParams();
+    ["q", "status", "agent", "campaign", "disposition", "direction"].forEach((k) => f[k] && p.set(k, f[k]));
+    if (f.range === "custom") {
+      if (f.from) p.set("from", dayjs(f.from).startOf("day").toISOString());
+      if (f.to) p.set("to", dayjs(f.to).endOf("day").toISOString());
+    } else {
+      const [a, b] = (RANGES.find((r) => r[0] === f.range) || RANGES[2])[2]();
+      p.set("from", a.toISOString());
+      if (b) p.set("to", b.toISOString());
+    }
+    return p.toString();
+  })();
+  const sample = useSample(`calling/history?${sampleQs}`, undefined, [tick], { items: 200, maxPages: 5 });
   const apply = (n) => {
     setF(n);
     setDraft(n);
@@ -158,6 +182,23 @@ export default function CallHistory() {
           </div>
         </div>
       </section>
+      <SalesInsights
+        title="Calls overview"
+        rows={sample.rows}
+        total={sample.total}
+        loading={sample.loading}
+        error={sample.error}
+        period={periodOf(f)}
+        dateOf={(r) => r.startedAt || r.created}
+        donutOf={(r) => resultOf(r)[0]}
+        donutColors={{ Connected: "#0aac23", "Not answered": "#98a2b3", Busy: "#f2a600", Failed: "#dc3c3d", "Not picked": "#f47230" }}
+        donutTitle="Call result"
+        trendTitle="Calls per day"
+        barOf={(r) => r.agentName || "—"}
+        barTitle="Calls by agent"
+        drill="calls"
+        noun="call"
+      />
 
       <div className="tw">
         <table>

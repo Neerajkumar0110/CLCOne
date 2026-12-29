@@ -89,14 +89,14 @@ const S = {
   },
   leave: {
     noun: 'Leave request',
-    fields: ['*employee|Employee|person', '*leaveType|Leave type|enum|Casual,Sick,Earned,Comp-off,Maternity,Paternity,Bereavement,Unpaid,Half day', 'startDate|Start date|date', 'endDate|End date|date', 'days|Days|number', 'balance|Balance|number', 'approver|Approver|person', 'status|Status|status', 'reason|Reason|long|hidden'],
+    fields: ['*employee|Employee|person', '*leaveType|Leave type|enum|Casual,Sick,Earned,Emergency,Comp-off,Maternity,Paternity,Bereavement,Unpaid,Half day,Other', 'startDate|Start date|date', 'endDate|End date|date', 'days|Days|number', 'balance|Balance|number', 'approver|Approver|person', 'status|Status|status', 'reason|Reason|long|hidden'],
     statuses: 'Pending,Approved,Rejected,Cancelled',
     kpis: [['today', ['startDate', 'endDate', { status: 'Approved' }], 'On leave today'], ['count', { status: 'Pending' }], ['sum', 'days', 'Days taken'], ['count', { leaveType: 'Comp-off' }, 'Comp-off requests']],
     charts: { pie: 'leaveType', bar: 'status', trend: 'startDate' },
   },
   ledger: {
     noun: 'Leave ledger row',
-    fields: ['*employee|Employee|person', '*leaveType|Leave type|enum|Casual,Sick,Earned,Comp-off,Unpaid', 'opening|Opening|number', 'accrued|Accrued|number', 'used|Used|number', 'adjustment|Adjustment|number', 'closing|Closing|number', 'status|Status|status', 'year|Year|text|hidden'],
+    fields: ['*employee|Employee|person', '*leaveType|Leave type|enum|Casual,Sick,Earned,Emergency,Comp-off,Unpaid,Other', 'opening|Opening|number', 'accrued|Accrued|number', 'used|Used|number', 'adjustment|Adjustment|number', 'closing|Closing|number', 'status|Status|status', 'year|Year|text|hidden'],
     statuses: GEN,
     kpis: [['sum', 'opening'], ['sum', 'accrued'], ['sum', 'used'], ['sum', 'closing']],
     charts: { pie: 'leaveType', bar: 'employee', trend: 'created' },

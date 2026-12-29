@@ -26,6 +26,9 @@ import { tablePagination } from '../components/ui';
 import { PROJECT_ACCEPT, PROJECT_FILES_LABEL } from '../projectFiles';
 import ActivityRules from '../components/ActivityRules';
 import ProjectDocs from './ProjectDocs';
+import LearnerProjects, { splitCode } from './LearnerProjects';
+import growthApi from '../Growth/api';
+import { STATUS as AL_STATUS, statusOf as alStatusOf } from '../Growth/projectsShared';
 import { PeriodFilter, InsightPanel, usePeriod, periodRange, inPeriod, STATUS as VIZ, SERIES } from '@/components/LmsUi/Insights';
 
 // period + chart buckets for Project assigning (LMS gaps PDF #04/#15, 2026-12-27)
@@ -257,7 +260,7 @@ function ManageProjects() {
       <div className="lms-portal-head">
         <div>
           <h2><ProjectOutlined /> Projects</h2>
-          <p>Every project screen in one place: <b>Project assigning</b> = one project per learner with milestones and reviews (learner: My Project) · <b>Project allocation</b> = one brief to many learners with a deadline timer (learner: Allocated projects).</p>
+          <p>Every project screen in one place: <b>Project assigning</b> = one project per learner with milestones and reviews (learner: My Project) · <b>Project allocation</b> = one brief to many learners with a deadline timer (learner: My Project too).</p>
         </div>
         {pTab === 'projects' && <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>Assign project</Button>}
       </div>
@@ -983,104 +986,67 @@ function ProjectBlock({ p, onChanged }) {
   );
 }
 
+// Learner: ONE "My Project" page for every project (user ask 2026-12-28) — Project
+// Manager assignments (milestones, reviews) and Support allocations (deadline timer;
+// was the separate "Allocated projects" tab) in one gallery, the picked one opens below.
+const PJ_TONE2 = { assigned: 'mut', in_progress: 'sky', submitted: 'ind', in_review: 'pu', revision_requested: 'or', approved: 'ok', rejected: 'er' };
+const PJ_GROUP2 = { assigned: 'active', in_progress: 'active', revision_requested: 'active', submitted: 'review', in_review: 'review', approved: 'done', rejected: 'closed' };
+const AL_STEP = { allocated: 0, in_progress: 1, submitted: 2, under_review: 3, qualified: 4, not_qualified: 4, disqualified: 4 };
+const AL_LEVEL = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+const alGroup = (a) => {
+  if (a.status === 'not_qualified' && a.resubmit && a.resubmit.allowed) return 'active';
+  return { allocated: 'active', in_progress: 'active', submitted: 'review', under_review: 'review', qualified: 'done', not_qualified: 'closed', disqualified: 'closed' }[a.status] || 'active';
+};
+
 function MyProjects() {
+  const admin = useSelector(selectCurrentAdmin) || {};
   const [rows, setRows] = useState([]);
+  const [allocs, setAllocs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [sel, setSel] = useState(null);
-  const [tab, setTab] = useState('all');
   const load = useCallback(() => {
-    lmsApi.myProjects().then((r) => setRows((r && r.result) || [])).catch(() => message.error('Load failed')).finally(() => setLoading(false));
+    Promise.all([
+      lmsApi.myProjects().then((r) => setRows((r && r.result) || [])).catch(() => message.error('Load failed')),
+      growthApi.myProjects().then((r) => setAllocs((r && r.success && r.result && r.result.rows) || [])).catch(() => {}),
+    ]).finally(() => setLoading(false));
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  // 2026-11-30: a learner can hold several projects — a switcher of project
-  // cards on top, the chosen project's full board below.
-  const isOpen = (p) => !['approved', 'rejected'].includes(p.status);
-  const ordered = [...rows].sort((a, b) => {
-    if (isOpen(a) !== isOpen(b)) return isOpen(a) ? -1 : 1;
-    const da = a.dueDate ? new Date(a.dueDate).getTime() : Infinity;
-    const db = b.dueDate ? new Date(b.dueDate).getTime() : Infinity;
-    return da - db;
-  });
-  const shown = ordered.filter((p) => (tab === 'open' ? isOpen(p) : tab === 'done' ? !isOpen(p) : true));
-  const current = rows.find((p) => p.id === sel) || ordered[0] || null;
-  const counts = {
-    all: rows.length,
-    open: rows.filter(isOpen).length,
-    done: rows.filter((p) => !isOpen(p)).length,
-    qualified: rows.filter((p) => p.status === 'approved').length,
-  };
-  const dueLabel = (p) => {
-    if (!p.dueDate) return 'No due date';
-    if (!isOpen(p)) return `Due ${dayjs(p.dueDate).format('D MMM')}`;
-    const d = dayjs(p.dueDate).endOf('day').diff(dayjs(), 'day');
-    return d < 0 ? `${-d}d overdue` : d === 0 ? 'Due today' : `${d}d left`;
-  };
-  const dueTone = (p) => {
-    if (!p.dueDate || !isOpen(p)) return '';
-    const d = dayjs(p.dueDate).endOf('day').diff(dayjs(), 'day');
-    return d < 0 ? 'bad' : d <= 2 ? 'warn' : 'ok';
-  };
-  const progress = (p) => Math.round(((STAGE_AT[p.status] ?? 0) / (STAGES.length)) * 100);
+  const AL_PROGRESS = [10, 35, 65, 85, 100];
+  const items = [
+    ...rows.map((p) => {
+      const [code0, t0] = splitCode(p.title || 'Project');
+      return {
+        key: `pm:${p.id}`, kind: 'assigned', id: p.id, raw: p, title: t0, code: p.code || code0,
+        statusLabel: STATUS_LABEL[p.status] || p.status, tone: PJ_TONE2[p.status] || 'mut', group: PJ_GROUP2[p.status] || 'active',
+        progress: Math.round(((STAGE_AT[p.status] ?? 0) / STAGES.length) * 100),
+        due: p.dueDate, at: pjDate(p), mentor: p.mentor, by: 'Project Manager', score: p.finalScore ?? null,
+      };
+    }),
+    ...allocs.map((a) => {
+      const [label, tone] = AL_STATUS[alStatusOf(a)] || [a.status, 'mut'];
+      const [code0, t0] = splitCode(a.title || a.briefTitle || 'Project');
+      return {
+        key: `al:${a.id}`, kind: 'allocated', id: a.id, raw: a, title: t0, code: code0, level: AL_LEVEL[a.difficulty],
+        statusLabel: label, tone, group: alGroup(a), progress: AL_PROGRESS[AL_STEP[a.status] ?? 0],
+        due: a.deadline, at: a.allocatedAt, mentor: a.mentorName, by: a.allocatedByName,
+        score: a.review && a.review.published ? a.review.score : null,
+      };
+    }),
+  ];
 
-  if (loading) return <Skeleton active paragraph={{ rows: 6 }} style={{ padding: 24 }} />;
+  if (loading) return <Skeleton active paragraph={{ rows: 8 }} style={{ padding: 24 }} />;
   return (
     <div className="ld-page pjl-page">
-      <div className="pjl-top">
-        <div className="pjl-top-l">
-          <span className="pjl-top-ic"><ProjectOutlined /></span>
-          <div>
-            <h1>My projects</h1>
-            <div className="pjl-top-sub">Only you, your Project Manager and admin can see your projects.</div>
-          </div>
-        </div>
-        {rows.length > 0 && (
-          <div className="pjl-kpis">
-            <div className="pjl-kpi"><b>{counts.all}</b><span>Total</span></div>
-            <div className="pjl-kpi"><b>{counts.open}</b><span>In progress</span></div>
-            <div className="pjl-kpi"><b>{counts.qualified}</b><span>Qualified</span></div>
-          </div>
-        )}
-      </div>
-      {rows.length > 1 && <InsightPanel title="My projects at a glance" rows={rows} dateOf={pjDate} period={{ key: 'all' }} groups={PJ_GROUPS} showTrend={false} donutTitle="Where my projects are" />}
+      <LearnerProjects
+        items={items}
+        student={admin.name}
+        onChanged={load}
+        renderAssigned={(x) => <ProjectBlock key={x.key} p={x.raw} onChanged={load} />}
+      />
 
       {/* PDF 2026-12-05 #14 — eligibility + request a project */}
       <ProjectRequestCard />
 
-      {rows.length === 0 ? (
-        <div className="pjl-card"><div className="pjl-empty big"><span><ProjectOutlined /></span><b>No project assigned yet</b><small>Your Project Manager assigns projects — they appear here with the brief, deadline and submission.</small></div></div>
-      ) : (
-        <>
-          {rows.length > 1 && (
-            <div className="pjl-switch">
-              <div className="pjl-tabs">
-                {[['all', 'All'], ['open', 'Open'], ['done', 'Finished']].map(([k, l]) => (
-                  <button key={k} type="button" className={`pjl-tab${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l} <b>{counts[k]}</b></button>
-                ))}
-              </div>
-              <div className="pjl-plist">
-                {shown.length === 0 && <div className="pjl-empty sm">No projects here.</div>}
-                {shown.map((p) => (
-                  <button key={p.id} type="button" className={`pjl-pc${current && current.id === p.id ? ' on' : ''}`} onClick={() => setSel(p.id)}>
-                    <div className="pjl-pc-top">
-                      <span className="pjl-pc-ic"><ProjectOutlined /></span>
-                      <span className={`pjl-pc-st s-${p.status}`}>{STATUS_LABEL[p.status] || p.status}</span>
-                    </div>
-                    <b className="pjl-pc-t">{p.title}</b>
-                    <span className="pjl-pc-m">{[p.code, p.mentor && `PM ${p.mentor}`].filter(Boolean).join(' · ')}</span>
-                    <div className="pjl-pc-bar"><div style={{ width: `${progress(p)}%` }} /></div>
-                    <div className="pjl-pc-foot">
-                      <span><FieldTimeOutlined /> {dueLabel(p)}</span>
-                      <span className={`pjl-pc-due ${dueTone(p)}`} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {current && <ProjectBlock key={current.id} p={current} onChanged={load} />}
-        </>
-      )}
       {/* project documents as an accordion — text only (2026-12-14) */}
       <section className="pjl-card" aria-label="Project documents" style={{ marginTop: 16 }}>
         <div className="pjl-hd"><b>Project documents</b></div>

@@ -302,7 +302,7 @@ textarea.ch2-in { padding: 10px 12px; resize: vertical; min-height: 64px; }
 .ch2-dsec h4 { margin: 0 0 10px; font-size: 12px; font-weight: 700; color: var(--c-muted); letter-spacing: .06em; }
 .ch2-kvs { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; font-size: 13.5px; }
 .ch2-kvs > span:nth-child(odd) { color: var(--c-muted); }
-.ch2-kvs > span { min-width: 0; overflow-wrap: anywhere; }
+.ch2-kvs > span { min-width: 0; overflow-wrap: break-word; word-break: normal; }
 .ch2-tl { display: grid; grid-template-columns: 28px 1fr; gap: 0 12px; font-size: 13.5px; }
 .ch2-tl .rail { display: flex; flex-direction: column; align-items: center; }
 .ch2-tl .tdot { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 9px; }
@@ -403,3 +403,108 @@ textarea.ch2-in { padding: 10px 12px; resize: vertical; min-height: 64px; }
 .ch2-msel.ant-select .ant-select-selector { min-height: 44px; border-radius: 11px !important; border-color: var(--c-line) !important; background: var(--c-surface) !important; font: 600 13px Inter, sans-serif; align-items: center; }
 .ch2-msel.ant-select .ant-select-selection-placeholder { color: var(--c-text); font-weight: 600; }
 .ch2-filters.sheet .ch2-msel { width: 100%; max-width: none !important; }
+/* Filter bar redesign (user ask 2026-12-28 "es ki design sahi kro"): nothing cut off —
+   full dates, full labels, Source box the same height as the rest; two tidy rows. */
+@media (min-width: 641px) {
+  .ch2-filters { background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFF 100%); border-radius: 18px; padding: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06); }
+  .ch2-filters .ch2-frow.main { flex-wrap: wrap; gap: 10px; }
+  .ch2-filters .ch2-search { flex: 1 1 320px; min-width: 260px; min-height: 44px; transition: border-color .2s, box-shadow .2s; }
+  .ch2-filters .ch2-search:focus-within { box-shadow: 0 0 0 3px var(--c-accent-soft, rgba(37,99,235,.15)); }
+  .ch2-filters .ch2-frow.main > .ch2-sel { flex: 0 0 auto; min-height: 44px; padding-left: 12px; padding-right: 30px; transition: border-color .2s, box-shadow .2s, transform .15s; }
+  .ch2-filters .ch2-frow.main > .ch2-sel:hover { border-color: #C7D2FE; box-shadow: 0 2px 8px rgba(79,70,229,.08); }
+  .ch2-filters .ch2-frow.main > .ch2-sel:focus-within { box-shadow: 0 0 0 3px var(--c-accent-soft, rgba(37,99,235,.15)); }
+  .ch2-filters .ch2-frow.main > .ch2-sel::after { right: 12px; }
+  .ch2-filters .ch2-frow.main > .ch2-sel select,
+  .ch2-filters .ch2-frow.main > .ch2-sel select:is([aria-label='Source'], [aria-label='Stage'], [aria-label='Quality']) { max-width: none; width: auto; overflow: visible; text-overflow: clip; }
+  /* date boxes: room for the whole dd-mm-yyyy + picker icon */
+  .ch2-filters .ch2-frow.main > .ch2-sel:has(input[type=date]) { padding-right: 10px; }
+  .ch2-filters .ch2-frow.main > .ch2-sel:has(input[type=date])::after { content: none; }
+  .ch2-filters .ch2-sel input[type=date] { width: 132px; min-width: 132px; font-weight: 600; cursor: pointer; }
+  /* Source multi-pick: same height/shape as the other boxes, tags in one line */
+  .ch2-filters .ch2-msel.ant-select { flex: 0 1 260px; min-width: 200px; }
+  .ch2-filters .ch2-msel.ant-select .ant-select-selector { height: 44px; min-height: 44px; padding: 0 10px !important; display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; box-shadow: none !important; transition: border-color .2s, box-shadow .2s; }
+  .ch2-filters .ch2-msel.ant-select:hover .ant-select-selector { border-color: #C7D2FE !important; }
+  .ch2-filters .ch2-msel.ant-select-focused .ant-select-selector { border-color: var(--c-accent) !important; box-shadow: 0 0 0 3px var(--c-accent-soft, rgba(37,99,235,.15)) !important; }
+  .ch2-filters .ch2-msel .ant-select-selection-overflow { flex-wrap: nowrap; align-items: center; }
+  .ch2-filters .ch2-msel .ant-select-selection-item { margin: 0 4px 0 0; height: 28px; line-height: 26px; border-radius: 999px; padding: 0 6px 0 10px; background: linear-gradient(135deg, #EEF2FF, #E0F2FE); border: 1px solid #C7D2FE; color: #3730A3; font-weight: 600; }
+  .ch2-filters .ch2-msel .ant-select-selection-placeholder { left: 12px; }
+  .ch2-filters .ch2-frow.main > .ch2-btn { min-height: 44px; }
+  /* applied-filter chips */
+  .ch2-filters .ch2-chip { background: linear-gradient(135deg, #EEF2FF, #F0F9FF); border: 1px solid #DBEAFE; animation: ch2ChipIn .25s ease-out; }
+}
+@keyframes ch2ChipIn { from { opacity: 0; transform: translateY(-3px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* ── Premium refresh (user ask 2026-12-29 "capture form tab ki design kro best vali"):
+   gradient hero header, glowing KPI tiles, soft gradient cards, table that fits (no sideways
+   scroll), filters on ONE row on a normal screen. Light look only; dark keeps its tokens. */
+.ch2 { gap: 20px; }
+.ch2-head { position: relative; overflow: hidden; padding: 22px 24px; border-radius: 22px; background: linear-gradient(120deg, #0F766E 0%, #2563EB 55%, #7C3AED 100%); box-shadow: 0 20px 40px -24px rgba(37, 99, 235, .7); animation: ch2Rise .35s ease both; }
+.ch2-head::before { content: ""; position: absolute; width: 260px; height: 260px; right: -60px; top: -120px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.22), transparent 70%); pointer-events: none; }
+.ch2-head::after { content: ""; position: absolute; width: 180px; height: 180px; left: 38%; bottom: -110px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.14), transparent 70%); pointer-events: none; }
+.ch2-head h1, .ch2-head .ch2-title p, .ch2-head .ch2-crumb { color: #FFFFFF; }
+.ch2-head .ch2-title p, .ch2-head .ch2-crumb { opacity: .85; }
+.ch2-head .ch2-logo { background: rgba(255,255,255,.18); color: #FFFFFF; backdrop-filter: blur(6px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.ch2-head .ch2-btn { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.3); color: #FFFFFF; backdrop-filter: blur(6px); }
+.ch2-head .ch2-btn:hover { background: rgba(255,255,255,.24); color: #FFFFFF; border-color: rgba(255,255,255,.5); }
+.ch2-head .ch2-btn.p { background: #FFFFFF; color: #1D4ED8; border-color: #FFFFFF; }
+.ch2-head .ch2-btn.p:hover { background: #EEF3FF; color: #1D4ED8; }
+.ch2-head > * { position: relative; z-index: 1; }
+
+.ch2-tabs { border-bottom: 0; gap: 6px; padding: 5px; border-radius: 16px; background: linear-gradient(135deg, #EEF2F7, #EAF0FB); width: fit-content; max-width: 100%; }
+.ch2-tab { margin: 0; padding: 9px 16px; border-radius: 12px; border-bottom: 0; transition: background .15s, color .15s, box-shadow .15s; }
+.ch2-tab.on { background: #FFFFFF; color: var(--c-accent-h); box-shadow: 0 6px 16px -10px rgba(37, 99, 235, .6); }
+
+.ch2-kpi { position: relative; overflow: hidden; border-radius: 18px; background: linear-gradient(140deg, #FFFFFF 40%, #EAF1FF 100%); border-color: #DDE6F7; box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 12px 24px -18px rgba(37,99,235,.45); transition: transform .18s, box-shadow .18s; animation: ch2Rise .35s ease both; }
+.ch2-kpis > .ch2-kpi:nth-child(4n+2) { background: linear-gradient(140deg, #FFFFFF 40%, #E6F7F2 100%); border-color: #D3ECE4; }
+.ch2-kpis > .ch2-kpi:nth-child(4n+3) { background: linear-gradient(140deg, #FFFFFF 40%, #F3EDFF 100%); border-color: #E6DEF7; }
+.ch2-kpis > .ch2-kpi:nth-child(4n+4) { background: linear-gradient(140deg, #FFFFFF 40%, #FFF3E8 100%); border-color: #F3E3D3; }
+.ch2-kpi::after { content: ""; position: absolute; right: -26px; top: -26px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle, rgba(37,99,235,.14), transparent 70%); pointer-events: none; }
+.ch2-kpi:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16,24,40,.06), 0 18px 30px -18px rgba(37,99,235,.55); }
+.ch2-ic { border-radius: 11px; }
+
+.ch2-card, .ch2-tablecard { border-radius: 20px; background: linear-gradient(180deg, #FFFFFF 0%, #F8FBFF 100%); border-color: #E3E9F3; box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 14px 30px -22px rgba(15,40,80,.35); animation: ch2Rise .35s ease both; }
+.ch2-box { border-radius: 14px; background: linear-gradient(135deg, #F5F8FF, #F3F0FF); }
+.ch2-btn { border-radius: 12px; transition: transform .15s, box-shadow .15s; }
+.ch2-btn:hover { transform: translateY(-1px); }
+.ch2-btn.p { background: linear-gradient(135deg, #2563EB 0%, #7C3AED 100%); border-color: transparent; box-shadow: 0 8px 18px -10px rgba(37,99,235,.8); }
+.ch2-btn.p:hover { background: linear-gradient(135deg, #1D4ED8 0%, #6D28D9 100%); }
+.ch2-pg.on { background: linear-gradient(135deg, #2563EB, #7C3AED); border-color: transparent; }
+.ch2-state { border-radius: 20px; background: linear-gradient(135deg, #FFFFFF, #F5F8FF); }
+
+/* table: fits the card, cells wrap, gradient head, zebra rows */
+.ch2-leads { min-width: 0; }
+.ch2 table { font-size: 13px; }
+.ch2 thead th { white-space: normal; background: linear-gradient(180deg, #F8FAFC, #EFF4FA); font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; }
+.ch2 thead th:first-child { border-top-left-radius: 14px; }
+.ch2 thead th:last-child { border-top-right-radius: 14px; }
+.ch2 td { overflow-wrap: break-word; word-break: normal; }
+.ch2-leads th, .ch2-leads td { padding: 10px; }
+.ch2 tbody tr:nth-child(even) td { background: #FBFCFE; }
+.ch2-leads tbody tr:hover td, .ch2-click:hover td { background: linear-gradient(90deg, #EEF4FF, #F5F0FF); }
+
+/* filters: one row on a normal-width screen */
+@media (min-width: 1280px) {
+  .ch2-filters .ch2-frow.main { flex-wrap: nowrap; gap: 8px; }
+  .ch2-filters .ch2-search { flex: 1 1 200px; min-width: 160px; }
+  .ch2-filters .ch2-frow.main > .ch2-sel { flex: 0 1 auto; min-width: 0; padding-left: 10px; padding-right: 26px; }
+  .ch2-filters .ch2-frow.main > .ch2-sel select { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ch2-filters .ch2-sel input[type=date] { width: 118px; min-width: 118px; }
+  .ch2-filters .ch2-msel.ant-select { flex: 0 1 200px; min-width: 150px; }
+}
+@keyframes ch2Rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* dark: keep the hero gradient, drop the light gradients */
+:root[data-theme='dark'] .ch2-tabs { background: var(--c-soft); }
+:root[data-theme='dark'] .ch2-tab.on { background: var(--c-surface); color: var(--c-text); }
+:root[data-theme='dark'] .ch2-kpi, :root[data-theme='dark'] .ch2-kpis > .ch2-kpi, :root[data-theme='dark'] .ch2-card,
+:root[data-theme='dark'] .ch2-tablecard, :root[data-theme='dark'] .ch2-state, :root[data-theme='dark'] .ch2-box { background: var(--c-surface); border-color: var(--c-line); }
+:root[data-theme='dark'] .ch2 thead th { background: var(--c-th); }
+:root[data-theme='dark'] .ch2 tbody tr:nth-child(even) td { background: transparent; }
+:root[data-theme='dark'] .ch2-leads tbody tr:hover td, :root[data-theme='dark'] .ch2-click:hover td { background: var(--c-row-on); }
+
+/* Less empty space round the page (user ask 2026-12-29 "left right top ki gap kam kro"):
+   the CRM page wrapper and the Capture Form each added their own padding. */
+.hub-page:has(.ch2) { padding: 12px 14px 24px; }
+.ch2 { padding: 0 0 32px; gap: 16px; background: transparent; }
+.ch2-leads td:nth-child(2) { min-width: 170px; }
+.ch2-leads td:nth-child(3) { min-width: 96px; }

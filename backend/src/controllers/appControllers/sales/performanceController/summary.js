@@ -2,7 +2,8 @@ const mongoose = require('mongoose');
 const { resolveHierarchyScope, namesForAgent, FULL_ACCESS_ROLES } = require('../../../../services/access/salesHierarchy');
 const { hydrateClientAndAdmin } = require('../../../../services/finance/hydrateClientAndAdmin');
 
-const RANGE_DAYS = { '1M': 30, '3M': 90, '6M': 182, '1Y': 365 };
+const { reportRange, rangeMatch } = require('../../../../utils/reportRange');
+const { groupCallsByDay, agentMatch } = require('../../../../services/reports/callRecordsAsCalls');
 
 function secondsToLabel(totalSeconds) {
   const s = Math.max(0, Math.round(totalSeconds || 0));
@@ -35,12 +36,16 @@ function weekBucketKey(d) {
 // account.
 const summary = async (req, res) => {
   const Team = mongoose.model('Team');
-  const Call = mongoose.model('Call');
+
   const Payment = mongoose.model('Payment');
   const Admin = mongoose.model('Admin');
 
-  const range = RANGE_DAYS[req.query.range] ? req.query.range : '1M';
-  const since = new Date(Date.now() - RANGE_DAYS[range] * 24 * 60 * 60 * 1000);
+  // range = today · yesterday · 7 · 15 · 30 · week · month · custom(from,to) · all (+ old 1M…1Y), 2026-12-29
+  const rr = reportRange(req.query, '30');
+  const range = rr.key;
+  const createdIn = rangeMatch(rr);
+  const inRange = createdIn ? { created: createdIn } : {};
+
 
   const hierarchy = await resolveHierarchyScope(req.admin);
   const isManagement = hierarchy.isFullAccess;
@@ -94,11 +99,12 @@ const summary = async (req, res) => {
   }
 
   // ---- Calls — real per-agent data, filtered straight in the query. ----
-  const callMatch = { removed: false, created: { $gte: since } };
-  if (scopeTeam) callMatch.team = scopeTeam;
-  if (scopeAgent) callMatch.calledBy = scopeAgent;
-  if (scopeNames) callMatch.calledBy = { $in: scopeNames };
-  const calls = await Call.find(callMatch).select('status duration calledBy created').lean();
+  // real calls (CallRecord) — the old Call collection is empty; per person × IST day, counted in Mongo
+  const callMatch = { ...inRange };
+  if (scopeTeam) Object.assign(callMatch, agentMatch((allTeams.find((t) => t.name === scopeTeam) || {}).members || []));
+  if (scopeAgent) Object.assign(callMatch, agentMatch(scopeAgent));
+  if (scopeNames) Object.assign(callMatch, agentMatch(scopeNames));
+  const callRows = await groupCallsByDay(callMatch);
 
   // ---- Payments — real per-agent revenue. Payment has no team field of its
   // own, so team/hierarchy scoping is applied here in JS rather than in the
@@ -110,7 +116,7 @@ const summary = async (req, res) => {
     : null;
   const nameSet = scopeNames ? new Set(scopeNames) : null;
 
-  const rawPaymentsUnhydrated = await Payment.find({ removed: false, created: { $gte: since } })
+  const rawPaymentsUnhydrated = await Payment.find({ removed: false, ...inRange })
     .select('amount createdBy created')
     .lean();
   const rawPayments = await hydrateClientAndAdmin(rawPaymentsUnhydrated, { adminSelect: 'name' });
@@ -180,9 +186,10 @@ const summary = async (req, res) => {
 
   const agents = agentNames
     .map((name) => {
-      const myCalls = calls.filter((c) => c.calledBy === name);
-      const conn = myCalls.filter((c) => c.status === 'Connected').length;
-      const dur = myCalls.reduce((s, c) => s + (c.duration || 0), 0);
+      const mine = callRows.filter((r) => r.calledBy === name);
+      const myCalls = { length: mine.reduce((s, r) => s + r.n, 0) };
+      const conn = mine.reduce((s, r) => s + r.connected, 0);
+      const dur = mine.reduce((s, r) => s + (r.dur || 0), 0);
       const myPayments = payments.filter((p) => p.createdBy?.name === name);
       const sales = myPayments.reduce((s, p) => s + (p.amount || 0), 0);
       const team = teamForAgent(name);
@@ -215,11 +222,13 @@ const summary = async (req, res) => {
     { calls: 0, connected: 0, deals: 0, sales: 0 }
   );
 
-  const bucketByDay = range === '1M';
+  // per day up to ~6 weeks, per week beyond
+  const spanDays = rr.since ? ((rr.until ? rr.until.getTime() : Date.now()) - rr.since.getTime()) / 864e5 : 9999;
+  const bucketByDay = spanDays <= 45;
   const callBucket = {};
-  calls.forEach((c) => {
-    const key = bucketByDay ? dayBucketKey(c.created) : weekBucketKey(c.created);
-    callBucket[key] = (callBucket[key] || 0) + 1;
+  callRows.forEach((r) => {
+    const key = bucketByDay ? r.day : weekBucketKey(`${r.day}T12:00:00+05:30`);
+    callBucket[key] = (callBucket[key] || 0) + r.n;
   });
   const salesBucket = {};
   payments.forEach((p) => {

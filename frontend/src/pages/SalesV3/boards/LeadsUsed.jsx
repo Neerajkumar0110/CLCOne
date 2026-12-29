@@ -14,8 +14,11 @@ import { AgentLnk, LeadLnk, usePopups } from "../popups/Popups";
 //   workday/admin/360/lead-list    → the table (by, stage, kpi, q, page, items)
 const RANGES = [
   ["today", "Today", () => [dayjs().startOf("day"), dayjs()]],
+  ["yesterday", "Yesterday", () => [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")]],
   ["7d", "7 days", () => [dayjs().subtract(6, "day").startOf("day"), dayjs()]],
+  ["15d", "15 days", () => [dayjs().subtract(14, "day").startOf("day"), dayjs()]],
   ["30d", "30 days", () => [dayjs().subtract(29, "day").startOf("day"), dayjs()]],
+  ["month", "This month", () => [dayjs().startOf("month"), dayjs()]],
   ["custom", "Custom", null],
 ];
 const RESULTS = [
@@ -33,7 +36,7 @@ function rangeOf(f) {
     const b = f.to ? dayjs(f.to).endOf("day") : dayjs();
     return [a, b];
   }
-  return (RANGES.find((r) => r[0] === f.range) || RANGES[1])[2]();
+  return (RANGES.find((r) => r[0] === f.range && r[2]) || RANGES[2])[2]();
 }
 
 const LeadsUsed = forwardRef(function LeadsUsed(_, ref) {

@@ -1,0 +1,136 @@
+/* Sales One Place — premium look on every Sales screen (user ask 2026-12-28: "sabhi jagah par
+   radius or gradient"). Loaded after sv3.css / sv3-app.css and before sv3-theme.css, so the dark
+   palettes (sv3-theme.css, higher specificity, `background:` shorthand) still win. */
+.sv3 .card:not(.sv3-shared *), .sv3 .fp:not(.sv3-shared *), .sv3 .kpi:not(.sv3-shared *), .sv3 .tw:not(.sv3-shared *), .sv3 .state:not(.sv3-shared *), .sv3 .md:not(.sv3-shared *), .sv3 .sv3-tb:not(.sv3-shared *), .sv3 .sv3-cb:not(.sv3-shared *) { border-radius: 18px; }
+.sv3 .card:not(.sv3-shared *) {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  border-color: #e3e9f3;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 14px 30px -22px rgba(15, 40, 80, .35);
+  transition: box-shadow .2s, transform .2s;
+}
+.sv3 .card:hover:not(.sv3-shared *) { box-shadow: 0 2px 4px rgba(16, 24, 40, .06), 0 20px 36px -22px rgba(15, 40, 80, .42); }
+.sv3 .fp:not(.sv3-shared *) {
+  background: linear-gradient(135deg, #ffffff 0%, #f3f8ff 60%, #f5f0ff 100%);
+  border-color: #e0e8f4;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 12px 26px -20px rgba(37, 99, 235, .35);
+}
+.sv3 .kpi:not(.sv3-shared *) {
+  position: relative; overflow: hidden;
+  background: linear-gradient(140deg, #ffffff 40%, #eaf6f4 100%);
+  border-color: #dbe9e6;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 12px 24px -18px rgba(15, 118, 110, .45);
+  transition: transform .18s, box-shadow .18s;
+  animation: sv3Rise .35s ease both;
+}
+.sv3 .kpis > .kpi:nth-child(4n+2):not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 40%, #eaf1ff 100%); border-color: #dde6f7; }
+.sv3 .kpis > .kpi:nth-child(4n+3):not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 40%, #f3edff 100%); border-color: #e6def7; }
+.sv3 .kpis > .kpi:nth-child(4n+4):not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 40%, #fff3e8 100%); border-color: #f3e3d3; }
+.sv3 .kpi:not(.sv3-shared *)::after { content: ""; position: absolute; right: -26px; top: -26px; width: 84px; height: 84px; border-radius: 50%; background: radial-gradient(circle, rgba(20, 184, 166, .16), transparent 70%); pointer-events: none; }
+.sv3 .kpi:hover:not(.sv3-shared *) { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16, 24, 40, .06), 0 18px 30px -18px rgba(15, 118, 110, .55); }
+.sv3 .kpi .l i:not(.sv3-shared *) { border-radius: 10px; background: linear-gradient(135deg, #ccfbf1, #a5f3fc); }
+@keyframes sv3Rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.sv3 .btn:not(.sv3-shared *) { border-radius: 12px; transition: transform .15s, box-shadow .15s, background .15s; }
+.sv3 .btn:hover:not(.sv3-shared *) { transform: translateY(-1px); }
+.sv3 .btn.p:not(.sv3-shared *) { background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%); border-color: transparent; box-shadow: 0 8px 18px -10px rgba(15, 118, 110, .8); }
+.sv3 .btn.p:hover:not(.sv3-shared *) { background: linear-gradient(135deg, #0b5f58 0%, #0f9f90 100%); }
+.sv3 .btn.d:not(.sv3-shared *) { border-radius: 12px; }
+.sv3 .in:not(.sv3-shared *), .sv3 .sel:not(.sv3-shared *), .sv3 .srch:not(.sv3-shared *) { border-radius: 12px; }
+.sv3 .seg:not(.sv3-shared *), .sv3 .lpf-seg:not(.sv3-shared *) { border-radius: 12px; background: linear-gradient(135deg, #eef2f7, #eaf0fb); }
+.sv3 .seg button:not(.sv3-shared *), .sv3 .lpf-seg button:not(.sv3-shared *) { border-radius: 9px; }
+.sv3 .seg button.on:not(.sv3-shared *), .sv3 .lpf-seg button.on:not(.sv3-shared *) { background: linear-gradient(135deg, #ffffff, #f0fdfa); color: #0b5f58; box-shadow: 0 2px 8px -2px rgba(15, 118, 110, .35); }
+.sv3 .tab.on:not(.sv3-shared *) { border-bottom: 0; background: linear-gradient(180deg, transparent 0 calc(100% - 3px), #14b8a6 calc(100% - 3px)); }
+.sv3 .tab:not(.sv3-shared *) { border-radius: 10px 10px 0 0; }
+.sv3 .tab:hover:not(.sv3-shared *) { background: linear-gradient(180deg, #f3f8ff, transparent); }
+.sv3 .pill:not(.sv3-shared *) { background: linear-gradient(135deg, #ccfbf1, #e0f2fe); }
+
+.sv3 .tw:not(.sv3-shared *) { border-color: #e3e9f3; box-shadow: 0 10px 24px -22px rgba(15, 40, 80, .4); }
+.sv3 th:not(.sv3-shared *) { background: linear-gradient(180deg, #f8fafc, #eff4fa); }
+.sv3 tbody tr:not(.sv3-shared *) { transition: background .12s; }
+.sv3 tbody tr:hover td:not(.sv3-shared *) { background: linear-gradient(90deg, #f0fdfa, #f8fbff); }
+.sv3 .pb:not(.sv3-shared *) { border-radius: 10px; }
+.sv3 .pb.on:not(.sv3-shared *) { background: linear-gradient(135deg, #0f1e2b, #1e3a52); }
+.sv3 .bulk:not(.sv3-shared *) { border-radius: 14px; background: linear-gradient(135deg, #0b2230, #12405a); }
+.sv3 .state:not(.sv3-shared *) { background: linear-gradient(180deg, #fbfcff, #f4f7fb); }
+.sv3 .md:not(.sv3-shared *) { box-shadow: 0 30px 70px -20px rgba(11, 34, 48, .45); overflow: hidden; }
+.sv3 .mh:not(.sv3-shared *) { background: linear-gradient(135deg, #f0fdfa, #eef4ff); }
+.sv3 .hb .t:not(.sv3-shared *), .sv3 .hb .t b:not(.sv3-shared *) { border-radius: 99px; }
+.sv3 .fun .bar:not(.sv3-shared *) { border-radius: 12px; background-image: linear-gradient(90deg, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0)); }
+.sv3 .side a:not(.sv3-shared *) { border-radius: 11px; }
+.sv3 .side a.on:not(.sv3-shared *) { background: linear-gradient(135deg, #14b8a6, #2dd4bf); box-shadow: 0 8px 18px -10px rgba(20, 184, 166, .9); }
+.sv3 .main > *:not(.sv3-shared *) { animation: sv3Rise .3s ease both; }
+
+/* dark / colour palettes: keep the radius + shadows, use the palette surfaces for the parts
+   sv3-theme.css does not cover */
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.state, .mh, .pill, .kpi .l i, .lpf-seg):not(.sv3-shared *) { background: var(--sv3-soft); }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.seg button.on, .lpf-seg button.on):not(.sv3-shared *) { background: var(--sv3-surface); color: var(--sv3-text); }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .kpi:not(.sv3-shared *)::after { opacity: .4; }
+
+/* Auto Dialer › Live dialer numbers: time to connect + every result's ratio (2026-12-28) */
+.sv3 .sv3-speed:not(.sv3-shared *) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; margin-top: 16px; }
+.sv3 .sv3-speed-card:not(.sv3-shared *) { border-radius: 18px; padding: 16px; border: 1px solid #e0e8f4; background: linear-gradient(135deg, #ffffff 0%, #f3f8ff 60%, #f5f0ff 100%); box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 14px 30px -22px rgba(37, 99, 235, .4); animation: sv3Rise .35s ease both; }
+.sv3 .sv3-speed-h:not(.sv3-shared *) { font-size: 13.5px; display: inline-flex; gap: 6px; align-items: center; }
+.sv3 .sv3-speed-kpis:not(.sv3-shared *) { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 12px; }
+.sv3 .sv3-speed-kpis > div:not(.sv3-shared *) { border-radius: 14px; padding: 10px 12px; background: linear-gradient(140deg, #ffffff 30%, #e6f7f4 100%); border: 1px solid #d7ebe7; display: flex; flex-direction: column; gap: 2px; }
+.sv3 .sv3-speed-kpis > div:nth-child(2):not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 30%, #eaf1ff 100%); border-color: #dde6f7; }
+.sv3 .sv3-speed-kpis > div:nth-child(3):not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 30%, #fff1e6 100%); border-color: #f3e1d0; }
+.sv3 .sv3-speed-kpis > div:nth-child(4):not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 30%, #f3edff 100%); border-color: #e6def7; }
+.sv3 .sv3-speed-kpis small:not(.sv3-shared *) { font-size: 11.5px; font-weight: 700; color: #5b6b79; text-transform: uppercase; letter-spacing: .04em; }
+.sv3 .sv3-speed-kpis strong:not(.sv3-shared *) { font: 700 22px/1.15 'Space Grotesk', Inter, sans-serif; color: #0f1e2b; }
+.sv3 .sv3-speed-kpis span:not(.sv3-shared *) { font-size: 11.5px; color: #667085; }
+.sv3 .sv3-out-list:not(.sv3-shared *) { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
+.sv3 .sv3-out-list li:not(.sv3-shared *) { display: grid; grid-template-columns: 10px 1fr auto 46px; gap: 8px; align-items: center; font-size: 13px; padding: 6px 8px; border-radius: 10px; transition: background .15s; }
+.sv3 .sv3-out-list li:hover:not(.sv3-shared *) { background: rgba(37, 99, 235, .06); }
+.sv3 .sv3-out-list i:not(.sv3-shared *) { width: 10px; height: 10px; border-radius: 3px; }
+.sv3 .sv3-out-list span:not(.sv3-shared *) { color: #344054; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv3 .sv3-out-list b:not(.sv3-shared *) { font-variant-numeric: tabular-nums; }
+.sv3 .sv3-out-list small:not(.sv3-shared *) { color: #667085; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.sv3-speed-card, .sv3-speed-kpis > div):not(.sv3-shared *) { background: var(--sv3-soft); border-color: transparent; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.sv3-speed-kpis strong, .sv3-out-list span):not(.sv3-shared *) { color: var(--sv3-text); }
+
+/* ── 2026-12-29 user ask: "table me achha dikho, abhi scroll hone lagta hai · filter ek row me" ──
+   Tables fit the card: no forced 760px width, cells wrap instead of pushing the table sideways.
+   The .tw scroll stays only as a last resort on a really narrow screen. */
+.sv3 table:not(.sv3-shared *) { min-width: 0; font-size: 13px; table-layout: auto; }
+.sv3 th:not(.sv3-shared *) { white-space: normal; padding: 10px 10px; font-size: 11.5px; letter-spacing: .02em; text-transform: uppercase; color: #52627a; line-height: 1.3; }
+.sv3 td:not(.sv3-shared *) { white-space: normal; padding: 10px 10px; overflow-wrap: break-word; word-break: normal; line-height: 1.4; }
+.sv3 td .b:not(.sv3-shared *), .sv3 td .pill:not(.sv3-shared *), .sv3 td .btn:not(.sv3-shared *), .sv3 td.num:not(.sv3-shared *), .sv3 th.num:not(.sv3-shared *), .sv3 td time:not(.sv3-shared *) { white-space: nowrap; overflow-wrap: normal; }
+.sv3 td:has(> .btn):not(.sv3-shared *), .sv3 td:has(> .row > .btn):not(.sv3-shared *) { white-space: nowrap; }
+.sv3 .tw:not(.sv3-shared *) { overflow-x: auto; background: #fff; }
+.sv3 .tw table:not(.sv3-shared *) { border-radius: 18px; }
+.sv3 thead th:first-child:not(.sv3-shared *) { border-top-left-radius: 17px; }
+.sv3 thead th:last-child:not(.sv3-shared *) { border-top-right-radius: 17px; }
+.sv3 tbody tr:last-child td:not(.sv3-shared *) { border-bottom: 0; }
+.sv3 tbody tr:nth-child(even) td:not(.sv3-shared *) { background: #fbfcfe; }
+.sv3 tbody tr:not(.sv3-shared *) { transition: background .15s; }
+.sv3 .tw:not(.sv3-shared *)::-webkit-scrollbar { height: 8px; }
+.sv3 .tw:not(.sv3-shared *)::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #cbd5e1, #a5b4fc); border-radius: 8px; }
+
+/* Filter panels with a field grid: every field on ONE row on a normal screen. */
+.sv3 .fgrid:not(.sv3-shared *) { gap: 10px; }
+.sv3 .fld:not(.sv3-shared *) { font-size: 11.5px; letter-spacing: .01em; }
+.sv3 .fld > span:not(.sv3-shared *), .sv3 .fld > label:not(.sv3-shared *) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv3 .fp .in:not(.sv3-shared *), .sv3 .fp .sel:not(.sv3-shared *) { min-height: 38px; padding: 7px 10px; font-size: 13px; }
+@media (min-width: 1100px) {
+  .sv3 .fp > .fgrid:not(.sv3-shared *), .sv3 .fp > * > .fgrid:not(.sv3-shared *) {
+    grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  }
+}
+.sv3 .fp:not(.sv3-shared *) { padding: 12px 14px; gap: 10px; }
+
+/* Shared CRM screens opened inside Sales (User Management, Reports, Capture Form, Tasks …):
+   same rounded, soft-gradient look. */
+.sv3 .sv3-shared .ant-card { border-radius: 18px; border-color: #e3e9f3; background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%); box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 14px 30px -22px rgba(15, 40, 80, .35); }
+.sv3 .sv3-shared .ant-table-wrapper .ant-table { border-radius: 16px; overflow: hidden; }
+.sv3 .sv3-shared .ant-table-thead > tr > th { background: linear-gradient(180deg, #f8fafc, #eff4fa) !important; font-weight: 600; color: #52627a; }
+.sv3 .sv3-shared .ant-table-tbody > tr:hover > td { background: linear-gradient(90deg, #f0fdfa, #eef4ff) !important; }
+.sv3 .sv3-shared .ant-btn-primary { background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%); border-color: transparent; box-shadow: 0 8px 18px -10px rgba(15, 118, 110, .8); }
+.sv3 .sv3-shared .ant-input, .sv3 .sv3-shared .ant-select-selector, .sv3 .sv3-shared .ant-picker { border-radius: 10px !important; }
+.sv3 .sv3-shared .ant-tabs-ink-bar { background: linear-gradient(90deg, #0f766e, #2563eb); height: 3px !important; border-radius: 3px; }
+
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .tw:not(.sv3-shared *) { background: var(--sv3-surface); }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 tbody tr:nth-child(even) td:not(.sv3-shared *) { background: transparent; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 th:not(.sv3-shared *) { color: var(--sv3-muted, #94a3b8); }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-shared .ant-card { background: var(--sv3-surface); border-color: transparent; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-shared .ant-table-thead > tr > th { background: var(--sv3-soft) !important; color: var(--sv3-text); }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-shared .ant-table-tbody > tr:hover > td { background: var(--sv3-soft) !important; }

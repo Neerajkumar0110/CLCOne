@@ -11,6 +11,7 @@ import { API_BASE_URL } from '@/config/serverApiConfig';
 import storePersist from '@/redux/storePersist';
 import { api, Avatar, Drawer, Field, In, Pill, dash, fmtDate, money, toast } from './ui';
 import { readXlsx } from './xlsxLite';
+import { recApi } from './RecordScreen';
 
 // ------------------------------------------------------------------ Employee 360°
 const TAB_ICONS = { Overview: AppstoreOutlined, Personal: UserOutlined, Employment: IdcardOutlined, Attendance: ScheduleOutlined, Leave: CalendarOutlined, Payroll: WalletOutlined, Documents: FileTextOutlined, Performance: StarOutlined, Learning: ReadOutlined, Assets: LaptopOutlined, History: HistoryOutlined };
@@ -275,6 +276,19 @@ export function Employee360({ personKey, opts, onClose, onSaved, startTab = 'Ove
   const [tab, setTab] = useState(startTab);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [deciding, setDeciding] = useState(null);
+  const canDecide = !!(opts && opts.access && opts.access.edit);
+  // a pending leave request is decided right here (same flow as HRMS › Leave management)
+  const decide = async (id, leaveId, status) => {
+    setDeciding(leaveId);
+    const r = await recApi.status('leave', id, status);
+    setDeciding(null);
+    if (r && r.success) {
+      toast(status === 'Approved' ? 'Leave approved' : 'Leave rejected');
+      load();
+      onSaved && onSaved();
+    } else toast((r && r.message) || 'Could not update the leave.', true);
+  };
   const load = () =>
     api.person(personKey).then((r) => {
       if (r && r.success) {
@@ -395,7 +409,32 @@ export function Employee360({ personKey, opts, onClose, onSaved, startTab = 'Ove
               empty="No dialer or Attendance ERP sessions for this person."
             />
           )}
-          {tab === 'Leave' && <Mini head={['Type', 'From', 'To', 'Days', 'Status']} rows={d.leaves.map((l) => [l.leaveType, fmtDate(l.fromDate), fmtDate(l.toDate), dash(l.days), <Pill key="s">{l.status}</Pill>])} empty="No leave requests." />}
+          {tab === 'Leave' && (
+            <Mini
+              head={canDecide ? ['Type', 'From', 'To', 'Days', 'Status', ''] : ['Type', 'From', 'To', 'Days', 'Status']}
+              rows={d.leaves.map((l) => {
+                const row = [l.leaveType, fmtDate(l.fromDate), fmtDate(l.toDate), dash(l.days), <Pill key="s">{l.status}</Pill>];
+                if (!canDecide) return row;
+                const id = l.source === 'HRMS 360' ? l._id : `src:leave:0:${l._id}`;
+                row.push(
+                  l.status === 'Pending' ? (
+                    <span key="a" style={{ display: 'inline-flex', gap: 6 }}>
+                      <button type="button" className="h3-btn sm pri" disabled={deciding === l._id} onClick={() => decide(id, l._id, 'Approved')}>
+                        Approve
+                      </button>
+                      <button type="button" className="h3-btn sm" disabled={deciding === l._id} onClick={() => decide(id, l._id, 'Rejected')}>
+                        Reject
+                      </button>
+                    </span>
+                  ) : (
+                    <span key="a" />
+                  )
+                );
+                return row;
+              })}
+              empty="No leave requests."
+            />
+          )}
           {tab === 'Payroll' &&
             (d.payslips === null ? (
               <div className="h3-note">Payroll is restricted for your role.</div>

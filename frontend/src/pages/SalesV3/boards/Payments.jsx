@@ -6,6 +6,7 @@ import { getSocket } from "@/socket";
 import { BASE_URL } from "@/config/serverApiConfig";
 import paymentsApi from "@/pages/Payments/api";
 import { useTeamScope, TeamMemberSelect } from "../teamScope";
+import SalesInsights, { PeriodFilter, usePeriod, periodRange, inPeriod } from "../components/SalesInsights";
 import { Head, Modal, Pager, Skel, Empty, Fail, nf, inr, IST } from "../ui";
 
 // v3 design — S3Payments. Data, same APIs as before (backend paymentsController):
@@ -330,6 +331,8 @@ export default function Payments() {
   const [modal, setModal] = useState(null);
   const [busy, setBusy] = useState("");
   const [tick, setTick] = useState(0);
+  const [period, setPeriod] = usePeriod("sales.payments", "all"); // Today · Yesterday · … · Custom (link date)
+  const pRange = useMemo(() => periodRange(period), [period]);
   const reload = useRef(() => {});
 
   useEffect(() => {
@@ -361,7 +364,7 @@ export default function Payments() {
     socket?.on("payments:updated", on);
     return () => socket?.off("payments:updated", on);
   }, []);
-  useEffect(() => setPage(1), [view, q, teamView]);
+  useEffect(() => setPage(1), [view, q, teamView, period]);
 
   const rows = pay.rows;
   const m0 = dayjs().startOf("month");
@@ -400,7 +403,7 @@ export default function Payments() {
 
   const needle = q.trim().toLowerCase();
   const match = (r) => !needle || `${r.studentName || ""} ${r.studentEmail || ""} ${r.course || ""} ${r.createdByName || ""}`.toLowerCase().includes(needle);
-  const list = view === "fin" ? fin.rows.filter(match) : rows.filter((r) => match(r) && (view === "all" || (view === "paid" && r.status === "paid") || (view === "pending" && r.status === "created") || (view === "exp" && ["expired", "cancelled", "failed"].includes(r.status))));
+  const list = view === "fin" ? fin.rows.filter((r) => match(r) && inPeriod(r.created, pRange)) : rows.filter((r) => match(r) && inPeriod(r.paidAt || r.created, pRange) && (view === "all" || (view === "paid" && r.status === "paid") || (view === "pending" && r.status === "created") || (view === "exp" && ["expired", "cancelled", "failed"].includes(r.status))));
   const pages = Math.max(1, Math.ceil(list.length / per));
   const shown = list.slice((page - 1) * per, page * per);
   const loading = view === "fin" ? fin.loading : pay.loading;
@@ -460,11 +463,31 @@ export default function Payments() {
         )}
       </div>
 
+      <SalesInsights
+        title="Payments overview"
+        noun="payment"
+        rows={rows}
+        clientFilter
+        loading={pay.loading}
+        error={!!pay.error}
+        period={period}
+        dateOf={(r) => r.paidAt || r.created}
+        donutOf={(r) => (STATUS[r.status] || [r.status || "—"])[0]}
+        donutColors={{ Paid: "#0aac23", Pending: "#f2a600", Expired: "#98a2b3", Cancelled: "#64748b", Failed: "#dc3c3d" }}
+        donutTitle="Payment status"
+        trendTitle="Payments per day"
+        barOf={(r) => (r.status === "paid" ? r.createdByName || "—" : null)}
+        barValue={(r) => Number(r.amount) || 0}
+        barFmt={inr}
+        barTitle="Collected by user (₹)"
+      />
+
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div className="row">
           <div className="seg" role="group" aria-label="Status">
             {VIEWS.map(([k, l]) => <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>)}
           </div>
+          <PeriodFilter value={period} onChange={setPeriod} compact />
           <TeamMemberSelect scope={ts} compact />
           {team && !ts.leader && (
             <div className="seg" role="group" aria-label="Whose">

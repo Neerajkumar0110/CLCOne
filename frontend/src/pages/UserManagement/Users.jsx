@@ -1187,6 +1187,8 @@ export default function Users({
   canCreate = true,
   excludeRoles,
   roleOptions,
+  salesOnly = false, // Sales › User Management (2026-12-29): only Sales people
+  leaderMode = false, // Team Leader: new people join their team on the server, no Create Team
 }) {
   // Sales Manager/Team Manager can only ever create/edit Sales-role users
   // (enforced server-side — see createUserController/create.js, update.js),
@@ -1196,7 +1198,7 @@ export default function Users({
   // HRMS "Users" tab already scopes roleOptions itself).
   const { role: viewerRole } = usePermission();
   const effectiveRoleOptions =
-    roleOptions || (["Sales Manager", "Team Manager"].includes(viewerRole) ? DEPARTMENT_ROLES.Sales : roles);
+    roleOptions || (salesOnly || ["Sales Manager", "Team Manager"].includes(viewerRole) ? DEPARTMENT_ROLES.Sales : roles);
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1247,7 +1249,7 @@ export default function Users({
   // back to the static default, same as before.
   const loadUsers = async () => {
     setLoading(true);
-    const usersRes = await request.list({ entity: "admin" });
+    const usersRes = await request.list({ entity: "admin", options: salesOnly ? { sales: 1 } : {} });
     const backendUsers = usersRes?.success ? usersRes.result : [];
 
     const userRecords = await fetchPermissionRecords("user");
@@ -1623,6 +1625,7 @@ export default function Users({
             </div>
             {canCreate && (
               <>
+                {!leaderMode && (
                 <button
                   className="hub-btn"
                   type="button"
@@ -1630,6 +1633,7 @@ export default function Users({
                 >
                   <TeamOutlined /> Create Team
                 </button>
+                )}
                 <button
                   className="hub-btn hub-btn-primary"
                   type="button"
@@ -1851,7 +1855,10 @@ export default function Users({
             allUsers={users}
             onAdd={async (u, teamInfo) => {
               await loadUsers();
-              onAssignTeam(u.name, teamInfo.teamChoice, teamInfo.newTeamName);
+              // a Team Leader's new person already joined their team on the server
+              if (leaderMode) {
+                if (onTeamsChanged) onTeamsChanged();
+              } else onAssignTeam(u.name, teamInfo.teamChoice, teamInfo.newTeamName);
             }}
           />
           <TeamsModal

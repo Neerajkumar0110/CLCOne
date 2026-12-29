@@ -13,9 +13,13 @@ import { DEPARTMENT_ROLES } from '@/config/roles';
 // The whole Reports area (Reports + Performance) is admins-only — turned off
 // for every other user on 2026-10-23, whatever their saved matrix says.
 const OFF = { view: false, edit: false, delete: false };
-const withSalesChat = (m, role) => {
+// full Sales access Team Leader (Admin.salesFullAccess, 2026-12-29): every Sales module, Reports and Performance included
+const FULL = { view: true, edit: true, delete: true };
+const SALES_FULL_MODULES = ['Dashboard', 'Sales', 'Calling', 'Reports', 'Performance', 'Marketing', 'Payments', 'User Management', 'Communication'];
+const withSalesChat = (m, role, full = false) => {
   const out = { ...m, Reports: OFF, Performance: OFF };
   if (DEPARTMENT_ROLES.Sales.includes(role)) out.Communication = { ...(m.Communication || {}), view: true, edit: true };
+  if (full) SALES_FULL_MODULES.forEach((k) => { out[k] = { ...(m[k] || {}), ...FULL }; });
   return out;
 };
 
@@ -97,7 +101,7 @@ export function PermissionProvider({ children }) {
         // Support) is missing from it — backfill so canView() sees it too.
         const { matrix: filled, changed } = fillMatrixDefaults(found.matrix, current.role);
         if (!cancelled) {
-          setMatrix(withSalesChat(filled, current.role));
+          setMatrix(withSalesChat(filled, current.role, !!current.salesFullAccess));
           setLoading(false);
         }
         if (changed) {
@@ -112,7 +116,7 @@ export function PermissionProvider({ children }) {
       // and save it so it's there next time too.
       const computed = defaultMatrixForRole(current.role);
       if (!cancelled) {
-        setMatrix(withSalesChat(computed, current.role));
+        setMatrix(withSalesChat(computed, current.role, !!current.salesFullAccess));
         setLoading(false);
       }
       request.create({ entity: 'permission', jsonData: { scope: 'role', key: current.role, matrix: computed } });

@@ -22,6 +22,8 @@ export const D = {
   doc: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
   cap: "M22 10L12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5",
   gauge: "M12 14l4-4M3.3 19a10 10 0 1 1 17.4 0",
+  form: "M9 3h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2V4a1 1 0 0 1 1-1zM8 11h8M8 15h5",
+  check: "M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
   rocket: "M5 19c-1.5 1.3-2 3-2 3s1.7-.5 3-2M12 15l-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z",
 };
 
@@ -32,6 +34,7 @@ export const MANAGEMENT = ["owner", "Super Admin", "Admin", "Sales Manager", "Te
 // extra rule: "admin" = ADMIN only, "superAdmin" = SUPER_ADMIN_ROLES only,
 // "leaderAdmin" = Team Leader, Sales Manager + ADMIN,
 // "management" = MANAGEMENT only (hidden from sales agents, user ask 2026-11-20).
+// "salesLead" = MANAGEMENT + Team Leader.
 export const GROUPS = [
   ["Daily work", [
     ["dashboard", "Dashboard", "chart", "Sales"],
@@ -61,12 +64,30 @@ export const GROUPS = [
     ["callsdash", "Calls Dashboard", "gauge", "Calling", "management"],
     ["campaigns", "Campaigns", "rocket", "Calling", "management"],
   ]],
+  // Every sales-related screen from elsewhere in the CRM, also here (user ask 2026-12-28).
+  // Same screens as their own places (they stay there too): User Management (users, Create Team,
+  // roles, shifts), HRMS › Work & Leave Tracker (Sales 360° + Attendance ERP), Reports,
+  // Performance, Marketing › Capture Form (lead capture, FB / Google ads, enquiry links),
+  // Finance › Payments, Tasks, Self Task.
+  ["Team, reports & leads", [
+    // Team Leader too (2026-12-29): builds their own team from here
+    ["users", "User Management", "team", "User Management", "salesLead"],
+    ["worktracker", "Sales 360° & Attendance", "gauge", "Sales", "management"],
+    ["allreports", "Reports", "rep", "Reports", "management"],
+    ["performance", "Performance", "chart", "Performance", "management"],
+    ["capture", "Lead Capture Form", "form", "Marketing", "management"],
+    ["finpayments", "Finance Payments", "wallet", "Payments", "admin"],
+    ["crmtasks", "Tasks", "check", "Sales"],
+    ["selftask", "Self Task", "doc", "Sales"],
+  ]],
 ];
 // Agent side of the design: "My …" names.
 export const MY = { dashboard: "My Day", team: "My Attendance" };
 
 // The groups this role can see.
-export function visibleGroups(canView, role) {
-  const allowed = (mod, rule) => canView(mod) && (rule !== "leader" || role === "Team Leader") && (rule !== "leaderAdmin" || role === "Team Leader" || role === "Sales Manager" || ADMIN.includes(role)) && (rule !== "admin" || ADMIN.includes(role)) && (rule !== "management" || MANAGEMENT.includes(role)) && (rule !== "superAdmin" || SUPER_ADMIN_ROLES.includes(role));
+export function visibleGroups(canView, role, full = false) {
+  // full = Team Leader with full Sales access (2026-12-29): every Sales tab, Ad Chats and Finance Payments too
+  if (full) return GROUPS.map(([name, items]) => [name, items]);
+  const allowed = (mod, rule) => canView(mod) && (rule !== "leader" || role === "Team Leader") && (rule !== "leaderAdmin" || role === "Team Leader" || role === "Sales Manager" || ADMIN.includes(role)) && (rule !== "admin" || ADMIN.includes(role)) && (rule !== "management" || MANAGEMENT.includes(role)) && (rule !== "salesLead" || MANAGEMENT.includes(role) || role === "Team Leader") && (rule !== "superAdmin" || SUPER_ADMIN_ROLES.includes(role));
   return GROUPS.map(([name, items]) => [name, items.filter(([, , , mod, rule]) => allowed(mod, rule))]).filter(([, items]) => items.length);
 }

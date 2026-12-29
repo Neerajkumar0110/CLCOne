@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Paged from "@/components/Paged";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { DatePicker, Modal, Select, Tooltip, message } from "antd";
@@ -27,6 +28,9 @@ import {
   TeamOutlined,
   DashboardOutlined,
   FileExcelOutlined,
+  FilterOutlined,
+  AppstoreOutlined,
+  CheckOutlined,
   ScheduleOutlined,
   StarOutlined,
   TrophyOutlined,
@@ -530,13 +534,14 @@ function AttendanceExceptions({ base, people, canManage }) {
       {!data && <div className="s3-skel-rows">{[0, 1, 2].map((i) => <i key={i} />)}</div>}
       {data && tab === "login" && (
         noLogin.length ? (
+          <Paged items={noLogin} noun="days">{(pg) => (
           <div className="hub-table-wrapper">
             <table className="hub-table s3-table">
               <thead>
                 <tr><th>Date</th><th>User</th><th>Dialer came on</th><th>Auto-started</th><th>Calls</th><th /></tr>
               </thead>
               <tbody>
-                {noLogin.map((r) => (
+                {pg.map((r) => (
                   <tr key={`${r.adminId}|${r.dayKey}|${r.markedPresentBy ? "m" : ""}`}>
                     <td style={{ whiteSpace: "nowrap" }}><b>{dayjs(r.dayKey).format("D MMM")}</b> <span className="s3-muted">{dayjs(r.dayKey).format("ddd")}</span></td>
                     <td><b>{r.name}</b></td>
@@ -577,19 +582,21 @@ function AttendanceExceptions({ base, people, canManage }) {
               </tbody>
             </table>
           </div>
+          )}</Paged>
         ) : (
           <div className="s3-empty">Everyone who worked in this range pressed Login.</div>
         )
       )}
       {data && tab === "logout" && (
         noLogout.length ? (
+          <Paged items={noLogout} noun="days">{(pg) => (
           <div className="hub-table-wrapper">
             <table className="hub-table s3-table">
               <thead>
                 <tr><th>Date</th><th>User</th><th>Login</th><th>Counted to</th><th>Calls</th><th>Email</th></tr>
               </thead>
               <tbody>
-                {noLogout.map((r) => (
+                {pg.map((r) => (
                   <tr key={`${r.adminId}|${r.dayKey}`}>
                     <td style={{ whiteSpace: "nowrap" }}><b>{dayjs(r.dayKey).format("D MMM")}</b> <span className="s3-muted">{dayjs(r.dayKey).format("ddd")}</span></td>
                     <td><b>{r.name}</b></td>
@@ -602,6 +609,7 @@ function AttendanceExceptions({ base, people, canManage }) {
               </tbody>
             </table>
           </div>
+          )}</Paged>
         ) : (
           <div className="s3-empty">Everyone who logged in also logged out.</div>
         )
@@ -904,13 +912,14 @@ function AttendanceCalendar({ adminId, team, role, monthHint }) {
       </div>
 
       {!single && data?.people?.length > 0 && (
+        <Paged items={[...data.people].sort((a, b) => pctOf(b) - pctOf(a))} noun="people">{(pg) => (
         <div className="hub-table-wrapper" style={{ marginTop: 16 }}>
           <table className="hub-table s3-table">
             <thead>
               <tr><th>User</th><th>Present</th><th>Half day</th><th>Auto-started</th><th>Absent</th><th>Leave</th><th>Late-login leave</th><th>Late</th><th>Attendance</th></tr>
             </thead>
             <tbody>
-              {[...data.people].sort((a, b) => pctOf(b) - pctOf(a)).map((p) => (
+              {pg.map((p) => (
                 <tr key={p.adminId}>
                   <td><b>{p.name}</b><div className="s3-muted">{p.role}{p.team ? ` · ${p.team}` : ""}</div></td>
                   <td style={{ color: ATT.present[1], fontWeight: 700 }}>{datesTip(p, (u) => u.status === "present", "Present", p.present, ATT.present[1])}</td>
@@ -938,6 +947,7 @@ function AttendanceCalendar({ adminId, team, role, monthHint }) {
             </tbody>
           </table>
         </div>
+        )}</Paged>
       )}
       <p className="s3-note">From the policy's start date: Present = full day and Half day come from the daily check below (dialer hours, prospects, demos, attempts, talk), and In progress = the shift isn't over yet. Earlier days keep the old rule: login after 11:00 = half day, after 2:00 PM = full-day leave. Late = login after 10:35 (shift starts 10:00; before the policy, after 10:15). Hover a day for names and times.</p>
     </Panel>
@@ -1694,6 +1704,126 @@ export function AgentDayModal({ adminId, name, onClose }) {
   );
 }
 
+// user ask 2026-12-29: every filter in one modal (was a long wall of dropdowns on the page).
+// Left: the groups with how many are picked; right: every group's fields with a label, one scroll.
+// Picks are a draft until Apply, so many can be set and applied at once.
+const FGROUP_ICON = { "Show on page": <AppstoreOutlined />, Leads: <TeamOutlined />, Calls: <PhoneOutlined />, Attendance: <CalendarOutlined />, "Targets & compliance": <ScheduleOutlined />, "Deals, quotes & orders": <DashboardOutlined />, Activity: <ThunderboltOutlined /> };
+const FGROUP_NOTE = {
+  "Show on page": "Pick the cards and sections to keep on the page. Nothing picked = everything.",
+  Leads: "Lead stage, sub-status, lifecycle, prospects, source and payment.",
+  Calls: "Call result, direction, type, disposition, talk length, campaign and recording.",
+  Attendance: "Present / absent, late login, short leave and day type.",
+  "Targets & compliance": "Targets, overdue tasks, cases and outage logs.",
+  "Deals, quotes & orders": "Deal stage, quote status, order status and order payment.",
+  Activity: "Which screen and which kind of activity.",
+};
+const countPicked = (f) => Object.entries(f).filter(([k, v]) => k !== "q" && (Array.isArray(v) ? v.length : v)).length;
+function FilterModal({ open, onClose, value, onApply, groups, showGroups, choicesFor }) {
+  const [d, setD] = useState(value);
+  const [active, setActive] = useState("");
+  const bodyRef = useRef(null);
+  useEffect(() => {
+    if (open) setD(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const set = (k, v) => setD((x) => ({ ...x, [k]: v, ...(k === "stage" ? { sub: "" } : {}) }));
+  const all = [["Show on page", []], ...groups];
+  const picked = (g, items) => (g === "Show on page" ? (d.show.length ? 1 : 0) : items.filter(([k]) => d[k]).length + (g === "Activity" && d.types.length ? 1 : 0));
+  const jump = (g) => {
+    setActive(g);
+    const el = bodyRef.current && bodyRef.current.querySelector(`[data-g="${g}"]`);
+    if (el) bodyRef.current.scrollTo({ top: el.offsetTop - 8, behavior: "smooth" });
+  };
+  const onScroll = () => {
+    const b = bodyRef.current;
+    if (!b) return;
+    let cur = all[0][0];
+    for (const [g] of all) {
+      const el = b.querySelector(`[data-g="${g}"]`);
+      if (el && el.offsetTop - 40 <= b.scrollTop) cur = g;
+    }
+    if (cur !== active) setActive(cur);
+  };
+  const toggleShow = (k) => set("show", d.show.includes(k) ? d.show.filter((x) => x !== k) : [...d.show, k]);
+  const n = countPicked(d);
+  return (
+    <Modal open={open} onCancel={onClose} footer={null} width={1040} centered destroyOnClose className="s3fm" rootClassName="s3fm-root" closeIcon={<CloseOutlined />} title={null}>
+      <div className="s3fm-head">
+        <span className="s3fm-hi"><FilterOutlined /></span>
+        <div>
+          <h3>All filters</h3>
+          <p>Pick as many as you like, then press Apply — every card, chart and list on the page follows them.</p>
+        </div>
+      </div>
+      <div className="s3fm-wrap">
+        <nav className="s3fm-nav" aria-label="Filter groups">
+          {all.map(([g, items]) => {
+            const c = picked(g, items);
+            return (
+              <button key={g} type="button" className={(active || all[0][0]) === g ? "on" : ""} onClick={() => jump(g)}>
+                <i>{FGROUP_ICON[g] || <FilterOutlined />}</i>
+                <span>{g}</span>
+                {c > 0 && <b>{c}</b>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="s3fm-body" ref={bodyRef} onScroll={onScroll}>
+          <section data-g="Show on page" className="s3fm-sec">
+            <div className="s3fm-sh"><i>{FGROUP_ICON["Show on page"]}</i><div><b>Show on page</b><span>{FGROUP_NOTE["Show on page"]}</span></div>{d.show.length > 0 && <button type="button" className="s3fm-clr" onClick={() => set("show", [])}>Clear</button>}</div>
+            {showGroups.map(([label, items]) => (
+              <div key={label} className="s3fm-chipgrp">
+                <span className="s3fm-cl">{label}</span>
+                <div className="s3fm-chips">
+                  {items.map(([k, text]) => (
+                    <button key={k} type="button" className={d.show.includes(k) ? "on" : ""} aria-pressed={d.show.includes(k)} onClick={() => toggleShow(k)}>
+                      {d.show.includes(k) && <CheckOutlined />} {text}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </section>
+          {groups.map(([g, items]) => (
+            <section key={g} data-g={g} className="s3fm-sec">
+              <div className="s3fm-sh">
+                <i>{FGROUP_ICON[g] || <FilterOutlined />}</i>
+                <div><b>{g}</b><span>{FGROUP_NOTE[g] || ""}</span></div>
+                {picked(g, items) > 0 && (
+                  <button type="button" className="s3fm-clr" onClick={() => setD((x) => ({ ...x, ...Object.fromEntries(items.map(([k]) => [k, ""])), ...(g === "Activity" ? { types: [] } : {}) }))}>Clear</button>
+                )}
+              </div>
+              <div className="s3fm-grid">
+                {items.map(([k, allText]) => (
+                  <label key={k} className={`s3fm-f${d[k] ? " set" : ""}`}>
+                    <span>{FILTER_NAME[k]}</span>
+                    <select className="hub-select" value={d[k]} disabled={k === "sub" && !d.stage} onChange={(e) => set(k, e.target.value)}>
+                      <option value="">{k === "sub" && !d.stage ? "Pick a stage first" : allText}</option>
+                      {choicesFor(k).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </label>
+                ))}
+                {g === "Activity" && (
+                  <label className={`s3fm-f wide${d.types.length ? " set" : ""}`}>
+                    <span>Activity type</span>
+                    <Select mode="multiple" allowClear maxTagCount="responsive" placeholder="All activity" value={d.types} onChange={(v) => set("types", v)} options={ACTIVITY_TYPES.map(([v, l]) => ({ value: v, label: l }))} getPopupContainer={(t) => t.parentNode} />
+                  </label>
+                )}
+              </div>
+            </section>
+          ))}
+        </div>
+      </div>
+      <div className="s3fm-foot">
+        <span className="s3fm-n">{n ? `${n} filter${n === 1 ? "" : "s"} picked` : "No filter picked — showing everything"}</span>
+        <button type="button" className="s3fm-reset" onClick={() => setD((x) => ({ ...NO_FILTERS, q: x.q }))}>Reset all</button>
+        <button type="button" className="s3fm-cancel" onClick={onClose}>Cancel</button>
+        <button type="button" className="s3fm-apply" onClick={() => onApply(d)}><CheckOutlined /> Apply filters</button>
+      </div>
+    </Modal>
+  );
+}
+
 export default function Sales360({ initialUser, view }) {
   const inView = (k) => !VIEW_SHOW[view] || VIEW_SHOW[view].has(k);
   const showGroups = SHOW_GROUPS.map(([g, items]) => [g, items.filter(([k]) => inView(k))]).filter(([, items]) => items.length);
@@ -1706,6 +1836,7 @@ export default function Sales360({ initialUser, view }) {
   const [role, setRole] = useState("");
   // The filter bar: empty = all. Every section below reads these through `base`.
   const [fx, setFx] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const navigate = useNavigate();
   // Picks made one after another are fetched once, for the last one.
   const [applied, setApplied] = useState(NO_FILTERS);
@@ -2092,53 +2223,42 @@ export default function Sales360({ initialUser, view }) {
             <FileExcelOutlined /> {exporting ? "Preparing…" : "Export Excel"}
           </button>
         </div>
-        <div className="s3-filter-grid">
-          <Select
-            className="s3-filter-show"
-            mode="multiple"
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            maxTagCount="responsive"
-            placeholder="Show: everything (pick Total calls, Connected, any card or section)"
-            aria-label="Show"
-            value={fx.show}
-            onChange={(v) => setFilter("show", v)}
-            options={showGroups.map(([label, items]) => ({ label, options: items.map(([value, text]) => ({ value, label: text })) }))}
-          />
-          <Sales360SearchBox
-            value={searchDraft}
-            onChange={(v) => {
-              setSearchDraft(v);
-              if (!v.trim()) setFilter("q", "");
-            }}
-            onSearch={(v) => setFilter("q", v)}
-            base={searchBase}
-            scope={scopeNoSearch}
-            shortcuts={shortcuts}
-            onPickUser={(id) => {
-              setUserId(id);
-              setSearchDraft("");
-              setFilter("q", "");
-            }}
-          />
+        <div className="s3-fbar">
+          <div className="s3-fbar-search">
+            <Sales360SearchBox
+              value={searchDraft}
+              onChange={(v) => {
+                setSearchDraft(v);
+                if (!v.trim()) setFilter("q", "");
+              }}
+              onSearch={(v) => setFilter("q", v)}
+              base={searchBase}
+              scope={scopeNoSearch}
+              shortcuts={shortcuts}
+              onPickUser={(id) => {
+                setUserId(id);
+                setSearchDraft("");
+                setFilter("q", "");
+              }}
+            />
+          </div>
+          <button type="button" className={`s3-fbtn${countPicked(fx) ? " on" : ""}`} onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+            <FilterOutlined /> Filters
+            {countPicked(fx) > 0 && <b>{countPicked(fx)}</b>}
+          </button>
         </div>
-        <div className="s3-filter-groups">
-          {filterGroups.map(([group, items]) => (
-            <div key={group} className="s3-filter-group">
-              <span className="s3-filter-group-name">{group}</span>
-              <div className="s3-filter-grid">
-                {items.map(([k, all]) => (
-                  <select key={k} className="hub-select" value={fx[k]} disabled={k === "sub" && !fx.stage} onChange={(e) => setFilter(k, e.target.value)} aria-label={FILTER_NAME[k]}>
-                    <option value="">{all}</option>
-                    {choicesFor(k).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                ))}
-                {group === "Activity" && <Select mode="multiple" allowClear maxTagCount="responsive" placeholder="All activity" aria-label="Activity type" value={fx.types} onChange={(v) => setFilter("types", v)} options={ACTIVITY_TYPES.map(([value, label]) => ({ value, label }))} />}
-              </div>
-            </div>
-          ))}
-        </div>
+        <FilterModal
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          value={fx}
+          groups={filterGroups}
+          showGroups={showGroups}
+          choicesFor={choicesFor}
+          onApply={(d) => {
+            setFx((x) => ({ ...d, q: x.q }));
+            setFiltersOpen(false);
+          }}
+        />
         {(() => {
           const on = Object.entries(fx).filter(([k, v]) => k !== "types" && k !== "show" && v);
           const extra = [...(userId ? [["user", (data?.people || []).find((u) => u.adminId === userId)?.name || "User"]] : []), ...(team ? [["team", team]] : []), ...(role ? [["role", role]] : [])];
@@ -2328,13 +2448,14 @@ export default function Sales360({ initialUser, view }) {
           {detail.kind === "calls" && <CallLog key={focus} base={base} cards={!!one} title={detail.title} initial={detail.initial} />}
           {detail.kind === "leads" && <LeadLog key={focus} base={base} stages={detail.stages} initialSub={detail.sub} showUser={!one} />}
           {detail.kind === "time" && (one ? (
+            <Paged items={(data?.days || []).filter((d) => d.startAt || d.calls)} noun="days">{(pg) => (
             <div className="hub-table-wrapper">
               <table className="hub-table s3-table">
                 <thead>
                   <tr><th>Date</th><th>Status</th><th>Start</th><th>Logout</th><th>Active</th><th>Dialer on</th><th>Dialer off</th><th>Break</th><th>Calls</th><th>Talk</th><th>On phone</th><th>Calls / h</th></tr>
                 </thead>
                 <tbody>
-                  {(data?.days || []).filter((d) => d.startAt || d.calls).map((d) => {
+                  {pg.map((d) => {
                     const st = DAY_STATUS[d.status] || [d.status, "#64748B"];
                     return (
                       <tr key={d.dayKey} className="s3-click" onClick={() => setDayOpen({ day: d, user: one })}>
@@ -2356,14 +2477,16 @@ export default function Sales360({ initialUser, view }) {
                 </tbody>
               </table>
             </div>
+            )}</Paged>
           ) : (
+            <Paged items={[...(data?.rows || [])].sort((a, b) => (b[detail.sortKey] || 0) - (a[detail.sortKey] || 0))} noun="users">{(pg) => (
             <div className="hub-table-wrapper">
               <table className="hub-table s3-table">
                 <thead>
                   <tr><th>User</th><th>Days</th><th>Active</th><th>Dialer on</th><th>Dialer off</th><th>Break</th><th>Calls</th><th>Talk</th><th>On phone</th><th>Calls / h</th><th>Avg start</th></tr>
                 </thead>
                 <tbody>
-                  {[...(data?.rows || [])].sort((a, b) => (b[detail.sortKey] || 0) - (a[detail.sortKey] || 0)).map((r) => (
+                  {pg.map((r) => (
                     <tr key={r.adminId} className="s3-click" onClick={() => { setFocus(null); setUserId(r.adminId); }}>
                       <td><b>{r.name}</b><div className="s3-muted">{r.role}</div></td>
                       <td>{r.worked}<span className="s3-muted"> / {r.workingDays}</span></td>
@@ -2381,19 +2504,21 @@ export default function Sales360({ initialUser, view }) {
                 </tbody>
               </table>
             </div>
+            )}</Paged>
           ))}
           {detail.kind === "pay" && (() => {
             const list = (data?.payments || []).filter((p) => p.status === detail.status);
             return !list.length ? (
               <div className="s3-empty">{detail.status === "paid" ? "No payment received in this range." : "No unpaid payment link in this range."}</div>
             ) : (
+              <Paged items={list} noun="payments">{(pg) => (
               <div className="hub-table-wrapper">
                 <table className="hub-table s3-table">
                   <thead>
                     <tr><th>Created</th><th>Student</th><th>Course</th><th>Instalment</th><th>Amount</th><th>{detail.status === "paid" ? "Paid at" : "Due"}</th><th>Sent by</th></tr>
                   </thead>
                   <tbody>
-                    {list.map((p) => (
+                    {pg.map((p) => (
                       <tr key={p._id}>
                         <td style={{ whiteSpace: "nowrap" }}>{when(p.created)}</td>
                         <td><b>{p.name}</b><div className="s3-muted">{p.phone || p.email}</div></td>
@@ -2407,6 +2532,7 @@ export default function Sales360({ initialUser, view }) {
                   </tbody>
                 </table>
               </div>
+              )}</Paged>
             );
           })()}
         </section>
@@ -2532,6 +2658,7 @@ export default function Sales360({ initialUser, view }) {
       {/* leaderboard (team) */}
       {!one && rows.length > 0 && show("leaderboard") && (
         <Panel title="Leaderboard · click a person for their 360°" icon={<TeamOutlined />} extra={<button type="button" className="hub-btn" onClick={exportUsers}><DownloadOutlined /> CSV</button>}>
+          <Paged items={rows} noun="users" per={25}>{(pg, off) => (
           <div className="hub-table-wrapper">
             <table className="hub-table s3-table">
               <thead>
@@ -2559,7 +2686,7 @@ export default function Sales360({ initialUser, view }) {
               <tbody>
                 {(() => {
                   const maxCalls = Math.max(1, ...rows.map((x) => x.calls));
-                  return rows.map((r, i) => (
+                  return rows.slice(0, off + pg.length).map((r, i) => i < off ? null : (
                     <tr key={r.adminId} className="s3-click" onClick={() => setUserId(r.adminId)}>
                       <td>{sort.dir < 0 && i < 3 && r[sort.key] ? <span className={`s3-rank r${i + 1}`}>{i + 1}</span> : <span className="s3-rank-n">{i + 1}</span>}</td>
                       <td>
@@ -2590,6 +2717,7 @@ export default function Sales360({ initialUser, view }) {
               </tbody>
             </table>
           </div>
+          )}</Paged>
         </Panel>
       )}
 
@@ -2604,13 +2732,14 @@ export default function Sales360({ initialUser, view }) {
             </button>
           }
         >
+          <Paged items={data.days.filter((d) => (!fx.attendance || d.status === fx.attendance) && (!fx.late || d.lateMin > 0))} noun="days">{(pg) => (
           <div className="hub-table-wrapper">
             <table className="hub-table s3-table">
               <thead>
                 <tr><th>Date</th><th>Status</th><th>Login</th><th>Logout</th><th>Active</th><th>Dialer on</th><th>Break</th><th>Calls</th><th>Connected</th><th>Talk</th><th>Missed</th><th /></tr>
               </thead>
               <tbody>
-                {data.days.filter((d) => (!fx.attendance || d.status === fx.attendance) && (!fx.late || d.lateMin > 0)).map((d) => {
+                {pg.map((d) => {
                   const st = DAY_STATUS[d.status] || [d.status, "#64748B"];
                   return (
                     <tr key={d.dayKey} className="s3-click" onClick={() => setDayOpen({ day: d, user: one })}>
@@ -2637,6 +2766,7 @@ export default function Sales360({ initialUser, view }) {
               </tbody>
             </table>
           </div>
+          )}</Paged>
         </Panel>
       )}
 

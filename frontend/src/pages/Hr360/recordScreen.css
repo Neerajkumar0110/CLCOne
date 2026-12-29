@@ -139,6 +139,7 @@ textarea.h3x-in { resize: vertical; min-height: 78px; }
 .h3x-btn.pri { border: 0; color: #fff; background: linear-gradient(120deg, #4338ca, #5046e5 50%, #8b5cf6); box-shadow: 0 8px 20px -10px rgba(80, 70, 229, 0.7); }
 .h3x-btn.danger { color: #ba4141; border-color: #f3caca; background: #fff; }
 .h3x-btn.danger.solid { color: #fff; border: 0; background: linear-gradient(120deg, #b83232, #e0605b); }
+.h3x-btn.ok { border: 0; color: #fff; background: linear-gradient(120deg, #047857, #10b981); box-shadow: 0 8px 20px -10px rgba(16, 185, 129, 0.7); }
 
 .h3x-warn { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: #fff6f5; border: 1px solid #f6d3d1; font-size: 13px; }
 .h3x-warn span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #feeceb; color: #ba4141; font-weight: 800; flex: none; }

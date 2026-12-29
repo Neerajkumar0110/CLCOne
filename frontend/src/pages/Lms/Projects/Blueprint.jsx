@@ -82,7 +82,7 @@ function About({ bp }) {
 // Give this project to batches / learners (2026-12-14): pick one or more
 // batches, then the whole batch or single learners — learners from different
 // batches can be mixed. It becomes a Project allocation (timer, reminders);
-// learners see it under Allocated projects.
+// learners see it under My Project.
 function AssignPanel({ p, docId, onBrief }) {
   const [opt, setOpt] = useState(null);
   const [picked, setPicked] = useState([]); // batch names shown
@@ -163,7 +163,7 @@ function AssignPanel({ p, docId, onBrief }) {
             <span className="bp-hint">{sel.size ? `${sel.size} learner${sel.size === 1 ? '' : 's'} picked` : 'Nobody picked yet'}{has.size ? ` · ${has.size} already have it` : ''}</span>
             <Button type="primary" icon={<RocketOutlined />} disabled={!sel.size} loading={busy} onClick={give}>Give project{sel.size ? ` to ${sel.size}` : ''}</Button>
           </div>
-          <div className="bp-hint">They get an email + in-app notice, a timer with reminders, and see it under <b>Allocated projects</b>. Track it in <a href="/lms/projects?view=allocation">Project allocation</a>.</div>
+          <div className="bp-hint">They get an email + in-app notice, a timer with reminders, and see it under <b>My Project</b>. Track it in <a href="/lms/projects?view=allocation">Project allocation</a>.</div>
         </>
       )}
     </div>

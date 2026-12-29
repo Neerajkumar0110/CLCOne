@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import Paged from "@/components/Paged";
 import { message } from "antd";
 import { request } from "@/request";
 import { usePoll } from "@/pages/Calling/shared";
@@ -120,6 +121,7 @@ export default function LeadsTeam() {
       {!rows ? (
         <Skel h={320} />
       ) : (
+        <Paged items={shown} noun="users">{(pg) => (
         <div className="tw">
           <table>
             <thead>
@@ -132,7 +134,7 @@ export default function LeadsTeam() {
             </thead>
             <tbody>
               {shown.length === 0 && <tr><td colSpan={12}><div className="state"><b>No users match.</b></div></td></tr>}
-              {shown.map((u) => {
+              {pg.map((u) => {
                 const open = openId === u._id;
                 const now = u.pool.on ? NOW[u.pool.status] || [u.pool.status, "b gy"] : u.online ? ["Online · not in pool", "b gy"] : ["Offline", "b gy"];
                 const as = u.autoStart || {};
@@ -205,6 +207,7 @@ export default function LeadsTeam() {
             </tbody>
           </table>
         </div>
+        )}</Paged>
       )}
 
       {confirm && (

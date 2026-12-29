@@ -15,7 +15,7 @@ const LEVELS = ['beginner', 'intermediate', 'advanced'];
 const recipientsOf = (a) => [...new Set([a.learner, ...(a.members || [])].filter(Boolean).map(String))];
 
 // email + in-app to the learner(s) (+ optional mentor copy); logged on the row
-async function notice(a, { kind, title, body, link = '/learn/project-tasks', toMentor = false, toSupport = false, channels } = {}) {
+async function notice(a, { kind, title, body, link = '/learn/projects', toMentor = false, toSupport = false, channels } = {}) {
   const ch = channels || { email: true, inApp: true };
   const ids = recipientsOf(a);
   const log = [];

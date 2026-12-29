@@ -2,8 +2,11 @@ import React, { useEffect, useMemo, useState } from "react";
 import UserActivity from "./UserActivity";
 import NumberProfile from "./NumberProfile";
 import { Select } from "antd";
+import { RangePick, rangeLabel, rangeParams, rangeFile } from "@/components/ReportRange";
 import HubTabs from "@/components/HubTabs";
 import { HubBarChart, HubBarChartLabels, HubDonut } from "@/components/HubCharts";
+import { FieldTimeOutlined, SearchOutlined as LookupIcon, LineChartOutlined, UserSwitchOutlined } from "@ant-design/icons";
+import "@/style/partials/hubPremium.css";
 import { request } from "@/request";
 import { flattenOrgTree, namesInSubtree } from "@/utils/orgTree";
 import { roleDisplay } from "@/pages/UserManagement/Users";
@@ -27,7 +30,7 @@ import {
   SearchOutlined,
 } from "@ant-design/icons";
 import { LeadLink } from "@/components/LeadFullDetail";
-
+
 import UserAvatar from "@/components/UserAvatar";
 /* =========================================================
    REAL DATA — GET /api/report/summary, GET /api/report/number-lookup,
@@ -35,16 +38,6 @@ import UserAvatar from "@/components/UserAvatar";
    reportController & callController) replace what used to be fabricated
    agent/call arrays generated client-side.
 ========================================================= */
-
-const REPORT_RANGE_OPTIONS = ["1W", "1M", "3M", "6M", "1Y"];
-
-const REPORT_RANGE_LABEL = {
-  "1W": "Last 1 Week",
-  "1M": "Last 1 Month",
-  "3M": "Last 3 Months",
-  "6M": "Last 6 Months",
-  "1Y": "Last 1 Year",
-};
 
 const CALL_STATUS_BADGE = {
   Connected: "hub-badge-green",
@@ -130,7 +123,7 @@ function downloadCsv(filename, rows) {
 }
 
 async function fetchReportSummary({ range, team }) {
-  const params = new URLSearchParams({ range });
+  const params = new URLSearchParams(rangeParams(range));
   if (team && team !== "all") params.set("team", team);
   const res = await request.get({ entity: `report/summary?${params.toString()}` });
   return res?.success ? res.result : null;
@@ -166,7 +159,7 @@ function NumberLookup() {
   const [searching, setSearching] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState("All");
-  const [range, setRange] = useState("1Y");
+  const [range, setRange] = useState("30");
   const [mode, setMode] = useState("team");
   const [teamFilter, setTeamFilter] = useState("all");
   const [individualAgent, setIndividualAgent] = useState("");
@@ -218,7 +211,7 @@ function NumberLookup() {
 
   const loadBrowsePage = async (targetPage) => {
     setBrowseLoading(true);
-    const options = { page: targetPage, items: 10, range };
+    const options = { page: targetPage, items: 10, ...rangeParams(range) };
     if (mode === "individual" && individualAgent) options.calledBy = individualNames.join(",");
     else if (teamFilter !== "all") options.team = teamFilter;
     if (statusFilter !== "All") options.status = statusFilter;
@@ -363,11 +356,7 @@ function NumberLookup() {
                   ))}
                 </select>
 
-                <select className="hub-select" value={range} onChange={(e) => { setRange(e.target.value); setPage(1); }}>
-                  {REPORT_RANGE_OPTIONS.map((r) => (
-                    <option key={r} value={r}>{REPORT_RANGE_LABEL[r]}</option>
-                  ))}
-                </select>
+                <RangePick value={range} onChange={(v) => { setRange(v); setPage(1); }} />
 
                 <button
                   type="button"
@@ -532,7 +521,7 @@ function getModuleValue(mod, { mode, agent, kpiSource, agentCount, totals }) {
 }
 
 function Overview360() {
-  const [range, setRange] = useState("1M");
+  const [range, setRange] = useState("30");
   const [mode, setMode] = useState("team");
   const [teamFilter, setTeamFilter] = useState("all");
   const [selectedAgent, setSelectedAgent] = useState("");
@@ -585,7 +574,7 @@ function Overview360() {
     if (showAllTeamsReport) {
       const header = ["Team", "Members", "Calls", "Customers", "Invoices", "Deals Closed", "Revenue", "Tax", "Messages", "Connect Rate"];
       downloadCsv(
-        `360-report-all-teams-${range}.csv`,
+        `360-report-all-teams-${rangeFile(range)}.csv`,
         [header, ...teamsSummary.map((t) => [t.label, t.members, t.calls, t.customers, t.invoices, t.deals, t.revenue, t.taxCollected, t.messages, `${t.connectRatePct}%`])]
       );
       return;
@@ -593,7 +582,7 @@ function Overview360() {
 
     const header = ["Agent", "Team", "Calls", "Customers", "Invoices", "Deals Closed", "Revenue", "Tax", "Messages", "Connect Rate"];
     downloadCsv(
-      `360-report-${mode}-${teamFilter}-${range}.csv`,
+      `360-report-${mode}-${teamFilter}-${rangeFile(range)}.csv`,
       [header, ...rows.map((a) => [a.name, a.team, a.calls, a.customers, a.invoices, a.deals, a.revenue, a.taxCollected, a.messages, `${a.connectRatePct}%`])]
     );
   };
@@ -636,9 +625,7 @@ function Overview360() {
               />
             )}
 
-            <select className="hub-select" value={range} onChange={(e) => setRange(e.target.value)}>
-              {REPORT_RANGE_OPTIONS.map((r) => <option key={r} value={r}>{REPORT_RANGE_LABEL[r]}</option>)}
-            </select>
+            <RangePick value={range} onChange={setRange} />
 
             <button type="button" className="hub-btn hub-btn-primary" onClick={handleDownload}>
               <DownloadOutlined /> Download Report
@@ -681,7 +668,7 @@ function Overview360() {
         <div className="hub-card">
           <div className="hub-card-header">
             <h3>Team-wise Report — Each Team Separately</h3>
-            <span className="hub-badge hub-badge-blue">{REPORT_RANGE_LABEL[range]}</span>
+            <span className="hub-badge hub-badge-blue">{rangeLabel(range)}</span>
           </div>
 
           <div className="hub-table-wrapper">
@@ -754,7 +741,7 @@ function Overview360() {
       <div className="hub-grid-2">
         <div className="hub-card">
           <div className="hub-card-header">
-            <h3>Calls vs Connected — {scopeLabel} — {REPORT_RANGE_LABEL[range]}</h3>
+            <h3>Calls vs Connected — {scopeLabel} — {rangeLabel(range)}</h3>
           </div>
           <HubBarChart
             data={filteredAgents.map((a) => ({
@@ -791,7 +778,7 @@ function Overview360() {
       <div className="hub-card">
         <div className="hub-card-header">
           <h3>{scopeLabel} — All Tabs Summary</h3>
-          <span className="hub-badge hub-badge-blue">{REPORT_RANGE_LABEL[range]}</span>
+          <span className="hub-badge hub-badge-blue">{rangeLabel(range)}</span>
         </div>
 
         <div className="hub-table-wrapper">
@@ -878,9 +865,7 @@ function ScopeToolbar({ mode, setMode, teamFilter, setTeamFilter, teams, orgTree
       )}
 
       {range !== undefined && (
-        <select className="hub-select" value={range} onChange={(e) => setRange(e.target.value)}>
-          {REPORT_RANGE_OPTIONS.map((r) => <option key={r} value={r}>{REPORT_RANGE_LABEL[r]}</option>)}
-        </select>
+        <RangePick value={range} onChange={setRange} />
       )}
 
       {onDownload && (
@@ -897,7 +882,7 @@ function ScopeToolbar({ mode, setMode, teamFilter, setTeamFilter, teams, orgTree
 ========================================================= */
 
 function TalkTimeReport() {
-  const [range, setRange] = useState("1M");
+  const [range, setRange] = useState("30");
   const [mode, setMode] = useState("team");
   const [teamFilter, setTeamFilter] = useState("all");
   const [individualAgent, setIndividualAgent] = useState("");
@@ -933,7 +918,7 @@ function TalkTimeReport() {
 
   const handleDownload = () => {
     downloadCsv(
-      `talk-time-${mode}-${teamFilter}-${range}.csv`,
+      `talk-time-${mode}-${teamFilter}-${rangeFile(range)}.csv`,
       [
         ["Agent", "Team", "Total Calls", "Total Talk Time (min)", "Avg / Call", "Longest Call"],
         ...rows.map((a) => [a.name, a.team, a.calls, a.talkMinutes, fmtSecToMs(avgSecPerCall(a)), fmtSecToMs(a.longestCallSec)]),
@@ -983,7 +968,7 @@ function TalkTimeReport() {
 
       <div className="hub-card">
         <div className="hub-card-header">
-          <h3>Talk Time — {REPORT_RANGE_LABEL[range]}</h3>
+          <h3>Talk Time — {rangeLabel(range)}</h3>
           <span className="hub-badge hub-badge-blue">{fmtMinutesToHm(totalMinutes)} total</span>
         </div>
         <HubBarChart
@@ -1043,7 +1028,7 @@ function TalkTimeReport() {
 ========================================================= */
 
 function UserCallReport() {
-  const [range, setRange] = useState("1M");
+  const [range, setRange] = useState("30");
   const [mode, setMode] = useState("team");
   const [teamFilter, setTeamFilter] = useState("all");
   const [individualAgent, setIndividualAgent] = useState("");
@@ -1071,7 +1056,7 @@ function UserCallReport() {
 
   const handleDownload = () => {
     downloadCsv(
-      `user-call-report-${mode}-${teamFilter}-${range}.csv`,
+      `user-call-report-${mode}-${teamFilter}-${rangeFile(range)}.csv`,
       [
         ["User", "Team", "Total Calls", "Total Time on Calls", "Avg Duration / Call"],
         ...filtered.map((a) => [a.name, a.team, a.calls, fmtMinutesToHm(a.talkMinutes), fmtSecToMs(avgSecPerCall(a))]),
@@ -1156,9 +1141,10 @@ export default function Reports() {
   const [tab, setTab] = useState("overview");
 
   return (
-    <div className="hub-page reports-page">
+    <div className="hub-page reports-page hub-premium" data-page="reports">
       <div className="hub-header">
-        <div>
+        <span className="hub-hero-ic" aria-hidden="true"><BarChartOutlined /></span>
+        <div className="hub-hero-txt">
           <h2>Advanced Reporting</h2>
           <p>A 360° view of calls, leads, and team activity — plus detailed talk-time breakdowns</p>
         </div>
@@ -1166,11 +1152,11 @@ export default function Reports() {
 
       <HubTabs
         tabs={[
-          { key: "overview", label: "360° Overview" },
-          { key: "talktime", label: "Talk Time Report" },
-          { key: "usercalls", label: "User Call Report" },
-          { key: "lookup", label: "Number Lookup" },
-          { key: "useractivity", label: "User Activity" },
+          { key: "overview", label: "360° Overview", icon: <LineChartOutlined /> },
+          { key: "talktime", label: "Talk Time Report", icon: <FieldTimeOutlined /> },
+          { key: "usercalls", label: "User Call Report", icon: <PhoneOutlined /> },
+          { key: "lookup", label: "Number Lookup", icon: <LookupIcon /> },
+          { key: "useractivity", label: "User Activity", icon: <UserSwitchOutlined /> },
         ]}
         active={tab}
         onChange={setTab}

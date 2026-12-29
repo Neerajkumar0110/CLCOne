@@ -3586,3 +3586,11 @@
   .crud-modal.ant-modal { top: 24px; padding-bottom: 24px; }
 }
 .crud-modal .ant-modal-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+
+/* Reports › date range — same choices as Sales, custom From → To (2026-12-29) */
+.rep-range { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rep-range-dates { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 12px; background: linear-gradient(135deg, #eef4ff, #f5f0ff); border: 1px solid #d9e2f2; animation: repRangeIn .2s ease; }
+.rep-range-dates .hub-input { min-height: 36px; padding: 4px 8px; border-radius: 9px; width: 140px; }
+.rep-range-dates > span { color: #64748b; font-weight: 700; }
+:root[data-theme='dark'] .rep-range-dates { background: rgba(148, 163, 184, .12); border-color: transparent; }
+@keyframes repRangeIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }

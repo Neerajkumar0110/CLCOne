@@ -64,7 +64,7 @@ export default function CodeEditor() {
       setState({
         status: 'error',
         url: null,
-        message: res?.message || 'Could not start a Code Editor session.',
+        message: res?.message || 'Could not start a CLC Code session.',
       });
       return;
     }
@@ -107,7 +107,7 @@ export default function CodeEditor() {
         }}
       >
         <span style={{ color: '#cccccc', fontSize: 12.5, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontWeight: 700 }}>CLC InternX Code Lab</span>
+          <span style={{ fontWeight: 700 }}>CLC Code</span>
           {projectId && <span style={{ color: '#8b949e' }}>· project folder · auto-save on</span>}
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -141,7 +141,7 @@ export default function CodeEditor() {
         {state.status === 'loading' && (
           <Centered>
             <LoadingOutlined style={{ fontSize: 28, color: '#8c8c8c' }} spin />
-            <div style={{ marginTop: 12 }}>Starting your Code Editor session…</div>
+            <div style={{ marginTop: 12 }}>Starting CLC Code…</div>
           </Centered>
         )}
 
@@ -161,7 +161,7 @@ export default function CodeEditor() {
         {state.status === 'ready' && (
           <iframe
             ref={iframeRef}
-            title="Code Editor"
+            title="CLC Code"
             src={state.url}
             allow="clipboard-read; clipboard-write"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }}

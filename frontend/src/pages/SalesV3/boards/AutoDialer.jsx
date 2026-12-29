@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
+import SalesInsights, { useSample } from "../components/SalesInsights";
+import { resultOf } from "./CallHistory";
 import { message } from "antd";
 import { useSelector } from "react-redux";
 import { request } from "@/request";
@@ -33,15 +35,15 @@ const monthStart = (off) => {
 const RANGES = [
   ["today", "Today", () => [ist0(0), new Date()], "today"],
   ["yesterday", "Yesterday", () => [ist0(-1), new Date(ist0(0).getTime() - 1000)], "yesterday"],
-  ["7", "1 Week", () => [ist0(-6), new Date()], "7"],
-  ["15", "15 Days", () => [ist0(-14), new Date()], "15"],
-  ["30", "30 Days", () => [ist0(-29), new Date()], "30"],
-  ["month", "This Month", () => [monthStart(0), new Date()], "month"],
-  ["lastmonth", "Last Month", () => [monthStart(-1), new Date(monthStart(0).getTime() - 1000)], "lastmonth"],
-  ["90", "3 Months", () => [ist0(-89), new Date()], "90"],
-  ["365", "1 Year", () => [ist0(-364), new Date()], "365"],
+  ["7", "7 days", () => [ist0(-6), new Date()], "7"],
+  ["15", "15 days", () => [ist0(-14), new Date()], "15"],
+  ["30", "30 days", () => [ist0(-29), new Date()], "30"],
+  ["month", "This month", () => [monthStart(0), new Date()], "month"],
+  ["lastmonth", "Last month", () => [monthStart(-1), new Date(monthStart(0).getTime() - 1000)], "lastmonth"],
+  ["90", "3 months", () => [ist0(-89), new Date()], "90"],
+  ["365", "1 year", () => [ist0(-364), new Date()], "365"],
   ["all", "All time", () => [ist0(-399), new Date()], "365"],
-  ["custom", "Custom dates", null, "custom"],
+  ["custom", "Custom", null, "custom"],
 ];
 const dayStart = (k) => new Date(`${k}T00:00:00+05:30`);
 const dayEnd = (k) => new Date(`${k}T23:59:59.999+05:30`);
@@ -467,7 +469,7 @@ export default function AutoDialer() {
         </div>
         {range === "custom" && !(cr.from && cr.to) ? <Empty text="Pick both dates." /> : !rep ? <Skel h={160} /> : (
           <>
-            <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))" }}>
+            <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" }}>
               {tiles.map(([l, v, s, g, ic]) => (
                 <div key={l} className="kpi">
                   <div className="l"><i><Ico n={ic} s={14} /></i>{l}</div>
@@ -490,9 +492,12 @@ export default function AutoDialer() {
                 </div>
               ) : <div className="mut" style={{ marginTop: 8 }}>No calls in this range.</div>}
             </div>
+            <DialerSpeed rep={rep} />
           </>
         )}
       </div>
+
+      {!(range === "custom" && !(cr.from && cr.to)) && <DialerCharts range={range} cr={cr} agent={ts.leader ? scopeAdminId(ts, me?._id) : scope === "mine" ? String(me?._id || "") : ""} />}
 
       <div className="card">
         <div className="ch"><div><H3 n="list">{mine ? "My calls" : "All calls"}</H3><p>{mine ? "Every call of yours — auto-dialer, dialer and callbacks: connected, not picked up, or missed by you." : "Every call made by every user — lead pool, Dialer, callbacks, Facebook leads — with the response they saved."}</p></div><button type="button" className="btn sm" disabled={dialing === "export" || !list?.pg?.count} onClick={exportCalls}><Ico n="download" s={14} /> {dialing === "export" ? "Exporting…" : "Export"}</button></div>
@@ -562,5 +567,73 @@ export default function AutoDialer() {
       {modal?.kind === "detail" && <CallerDetail callId={modal.id} title={modal.name} onClose={() => setModal(null)} />}
       {modal?.kind === "send" && <SendProspect call={modal.call} onClose={() => setModal(null)} onSent={() => { setModal(null); message.success("Sent for verification."); }} />}
     </>
+  );
+}
+
+// pie (call result) · line (calls per day / hour) · bar (by user) for the picked range — latest 1,000 calls
+function DialerCharts({ range, cr, agent }) {
+  const [from, to] = range === "custom" ? [dayStart(cr.from), dayEnd(cr.to)] : (RANGES.find((r) => r[0] === range) || RANGES[0])[2]();
+  const qs = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), ...(agent ? { agent } : {}) }).toString();
+  const sample = useSample(`calling/history?${qs}`, undefined, [], { items: 200, maxPages: 5 });
+  const key = { month: "month", lastmonth: "custom", "90": "custom", "365": "custom", all: "all" }[range] || range;
+  const period = key === "custom" ? { key: "custom", from: range === "custom" ? cr.from : from.toISOString().slice(0, 10), to: range === "custom" ? cr.to : to.toISOString().slice(0, 10) } : { key };
+  return (
+    <SalesInsights title="Dialer calls overview" rows={sample.rows} total={sample.total} loading={sample.loading} error={sample.error} period={period}
+      dateOf={(r) => r.startedAt || r.created} donutOf={(r) => resultOf(r)[0]}
+      donutColors={{ Connected: "#0aac23", "Not answered": "#98a2b3", Busy: "#f2a600", Failed: "#dc3c3d", "Not picked": "#f47230" }}
+      donutTitle="Call result" trendTitle="Calls per day" barOf={(r) => r.agentName || "—"} barTitle="Calls by user" drill="calls" noun="call" />
+  );
+}
+
+// How long a call takes to connect (dial → customer answered) + the share of every result
+// (dialer-report speed / outcomes, 2026-12-28)
+const OUT_C = { connected: "#0F766E", missed: "#EA580C", rejected: "#DC2626", busy: "#F59E0B", noAnswer: "#94A3B8", failed: "#1E293B", voicemail: "#7C3AED", other: "#CBD5E1" };
+const secs = (n) => (n == null ? "—" : n >= 60 ? `${Math.floor(n / 60)}m ${n % 60}s` : `${n}s`);
+function DialerSpeed({ rep }) {
+  const sp = rep?.speed;
+  const outs = rep?.outcomes || [];
+  const total = outs.reduce((a, o) => a + o.n, 0);
+  const bMax = Math.max(1, ...((sp?.buckets || []).map((b) => b.n)));
+  const pct = (n) => (total ? (n / total) * 100 : 0);
+  return (
+    <div className="sv3-speed">
+      <div className="sv3-speed-card">
+        <b className="sv3-speed-h"><Ico n="clock" s={15} /> Time to connect</b>
+        {!sp ? <div className="mut" style={{ marginTop: 8 }}>No connected calls in this range.</div> : (
+          <>
+            <div className="sv3-speed-kpis">
+              <div><small>Average</small><strong>{secs(sp.avgWaitSec)}</strong><span>dial → customer answered</span></div>
+              <div><small>Fastest</small><strong>{secs(sp.minWaitSec)}</strong><span>quickest pick-up</span></div>
+              <div><small>Slowest</small><strong>{secs(sp.maxWaitSec)}</strong><span>longest wait</span></div>
+              {sp.avgRingSec != null && <div><small>Ringing</small><strong>{secs(sp.avgRingSec)}</strong><span>ring → answered</span></div>}
+            </div>
+            <ul className="sin-bars" style={{ marginTop: 12 }}>
+              {sp.buckets.map((b, i) => (
+                <li key={b.key} style={{ "--c": ["#0F766E", "#14B8A6", "#F59E0B", "#F97316", "#DC2626"][i] }} title={`${b.label}: ${nf(b.n)} calls`}>
+                  <span className="sin-bl">{b.label}</span>
+                  <span className="sin-bt"><b style={{ width: `${Math.max(b.n ? 3 : 0, (b.n / bMax) * 100)}%` }} /></span>
+                  <b className="sin-bv">{nf(b.n)} · {sp.connected ? Math.round((b.n / sp.connected) * 100) : 0}%</b>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <div className="sv3-speed-card">
+        <b className="sv3-speed-h"><Ico n="ratio" s={15} /> Every result · ratio of {nf(total)} calls</b>
+        {!total ? <div className="mut" style={{ marginTop: 8 }}>No calls in this range.</div> : (
+          <>
+            <div className="sv3-ratio" role="img" aria-label="Share of every call result" style={{ marginTop: 10 }}>
+              {outs.map((o) => <span key={o.key} title={`${o.label}: ${nf(o.n)} (${Math.round(pct(o.n))}%)`} style={{ width: `${Math.max(pct(o.n), 2)}%`, background: OUT_C[o.key] || "#94A3B8" }}>{pct(o.n) >= 7 ? `${Math.round(pct(o.n))}%` : ""}</span>)}
+            </div>
+            <ul className="sv3-out-list">
+              {outs.map((o) => (
+                <li key={o.key}><i style={{ background: OUT_C[o.key] || "#94A3B8" }} /><span>{o.label}</span><b>{nf(o.n)}</b><small>{pct(o.n).toFixed(pct(o.n) < 10 ? 1 : 0)}%</small></li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

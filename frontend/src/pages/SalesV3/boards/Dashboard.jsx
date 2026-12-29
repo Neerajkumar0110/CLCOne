@@ -6,10 +6,14 @@ import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import HubModal from "@/components/HubModal";
 import { AgentLnk } from "../popups/Popups";
 import ConversionFunnel from "../components/ConversionFunnel";
+import DashOverview from "../components/DashOverview";
 import SystemSettings from "@/pages/SalesDashboard/SystemSettings";
 import useBusinessLock from "@/hooks/useBusinessLock";
 import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
 import { downloadFile } from "@/pages/WorkTracker/Sales360";
+import { InsightDonut, SERIES } from "@/components/LmsUi/Insights";
+import "@/components/LmsUi/insights.css";
+import { stageColor } from "@/config/leadStages";
 
 // v3 design — S3Dashboard, with real data only:
 //   workday/admin/360               → totals, trend (calls), rows, people / teams / roles
@@ -17,11 +21,28 @@ import { downloadFile } from "@/pages/WorkTracker/Sales360";
 //   lead/stage-stats                → total leads + leads per stage (same as Leads › Lead Stages)
 const PRESETS = [
   ["today", "Today", () => [dayjs().startOf("day"), dayjs()]],
+  ["yesterday", "Yesterday", () => [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")]],
   ["7d", "7 days", () => [dayjs().subtract(6, "day").startOf("day"), dayjs()]],
+  ["15d", "15 days", () => [dayjs().subtract(14, "day").startOf("day"), dayjs()]],
   ["30d", "30 days", () => [dayjs().subtract(29, "day").startOf("day"), dayjs()]],
   ["month", "This month", () => [dayjs().startOf("month"), dayjs()]],
   ["year", "1 year", () => [dayjs().subtract(1, "year").add(1, "day").startOf("day"), dayjs()]],
+  ["custom", "Custom", null],
 ];
+// [from, to] for a filter state; Custom uses its own From/To dates (Today until both are picked)
+const rangeOf = (f) => {
+  if (f.preset === "custom") {
+    const a = dayjs(f.cfrom);
+    const b = dayjs(f.cto);
+    if (f.cfrom && f.cto && a.isValid() && b.isValid()) {
+      const [lo, hi] = a.isAfter(b) ? [b, a] : [a, b];
+      const end = hi.endOf("day");
+      return [lo.startOf("day"), end.isAfter(dayjs()) ? dayjs() : end];
+    }
+  }
+  const p = PRESETS.find((x) => x[0] === f.preset && x[2]) || PRESETS[0];
+  return p[2]();
+};
 const MANAGEMENT = ["owner", "Super Admin", "Admin", "Sales Manager", "Team Manager"];
 const nf = (n) => Number(n || 0).toLocaleString("en-IN");
 const inr = (n) => `₹${nf(Math.round(n || 0))}`;
@@ -52,7 +73,7 @@ export default function Dashboard({ ownOnly, go }) {
   const ts = useTeamScope(); // Team Leader: me / team / one member
   const businessLock = useBusinessLock();
   // draft filters (the panel) and applied filters (what the page shows) — Apply copies one to the other
-  const blank = { preset: "today", team: "", user: "", source: "", role: "" };
+  const blank = { preset: "today", cfrom: "", cto: "", team: "", user: "", source: "", role: "" };
   const [draft, setDraft] = useState(blank);
   const [applied, setApplied] = useState(blank);
   const [search, setSearch] = useState("");
@@ -69,7 +90,7 @@ export default function Dashboard({ ownOnly, go }) {
   const [exporting, setExporting] = useState(false);
 
   const params = useMemo(() => {
-    const [from, to] = (PRESETS.find((p) => p[0] === applied.preset) || PRESETS[0])[2]();
+    const [from, to] = rangeOf(applied);
     const p = { from: from.toISOString(), to: to.toISOString() };
     const adminId = manager ? applied.user : ts.leader ? scopeAdminId(ts, me?._id) : String(me?._id || "");
     if (adminId) p.adminId = adminId;
@@ -120,11 +141,13 @@ export default function Dashboard({ ownOnly, go }) {
     [ownOnly ? "My leads" : "Total leads", nf(totalLeads), { text: ownOnly ? "you called or responded on · all time" : "every lead on the board", cls: "d mut" }, "leads"],
     ["New leads", nf(stageCount(stages, "New Lead")), { text: "not called yet", cls: "d mut" }, "plus"],
     ["Interested", nf(stageCount(stages, "Interested Leads")), { text: "in Interested Leads now", cls: "d mut" }, "star"],
-    ["Prospects (qualified)", nf(sales.prospects), { text: "moved to Prospects in range", cls: "d mut" }, "check"],
+    ["Prospects (qualified)", nf(sales.prospects), { text: "qualified in range", cls: "d mut" }, "check"],
     ["Enrolled (converted)", nf(enrolled), { text: "in Enrolled now", cls: "d mut" }, "check"],
     ["Conversion rate", totalLeads ? `${((enrolled / totalLeads) * 100).toFixed(1)}%` : "—", { text: "enrolled ÷ leads", cls: "d mut" }, "pct"],
     // same count as the header "Customer calls today" meter: outgoing incl. auto-dialer calls nobody picked up
     ["Total calls", nf(t.calls), (() => {
+      // 0 calls: say so plainly — "↓ 100% vs previous" at 8 am (calling starts 10:00) only scared people
+      if (!t.calls) return { text: applied.preset === "today" ? "no calls yet today · calling starts 10:00" : "no calls in this range", cls: "d mut" };
       const d = delta(t.calls || 0, t.prev?.calls) || { text: "in range", cls: "d mut" };
       return t.autoNoUser ? { ...d, text: `${d.text} · ${nf(t.outbound)} out, ${nf(t.inbound)} in · ${nf(t.autoNoUser)} with no user` } : d;
     })(), "phone"],
@@ -202,7 +225,7 @@ export default function Dashboard({ ownOnly, go }) {
     setDraft(next);
   };
   const rangeText = (() => {
-    const [from, to] = (PRESETS.find((p) => p[0] === applied.preset) || PRESETS[0])[2]();
+    const [from, to] = rangeOf(applied);
     return `${from.format("D MMM")} – ${to.format("D MMM YYYY")}`;
   })();
 
@@ -235,7 +258,7 @@ export default function Dashboard({ ownOnly, go }) {
         <div>
           <div className="crumb">Sales › {ownOnly ? "My Day" : "Dashboard"}</div>
           <h1>{ownOnly ? "My Day" : "Sales Dashboard"}</h1>
-          <p className="lead">Leads, calls, conversions and revenue for the filters you pick.</p>
+          <p className="lead">Everything from every Sales tab in one place — live calls, new leads per user, top performers, conversions and revenue.</p>
         </div>
         <div className="row">
           <button type="button" className="btn" onClick={exportExcel} disabled={exporting}>
@@ -259,11 +282,20 @@ export default function Dashboard({ ownOnly, go }) {
           </label>
           <div className="seg" role="group" aria-label="Date range">
             {PRESETS.map(([k, l]) => (
-              <button key={k} type="button" className={draft.preset === k ? "on" : ""} onClick={() => setDraft({ ...draft, preset: k })}>{l}</button>
+              <button key={k} type="button" className={draft.preset === k ? "on" : ""} onClick={() => setDraft({ ...draft, preset: k, ...(k === "custom" && !draft.cfrom ? { cfrom: dayjs().subtract(6, "day").format("YYYY-MM-DD"), cto: dayjs().format("YYYY-MM-DD") } : {}) })}>{l}</button>
             ))}
           </div>
           <TeamMemberSelect scope={ts} compact />
         </div>
+        {draft.preset === "custom" && (
+          <div className="sv3-cr-wrap">
+            <div className="sv3-custom-range" role="group" aria-label="Custom date range">
+              <label>From<input type="date" value={draft.cfrom} max={draft.cto || dayjs().format("YYYY-MM-DD")} onChange={(e) => setDraft({ ...draft, cfrom: e.target.value })} /></label>
+              <span aria-hidden="true">→</span>
+              <label>To<input type="date" value={draft.cto} min={draft.cfrom || undefined} max={dayjs().format("YYYY-MM-DD")} onChange={(e) => setDraft({ ...draft, cto: e.target.value })} /></label>
+            </div>
+          </div>
+        )}
         {manager && (
           <div className="fgrid">
             <label className="fld">Team
@@ -306,7 +338,7 @@ export default function Dashboard({ ownOnly, go }) {
         </div>
       </section>
 
-      <div className="kpis">
+      <div className="kpis dash-kpis">
         {kpis.map(([l, v, d, ic]) => (
           <div key={l} className="kpi">
             <div className="l">
@@ -324,6 +356,8 @@ export default function Dashboard({ ownOnly, go }) {
           </div>
         ))}
       </div>
+
+      <DashOverview params={params} rows={rows} totals={t} go={go} loading={isLoading} manager={manager} leader={!!ts.leader} ownOnly={ownOnly} />
 
       <div className="card">
         <div className="ch">
@@ -363,13 +397,13 @@ export default function Dashboard({ ownOnly, go }) {
         )}
       </div>
 
-      <div className="g2">
+      <div className="g2 dash-eq">
         <div style={{ minWidth: 0 }}>
           {isData ? (
             <ConversionFunnel
               compact
               data={{ connected: sales.connected, interested: sales.interested, demoBooked: sales.demoBooked, prospects: sales.prospects, enrolled: sales.enrolled }}
-              dateRange={(PRESETS.find((p) => p[0] === applied.preset) || PRESETS[0])[1]}
+              dateRange={applied.preset === "custom" ? rangeText : (PRESETS.find((p) => p[0] === applied.preset) || PRESETS[0])[1]}
               onDateClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
             />
           ) : (
@@ -378,9 +412,15 @@ export default function Dashboard({ ownOnly, go }) {
         </div>
         <div className="card">
           <div className="ch">
-            <div><h3>Lead status</h3><p>Not repeated here — the status donut, sub-statuses and lead quality live once, in Leads › Lead Stages.</p></div>
+            <div><h3>Lead status</h3><p>Pie chart · every lead by stage right now · sub-statuses in Leads › Lead Stages</p></div>
+            <button type="button" className="btn sm" onClick={() => go("leads")}>Open Lead Stages →</button>
           </div>
-          <button type="button" className="btn p" onClick={() => go("leads")}>Open Lead Stages →</button>
+          {!stages ? <div className="skel" style={{ height: 180 }} /> : (
+            <InsightDonut
+              segments={(stages.stages || []).filter((s) => s.count).sort((a, b) => b.count - a.count).slice(0, 8).map((s, i) => ({ key: s.stage, label: s.stage, value: s.count, color: stageColor(s.stage) || SERIES[i % SERIES.length] }))}
+              centerLabel="Leads"
+            />
+          )}
         </div>
       </div>
 

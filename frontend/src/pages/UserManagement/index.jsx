@@ -16,6 +16,8 @@ import {
   DownOutlined,
 } from "@ant-design/icons";
 import { fillMatrixDefaults } from "@/config/defaultPermissionMatrix";
+import "@/style/partials/hubPremium.css";
+import MyTeamPanel from "./MyTeamPanel";
 import { ROLE_COLORS } from "@/config/roles";
 import { usePermission } from "@/context/permissionContext";
 import { useSelector } from "react-redux";
@@ -1058,8 +1060,11 @@ function LoginActivityPanel() {
 const SALES_SCOPED_ROLES = ["Sales Manager", "Team Manager", "Team Leader"];
 const TEAM_LEADER_EDITABLE = ["Assistant Team Leader", "Senior Executive", "Executive", "Sales Intern"];
 
-export default function UserManagement() {
+// inSales (2026-12-29): opened from the Sales app — only Sales people, Sales roles to add, and a
+// Team Leader builds their own team (My team panel + Add User joins their team).
+export default function UserManagement({ inSales = false }) {
   const [tab, setTab] = useState("users");
+  const [teamKey, setTeamKey] = useState(0);
   const { teams, teamsLoading, loadTeams, assignUserToTeam } = useTeams();
   const { role } = usePermission();
   const isSalesScoped = SALES_SCOPED_ROLES.includes(role);
@@ -1071,7 +1076,8 @@ export default function UserManagement() {
     { key: "teams", label: "Team Management", icon: <TeamOutlined /> },
     { key: "shifts", label: "Shift Management", icon: <ClockCircleOutlined /> },
   ];
-  const visibleTabs = isSalesScoped ? allTabs.filter((t) => t.key === "users") : allTabs;
+  const visibleTabs = isSalesScoped ? allTabs.filter((t) => t.key === "users") : inSales ? allTabs.filter((t) => ["users", "teams"].includes(t.key)) : allTabs;
+  const isLeader = role === "Team Leader";
 
   useEffect(() => {
     if (isSalesScoped && tab !== "users") setTab("users");
@@ -1079,23 +1085,28 @@ export default function UserManagement() {
   }, [isSalesScoped]);
 
   return (
-    <div className="hub-page">
+    <div className="hub-page hub-premium" data-page="users">
       <div className="hub-header">
-        <div>
+        <span className="hub-hero-ic" aria-hidden="true"><TeamOutlined /></span>
+        <div className="hub-hero-txt">
           <h2>User Management</h2>
-          <p>Manage users, teams, shifts, access and support — all in one place</p>
+          <p>{inSales ? (isLeader ? "Your team — add Sales people, create new ones, they join your team" : "Sales people only — add, edit and place them in teams") : "Manage users, teams, shifts, access and support — all in one place"}</p>
         </div>
       </div>
 
       <HubTabs tabs={visibleTabs} active={tab} onChange={setTab} />
 
+      {tab === "users" && inSales && isLeader && <MyTeamPanel refreshKey={teamKey} onChanged={() => { loadTeams(); setTeamKey((k) => k + 1); }} />}
       {tab === "users" && (
         <Users
+          key={`u${teamKey}`}
           teams={teams}
           onAssignTeam={assignUserToTeam}
-          onTeamsChanged={loadTeams}
-          canCreate={role !== "Team Leader"}
-          roleOptions={role === "Team Leader" ? TEAM_LEADER_EDITABLE : undefined}
+          onTeamsChanged={() => { loadTeams(); setTeamKey((k) => k + 1); }}
+          canCreate={!isLeader || inSales}
+          leaderMode={isLeader}
+          salesOnly={inSales}
+          roleOptions={isLeader ? TEAM_LEADER_EDITABLE : undefined}
         />
       )}
       {tab === "deleted" && <DeletedUsers />}

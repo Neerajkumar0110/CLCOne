@@ -674,6 +674,7 @@ module.exports = {
   remindLogin,
   sales360Exceptions: selfOrManager(sales360.exceptions),
   sales360DialerReport: selfOrManager(sales360.dialerReport),
+  sales360NewLeads: selfOrManager(sales360.newLeads),
   me: salesOnly(me),
   login: salesOnly(login),
   logout: salesOnly(logout),

@@ -6,6 +6,13 @@ const { buildOAuthDialogUrl } = require('../../../../utils/githubClient');
 // account belongs to, for "All Repositories". read:user + user:email: identity.
 const SCOPE = 'repo read:org read:user user:email';
 
+// the page that opened the popup (Origin, else Referer) — the callback page
+// posts its result back to exactly that origin (see callback.js allowlist)
+const openerOrigin = (req) => {
+  const v = req.get('origin') || req.get('referer') || '';
+  try { return v ? new URL(v).origin : undefined; } catch (e) { return undefined; }
+};
+
 // GET /api/git/connect (authenticated) — mints a short-lived `state`
 // identifying the connecting admin (this app's frontend auth is bearer-token,
 // not cookies, so the OAuth callback can't rely on session/auth middleware —
@@ -21,7 +28,7 @@ const connect = async (req, res) => {
     });
   }
 
-  const state = jwt.sign({ adminId: req.admin._id, purpose: 'github-oauth' }, process.env.JWT_SECRET, {
+  const state = jwt.sign({ adminId: req.admin._id, purpose: 'github-oauth', origin: openerOrigin(req) }, process.env.JWT_SECRET, {
     expiresIn: '10m',
   });
 

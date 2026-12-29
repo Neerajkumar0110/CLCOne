@@ -3,7 +3,8 @@ const { FULL_ACCESS_ROLES, leaderTeam, LEADER_ROLES, memberNarrowing } = require
 const { stageForStatus } = require('../../../../config/leadStages');
 const { hydrateClientAndAdmin } = require('../../../../services/finance/hydrateClientAndAdmin');
 
-const RANGE_DAYS = { '1W': 7, '1M': 30, '3M': 90, '6M': 182, '1Y': 365 };
+const { reportRange, rangeMatch } = require('../../../../utils/reportRange');
+const { groupCalls, agentMatch } = require('../../../../services/reports/callRecordsAsCalls');
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function secondsToLabel(totalSeconds) {
@@ -22,7 +23,6 @@ function secondsToLabel(totalSeconds) {
 // one) — previously this endpoint blocked everyone else outright instead.
 const summary = async (req, res) => {
   const Team = mongoose.model('Team');
-  const Call = mongoose.model('Call');
   const Lead = mongoose.model('Lead');
   const Payment = mongoose.model('Payment');
   const Client = mongoose.model('Client');
@@ -30,8 +30,11 @@ const summary = async (req, res) => {
   const Message = mongoose.model('Message');
   const Admin = mongoose.model('Admin');
 
-  const range = RANGE_DAYS[req.query.range] ? req.query.range : '1M';
-  const since = new Date(Date.now() - RANGE_DAYS[range] * 24 * 60 * 60 * 1000);
+  // range = today · yesterday · 7 · 15 · 30 · week · month · custom(from,to) · all (+ old 1W…1Y)
+  const rr = reportRange(req.query, '30');
+  const range = rr.key;
+  const createdIn = rangeMatch(rr);
+  const inRange = createdIn ? { created: createdIn } : {};
 
   const allTeams = await Team.find({ removed: false }).select('name members color').lean();
 
@@ -73,13 +76,14 @@ const summary = async (req, res) => {
   }
 
   // ---- Calls — real per-agent data. ----
-  const callMatch = { removed: false, created: { $gte: since } };
-  if (scopeTeam) callMatch.team = scopeTeam;
-  if (scopeAgent) callMatch.calledBy = scopeAgent;
-  const calls = await Call.find(callMatch).select('status duration calledBy created').lean();
+  // CallRecord (the real calls) in the old Call shape — the Call collection is empty (2026-12-29)
+  const callMatch = { ...inRange };
+  if (scopeAgent) Object.assign(callMatch, agentMatch(scopeAgent));
+  // per person × weekday totals, counted in Mongo
+  const callRows = await groupCalls(callMatch);
 
   // ---- Leads — team-level only, Lead has no individual owner (see Lead.js). ----
-  const leadMatch = { removed: false, created: { $gte: since } };
+  const leadMatch = { removed: false, ...inRange };
   if (scopeTeam) leadMatch.team = scopeTeam;
   const leads = await Lead.find(leadMatch).select('status created').lean();
   const totalLeads = leads.length;
@@ -102,13 +106,13 @@ const summary = async (req, res) => {
   // createdBy (Admin, coreDb) is a plain ref now on both Payment (financeDb)
   // and Client (salesDb) — autopopulate/.populate() can't cross databases —
   // hydrated manually right after each fetch, same {_id, name} shape as before.
-  const rawPaymentsUnhydrated = await Payment.find({ removed: false, created: { $gte: since } })
+  const rawPaymentsUnhydrated = await Payment.find({ removed: false, ...inRange })
     .select('amount createdBy created')
     .lean();
   const rawPayments = await hydrateClientAndAdmin(rawPaymentsUnhydrated, { adminSelect: 'name' });
   const payments = rawPayments.filter((p) => inScope(p.createdBy?.name));
 
-  const rawClientsUnhydrated = await Client.find({ removed: false, created: { $gte: since } })
+  const rawClientsUnhydrated = await Client.find({ removed: false, ...inRange })
     .select('createdBy created')
     .lean();
   const rawClients = await hydrateClientAndAdmin(rawClientsUnhydrated, { adminSelect: 'name' });
@@ -147,19 +151,20 @@ const summary = async (req, res) => {
   const idByName = new Map(agentAdmins.map((a) => [a.name, a._id.toString()]));
   const agentIds = agentAdmins.map((a) => a._id);
 
-  const rawInvoices = await Invoice.find({ removed: false, created: { $gte: since }, createdBy: { $in: agentIds } })
+  const rawInvoices = await Invoice.find({ removed: false, ...inRange, createdBy: { $in: agentIds } })
     .select('createdBy taxTotal')
     .lean();
-  const rawMessages = await Message.find({ removed: false, created: { $gte: since }, from: { $in: agentIds } })
+  const rawMessages = await Message.find({ removed: false, ...inRange, from: { $in: agentIds } })
     .select('from')
     .lean();
 
   const agents = agentNames
     .map((name) => {
-      const myCalls = calls.filter((c) => c.calledBy === name);
-      const conn = myCalls.filter((c) => c.status === 'Connected').length;
-      const dur = myCalls.reduce((s, c) => s + (c.duration || 0), 0);
-      const longest = myCalls.reduce((m, c) => Math.max(m, c.duration || 0), 0);
+      const mine = callRows.filter((r) => r.calledBy === name);
+      const myCalls = { length: mine.reduce((s, r) => s + r.n, 0) };
+      const conn = mine.reduce((s, r) => s + r.connected, 0);
+      const dur = mine.reduce((s, r) => s + (r.dur || 0), 0);
+      const longest = mine.reduce((m, r) => Math.max(m, r.longest || 0), 0);
       const myPayments = payments.filter((p) => p.createdBy?.name === name);
       const myClients = clients.filter((c) => c.createdBy?.name === name);
       const team = teamForAgent(name);
@@ -204,13 +209,16 @@ const summary = async (req, res) => {
     { calls: 0, connected: 0, talkMinutes: 0, customers: 0, deals: 0, revenue: 0, invoices: 0, taxCollected: 0, messages: 0 }
   );
 
-  const longestCallSec = calls.reduce((m, c) => Math.max(m, c.duration || 0), 0);
+  // only the people in this report (team / person scope)
+  const nameSet = new Set(agentNames);
+  const scopedRows = callRows.filter((r) => nameSet.has(r.calledBy));
+  const longestCallSec = scopedRows.reduce((m, r) => Math.max(m, r.longest || 0), 0);
 
   // Real Mon–Sun talk-time distribution (grouped by day of week, not calendar
   // date) — stays meaningful no matter how long the selected range is.
   const weekdayMinutes = [0, 0, 0, 0, 0, 0, 0]; // Sun..Sat, matches Date#getDay()
-  calls.forEach((c) => {
-    weekdayMinutes[new Date(c.created).getDay()] += (c.duration || 0) / 60;
+  scopedRows.forEach((r) => {
+    weekdayMinutes[r.wd] += (r.dur || 0) / 60; // IST weekday
   });
   const talkByWeekday = DAY_LABELS.map((label, idx) => ({
     label,

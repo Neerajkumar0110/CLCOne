@@ -11,6 +11,27 @@ import { Head, Tabs, Pager, Empty, Fail, Skel, nf, initials, stageBadge, IST } f
 import { LeadLnk, AgentLnk, usePopups } from "../popups/Popups";
 import { AddLead, EditLead, ChangeOwner, DeleteLeads, useSalesSetup, fullName, SOURCES } from "./leadForms";
 import { useTeamScope, TeamMemberSelect, scopeAdminId } from "../teamScope";
+import SalesInsights, { useSample } from "../components/SalesInsights";
+
+// Came-in quick ranges for the lead list (IST days) — Custom = the two date fields
+const istKey = (ms) => new Date(ms).toLocaleDateString("en-CA", IST);
+const DATE_PRESETS = [
+  ["today", "Today", () => [istKey(Date.now()), istKey(Date.now())]],
+  ["yesterday", "Yesterday", () => [istKey(Date.now() - 864e5), istKey(Date.now() - 864e5)]],
+  ["7", "7 days", () => [istKey(Date.now() - 6 * 864e5), istKey(Date.now())]],
+  ["15", "15 days", () => [istKey(Date.now() - 14 * 864e5), istKey(Date.now())]],
+  ["30", "30 days", () => [istKey(Date.now() - 29 * 864e5), istKey(Date.now())]],
+  ["month", "This month", () => [`${istKey(Date.now()).slice(0, 8)}01`, istKey(Date.now())]],
+  ["all", "All time", () => ["", ""]],
+];
+const presetOf = (x) => {
+  const hit = DATE_PRESETS.find(([, , fn]) => { const [a, b] = fn(); return a === (x.createdFrom || "") && b === (x.createdTo || ""); });
+  return hit ? hit[0] : "custom";
+};
+const periodOfLeads = (x) => {
+  const k = presetOf(x);
+  return k === "custom" ? { key: "custom", from: x.createdFrom || x.createdTo, to: x.createdTo || x.createdFrom } : { key: k };
+};
 
 const TeamActivity = lazy(() => import("./LeadsTeam"));
 const ImportExport = lazy(() => import("./LeadsImport"));
@@ -68,6 +89,7 @@ export default function Leads() {
     if (ts.leader) setBoardUser(scopeAdminId(ts, me?._id) || "");
   }, [ts.leader, ts.value, me?._id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [stats, setStats] = useState(null);
+  const [listQs, setListQs] = useState(null); // the list's filters, for the charts sample
   const [statsErr, setStatsErr] = useState(false);
   const [quality, setQuality] = useState(null);
   const [tick, setTick] = useState(0);
@@ -118,6 +140,13 @@ export default function Leads() {
     setList((l) => ({ ...l, loading: true, error: false }));
     const p = new URLSearchParams({ page: String(page), items: String(per) });
     Object.entries(f).forEach(([k, v]) => v && p.set(k, v));
+    queueMicrotask(() => {
+      if (!live) return;
+      const c = new URLSearchParams(p);
+      c.delete("page");
+      c.delete("items");
+      setListQs(c.toString());
+    });
     if (listPool !== "board" && !boardUser) p.set("pool", listPool);
     if (ts.leader && !f.stage && !f.teamView && !f.assignedUser) {
       if (ts.value === "me") p.set("teamView", "mine");
@@ -259,6 +288,14 @@ export default function Leads() {
                 <input type="search" aria-label="Search leads by number, name or email" placeholder="Search number, name or email…" value={draft.q} onChange={(e) => setDraft({ ...draft, q: e.target.value })} onKeyDown={(e) => e.key === "Enter" && apply({ ...draft, q: e.currentTarget.value })} />
               </label>
             </div>
+            <div className="row">
+              <div className="seg" role="group" aria-label="Came in">
+                {DATE_PRESETS.map(([k, l, fn]) => (
+                  <button key={k} type="button" className={presetOf(draft) === k ? "on" : ""} onClick={() => { const [a, b] = fn(); apply({ ...draft, createdFrom: a, createdTo: b }); }}>{l}</button>
+                ))}
+                <button type="button" className={presetOf(draft) === "custom" ? "on" : ""} title="Pick the dates below" onClick={() => setDraft({ ...draft, createdFrom: draft.createdFrom || istKey(Date.now() - 6 * 864e5), createdTo: draft.createdTo || istKey(Date.now()) })}>Custom</button>
+              </div>
+            </div>
             <div className="fgrid">
               <label className="fld">Came in — from<input className="in" type="date" value={draft.createdFrom} max={draft.createdTo || undefined} onChange={(e) => setDraft({ ...draft, createdFrom: e.target.value })} /></label>
               <label className="fld">Came in — to<input className="in" type="date" value={draft.createdTo} min={draft.createdFrom || undefined} onChange={(e) => setDraft({ ...draft, createdTo: e.target.value })} /></label>
@@ -305,6 +342,7 @@ export default function Leads() {
               </div>
             </div>
           </section>
+          {listQs !== null && <LeadCharts qs={listQs} period={periodOfLeads(f)} tick={tick} />}
 
           {sel.length > 0 && (
             <div className="bulk">
@@ -519,5 +557,27 @@ export default function Leads() {
       {modal?.kind === "owner" && <ChangeOwner leadIds={modal.ids || []} single={modal.single} viewFilter={viewFilter()} total={list.count} salesUsers={salesUsers} onClose={() => setModal(null)} onDone={() => { setSel([]); refresh(); }} />}
       {modal?.kind === "del" && <DeleteLeads leads={modal.leads} onClose={() => setModal(null)} onDone={() => { setSel([]); refresh(); }} />}
     </>
+  );
+}
+
+// pie (stage) · line (came in per day) · bar (source) for the list's filters — latest 1,000 leads
+function LeadCharts({ qs, period, tick }) {
+  const sample = useSample(`lead/by-stage?${qs}`, undefined, [tick], { items: 200, maxPages: 5 });
+  return (
+    <SalesInsights
+      title="Leads overview"
+      noun="lead"
+      rows={sample.rows}
+      total={sample.total}
+      loading={sample.loading}
+      error={sample.error}
+      period={period}
+      dateOf={(l) => l.created}
+      donutOf={(l) => l.stage || "New Lead"}
+      donutTitle="Lead stage"
+      trendTitle="Leads came in per day"
+      barOf={(l) => l.source || "—"}
+      barTitle="Leads by source"
+    />
   );
 }

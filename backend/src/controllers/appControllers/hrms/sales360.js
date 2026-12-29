@@ -1629,7 +1629,7 @@ async function dialerReport(req, res) {
   const { users } = await salesUsers(q);
   if (!users.length) return res.status(200).json({ success: true, message: 'ok', result: null });
   const ids = users.map((u) => u._id);
-  const [att, perAgent, perHour] = await Promise.all([
+  const [att, perAgent, perHour, speedAgg] = await Promise.all([
     attendance(users, dayKeys, from, to),
     mongoose.model('CallRecord').aggregate([
       { $match: { removed: false, agent: { $in: ids }, created: { $gte: from, $lte: to } } },
@@ -1649,7 +1649,79 @@ async function dialerReport(req, res) {
       { $group: { _id: { $hour: { date: '$created', timezone: TZ } }, calls: { $sum: 1 }, connected: sumIf(CONNECTED) } },
       { $sort: { _id: 1 } },
     ]),
+    // How fast calls connect (dial → customer answered, ring → answered) + every result's share
+    // (2026-12-28, Auto Dialer "Live dialer numbers"). Waits over 5 min are bad data, left out.
+    mongoose.model('CallRecord').aggregate([
+      { $match: { removed: false, agent: { $in: ids }, created: { $gte: from, $lte: to } } },
+      {
+        $project: {
+          conn: { $cond: [CONNECTED, 1, 0] },
+          wait: { $cond: [{ $and: [CONNECTED, { $gt: ['$answeredAt', '$created'] }] }, { $divide: [{ $subtract: ['$answeredAt', '$created'] }, 1000] }, null] },
+          ring: { $cond: [{ $and: [CONNECTED, { $ne: ['$ringingAt', null] }, { $gt: ['$answeredAt', '$ringingAt'] }] }, { $divide: [{ $subtract: ['$answeredAt', '$ringingAt'] }, 1000] }, null] },
+          out: {
+            $switch: {
+              branches: [
+                // same rule as Call History's resultOf(): answeredAt is stamped on almost every
+                // call, so the result comes from status + what the provider said
+                { case: CONNECTED, then: 'connected' },
+                { case: { $or: [{ $eq: ['$missedByAgent', true] }, { $in: ['$status', ['connected', 'completed']] }] }, then: 'missed' }, // customer answered, no user talked
+                { case: { $eq: [{ $ifNull: ['$providerRaw.HangupCauseName', ''] }, 'Rejected'] }, then: 'rejected' },
+                { case: { $or: [{ $eq: ['$status', 'busy'] }, { $eq: [{ $toLower: { $ifNull: ['$providerRaw.CallStatus', ''] } }, 'busy'] }] }, then: 'busy' },
+                { case: { $or: [{ $eq: ['$status', 'no-answer'] }, { $eq: [{ $toLower: { $ifNull: ['$providerRaw.CallStatus', ''] } }, 'no-answer'] }] }, then: 'noAnswer' },
+                { case: { $eq: ['$status', 'voicemail'] }, then: 'voicemail' },
+                { case: { $eq: ['$status', 'failed'] }, then: 'failed' },
+              ],
+              default: 'other', // queued / dialing / ringing / cancelled / not placed
+            },
+          },
+        },
+      },
+      {
+        $facet: {
+          speed: [
+            { $match: { wait: { $ne: null, $lte: 300 } } },
+            {
+              $group: {
+                _id: null,
+                n: { $sum: 1 },
+                waitSec: { $sum: '$wait' },
+                minSec: { $min: '$wait' },
+                maxSec: { $max: '$wait' },
+                ringN: { $sum: { $cond: [{ $and: [{ $ne: ['$ring', null] }, { $lte: ['$ring', 300] }] }, 1, 0] } },
+                ringSec: { $sum: { $cond: [{ $and: [{ $ne: ['$ring', null] }, { $lte: ['$ring', 300] }] }, '$ring', 0] } },
+                b10: sumIf({ $lt: ['$wait', 10] }),
+                b20: sumIf({ $and: [{ $gte: ['$wait', 10] }, { $lt: ['$wait', 20] }] }),
+                b30: sumIf({ $and: [{ $gte: ['$wait', 20] }, { $lt: ['$wait', 30] }] }),
+                b60: sumIf({ $and: [{ $gte: ['$wait', 30] }, { $lt: ['$wait', 60] }] }),
+                bMore: sumIf({ $gte: ['$wait', 60] }),
+              },
+            },
+          ],
+          outcomes: [{ $group: { _id: '$out', n: { $sum: 1 } } }],
+        },
+      },
+    ]),
   ]);
+  const sp = (speedAgg[0] && speedAgg[0].speed[0]) || null;
+  const speed = sp
+    ? {
+        connected: sp.n,
+        avgWaitSec: Math.round(sp.waitSec / sp.n),
+        minWaitSec: Math.round(sp.minSec),
+        maxWaitSec: Math.round(sp.maxSec),
+        avgRingSec: sp.ringN ? Math.round(sp.ringSec / sp.ringN) : null,
+        buckets: [
+          { key: 'lt10', label: 'Under 10 s', n: sp.b10 },
+          { key: 'lt20', label: '10–20 s', n: sp.b20 },
+          { key: 'lt30', label: '20–30 s', n: sp.b30 },
+          { key: 'lt60', label: '30–60 s', n: sp.b60 },
+          { key: 'more', label: 'Over 1 min', n: sp.bMore },
+        ],
+      }
+    : null;
+  const OUT_LABEL = { connected: 'Connected', missed: 'Answered, no user talked', rejected: 'Cut by customer', noAnswer: 'Not answered', busy: 'Busy', failed: 'Switched off / failed', voicemail: 'Voicemail', other: 'Not placed / cut' };
+  const outN = new Map(((speedAgg[0] && speedAgg[0].outcomes) || []).map((o) => [o._id, o.n]));
+  const outcomes = Object.keys(OUT_LABEL).map((k) => ({ key: k, label: OUT_LABEL[k], n: outN.get(k) || 0 })).filter((o) => o.n);
 
   const cBy = new Map(perAgent.map((x) => [String(x._id), x]));
   const all = perAgent.reduce((t, x) => ({ handleSec: t.handleSec + x.handleSec, handleN: t.handleN + x.handleN }), { handleSec: 0, handleN: 0 });
@@ -1719,6 +1791,8 @@ async function dialerReport(req, res) {
       totals,
       rows: rows.filter((r) => r.daysWorked || r.calls || r.dialerMin).sort((a, b) => b.calls - a.calls),
       hours: perHour.map((h) => ({ hour: h._id, calls: h.calls, connected: h.connected })),
+      speed,
+      outcomes,
     },
   });
 }
@@ -2267,4 +2341,95 @@ async function track(req, res) {
   return res.status(200).json({ success: true, result: { saved: keep.length }, message: 'ok' });
 }
 
-module.exports = { build, parseRange, salesUsers, prepareFilters, salesRecords, callFilter, leadMatch, responseFilter, attendance, summary, records, calls, leads, leadList, leadsSection, exportXlsx, attendanceMonth, exceptions, dialerReport, policyDays, correct, corrections, prospects, decideProspect, targets, targetDetail, waiveBacklog, rosterSunday, cancelRoster, activity, track };
+// GET /workday/admin/360/new-leads?…360 filters…
+// user ask 2026-12-29 (Sales Dashboard: "kiske pass kitni daily new lead ja rhi hai"): new leads
+// (Lead.created in the range) and the user who got each one = the first user put on a call to that
+// number after it came in. The dialer hands a New Lead to whoever is free; Lead.assignedUser is
+// rarely set (23 of 183 in a week), so the first call is the real hand-over.
+async function newLeads(req, res) {
+  const q = req.query;
+  const { from, to, dayKeys } = parseRange(q);
+  const { users } = await salesUsers(q);
+  const mine = new Set(users.map((u) => String(u._id)));
+  const nameOf = new Map(users.map((u) => [String(u._id), wd.fullName(u) || u.email]));
+  const scoped = !!(q.adminId || q.team || q.role || q._leaderTeam || q.self);
+  const match = { removed: false, created: { $gte: from, $lte: to }, ...(q.source ? { source: q.source } : {}) };
+  // newest 4000 only for the per-user split (one year can hold ~10k leads)
+  const leads = await mongoose.model('Lead').find(match).select('phoneNormalized source created').sort({ created: -1 }).limit(4000).lean();
+  const partial = leads.length >= 4000;
+  const keys = [...new Set(leads.map((l) => last10(l.phoneNormalized)).filter((k) => k.length === 10))];
+  const calls = [];
+  for (let i = 0; i < keys.length; i += 500) {
+    const part = keys.slice(i, i + 500).flatMap((k) => [k, `91${k}`, `+91${k}`, `0${k}`]);
+    calls.push(
+      ...(await mongoose
+        .model('CallRecord')
+        .find({ removed: false, phone: { $in: part }, created: { $gte: new Date(from.getTime() - 60000) }, agent: { $ne: null } })
+        .select('phone agent agentName created')
+        .sort({ created: 1 })
+        .lean())
+    );
+  }
+  const byPhone = new Map();
+  for (const c of calls) {
+    const k = last10(c.phone);
+    if (!byPhone.has(k)) byPhone.set(k, []);
+    byPhone.get(k).push(c);
+  }
+  for (const list of byPhone.values()) list.sort((a, b) => new Date(a.created) - new Date(b.created));
+  const trend = new Map(dayKeys.map((k) => [k, { key: k, n: 0, reached: 0 }]));
+  const per = new Map();
+  const src = new Map();
+  let total = 0;
+  let reached = 0;
+  const speeds = [];
+  // median minutes, not the mean: a lead that came in at night waits till 10:00 and would swamp it
+  const median = (xs) => {
+    if (!xs.length) return null;
+    const s = [...xs].sort((x, y) => x - y);
+    const m = s.length >> 1;
+    return Math.round((s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) * 10) / 10;
+  };
+  for (const l of leads) {
+    const at = new Date(l.created).getTime();
+    const first = (byPhone.get(last10(l.phoneNormalized)) || []).find((c) => new Date(c.created).getTime() >= at - 60000);
+    const uid = first ? String(first.agent) : null;
+    if (scoped && !(uid && mine.has(uid))) continue;
+    total += 1;
+    const day = istDay(l.created);
+    const d = trend.get(day) || { key: day, n: 0, reached: 0 };
+    d.n += 1;
+    trend.set(day, d);
+    const s = l.source || 'Unknown';
+    src.set(s, (src.get(s) || 0) + 1);
+    if (!first) continue;
+    reached += 1;
+    d.reached += 1;
+    const mins = Math.max(0, (new Date(first.created).getTime() - at) / 60000);
+    speeds.push(mins);
+    let r = per.get(uid);
+    if (!r) {
+      r = { adminId: uid, name: nameOf.get(uid) || first.agentName || 'User', n: 0, days: {}, speeds: [] };
+      per.set(uid, r);
+    }
+    r.n += 1;
+    r.days[day] = (r.days[day] || 0) + 1;
+    r.speeds.push(mins);
+  }
+  const result = {
+    total,
+    reached,
+    notReached: total - reached,
+    firstCallMin: median(speeds),
+    partial,
+    days: dayKeys,
+    trend: [...trend.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    bySource: [...src].map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n),
+    users: [...per.values()]
+      .map(({ speeds: sp, ...r }) => ({ ...r, firstCallMin: median(sp) }))
+      .sort((a, b) => b.n - a.n),
+  };
+  return res.status(200).json({ success: true, message: 'ok', result });
+}
+
+module.exports = { build, parseRange, salesUsers, prepareFilters, salesRecords, callFilter, leadMatch, responseFilter, attendance, summary, records, calls, leads, leadList, leadsSection, exportXlsx, attendanceMonth, exceptions, dialerReport, policyDays, correct, corrections, prospects, decideProspect, targets, targetDetail, waiveBacklog, rosterSunday, cancelRoster, activity, track, newLeads };

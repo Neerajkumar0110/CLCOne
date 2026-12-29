@@ -18,8 +18,12 @@ export default function useFreshName() {
     request.get({ entity: 'admin/profile/me' }).then((r) => {
       const p = r && r.success && r.result;
       if (!p || String(p._id) !== String(me._id)) return;
-      if ((p.name || '') === (me.name || '') && (p.surname || '') === (me.surname || '')) return;
-      const current = { ...me, name: p.name, surname: p.surname || '' };
+      // full Sales access Team Leader (2026-12-29): the app treats them as Sales Manager, the header still says Team Leader
+      const full = !!p.salesFullAccess;
+      const role = full ? 'Sales Manager' : p.role || me.role;
+      const roleLabel = full ? 'Team Leader' : undefined;
+      if ((p.name || '') === (me.name || '') && (p.surname || '') === (me.surname || '') && role === me.role && !!me.salesFullAccess === full) return;
+      const current = { ...me, name: p.name, surname: p.surname || '', role, roleLabel, salesFullAccess: full };
       dispatch({ type: actionTypes.REQUEST_SUCCESS, payload: current });
       try {
         const saved = JSON.parse(window.localStorage.getItem('auth') || 'null');

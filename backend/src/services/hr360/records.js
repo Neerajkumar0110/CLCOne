@@ -20,14 +20,28 @@ const hoursBetween = (a, b) => (a && b ? Math.round(((new Date(b) - new Date(a))
 
 // ---------------------------------------------------------------- live sources
 // map: screen field → source field (edited both ways). extra(doc): derived, shown only.
+// xform: { screenField: { sourceValue: screenValue } } where the two enums spell a
+//   value differently; writes use the reverse (2026-12-28: "Comp Off" leaves could
+//   not be saved or approved because the screen only knows "Comp-off").
+// primary: "+ Add" on the screen creates the row in this source, so it shows
+//   everywhere else in the CRM too (calendar, employee portal, 360° profile).
+const XF_LEAVE = { 'Comp Off': 'Comp-off' };
+const XF_RATING = { 'Exceeds Expectations': 'Exceeds', 'Meets Expectations': 'Meets', 'Needs Improvement': 'Below' };
 const SOURCES = {
   leave: [
     {
       model: 'LeaveRequest',
       label: 'Leave requests',
+      primary: true,
       map: { employee: 'employee', leaveType: 'leaveType', startDate: 'fromDate', endDate: 'toDate', days: 'days', approver: 'approver', status: 'status', reason: 'reason', department: 'department' },
+      xform: { leaveType: XF_LEAVE },
+      extra: (d) => (d.halfDay || d.durationType === 'half' ? { leaveType: 'Half day' } : {}),
     },
   ],
+  // balances per employee × leave type: quota (Attendance ERP settings) + HR adjustment − approved days
+  ledger: [{ live: 'leaveBalance', label: 'Leave balance (Attendance ERP quota − approved leave)', readOnly: true }],
+  // every active sales login: this month's revenue target (Sales 360 targets) vs money collected, attendance
+  sales: [{ live: 'salesTeam', label: 'Sales team (Sales 360 targets + collections, this month)', readOnly: true }],
   recruitment: [
     {
       model: 'Candidate',
@@ -107,8 +121,11 @@ const SOURCES = {
       model: 'Appraisal',
       label: 'Appraisals',
       map: { employee: 'employee', goal: 'cycle', reviewer: 'reviewer', dueDate: 'reviewPeriodEnd', rating: 'ratingLabel', department: 'department', notes: 'managerComments' },
+      xform: { rating: XF_RATING },
       extra: (d) => ({ kind: 'Manager review', progress: d.status === 'Completed' || d.status === 'Acknowledged' ? 100 : d.status === 'Not Started' ? 0 : 50, status: { 'Not Started': 'Pending', Completed: 'Completed', Acknowledged: 'Completed' }[d.status] || 'In progress' }),
     },
+    // monthly call / revenue goals of the sales team: Sales 360 targets vs actual calls and collections
+    { live: 'salesGoals', label: 'Sales goals (Sales 360, this month)', readOnly: true },
   ],
   learning: [
     {
@@ -308,7 +325,201 @@ async function liveRows(kind, me) {
       .filter((p) => lc(p.manager) && (lc(p.manager) === myName || lc(p.manager) === lc(me.name)))
       .map((p) => ({ _id: `team:${p.key}`, data: { employee: p.name, shift: 'General', attendance: p.status === 'On Leave' ? 'On leave' : p.daysPresent ? 'Present' : 'Absent', pendingRequests: 0, goalProgress: null, status: 'Active', team: p.department } }));
   }
+  if (kind === 'leaveBalance') return leaveBalanceRows(me);
+  if (kind === 'salesTeam' || kind === 'salesGoals') return salesRows(kind, me);
   return [];
+}
+
+// IST month window: 1st of this month 00:00 → now
+function monthWindow(now = new Date()) {
+  const todayKey = people.istDayKey(now);
+  const monthKey = todayKey.slice(0, 7);
+  const from = new Date(`${monthKey}-01T00:00:00+05:30`);
+  const [y, m] = monthKey.split('-').map(Number);
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+  const end = new Date(new Date(`${next}-01T00:00:00+05:30`).getTime() - 1); // last moment of this IST month
+  const label = new Date(`${monthKey}-15T00:00:00+05:30`).toLocaleString('en-IN', { month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  return { from, end, monthKey, label, dayOfMonth: Number(todayKey.slice(8, 10)) };
+}
+
+// One row per employee × leave type for this year, same rule as the attendance
+// calendar's "Leave balance" (erpAttendance.leaveBalance), in one query for everyone.
+async function leaveBalanceRows(me) {
+  const E = require('../hr/erpAttendance');
+  const year = Number(people.istDayKey(new Date()).slice(0, 4));
+  const yearStart = new Date(`${year}-01-01T00:00:00+05:30`);
+  const yearEnd = new Date(`${year + 1}-01-01T00:00:00+05:30`);
+  const [S, { people: list }, leaves, profiles] = await Promise.all([
+    E.getSettings(),
+    people.loadPeople(me, { days: 1 }),
+    M('LeaveRequest').find({ removed: false, status: { $in: ['Approved', 'Pending'] }, fromDate: { $gte: yearStart, $lt: yearEnd } }).select('adminId employee leaveType days status').lean(),
+    M('ErpProfile').find({}).select('admin leaveAdjust').lean(),
+  ]);
+  const adjOf = new Map(profiles.map((p) => [String(p.admin), p.leaveAdjust || {}]));
+  const rows = [];
+  for (const p of list) {
+    if (!p.loginEnabled && !p.hasHrRecord) continue;
+    const mine = leaves.filter((l) => (p.adminId && String(l.adminId || '') === p.adminId) || (lc(l.employee) && lc(l.employee) === lc(p.name)));
+    const adj = (p.adminId && adjOf.get(p.adminId)) || {};
+    for (const type of E.LEAVE_TYPES) {
+      const quota = Number(S.leaveQuota[type]) || 0;
+      const adjustment = Number(adj[type]) || 0;
+      const ofType = mine.filter((l) => (l.leaveType || 'Casual') === type);
+      const used = ofType.filter((l) => l.status === 'Approved').reduce((n, l) => n + (Number(l.days) || 1), 0);
+      const pending = ofType.filter((l) => l.status === 'Pending').reduce((n, l) => n + (Number(l.days) || 1), 0);
+      if (!quota && !adjustment && !used && !pending) continue;
+      rows.push({
+        _id: `bal:${p.key}:${type}`,
+        data: {
+          employee: p.name,
+          leaveType: type,
+          opening: quota,
+          accrued: 0,
+          used,
+          adjustment,
+          closing: Math.max(0, quota + adjustment - used),
+          status: pending ? 'Pending' : 'Active',
+          year: String(year),
+          department: p.department,
+          notes: pending ? `${pending} day(s) waiting for approval` : '',
+        },
+      });
+    }
+  }
+  return rows;
+}
+
+// Sales team rows from the same numbers Sales 360 shows: Target (per month),
+// PaymentRequest collections and CallRecord calls of every active sales login.
+async function salesRows(kind, me) {
+  const sv = require('../../controllers/appControllers/hrms/sales360');
+  const { from, end, monthKey, label, dayOfMonth } = monthWindow();
+  const now = new Date();
+  const { users } = await sv.salesUsers({});
+  if (!users.length) return [];
+  const ids = users.map((u) => u._id);
+  const [pay, targets, calls, ppl] = await Promise.all([
+    sv.payments(ids, from, now, false),
+    M('Target').find({ removed: false, admin: { $in: ids }, period: monthKey }).lean(),
+    M('CallRecord').aggregate([{ $match: { removed: false, agent: { $in: ids }, created: { $gte: from, $lte: now } } }, { $group: { _id: '$agent', n: { $sum: 1 } } }]),
+    people.loadPeople(me, { days: dayOfMonth }),
+  ]);
+  const tOf = new Map(targets.map((t) => [String(t.admin), t]));
+  const callsOf = new Map(calls.map((c) => [String(c._id), c.n]));
+  const pOf = new Map(ppl.people.filter((p) => p.adminId).map((p) => [p.adminId, p]));
+  const pct = (a, b) => (b ? Math.min(100, Math.round((a / b) * 100)) : null);
+  const rows = [];
+  for (const u of users) {
+    const uid = String(u._id);
+    const p = pOf.get(uid);
+    const name = (p && p.name) || [u.name, u.surname].filter(Boolean).join(' ') || u.email;
+    const t = tOf.get(uid) || {};
+    const got = pay.by.get(uid) || {};
+    const collected = got.collected || 0;
+    const nCalls = callsOf.get(uid) || 0;
+    const manager = (p && p.manager) || '';
+    const department = (p && p.department) || 'Sales';
+    if (kind === 'salesTeam') {
+      rows.push({
+        _id: `sales:${uid}`,
+        data: {
+          employee: name,
+          territory: u.team || 'Unassigned',
+          target: t.targetRevenue != null ? t.targetRevenue : null,
+          achievement: collected,
+          incentive: null,
+          attendance: p ? p.attendance : null,
+          status: p && p.status === 'On Leave' ? 'On hold' : 'Active',
+          team: u.team || '',
+          manager,
+          department,
+          notes: `${nCalls} calls · ${got.newEnrolments || 0} new enrolments · ${got.pending || 0} payment links pending (${label})`,
+        },
+      });
+      continue;
+    }
+    // salesGoals: one call goal + one revenue goal per person for this month
+    const goals = [
+      { key: 'calls', goal: `Calls · ${label}`, done: nCalls, target: t.targetCalls, fmt: (v) => `${Number(v).toLocaleString('en-IN')} calls` },
+      { key: 'revenue', goal: `Revenue · ${label}`, done: collected, target: t.targetRevenue, fmt: (v) => `₹${Number(v).toLocaleString('en-IN')}` },
+    ];
+    if (t.targetDeals) goals.push({ key: 'deals', goal: `Enrolments · ${label}`, done: got.newEnrolments || 0, target: t.targetDeals, fmt: (v) => `${v} enrolments` });
+    for (const g of goals) {
+      if (!g.target && !g.done) continue;
+      const progress = pct(g.done, g.target);
+      rows.push({
+        _id: `goal:${uid}:${g.key}`,
+        data: {
+          employee: name,
+          goal: g.goal,
+          target: g.target ? `${g.fmt(g.done)} of ${g.fmt(g.target)}` : `${g.fmt(g.done)} · no target set`,
+          progress,
+          dueDate: end,
+          reviewer: manager || t.setByName || '',
+          status: progress === null ? 'Active' : progress >= 100 ? 'Completed' : 'In progress',
+          cycle: ['Q4', 'Q1', 'Q1', 'Q1', 'Q2', 'Q2', 'Q2', 'Q3', 'Q3', 'Q3', 'Q4', 'Q4'][Number(monthKey.slice(5)) % 12],
+          kind: 'Goal / OKR',
+          department,
+        },
+      });
+    }
+  }
+  return rows;
+}
+
+// ---------------------------------------------------------------- source ⇄ screen values
+// a source document as the screen sees it (mapped fields, translated values, derived extras)
+function screenData(src, d) {
+  const data = {};
+  for (const [k, sk] of Object.entries(src.map || {})) {
+    const xf = src.xform && src.xform[k];
+    data[k] = xf && d[sk] in xf ? xf[d[sk]] : d[sk];
+  }
+  return Object.assign(data, src.extra ? src.extra(d) : {});
+}
+// a screen value as the source stores it
+function sourceValue(src, k, v) {
+  const xf = src.xform && src.xform[k];
+  if (!xf || v === null || v === undefined) return v;
+  const hit = Object.entries(xf).find(([, screenV]) => lc(screenV) === lc(v));
+  return hit ? hit[0] : v;
+}
+function sameValue(a, b) {
+  const blank = (x) => x === null || x === undefined || x === '';
+  if (blank(a) && blank(b)) return true;
+  if (a instanceof Date || b instanceof Date) {
+    const x = dateOf(a);
+    const y = dateOf(b);
+    return !!x && !!y && x.getTime() === y.getTime();
+  }
+  return String(a) === String(b);
+}
+// refuse values the source model's own enum would reject, with a clear message
+function checkEnum(src, sk, v, label) {
+  const path = M(src.model).schema.path(sk);
+  const allowed = path && path.enumValues;
+  if (allowed && allowed.length && v !== null && v !== undefined && v !== '' && !allowed.includes(v)) throw err(400, `${label}: “${v}” cannot be saved in ${src.label}. Use one of: ${allowed.filter(Boolean).join(', ')}.`);
+}
+// screen fields → source $set (only what really changed when `doc` is given)
+function toSourceSet(schema, src, data, doc) {
+  const cur = doc ? screenData(src, doc.toObject ? doc.toObject() : doc) : {};
+  const set = {};
+  for (const [k, v] of Object.entries(data)) {
+    const sk = src.map[k];
+    if (!sk || (doc && sameValue(cur[k], v))) continue;
+    const label = (schema.fields.find((f) => f.key === k) || {}).label || k;
+    if (src.model === 'LeaveRequest' && k === 'leaveType' && lc(v) === 'half day') {
+      // the screen's "Half day" = a half-day Casual leave in LeaveRequest
+      Object.assign(set, { leaveType: 'Casual', halfDay: true, durationType: 'half' });
+      continue;
+    }
+    const sv = sourceValue(src, k, v);
+    checkEnum(src, sk, sv, label);
+    set[sk] = sv;
+    if (src.model === 'LeaveRequest' && k === 'leaveType') Object.assign(set, { halfDay: false, durationType: doc && doc.durationType === 'half' ? 'full' : doc && doc.durationType });
+  }
+  if (set.durationType === undefined) delete set.durationType;
+  return set;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -459,12 +670,7 @@ async function list(screen, me, access, { deleted = false } = {}) {
         else {
           const sel = src.select || undefined;
           const docs = await M(src.model).find({ removed: { $ne: true } }).select(sel).sort({ created: -1 }).limit(2000).lean();
-          got = docs.map((d) => {
-            const data = {};
-            for (const [k, sk] of Object.entries(src.map || {})) data[k] = d[sk];
-            Object.assign(data, src.extra ? src.extra(d) : {});
-            return { _id: `${i}:${d._id}`, data, created: d.created, updated: d.updated };
-          });
+          got = docs.map((d) => ({ _id: `${i}:${d._id}`, data: screenData(src, d), created: d.created, updated: d.updated }));
         }
       } catch (e) {
         got = [];
@@ -589,14 +795,58 @@ function parseSourceId(screen, id) {
   if (!src || src.readOnly || !src.map) throw err(403, 'This row comes from another part of the CRM and is read-only here.');
   return { src, docId: m[3] };
 }
-async function updateSource(schema, screen, id, body) {
+// Leave approve / reject from HRMS 360 runs the same decision as the Work & Leave
+// Tracker and the email link: notifies the employee and, when approved, keeps
+// their auto-dialer off for the leave window (services/hr/workday.decideLeave).
+async function decideLeaveDoc(docId, status, me, note) {
+  const r = await require('../hr/workday').decideLeave(docId, status === 'Approved' ? 'approve' : 'reject', { name: me.name, id: me._id }, note);
+  if (!r.ok) throw err(409, r.error);
+  return r.leave;
+}
+
+async function updateSource(schema, screen, id, body, me) {
   const { src, docId } = parseSourceId(screen, id);
   const data = clean(schema, body, { partial: true, only: Object.keys(src.map) });
-  const set = { updated: new Date() };
-  for (const [k, v] of Object.entries(data)) set[src.map[k]] = v;
-  const d = await M(src.model).findOneAndUpdate({ _id: docId }, { $set: set }, { new: true, runValidators: true });
-  if (!d) throw err(404, 'Record not found.');
+  const doc = await M(src.model).findOne({ _id: docId, removed: { $ne: true } });
+  if (!doc) throw err(404, 'Record not found.');
+  const set = toSourceSet(schema, src, data, doc);
+  let decide = null;
+  if (src.model === 'LeaveRequest' && set.status && set.status !== doc.status) {
+    if (doc.status === 'Pending' && ['Approved', 'Rejected'].includes(set.status)) {
+      decide = set.status;
+      delete set.status;
+    } else {
+      set.decisionDate = new Date();
+      set.decisionBy = me.name;
+    }
+  }
+  let d = doc;
+  if (Object.keys(set).length) {
+    set.updated = new Date();
+    d = await M(src.model).findOneAndUpdate({ _id: docId }, { $set: set }, { new: true, runValidators: true });
+  }
+  if (decide) d = await decideLeaveDoc(docId, decide, me, body && body.decisionNote);
   return d;
+}
+
+// "+ Add" on a screen whose primary source is another CRM collection (leave → LeaveRequest)
+async function createInSource(schema, screen, me, data) {
+  const i = (SOURCES[screen] || []).findIndex((s) => s.primary);
+  const src = SOURCES[screen][i];
+  const wanted = data.status;
+  const doc = toSourceSet(schema, src, { ...data, status: undefined }, null);
+  delete doc.status;
+  if (src.model === 'LeaveRequest') {
+    const key = await personKeyOf(schema, data, me);
+    if (key && key.startsWith('a:')) doc.adminId = key.slice(2);
+    if (!doc.days && doc.fromDate) doc.days = doc.halfDay ? 0.5 : Math.max(1, Math.round((new Date(doc.toDate || doc.fromDate) - new Date(doc.fromDate)) / dayMs) + 1);
+    if (!doc.toDate && doc.fromDate) doc.toDate = doc.fromDate;
+    Object.assign(doc, { status: 'Pending', appliedOn: new Date(), source: 'HRMS 360', durationType: doc.durationType || (doc.days > 1 ? 'multi' : 'full') });
+  }
+  const created = await M(src.model).create(doc);
+  if (src.model === 'LeaveRequest' && ['Approved', 'Rejected'].includes(wanted)) await decideLeaveDoc(created._id, wanted, me);
+  else if (wanted && wanted !== doc.status && src.map.status) await M(src.model).updateOne({ _id: created._id }, { $set: { [src.map.status]: sourceValue(src, 'status', wanted) } }, { runValidators: true });
+  return { id: `src:${screen}:${i}:${created._id}` };
 }
 
 // ---------------------------------------------------------------- writes
@@ -606,6 +856,7 @@ async function create(screen, me, body) {
   guardSensitive(schema, me);
   const data = applyComputed(schema, clean(schema, body || {}));
   if (!data.status) data.status = schema.statuses[0];
+  if ((SOURCES[screen] || []).some((s) => s.primary)) return createInSource(schema, screen, me, data);
   if (screen === 'employeehome' && !data.employee) data.employee = me.name;
   guardChecker(schema, me, { createdBy: me.name }, data.status);
   const rec = new (M('Hr360Record'))({ screen, data, status: data.status, createdBy: me.name, createdById: me._id, updatedBy: me.name, personKey: await personKeyOf(schema, data, me) });
@@ -619,7 +870,7 @@ async function update(screen, id, me, body) {
   if (!schema) throw err(404, 'Unknown HRMS screen.');
   guardSensitive(schema, me);
   if (String(id).startsWith('src:')) {
-    await updateSource(schema, screen, id, body || {});
+    await updateSource(schema, screen, id, body || {}, me);
     return { id };
   }
   const rec = await M('Hr360Record').findOne({ _id: id, screen, removed: false });
@@ -677,4 +928,24 @@ async function detail(screen, id, me) {
   return { id, createdBy: rec.createdBy, created: rec.created, updatedBy: rec.updatedBy, updated: rec.updated, history: [...(rec.history || [])].reverse() };
 }
 
-module.exports = { list, create, update, setStatus, remove, detail, clean, SOURCES };
+// One person's rows for the 360° profile: leave + performance records kept on the
+// HRMS 360 screens, and (sales logins) this month's Sales 360 goals.
+async function profileRows(p, me) {
+  const who = { removed: false, $or: [{ personKey: p.key }, { 'data.employee': new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }] };
+  const [recs, goals] = await Promise.all([
+    M('Hr360Record').find({ ...who, screen: { $in: ['leave', 'performance'] } }).sort({ updated: -1 }).limit(100).lean(),
+    p.adminId && require('../../config/roles').SALES_ROLES.includes(p.role) ? salesRows('salesGoals', me).catch(() => []) : [],
+  ]);
+  const leaves = recs
+    .filter((r) => r.screen === 'leave')
+    .map((r) => ({ _id: String(r._id), leaveType: r.data.leaveType, fromDate: r.data.startDate, toDate: r.data.endDate, days: r.data.days, status: r.status || r.data.status, source: 'HRMS 360' }));
+  const appraisals = [
+    ...goals.filter((g) => lc(g.data.employee) === lc(p.name)).map((g) => ({ _id: g._id, cycle: `${g.data.goal} — ${g.data.target}`, manager: g.data.reviewer, ratingLabel: g.data.progress === null ? '' : `${g.data.progress}%`, status: g.data.status, source: 'Sales 360' })),
+    ...recs
+      .filter((r) => r.screen === 'performance')
+      .map((r) => ({ _id: String(r._id), cycle: [r.data.goal, r.data.cycle].filter(Boolean).join(' · '), manager: r.data.reviewer, ratingLabel: r.data.rating || (r.data.progress != null ? `${r.data.progress}%` : ''), status: r.status || r.data.status, source: 'HRMS 360' })),
+  ];
+  return { leaves, appraisals };
+}
+
+module.exports = { list, create, update, setStatus, remove, detail, clean, profileRows, SOURCES };

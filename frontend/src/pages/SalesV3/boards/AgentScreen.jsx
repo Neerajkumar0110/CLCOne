@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import CallsInPeriod from "../components/CallsInPeriod";
 import dayjs from "dayjs";
 import { message } from "antd";
 import { request } from "@/request";
@@ -140,6 +141,7 @@ export default function AgentScreen({ go }) {
             {go && <button type="button" onClick={() => go("auto")}><Ico n="play" /> Auto Dialer</button>}
           </div>
         </div>
+        <CallsInPeriod storageKey="sales.agent" title="Calls overview" />
       </>
     );
   }

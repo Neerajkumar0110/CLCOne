@@ -33,6 +33,7 @@ router.route('/admin/360/export').get(catchErrors(c.sales360Export));
 router.route('/admin/360/attendance').get(catchErrors(c.sales360Attendance));
 router.route('/admin/360/exceptions').get(catchErrors(c.sales360Exceptions));
 router.route('/admin/360/dialer-report').get(catchErrors(c.sales360DialerReport));
+router.route('/admin/360/new-leads').get(catchErrors(c.sales360NewLeads));
 router.route('/admin/360/policy-days').get(catchErrors(c.sales360PolicyDays));
 router.route('/admin/360/corrections').get(catchErrors(c.sales360Corrections));
 router.route('/admin/360/correct').post(catchErrors(c.sales360Correct));

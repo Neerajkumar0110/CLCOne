@@ -103,7 +103,7 @@ async function mine(req, res) {
     out.push({ activity: 'project', title: p.title, dueAt: p.dueDate, status: new Date(p.dueDate).getTime() < now ? 'Overdue' : 'Due', link: '/learn/projects', note: '' });
   });
   (await M('LmsProjectAllocation').find({ removed: { $ne: true }, $or: [{ learner: me._id }, { members: me._id }], status: { $in: ['allocated', 'in_progress'] } }).select('briefTitle deadline').lean()).forEach((a) => {
-    if (a.deadline) out.push({ activity: 'project', title: a.briefTitle, dueAt: a.deadline, status: new Date(a.deadline).getTime() < now ? 'Overdue' : 'Due', link: '/learn/project-tasks', note: 'Locks at the deadline' });
+    if (a.deadline) out.push({ activity: 'project', title: a.briefTitle, dueAt: a.deadline, status: new Date(a.deadline).getTime() < now ? 'Overdue' : 'Due', link: '/learn/projects', note: 'Locks at the deadline' });
   });
   out.sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt));
   return ok(res, out);

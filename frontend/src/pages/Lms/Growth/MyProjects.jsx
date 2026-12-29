@@ -1,4 +1,5 @@
 import GithubPicker from './GithubPicker';
+import MyProjectsStrip from './MyProjectsStrip';
 import { PROJECT_ACCEPT, PROJECT_FILES_LABEL } from '../projectFiles';
 import ActivityRules from '../components/ActivityRules';
 import React, { useEffect, useRef, useState } from 'react';
@@ -6,14 +7,15 @@ import { message } from 'antd';
 import { getSocket } from '@/socket';
 import api from './api';
 import { C, TONE, I, IB, Chip, Btn, Bar, Card, Row, Col, Field, Steps, Check, Note, Lbl, Timer, Screen, Loading, ErrorBox, useData, timerTone, splitMs } from './ui';
-import { STATUS, StatusChip, statusOf, useNow, fmtDT, fmtShort, kb, fileTone, timerOf } from './projectsShared';
+import { StatusChip, useNow, fmtDT, fmtShort, kb, fileTone, timerOf } from './projectsShared';
 
 // Figma 2C "My project · live timer & submission" (Learner).
 
 const STEP_OF = { allocated: 0, in_progress: 1, submitted: 2, under_review: 3, qualified: 4, not_qualified: 4, disqualified: 4 };
 const LEVEL = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
 
-function ProjectView({ id, others, onPick, reloadList }) {
+// embedded: shown inside the learner's one "My Project" page (2026-12-28) — no own header / gallery
+export function ProjectView({ id, all = [], onPick, reloadList = () => {}, embedded = false }) {
   const { data: a, error, loading, reload } = useData(() => api.alloc(id), [id]);
   const now = useNow(a && a.serverNow, 15000);
   const [f, setF] = useState({ githubUrl: '', demoUrl: '', note: '', files: [] });
@@ -39,6 +41,7 @@ function ProjectView({ id, others, onPick, reloadList }) {
   if (loading && !a) return <Loading />;
   if (error) return <ErrorBox text={error} />;
   if (!a) return null;
+  const Wrap = embedded ? EmbedWrap : Screen;
   const b = a.brief || {};
   const t = timerOf(a, now);
   const left = new Date(a.deadline) - now;
@@ -102,8 +105,9 @@ function ProjectView({ id, others, onPick, reloadList }) {
   };
 
   return (
-    <Screen crumb={`LMS / Projects / ${a.title}`} title={a.title}>
-      <Row className="g-rm" style={{ alignItems: 'center' }}>
+    <Wrap crumb={`LMS / Projects / ${a.title}`} title="My projects">
+      {!embedded && <MyProjectsStrip rows={all} cur={a.id} onPick={onPick} now={now} />}
+      <Row className="g-rm mp-hero">
         <Card p={22} g={12} style={{ flex: 1 }}>
           <Row g={8} className="g-ac g-wrap">
             <StatusChip a={a} />
@@ -131,7 +135,7 @@ function ProjectView({ id, others, onPick, reloadList }) {
           i={t.stopped ? 'pause' : 'timer'}
           label={t.stopped ? toneLabel : t.notStarted ? `Starts ${fmtDT(a.startAt)}` : `Time left · ${toneLabel}`}
           foot={t.stopped ? `Submitted ${fmtDT(a.submittedAt)}` : sentRem.length ? `Reminder sent ${sentRem[sentRem.length - 1]} before${nextRem.length ? ` · next at ${nextRem.join(' and ')}` : ''}` : `Reminders at ${nextRem.join(', ')} before the deadline`}
-          style={{ width: 400, flexShrink: 0, padding: 22 }}
+          style={{ width: 400, flexShrink: 0, padding: 22, justifyContent: 'center' }}
         />
       </Row>
 
@@ -304,23 +308,17 @@ function ProjectView({ id, others, onPick, reloadList }) {
             </Card>
           )}
 
-          <Card title="My other projects" i="folder">
-            {others.length === 0 && <span className="g-s12 g-fa">No other projects.</span>}
-            {others.map((o) => {
-              const [l, tn] = STATUS[statusOf(o)] || [o.status, 'mut'];
-              return (
-                <button key={o.id} type="button" onClick={() => onPick(o.id)} className="g-kv" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 500, color: C.ink }}>{o.title}</span>
-                  <Chip tone={tn} dot>
-                    {o.review && o.review.published ? `${l} · ${o.review.score}` : o.status === 'not_qualified' && o.resubmit && o.resubmit.allowed ? `${l} · resubmit` : l}
-                  </Chip>
-                </button>
-              );
-            })}
-          </Card>
         </Col>
       </Row>
-    </Screen>
+    </Wrap>
+  );
+}
+
+function EmbedWrap({ children }) {
+  return (
+    <div className="g-root mp-embed">
+      <div className="g-content">{children}</div>
+    </div>
   );
 }
 
@@ -340,5 +338,16 @@ export default function MyProjects() {
     );
   const open = rows.filter((r) => ['allocated', 'in_progress', 'not_qualified'].includes(r.status));
   const cur = pick || (open.sort((x, y) => new Date(x.deadline) - new Date(y.deadline))[0] || rows[0]).id;
-  return <ProjectView key={cur} id={cur} others={rows.filter((r) => r.id !== cur)} onPick={setPick} reloadList={reload} />;
+  return (
+    <ProjectView
+      key={cur}
+      id={cur}
+      all={rows}
+      onPick={(id) => {
+        setPick(id);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }}
+      reloadList={reload}
+    />
+  );
 }

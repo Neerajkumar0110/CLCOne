@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import CallsInPeriod from "../components/CallsInPeriod";
 import { message } from "antd";
 import { useSelector } from "react-redux";
 import { request } from "@/request";
@@ -227,6 +228,7 @@ export default function Dialer({ go }) {
           )}
         </div>
       </div>
+      <CallsInPeriod storageKey="sales.dialer" title="My calls overview" />
     </>
   );
 }

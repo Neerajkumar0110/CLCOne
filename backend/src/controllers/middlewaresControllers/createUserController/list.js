@@ -16,7 +16,8 @@ const list = async (userModel, req, res) => {
 
   const removed = req.query.removed === 'true';
   const filter = { removed, demoAccount: { $ne: true } }; // task demo accounts stay out of User Management
-  if (userModel === 'Admin' && req.admin && ['Sales Manager', 'Team Manager'].includes(req.admin.role)) {
+  // ?sales=1 (Sales › User Management, 2026-12-29): only Sales people, for every viewer
+  if (userModel === 'Admin' && (req.query.sales === '1' || (req.admin && ['Sales Manager', 'Team Manager'].includes(req.admin.role)))) {
     filter.role = { $in: SALES_ROLES };
   }
   // Team Leader (2026-12-06): only their own team (+ themselves) — never the company

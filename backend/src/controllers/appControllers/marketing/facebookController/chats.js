@@ -17,7 +17,8 @@ const VISIBLE = { $or: [{ removed: false }, { chatOnly: true }] };
 // (header WhatsApp button); the owner's business WhatsApp is owner / SA / Admin only.
 const isLeader = () => false;
 function allowed(req, res) {
-  if (req.admin && (CRM_ADMIN_ROLES.includes(req.admin.role) || isLeader(req))) return true;
+  // full Sales access Team Leader (Admin.salesFullAccess, 2026-12-29) reads the ad chats too
+  if (req.admin && (CRM_ADMIN_ROLES.includes(req.admin.role) || isLeader(req) || req.admin.salesFullAccess)) return true;
   res.status(403).json({ success: false, result: null, message: 'Only the owner, Super Admin and Admin can read the ad chats.' });
   return false;
 }

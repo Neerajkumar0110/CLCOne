@@ -4,6 +4,7 @@ import { message } from "antd";
 import { request } from "@/request";
 import { FEATURE_SECTIONS } from "@/config/featureSections";
 import { Head, Modal, Pager, Skel, Empty, Fail, nf, inr } from "../ui";
+import SalesInsights, { PeriodFilter, usePeriod, periodRange, inPeriod } from "../components/SalesInsights";
 
 // v3 design — S3Deals: Pipeline · Deals · Quotes. Same entities and fields as the
 // old Sales tabs (config/featureSections → salesdeal / salesquote):
@@ -236,8 +237,14 @@ function QuotesTable({ quotes, openEdit, openDel }) {
 
 export default function Deals({ k, go, keys }) {
   const [tick, setTick] = useState(0);
-  const deals = useList("salesdeal", tick);
-  const quotes = useList("salesquote", k === "quotes" ? tick : -1);
+  const dealsAll = useList("salesdeal", tick);
+  const quotesAll = useList("salesquote", k === "quotes" ? tick : -1);
+  // Today · Yesterday · 7 / 15 / 30 days · Custom — by the day the record was created (2026-12-28)
+  const [period, setPeriod] = usePeriod(`sales.${k === "quotes" ? "quotes" : "deals"}`, "all");
+  const range = useMemo(() => periodRange(period), [period]);
+  const madeOn = (r) => r.created || r.createdAt || r.issueDate;
+  const deals = useMemo(() => ({ ...dealsAll, rows: dealsAll.rows.filter((r) => inPeriod(madeOn(r), range)) }), [dealsAll, range]); // eslint-disable-line react-hooks/exhaustive-deps
+  const quotes = useMemo(() => ({ ...quotesAll, rows: quotesAll.rows.filter((r) => inPeriod(madeOn(r), range)) }), [quotesAll, range]); // eslint-disable-line react-hooks/exhaustive-deps
   const [modal, setModal] = useState(null);
   const tabs = Object.keys(TABS).filter((t) => !keys || keys.includes(t));
   const [title, sub, newLabel] = TABS[k] || TABS.pipeline;
@@ -259,6 +266,16 @@ export default function Deals({ k, go, keys }) {
         <div className="tabs" role="tablist">
           {tabs.map((t) => <button key={t} type="button" role="tab" aria-selected={t === k} className={t === k ? "tab on" : "tab"} onClick={() => go(t)}>{TABS[t][0]}</button>)}
         </div>
+      )}
+      <div className="row"><PeriodFilter value={period} onChange={setPeriod} /></div>
+      {k === "quotes" ? (
+        <SalesInsights title="Quotes overview" noun="quote" rows={quotes.rows} loading={quotes.loading} error={!!quotes.error} period={period} dateOf={madeOn}
+          donutOf={(q) => q.status || "Draft"} donutTitle="Quote status" trendTitle="Quotes per day"
+          barOf={(q) => q.account || q.contactName || "—"} barValue={(q) => Number(q.total) || 0} barFmt={money} barTitle="Value by account (₹)" />
+      ) : (
+        <SalesInsights title={k === "pipeline" ? "Pipeline overview" : "Deals overview"} noun="deal" rows={deals.rows} loading={deals.loading} error={!!deals.error} period={period} dateOf={madeOn}
+          donutOf={(d) => d.stage || "Qualification"} donutColors={{ "Closed Won": "#0aac23", "Closed Lost": "#dc3c3d" }} donutTitle="Deal stage" trendTitle="Deals per day"
+          barOf={(d) => d.owner || "—"} barValue={(d) => Number(d.amount) || 0} barFmt={money} barTitle="Deal value by owner (₹)" />
       )}
       {k === "pipeline" && <Pipeline deals={deals} openEdit={(d) => setModal({ kind: "edit", type: "deals", row: d })} />}
       {k === "deals" && <DealsTable deals={deals} openEdit={(d) => setModal({ kind: "edit", type: "deals", row: d })} openDel={(d) => setModal({ kind: "del", row: d, type: "deals" })} />}

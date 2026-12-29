@@ -190,7 +190,6 @@ function TeacherAssessTabs({ initial = 'results' }) {
 const PMLearner360 = lazy(() => import('@/pages/Lms/PMBoards/Learner360'));
 // LMS Additional Requirements (Figma yKjb2ncoVnPG9Eqql6zwhI)
 const GrReport = lazy(() => import('@/pages/Lms/Growth/Learner360Report'));
-const GrMyProjects = lazy(() => import('@/pages/Lms/Growth/MyProjects'));
 // tasks a Teacher gave this candidate (2026-12-21)
 const LearnerMyTasks = lazy(() => import('@/pages/Lms/MyTasks'));
 // Self Task workspace (2026-12-27): Teacher sees own + own candidates, Student only own
@@ -590,7 +589,7 @@ const STUDENT_NAV = [
   ['/learn/results', 'My Results', <LineChartOutlined />, <Results />],
   ['/learn/assignments', 'Assignments', <FileTextOutlined />, <Assignments />],
   ['/learn/projects', 'My Project', <ProjectOutlined />, <Projects />],
-  ['/learn/project-tasks', 'Allocated projects', <FieldTimeOutlined />, <GrMyProjects />],
+  // 'Allocated projects' (/learn/project-tasks) folded into My Project (user ask 2026-12-28)
   ['/learn/my-tasks', 'My tasks', <CheckSquareOutlined />, <LearnerMyTasks />],
   ['/learn/self-task', 'Self Task', <SnippetsOutlined />, <SelfTask />],
   ['/learn/practice', 'Practice Tracker', <FireOutlined />, <GrPractice />],
@@ -920,6 +919,8 @@ export default function LmsPanelApp() {
               Test Intro card's "Go to Quizzes & Exams" button still points here. */}
           <Route path={`${base}/quizzes`} element={gate(`${base}/quizzes`, <Quizzes />)} />
           {/* Computer Basic Test page (sidebar item, same tab) — routed even before the eligibility check returns */}
+          {/* old links / notifications to the removed Allocated projects tab */}
+          {!isTeacher && <Route path="/learn/project-tasks" element={<Navigate to="/learn/projects" replace />} />}
           {!isTeacher && <Route path="/learn/cbt" element={gate('/learn/cbt', <LearnerCbtTab standalone />)} />}
           {/* old teacher links → the one Assessments entry, on that sub-tab */}
           {isTeacher && <Route path="/teacher/attempts" element={gate('/teacher/attempts', <TeacherAssessTabs initial="attempts" />)} />}

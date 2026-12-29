@@ -17,6 +17,18 @@ import AttendanceCalendar from './AttendanceCalendar';
 const CAL_SCREENS = ['attendance', 'punches', 'timesheets', 'leave', 'ledger', 'roster'];
 const CAL_ON_CLICK = ['attendance', 'punches'];
 
+// Approve / Reject shortcuts (modal footer + row menu) on screens that have both
+// statuses, for a row still waiting on a decision (2026-12-28: leave approval was
+// only reachable as "Mark Approved" deep in the ⋯ menu).
+const DECIDED = ['approved', 'rejected', 'cancelled', 'withdrawn', 'completed', 'paid', 'closed', 'exited', 'reimbursed'];
+export function decisionOf(schema, row, canEdit) {
+  if (!schema || !row || !canEdit || !row.editable) return false;
+  const st = schema.statuses.map((s) => s.toLowerCase());
+  if (!st.includes('approved') || !st.includes('rejected')) return false;
+  if (row.id.startsWith('src:') && !(row.editableFields || []).includes('status')) return false;
+  return !DECIDED.includes(String(row.data.status || '').trim().toLowerCase());
+}
+
 // ---------- API
 export const recApi = {
   schema: () => request.get({ entity: 'hr360/schema' }),
@@ -377,6 +389,16 @@ function RecordModal({ screen, schema, spec, row, copy, people, canEdit, canDele
     setErrs(e);
     return !Object.keys(e).length;
   };
+  const canDecide = !isNew && decisionOf(schema, row, canEdit);
+  const decide = async (status) => {
+    setBusy(true);
+    const r = await recApi.status(screen, row.id, status);
+    setBusy(false);
+    if (r && r.success) {
+      toast(`${schema.noun} ${status.toLowerCase()}`);
+      onSaved();
+    } else toast((r && r.message) || 'Could not change status.', true);
+  };
   const save = async () => {
     if (!check()) return toast('Fix the highlighted fields.', true);
     setBusy(true);
@@ -434,6 +456,16 @@ function RecordModal({ screen, schema, spec, row, copy, people, canEdit, canDele
             </button>
           )}
           <span style={{ flex: 1 }} />
+          {canDecide && (
+            <>
+              <button type="button" className="h3x-btn danger" onClick={() => decide('Rejected')} disabled={busy}>
+                Reject
+              </button>
+              <button type="button" className="h3x-btn ok" onClick={() => decide('Approved')} disabled={busy}>
+                ✓ Approve
+              </button>
+            </>
+          )}
           <button type="button" className="h3x-btn" onClick={onClose}>
             {readOnly ? 'Close' : 'Cancel'}
           </button>
@@ -732,11 +764,20 @@ export default function RecordScreen({ ctx, screen, topSlot }) {
         primaryLabel={`+ Add ${schema.noun.toLowerCase()}`}
         onRowClick={(r) => (CAL_ON_CLICK.includes(screen) && personOf(r) ? openCal(r) : setModal({ kind: 'edit', row: r }))}
         rowMenu={(r) => [
+          ...(decisionOf(schema, r, canEdit)
+            ? [
+                { label: '✓ Approve', onClick: () => changeStatus(r, 'Approved') },
+                { label: '✕ Reject', danger: true, onClick: () => changeStatus(r, 'Rejected') },
+              ]
+            : []),
           ...(CAL_SCREENS.includes(screen) && personOf(r) ? [{ label: 'Attendance calendar', onClick: () => openCal(r) }] : []),
           { label: r.editable && canEdit ? 'Open / edit' : 'View details', onClick: () => setModal({ kind: 'edit', row: r }) },
           ...(canEdit ? [{ label: 'Duplicate', onClick: () => setModal({ kind: 'edit', row: r, copy: true }) }] : []),
           ...(canEdit && r.editable && (!r.id.startsWith('src:') || (r.editableFields || []).includes('status'))
-            ? schema.statuses.filter((s) => lc(s) !== lc(r.data.status)).slice(0, 6).map((s) => ({ label: `Mark ${s}`, onClick: () => changeStatus(r, s) }))
+            ? schema.statuses
+                .filter((s) => lc(s) !== lc(r.data.status) && !(decisionOf(schema, r, canEdit) && ['approved', 'rejected'].includes(lc(s))))
+                .slice(0, 6)
+                .map((s) => ({ label: `Mark ${s}`, onClick: () => changeStatus(r, s) }))
             : []),
           ...(canDelete && r.deletable !== false ? [{ label: 'Delete', danger: true, onClick: () => doDelete([r]) }] : []),
         ]}
@@ -755,7 +796,7 @@ export default function RecordScreen({ ctx, screen, topSlot }) {
           </div>
         )}
       />
-      {cal && <AttendanceCalendar personKey={cal.key} name={cal.name} onClose={() => setCal(null)} />}
+      {cal && <AttendanceCalendar personKey={cal.key} name={cal.name} onClose={() => setCal(null)} canDecide={canEdit} onChanged={reload} />}
       {modal && modal.kind === 'edit' && (
         <RecordModal
           key={(modal.row ? modal.row.id : 'new') + (modal.copy ? 'c' : '')}

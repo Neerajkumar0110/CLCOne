@@ -76,6 +76,7 @@ async function me(req, res) {
       phone: a.phone || '',
       photo: a.photo || '',
       role: a.role,
+      salesFullAccess: !!(a.salesFullAccess && a.role === 'Team Leader'),
       subRole: a.subRole || '',
       jobTitle: a.jobTitle || '',
       enabled: !!a.enabled,

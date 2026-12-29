@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Paged from "@/components/Paged";
 import { Input, message } from "antd";
 import dayjs from "dayjs";
 import { AlertOutlined, AuditOutlined, ClockCircleOutlined, MessageOutlined } from "@ant-design/icons";
@@ -75,13 +76,14 @@ export function OverduePanel({ base, meId, canReview, canRecord }) {
           ))}
         </div>
       )}
+      <Paged items={rows} noun="tasks">{(pg) => (
       <div className="hub-table-wrapper">
         <table className="hub-table s3-table">
           <thead><tr><th>Due</th><th>User</th><th>Task</th><th>Lead</th><th>Status</th><th>Reason / review</th><th /></tr></thead>
           <tbody>
             {!data && <tr><td colSpan={7}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {data && !rows.length && <tr><td colSpan={7}><div className="s3-empty">No overdue task matches these filters.</div></td></tr>}
-            {rows.map((t) => {
+            {pg.map((t) => {
               const st = TASK_STATE[t.status];
               const live = t.status === "open" || t.status === "explained";
               return (
@@ -102,6 +104,7 @@ export function OverduePanel({ base, meId, canReview, canRecord }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
       <p className="s3-note">One overdue task is a reminder. 2 to 3 in a day can be one short-leave event, 4 or more two, only after review. Excluded tasks don't count.</p>
       <TextAction action={action} onClose={() => setAction(null)} onSaved={() => { setAction(null); setTick((x) => x + 1); }} />
     </Panel>
@@ -182,13 +185,14 @@ export function CasesPanel({ base, people, canManage }) {
   const decide = (c, status) => setAction({ entity: `workday/admin/360/cases/${c._id}/decide`, body: { status }, field: "decision", title: `${status === "accepted" ? "Accept" : status === "rejected" ? "Reject" : "Close"}: ${CASE_TYPE[c.type]}`, subtitle: c.adminName, label: "Decision and reason", ok: "Save decision" });
   return (
     <Panel title={`Disputes, reviews & conduct · ${rows ? rows.length : 0}`} icon={<MessageOutlined />} extra={<button type="button" className="hub-btn" onClick={() => setAdding(true)}>{canManage ? "New case" : "Raise a dispute"}</button>}>
+      <Paged items={(rows || [])} noun="cases">{(pg) => (
       <div className="hub-table-wrapper">
         <table className="hub-table s3-table">
           <thead><tr><th>Raised</th><th>User</th><th>Type</th><th>Details</th><th>Status</th><th>Decision</th>{canManage && <th />}</tr></thead>
           <tbody>
             {!rows && <tr><td colSpan={7}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {rows && !rows.length && <tr><td colSpan={7}><div className="s3-empty">Nothing matches these filters.</div></td></tr>}
-            {(rows || []).map((c) => (
+            {pg.map((c) => (
               <tr key={c._id}>
                 <td style={{ whiteSpace: "nowrap" }}>{when(c.created)}<div className="s3-muted">by {c.raisedByName}</div></td>
                 <td>{c.adminName}{c.dayKey && <div className="s3-muted">{dayjs(c.dayKey).format("D MMM YYYY")}</div>}</td>
@@ -212,6 +216,7 @@ export function CasesPanel({ base, people, canManage }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
       <p className="s3-note">Accepting a dispute records the decision; change the day itself with Correct in Attendance by policy.</p>
       <NewCase open={adding} people={people} canManage={canManage} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); setTick((x) => x + 1); }} />
       <TextAction action={action} onClose={() => setAction(null)} onSaved={() => { setAction(null); setTick((x) => x + 1); }} />
@@ -230,13 +235,14 @@ export function CorrectionsPanel({ base }) {
   }, [base]);
   return (
     <Panel title={`Attendance corrections · ${rows ? rows.length : 0}`} icon={<AuditOutlined />}>
+      <Paged items={(rows || [])} noun="corrections">{(pg) => (
       <div className="hub-table-wrapper">
         <table className="hub-table s3-table">
           <thead><tr><th>Day</th><th>User</th><th>Original</th><th>Revised</th><th>Asked by</th><th>Approved by</th><th>Time</th><th>Reason</th></tr></thead>
           <tbody>
             {!rows && <tr><td colSpan={8}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {rows && !rows.length && <tr><td colSpan={8}><div className="s3-empty">No correction in this range.</div></td></tr>}
-            {(rows || []).map((c) => (
+            {pg.map((c) => (
               <tr key={c._id}>
                 <td style={{ whiteSpace: "nowrap" }}>{dayjs(c.dayKey).format("D MMM YYYY")}</td>
                 <td>{c.adminName}</td>
@@ -251,6 +257,7 @@ export function CorrectionsPanel({ base }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
     </Panel>
   );
 }
@@ -286,13 +293,14 @@ export function OutagesPanel({ base, people, canManage }) {
   };
   return (
     <Panel title={`Outages, training & meetings · ${rows ? rows.length : 0}`} icon={<AlertOutlined />} extra={canManage ? <button type="button" className="hub-btn" onClick={() => setForm(blank)}>Log one</button> : null}>
+      <Paged items={(rows || [])} noun="logs">{(pg) => (
       <div className="hub-table-wrapper">
         <table className="hub-table s3-table">
           <thead><tr><th>Kind</th><th>From</th><th>To</th><th>Who</th><th>Reason</th><th>Logged by</th>{canManage && <th />}</tr></thead>
           <tbody>
             {!rows && <tr><td colSpan={7}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {rows && !rows.length && <tr><td colSpan={7}><div className="s3-empty">Nothing logged in this range.</div></td></tr>}
-            {(rows || []).map((o) => (
+            {pg.map((o) => (
               <tr key={o._id}>
                 <td>{OUTAGE_KIND[o.kind]}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{when(o.from)}</td>
@@ -306,6 +314,7 @@ export function OutagesPanel({ base, people, canManage }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
       <p className="s3-note">This time counts as dialer time, and no automatic short leave is recorded for those days.</p>
       {form && (
         <FormModal title="Log an outage, training or meeting" okText="Save" busy={busy} why={!form.from || !form.to ? "Pick the start and end" : form.reason.trim().length < 5 ? "Write the reason" : ""} onOk={save} onClose={() => setForm(null)}>

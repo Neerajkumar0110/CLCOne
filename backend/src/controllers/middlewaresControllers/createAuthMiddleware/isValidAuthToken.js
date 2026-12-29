@@ -64,6 +64,12 @@ const isValidAuthToken = async (req, res, next, { userModel, jwtSecret = 'JWT_SE
       });
     else {
       const reqUserName = userModel.toLowerCase();
+      // full Sales access (Admin.salesFullAccess, 2026-12-29): every check sees Sales Manager. Set on the
+      // instance only — the saved role stays Team Leader (toObject / save never see this).
+      if (userModel === 'Admin' && user.salesFullAccess && user.role === 'Team Leader') {
+        Object.defineProperty(user, 'role', { value: 'Sales Manager', writable: true, configurable: true, enumerable: true });
+        Object.defineProperty(user, 'realRole', { value: 'Team Leader', writable: true, configurable: true, enumerable: false });
+      }
       req[reqUserName] = user;
       // remember the real client IP (nginx forwards it on /api) for the login log (report #29)
       try { require('../../../services/security/loginDevice').rememberIp(user._id, req.headers, req.ip); } catch (e) { /* never block */ }

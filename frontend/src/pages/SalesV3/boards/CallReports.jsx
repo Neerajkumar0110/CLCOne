@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import Paged from "@/components/Paged";
 import dayjs from "dayjs";
 import { message } from "antd";
 import { useCallingMeta } from "@/pages/Calling/shared";
@@ -12,8 +13,11 @@ import { AgentLnk } from "../popups/Popups";
 //   workday/admin/360/dialer-report?from&to          → dialer use (capacity, calls/hour)
 //   calling/reports?range&campaign&agent             → campaign table (its own day window)
 const PRESETS = [
+  ["today", "Today", () => [dayjs().startOf("day"), dayjs()]],
   ["yday", "Yesterday", () => [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")]],
-  ["7d", "Last 7 days", () => [dayjs().subtract(6, "day").startOf("day"), dayjs()]],
+  ["7d", "7 days", () => [dayjs().subtract(6, "day").startOf("day"), dayjs()]],
+  ["15d", "15 days", () => [dayjs().subtract(14, "day").startOf("day"), dayjs()]],
+  ["30d", "30 days", () => [dayjs().subtract(29, "day").startOf("day"), dayjs()]],
   ["month", "This month", () => [dayjs().startOf("month"), dayjs()]],
   ["custom", "Custom", null],
 ];
@@ -312,6 +316,7 @@ export default function CallReports() {
           <div className="card">
             <div className="ch"><div><h3>Agent performance</h3><p>The only leaderboard · click a header to sort</p></div><span className="src">workday/admin/360 → rows</span></div>
             {loading ? <Skel h={200} /> : !rows.length ? <Empty /> : (
+              <Paged items={rows} noun="rows">{(pg) => (
               <div className="tw">
                 <table>
                   <thead>
@@ -324,7 +329,7 @@ export default function CallReports() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {pg.map((r) => (
                       <tr key={r.adminId}>
                         <td><span className="who"><span className="av">{initials(r.name)}</span><AgentLnk adminId={r.adminId} name={r.name} /></span></td>
                         <td className="num">{nf(r.calls)}</td>
@@ -338,6 +343,7 @@ export default function CallReports() {
                   </tbody>
                 </table>
               </div>
+              )}</Paged>
             )}
           </div>
 
@@ -358,16 +364,18 @@ export default function CallReports() {
               {loading ? <Skel h={160} /> : (
                 <>
                   {!(d.rep?.campaignPerformance || []).length ? <Empty /> : (
+                    <Paged items={d.rep.campaignPerformance} noun="campaigns">{(pg) => (
                     <div className="tw">
                       <table style={{ minWidth: 440 }}>
                         <thead><tr><th scope="col">Campaign</th><th scope="col" className="num">Calls</th><th scope="col" className="num">Connect</th></tr></thead>
                         <tbody>
-                          {d.rep.campaignPerformance.map((c) => (
+                          {pg.map((c) => (
                             <tr key={c.campaign}><td>{c.campaign}</td><td className="num">{nf(c.made)}</td><td className="num">{c.answerRate}%</td></tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
+                    )}</Paged>
                   )}
                   <div className="kv" style={{ marginTop: 12 }}>
                     <span>Full-shift capacity</span><span>{dt.shiftRatio != null ? `${dt.shiftRatio}% used` : "—"}</span>

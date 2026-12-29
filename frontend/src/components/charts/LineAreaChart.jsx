@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from "react";
 
-const WIDTH = 640;
+const BASE_W = 640;
 const HEIGHT = 260;
 const PAD = { top: 16, right: 16, bottom: 28, left: 40 };
-const PLOT_W = WIDTH - PAD.left - PAD.right;
+// width: the drawing width (viewBox); a full-width panel passes a wider one so the chart keeps its height
 const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
 
 function niceStep(raw) {
@@ -40,7 +40,9 @@ function smoothPath(points) {
 // tooltip. Always renders its axes/gridlines/frame — with no data it shows a
 // flat de-emphasized baseline instead of disappearing, per the empty-state
 // component in the dataviz skill (chart shows up the moment data arrives).
-export default function LineAreaChart({ data, seriesKeys, xKey }) {
+export default function LineAreaChart({ data, seriesKeys, xKey, width = BASE_W }) {
+  const WIDTH = width;
+  const PLOT_W = WIDTH - PAD.left - PAD.right;
   const [hoverIdx, setHoverIdx] = useState(null);
 
   const hasData = data && data.length > 0;

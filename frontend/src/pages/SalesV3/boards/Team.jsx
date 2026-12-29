@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
+import Paged from "@/components/Paged";
+import SalesInsights from "../components/SalesInsights";
 import dayjs from "dayjs";
 import { message } from "antd";
 import { useSelector } from "react-redux";
@@ -29,7 +31,18 @@ const TASK_STATE = { open: ["Open", "b or"], explained: ["Reason given", "b bl"]
 const TASK_KIND = { callback: "Callback", demo: "Demo", followup: "Follow-up" };
 const OUTAGE_KIND = { outage: "Technical outage", training: "Approved training", meeting: "Official meeting", emergency: "Emergency" };
 const STACK_C = ["#0F766E", "#94A3B8", "#2563EB", "#5EC4B6", "#1E293B", "#EA580C", "#7C3AED", "#0EA5E9", "#CBD5E1", "#F59E0B", "#B42318", "#16A34A"];
-const BLANK = { adminId: "", month: dayjs().format("YYYY-MM"), attendance: "", late: "", short: "", dayType: "" };
+const BLANK = { adminId: "", month: dayjs().format("YYYY-MM"), attendance: "", late: "", short: "", dayType: "", per: "month", pfrom: "", pto: "" };
+// Period inside the filters (2026-12-28): the whole month (as before) or Today · Yesterday · 7 / 30 days · Custom.
+// The registers / policy / compliance lists use the picked days; the attendance grid shows that month.
+const PERS = [["month", "Whole month"], ["today", "Today"], ["yesterday", "Yesterday"], ["7", "7 days"], ["30", "30 days"], ["custom", "Custom"]];
+const perRange = (x) => {
+  if (x.per === "today") return [dayjs().startOf("day"), dayjs()];
+  if (x.per === "yesterday") return [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")];
+  if (x.per === "7" || x.per === "30") return [dayjs().subtract(Number(x.per) - 1, "day").startOf("day"), dayjs()];
+  if (x.per === "custom" && x.pfrom && x.pto) return [dayjs(x.pfrom).startOf("day"), dayjs(x.pto).endOf("day")];
+  return null;
+};
+const perPeriod = (x) => (x.per === "month" ? { key: "custom", from: `${x.month}-01`, to: dayjs(`${x.month}-01`).endOf("month").isAfter(dayjs()) ? dayjs().format("YYYY-MM-DD") : dayjs(`${x.month}-01`).endOf("month").format("YYYY-MM-DD") } : x.per === "custom" ? { key: "custom", from: x.pfrom, to: x.pto } : { key: x.per });
 const clock = (d) => (d ? new Date(d).toLocaleTimeString("en-IN", { ...IST, hour: "numeric", minute: "2-digit" }) : "—");
 const when = (d) => (d ? new Date(d).toLocaleString("en-IN", { ...IST, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const hhmm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
@@ -348,7 +361,8 @@ export default function Team({ ownOnly }) {
   const base = useMemo(() => {
     const m = dayjs(`${f.month}-01`);
     const end = m.endOf("month");
-    const p = { from: m.startOf("month").toISOString(), to: (end.isAfter(dayjs()) ? dayjs() : end).toISOString() };
+    const pr = perRange(f);
+    const p = pr ? { from: pr[0].toISOString(), to: (pr[1].isAfter(dayjs()) ? dayjs() : pr[1]).toISOString() } : { from: m.startOf("month").toISOString(), to: (end.isAfter(dayjs()) ? dayjs() : end).toISOString() };
     if (fx.adminId) p.adminId = fx.adminId;
     if (f.attendance) p.attendance = f.attendance;
     if (f.late) p.late = f.late;
@@ -390,7 +404,10 @@ export default function Team({ ownOnly }) {
   const absentToday = tp.filter((u) => u.status === "absent").length;
   const leaveToday = tp.filter((u) => u.status === "leave" || u.status === "late-leave").length;
 
-  const apply = (n) => {
+  const apply = (n0) => {
+    // a picked period shows the month it ends in on the attendance grid
+    const pr = perRange(n0);
+    const n = pr ? { ...n0, month: pr[1].format("YYYY-MM") } : n0;
     setF(n);
     setDraft(n);
   };
@@ -458,6 +475,18 @@ export default function Team({ ownOnly }) {
       <Tabs items={TABS} value={tab} onChange={setTab} label="Team & Attendance views" />
 
       <section className="fp" aria-label="Filters">
+        <div className="row">
+          <div className="seg" role="group" aria-label="Period">
+            {PERS.map(([k, l]) => <button key={k} type="button" className={draft.per === k ? "on" : ""} onClick={() => (k === "custom" ? setDraft({ ...draft, per: k, pfrom: draft.pfrom || dayjs().subtract(6, "day").format("YYYY-MM-DD"), pto: draft.pto || dayjs().format("YYYY-MM-DD") }) : apply({ ...draft, per: k }))}>{l}</button>)}
+          </div>
+          {draft.per === "custom" && (
+            <div className="sv3-custom-range" role="group" aria-label="Custom dates">
+              <label>From<input type="date" value={draft.pfrom} max={draft.pto || dayjs().format("YYYY-MM-DD")} onChange={(e) => setDraft({ ...draft, pfrom: e.target.value })} /></label>
+              <span aria-hidden="true">→</span>
+              <label>To<input type="date" value={draft.pto} min={draft.pfrom || undefined} max={dayjs().format("YYYY-MM-DD")} onChange={(e) => setDraft({ ...draft, pto: e.target.value })} /></label>
+            </div>
+          )}
+        </div>
         <div className="fgrid">
           <TeamMemberSelect scope={ts} label="Sales user" />
           {manager && (
@@ -497,6 +526,23 @@ export default function Team({ ownOnly }) {
         </div>
       </section>
 
+      <SalesInsights
+        title="Attendance overview"
+        noun="entry"
+        rows={(att.data?.days || []).flatMap((d) => (d.people || []).filter((u) => !["upcoming", "holiday", "weekly-off", "rest-day"].includes(u.status)).map((u) => ({ ...u, dayKey: d.dayKey })))}
+        clientFilter
+        loading={att.loading}
+        error={!!att.error}
+        period={perPeriod(f)}
+        dateOf={(u) => `${u.dayKey}T12:00:00+05:30`}
+        donutOf={(u) => ATT[u.status] || u.status || "—"}
+        donutColors={{ "Full day": "#0aac23", "Half day": "#f2a600", Absent: "#dc3c3d", "In progress": "#257de0", Leave: "#6a4ce2", "Leave (late login)": "#ee7fac", "Auto-started": "#00b894" }}
+        donutTitle="Attendance split (person-days)"
+        trendTitle="People per day"
+        barOf={(u) => (u.loginAt && u.lateMin > (att.data?.lateAfterMin ?? 0) ? u.name || "—" : null)}
+        barTitle="Late logins by user"
+      />
+
       {tab === "att" && (
         <>
           <div className="kpis">
@@ -521,10 +567,11 @@ export default function Team({ ownOnly }) {
             </div>
             {att.error ? <Fail onRetry={att.reload} /> : att.loading ? <Skel h={220} /> : !calPeople.length ? <Empty text={dayFilter ? "Nobody matches these filters this month." : undefined} /> : (
               <div style={{ overflowX: "auto" }}>
+                <Paged items={calPeople} noun="people">{(pg) => (
                 <table>
                   <thead><tr><th className="n" scope="col">Person</th>{dayKeys.map((k) => <th key={k} scope="col" className={k === todayKey() ? "today" : undefined}>{Number(k.slice(8))}</th>)}</tr></thead>
                   <tbody>
-                    {calPeople.map((p) => (
+                    {pg.map((p) => (
                       <tr key={p.adminId}>
                         <th className="n" scope="row"><AgentLnk adminId={p.adminId} name={p.name} /></th>
                         {dayKeys.map((k) => {
@@ -539,6 +586,7 @@ export default function Team({ ownOnly }) {
                     ))}
                   </tbody>
                 </table>
+                )}</Paged>
               </div>
             )}
           </div>
@@ -553,11 +601,12 @@ export default function Team({ ownOnly }) {
             </div>
             {ex.error ? <Fail onRetry={ex.reload} /> : ex.loading ? <Skel h={140} /> : exTab === "login" ? (
               (ex.data?.noLogin || []).length === 0 ? <Empty text="Everyone who worked pressed Login." /> : (
+                <Paged items={ex.data.noLogin} noun="days">{(pg) => (
                 <div className="tw">
                   <table>
                     <thead><tr><th scope="col">Date</th><th scope="col">Person</th><th scope="col">Dialer came on</th><th scope="col">Auto-started</th><th scope="col" className="num">Calls</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Action</span></th></tr></thead>
                     <tbody>
-                      {ex.data.noLogin.map((r) => (
+                      {pg.map((r) => (
                         <tr key={`${r.adminId}|${r.dayKey}|${r.markedPresentBy ? "m" : ""}`}>
                           <td><b>{dayjs(r.dayKey).format("D MMM")}</b> <span className="mut">{dayjs(r.dayKey).format("ddd")}</span></td>
                           <td><AgentLnk adminId={r.adminId} name={r.name} /></td>
@@ -577,13 +626,15 @@ export default function Team({ ownOnly }) {
                     </tbody>
                   </table>
                 </div>
+                )}</Paged>
               )
             ) : (ex.data?.noLogout || []).length === 0 ? <Empty text="Everyone who logged in also logged out." /> : (
+              <Paged items={ex.data.noLogout} noun="days">{(pg) => (
               <div className="tw">
                 <table>
                   <thead><tr><th scope="col">Date</th><th scope="col">Person</th><th scope="col">Login</th><th scope="col">Counted to</th><th scope="col" className="num">Calls</th><th scope="col">Email</th></tr></thead>
                   <tbody>
-                    {ex.data.noLogout.map((r) => (
+                    {pg.map((r) => (
                       <tr key={`${r.adminId}|${r.dayKey}`}>
                         <td><b>{dayjs(r.dayKey).format("D MMM")}</b> <span className="mut">{dayjs(r.dayKey).format("ddd")}</span></td>
                         <td><AgentLnk adminId={r.adminId} name={r.name} /></td>
@@ -596,6 +647,7 @@ export default function Team({ ownOnly }) {
                   </tbody>
                 </table>
               </div>
+              )}</Paged>
             )}
           </div>
         </>
@@ -605,11 +657,12 @@ export default function Team({ ownOnly }) {
         <div className="card">
           <div className="ch"><div><h3>Attendance by policy · CLC-POL-001</h3><p>Dialer hours, attempts, talk, verified prospects, demos, short leave — per working day</p></div>{policy.data && <span className="b gy">{nf(policy.data.count)} days</span>}</div>
           {policy.error ? <Fail onRetry={policy.reload} /> : policy.loading ? <Skel h={240} /> : !(policy.data?.rows || []).length ? <Empty /> : (
+            <Paged items={policy.data.rows.slice(0, 500)} noun="days">{(pg) => (
             <div className="tw">
               <table>
                 <thead><tr><th scope="col">Day</th><th scope="col">Person</th><th scope="col" className="num">Dialer</th><th scope="col" className="num">Attempts</th><th scope="col" className="num">Talk</th><th scope="col" className="num">Prospects</th><th scope="col" className="num">Demos</th><th scope="col">Verdict</th>{policyAdmin && <th scope="col"><span style={{ position: "absolute", left: -9999 }}>Action</span></th>}</tr></thead>
                 <tbody>
-                  {policy.data.rows.slice(0, 500).map((r) => {
+                  {pg.map((r) => {
                     const m = r.policy?.metrics;
                     const shown = r.policy?.preview ? LEVEL_TO_STATUS[r.policy.level] || r.status : r.status;
                     return (
@@ -634,6 +687,7 @@ export default function Team({ ownOnly }) {
                 </tbody>
               </table>
             </div>
+            )}</Paged>
           )}
         </div>
       )}
@@ -663,11 +717,12 @@ export default function Team({ ownOnly }) {
             <div className="card">
               <div className="ch"><h3>Prospect verification</h3><span className="b or">{pros.data ? `${nf(waiting.length)} waiting` : "…"}</span></div>
               {pros.error ? <Fail onRetry={pros.reload} /> : pros.loading ? <Skel h={160} /> : !waiting.length ? <Empty text="Nothing is waiting for verification." /> : (
+                <Paged items={waiting} noun="prospects">{(pg) => (
                 <div className="tw">
                   <table style={{ minWidth: 480 }}>
                     <thead><tr><th scope="col">Prospect</th><th scope="col">Sent by</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Action</span></th></tr></thead>
                     <tbody>
-                      {waiting.map((r) => (
+                      {pg.map((r) => (
                         <tr key={r._id}>
                           <td><LeadLnk phone={r.phone} ink>{r.name || "—"}</LeadLnk>{(r.missing || []).length > 0 && <div className="mut" style={{ fontSize: 12 }}>missing: {r.missing.join(", ")}</div>}</td>
                           <td>{r.owner || "—"}<div className="mut" style={{ fontSize: 12 }}>{when(r.raisedAt)}</div></td>
@@ -685,6 +740,7 @@ export default function Team({ ownOnly }) {
                     </tbody>
                   </table>
                 </div>
+                )}</Paged>
               )}
             </div>
             <div className="card">
@@ -711,11 +767,12 @@ export default function Team({ ownOnly }) {
             <div className="card">
               <div className="ch"><h3>Waiting for your OK</h3></div>
               {cases.error ? <Fail onRetry={cases.reload} /> : cases.loading ? <Skel h={140} /> : !openCases.length ? <Empty text="Nothing is waiting." /> : (
+                <Paged items={openCases} noun="cases">{(pg) => (
                 <div className="tw">
                   <table style={{ minWidth: 520 }}>
                     <thead><tr><th scope="col">Person</th><th scope="col">Ask</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Action</span></th></tr></thead>
                     <tbody>
-                      {openCases.map((c) => (
+                      {pg.map((c) => (
                         <tr key={c._id}>
                           <td>{c.adminName || "—"}{c.dayKey && <div className="mut" style={{ fontSize: 12 }}>{dayjs(c.dayKey).format("D MMM")}</div>}</td>
                           <td style={{ whiteSpace: "normal", maxWidth: 320 }}><span className={CASE_B[c.type] || "b gy"}>{CASE_TYPE[c.type] || c.type}</span> {c.message}</td>
@@ -732,6 +789,7 @@ export default function Team({ ownOnly }) {
                     </tbody>
                   </table>
                 </div>
+                )}</Paged>
               )}
             </div>
             <div className="card">
@@ -764,11 +822,12 @@ export default function Team({ ownOnly }) {
                     ))}
                   </div>
                 )}
+                <Paged items={overdue.data.rows} noun="tasks">{(pg) => (
                 <div className="tw">
                   <table>
                     <thead><tr><th scope="col">Due</th><th scope="col">Person</th><th scope="col">Task</th><th scope="col">Lead</th><th scope="col">Status</th><th scope="col">Reason / review</th><th scope="col"><span style={{ position: "absolute", left: -9999 }}>Action</span></th></tr></thead>
                     <tbody>
-                      {overdue.data.rows.map((t) => {
+                      {pg.map((t) => {
                         const st = TASK_STATE[t.status] || [t.status, "b gy"];
                         const live = t.status === "open" || t.status === "explained";
                         return (
@@ -789,14 +848,16 @@ export default function Team({ ownOnly }) {
                     </tbody>
                   </table>
                 </div>
+                )}</Paged>
               </>
             ))}
             {compTab === "cases" && (cases.error ? <Fail onRetry={cases.reload} /> : cases.loading ? <Skel h={160} /> : !(cases.data || []).length ? <Empty /> : (
+              <Paged items={cases.data} noun="cases">{(pg) => (
               <div className="tw">
                 <table>
                   <thead><tr><th scope="col">Raised</th><th scope="col">Person</th><th scope="col">Type</th><th scope="col">Details</th><th scope="col">Status</th><th scope="col">Decision</th></tr></thead>
                   <tbody>
-                    {cases.data.map((c) => (
+                    {pg.map((c) => (
                       <tr key={c._id}>
                         <td>{when(c.created)}<div className="mut" style={{ fontSize: 12 }}>by {c.raisedByName}</div></td>
                         <td>{c.adminName}{c.dayKey && <div className="mut" style={{ fontSize: 12 }}>{dayjs(c.dayKey).format("D MMM YYYY")}</div>}</td>
@@ -809,13 +870,15 @@ export default function Team({ ownOnly }) {
                   </tbody>
                 </table>
               </div>
+              )}</Paged>
             ))}
             {compTab === "corrections" && (corrections.error ? <Fail onRetry={corrections.reload} /> : corrections.loading ? <Skel h={160} /> : !(corrections.data || []).length ? <Empty /> : (
+              <Paged items={corrections.data} noun="corrections">{(pg) => (
               <div className="tw">
                 <table>
                   <thead><tr><th scope="col">Day</th><th scope="col">Person</th><th scope="col">Original</th><th scope="col">Revised</th><th scope="col">Asked by</th><th scope="col">Approved by</th><th scope="col">Time</th><th scope="col">Reason</th></tr></thead>
                   <tbody>
-                    {corrections.data.map((c) => (
+                    {pg.map((c) => (
                       <tr key={c._id}>
                         <td>{dayjs(c.dayKey).format("D MMM YYYY")}</td>
                         <td>{c.adminName}</td>
@@ -830,13 +893,15 @@ export default function Team({ ownOnly }) {
                   </tbody>
                 </table>
               </div>
+              )}</Paged>
             ))}
             {compTab === "outages" && (outages.error ? <Fail onRetry={outages.reload} /> : outages.loading ? <Skel h={160} /> : !(outages.data || []).length ? <Empty /> : (
+              <Paged items={outages.data} noun="logs">{(pg) => (
               <div className="tw">
                 <table>
                   <thead><tr><th scope="col">Kind</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Who</th><th scope="col">Reason</th><th scope="col">Logged by</th>{policyAdmin && <th scope="col"><span style={{ position: "absolute", left: -9999 }}>Action</span></th>}</tr></thead>
                   <tbody>
-                    {outages.data.map((o) => (
+                    {pg.map((o) => (
                       <tr key={o._id}>
                         <td>{OUTAGE_KIND[o.kind] || o.kind}</td>
                         <td>{when(o.from)}</td>
@@ -850,6 +915,7 @@ export default function Team({ ownOnly }) {
                   </tbody>
                 </table>
               </div>
+              )}</Paged>
             ))}
           </div>
         </>

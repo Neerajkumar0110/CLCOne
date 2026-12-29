@@ -51,7 +51,7 @@ export default function HeaderContent() {
         <div className="profileDropdownInfo">
           <p className="pd-name" title={fullName}>{fullName || 'My account'}</p>
           <p className="pd-email" title={currentAdmin?.email}>{currentAdmin?.email}</p>
-          {currentAdmin?.role ? <span className="pd-role">{currentAdmin.role === 'owner' ? 'Owner' : currentAdmin.role}</span> : null}
+          {currentAdmin?.role ? <span className="pd-role">{currentAdmin.role === 'owner' ? 'Owner' : currentAdmin.roleLabel || currentAdmin.role}</span> : null}
         </div>
       </div>
     );

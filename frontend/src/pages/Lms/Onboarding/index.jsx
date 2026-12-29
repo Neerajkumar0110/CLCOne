@@ -135,7 +135,7 @@ export default function Onboarding() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="ld-card" aria-label="Setup guide">
             <b style={{ fontSize: 16 }}>Setup guide</b>
-            <div style={{ fontSize: 13, lineHeight: '21px' }}>1. Install Python 3.11<br />2. VS Code + Python extension<br />3. <code>pip install -r requirements.txt</code><br />4. Run the test notebook</div>
+            <div style={{ fontSize: 13, lineHeight: '21px' }}>1. Install Python 3.11<br />2. CLC Code (Code Editor in CRM) + Python extension<br />3. <code>pip install -r requirements.txt</code><br />4. Run the test notebook</div>
             <button type="button" className="ld-link" style={{ fontSize: 13 }} onClick={() => navigate('/learn/material')}>Setup material →</button>
             <div className="ld-muted" style={{ fontSize: 12 }}>Remote install only with your explicit permission</div>
           </section>

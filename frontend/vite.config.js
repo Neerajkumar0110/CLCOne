@@ -28,6 +28,13 @@ export default ({ mode }) => {
           changeOrigin: true,
           secure: false,
         },
+        // Laptop-only: browser VS Code (code serve-web) on the same origin so
+        // the CRM Code Editor page can show it in its iframe.
+        '/code-local': {
+          target: 'http://127.0.0.1:8896',
+          changeOrigin: true,
+          ws: true,
+        },
       },
     },
     build: {

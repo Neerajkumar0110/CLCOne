@@ -519,7 +519,7 @@ async function profile(viewer, key) {
   const nameRe = new RegExp(`^${p.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
   const byPerson = [{ employee: nameRe }];
   if (p.employeeId) byPerson.push({ employeeId: p.employeeId });
-  const [leaves, payslips, docs, appraisals, assets, moves, sessions, exits] = await Promise.all([
+  const [leavesReq, payslips, docs, appraisalDocs, assets, moves, sessions, exits, extra] = await Promise.all([
     M('LeaveRequest').find({ removed: false, $or: [...(p.adminId ? [{ adminId: p.adminId }] : []), ...byPerson] }).sort({ fromDate: -1 }).limit(50).lean(),
     canPay(viewer) || (viewer && p.adminId === String(viewer._id)) ? M('Payslip').find({ removed: false, $or: byPerson }).sort({ payDate: -1 }).limit(24).lean() : Promise.resolve(null),
     M('HrDocument').find({ removed: false, $or: [{ personKey: p.key }, ...byPerson] }).sort({ created: -1 }).lean(),
@@ -528,7 +528,11 @@ async function profile(viewer, key) {
     M('HrMovement').find({ removed: false, personKey: p.key }).sort({ effectiveDate: -1 }).lean(),
     p.adminId ? M('WorkSession').find({ admin: p.adminId }).sort({ dayKey: -1 }).limit(30).select('dayKey loginAt logoutAt breaks').lean() : Promise.resolve([]),
     M('ExitRecord').find({ removed: false, $or: byPerson }).lean(),
+    // leave / performance kept on the HRMS 360 screens + Sales 360 goals (2026-12-28: tabs were empty)
+    require('./records').profileRows(p, viewer).catch(() => ({ leaves: [], appraisals: [] })),
   ]);
+  const leaves = [...leavesReq, ...extra.leaves].sort((a, b) => new Date(b.fromDate || 0) - new Date(a.fromDate || 0));
+  const appraisals = [...extra.appraisals.filter((a) => a.source === 'Sales 360'), ...appraisalDocs, ...extra.appraisals.filter((a) => a.source !== 'Sales 360')];
   const yearStart = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1));
   const leaveTaken = leaves.filter((l) => l.status === 'Approved' && new Date(l.fromDate) >= yearStart).reduce((s, l) => s + (l.days || 0), 0);
   const docStatus = !docs.length ? 'None uploaded' : docs.every((d) => d.status === 'Verified') ? 'Verified' : `${docs.filter((d) => d.status === 'Verified').length} of ${docs.length} verified`;

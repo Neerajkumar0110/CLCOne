@@ -1,0 +1,20 @@
+/* shared pager (2026-12-29) */
+.pgd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 16px; background: linear-gradient(135deg, #f8fbff, #f3f8f7); border: 1px solid #e4ebf2; }
+.pgd-info { font-size: 12.5px; color: #5b6b79; }
+.pgd-info b { color: #0f1e2b; font-variant-numeric: tabular-nums; }
+.pgd-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pgd-per { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #3e4c59; }
+.pgd-per select { height: 34px; padding: 0 28px 0 10px; border-radius: 10px; border: 1px solid #d6dee8; background: #fff; font-size: 13px; color: #0f1e2b; cursor: pointer; }
+.pgd-per select:focus-visible { outline: 2px solid #0f766e; outline-offset: 1px; }
+.pgd-nums { display: inline-flex; align-items: center; gap: 4px; }
+.pgd-b { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 10px; border: 1px solid #e0e7ef; background: #fff; color: #3e4c59; font-size: 13px; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; transition: transform .15s, box-shadow .15s, background .15s; }
+.pgd-b:hover:not(:disabled):not(.on) { transform: translateY(-1px); border-color: #99e2d3; background: #f0fdfa; }
+.pgd-b.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, #14b8a6, #0f766e 60%, #1e40af); box-shadow: 0 6px 14px -8px #0f766e; }
+.pgd-b.arr { font-size: 17px; line-height: 1; }
+.pgd-b:disabled { opacity: .4; cursor: not-allowed; }
+.pgd-b:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+.pgd-gap { min-width: 20px; text-align: center; color: #94a3b8; font-weight: 700; }
+@media (max-width: 560px) { .pgd { justify-content: center; } .pgd-info { width: 100%; text-align: center; } }
+:root[data-theme='dark'] .pgd, :root[data-palette]:not([data-palette='blueLight']) .sv3 .pgd { background: #111a24; border-color: rgba(255, 255, 255, .07); }
+:root[data-theme='dark'] .pgd-info b, :root[data-theme='dark'] .pgd-per { color: #e6edf3; }
+:root[data-theme='dark'] .pgd-b, :root[data-theme='dark'] .pgd-per select { background: #16222e; border-color: rgba(255, 255, 255, .1); color: #c4ccd6; }

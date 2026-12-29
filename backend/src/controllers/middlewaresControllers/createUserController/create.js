@@ -93,13 +93,15 @@ const create = async (userModel, req, res) => {
       // Sales Manager/Team Manager may add new Sales people directly — same
       // Sales-only scope as everything else they can do from User
       // Management (see list.js/read.js/update.js). Never any other role.
-      (['Sales Manager', 'Team Manager'].includes(requester.role) && SALES_ROLES.includes(role))
+      (['Sales Manager', 'Team Manager'].includes(requester.role) && SALES_ROLES.includes(role)) ||
+      // Team Leader (2026-12-29, Sales › User Management): their own people only — joins their team below
+      (requester.role === 'Team Leader' && require('../../appControllers/core/teamController/leaderTeam').TL_ADDABLE.includes(role))
     )
   ) {
     return res.status(403).json({
       success: false,
       result: null,
-      message: 'Only an Admin, Super Admin, Sales Manager or Team Manager can create this account.',
+      message: requester && requester.role === 'Team Leader' ? 'A Team Leader can add Assistant Team Leader, Senior Executive, Executive or Sales Intern only.' : 'Only an Admin, Super Admin, Sales Manager or Team Manager can create this account.',
     });
   }
 
@@ -144,6 +146,13 @@ const create = async (userModel, req, res) => {
     emailVerified: true,
     user: newUser._id,
   }).save();
+
+  // a Team Leader's new person goes straight into the Team Leader's team (2026-12-29)
+  if (userModel === 'Admin' && requester && requester.role === 'Team Leader') {
+    await require('../../appControllers/core/teamController/leaderTeam')
+      .joinLeaderTeam(requester, newUser)
+      .catch((e) => console.error('team join failed:', e.message));
+  }
 
   // permissions come automatically: same as the other users of this role (2026-12-12)
   if (userModel === 'Admin') {

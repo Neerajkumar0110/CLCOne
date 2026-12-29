@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Paged from "@/components/Paged";
 import { Input, message } from "antd";
 import dayjs from "dayjs";
 import {
@@ -153,6 +154,7 @@ export function PolicyAttendance({ base, single, canCorrect, reloadKey }) {
       <div className="s3p-counts">
         {[["Full day", count("present")], ["Half day", count("half-day")], ["Absent", count("absent")], ["In progress", count("in-progress")], ["Short leave", shortTotal]].map(([label, c]) => <span key={label}>{label} <b>{n(c)}</b></span>)}
       </div>
+      <Paged items={rows} noun="days">{(pg) => (
       <div className={`hub-table-wrapper ${data?.loading ? "is-loading" : ""}`}>
         <table className="hub-table s3-table">
           <thead>
@@ -172,7 +174,7 @@ export function PolicyAttendance({ base, single, canCorrect, reloadKey }) {
           <tbody>
             {!data && <tr><td colSpan={10}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {data && !rows.length && <tr><td colSpan={10}><div className="s3-empty">No day matches these filters. The policy can be checked from 23 Oct 2026, when the dialer log starts.</div></td></tr>}
-            {rows.map((r) => {
+            {pg.map((r) => {
               const st = RESULT[r.status] || [r.status, "#64748B"];
               const m = r.policy?.metrics;
               const cell = (key, text) => {
@@ -211,6 +213,7 @@ export function PolicyAttendance({ base, single, canCorrect, reloadKey }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
       <p className="s3-note">{routesOn ? <>The best of prospects, demos, attempts or talk decides the day, then the dialer caps it: {fullDialer} or more allows a full day, 4h up to that allows a half day at most, under 4h is absent. Green = full level, teal = half level.</> : <>Dialer hours decide the day: {fullDialer} or more = full day, 4h up to that = half day, under 4h = absent. Attempts, talk, prospects and demos are shown for information only.</>} Two short-leave events can be consolidated into one half-day by a manager; nothing is deducted automatically.{data?.effectiveFrom ? ` Days before ${dayjs(data.effectiveFrom).format("D MMM YYYY")} keep their old status and only preview the policy.` : ""}</p>
       <CorrectModal row={fixing} onClose={() => setFixing(null)} onSaved={() => { setFixing(null); setTick((x) => x + 1); }} />
     </Panel>
@@ -244,13 +247,14 @@ export function StageExplorer({ tree: allStages, rows, one, only, onlySub, rende
       )}
       {stage && renderList(stage)}
       {!one && !stage && rows?.length > 0 && (
+        <Paged items={rows} noun="rows">{(pg) => (
         <div className="hub-table-wrapper" style={{ marginTop: 14 }}>
           <table className="hub-table s3-table">
             <thead>
               <tr><th>User</th>{(tree || []).map((s) => <th key={s.stage} style={{ whiteSpace: "normal", minWidth: 74 }}>{s.stage}</th>)}</tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {pg.map((r) => (
                 <tr key={r.adminId} className="s3-click" onClick={() => onPickUser(r.adminId)}>
                   <td><b>{r.name}</b></td>
                   {(tree || []).map((s) => <td key={s.stage}>{r.stages?.[s.stage] ? <b>{n(r.stages[s.stage])}</b> : <span className="s3-muted">0</span>}</td>)}
@@ -259,6 +263,7 @@ export function StageExplorer({ tree: allStages, rows, one, only, onlySub, rende
             </tbody>
           </table>
         </div>
+        )}</Paged>
       )}
     </Panel>
   );
@@ -357,6 +362,7 @@ export function ProspectQueue({ base, canVerify, onChanged }) {
   };
   return (
     <Panel title={`Prospect verification${rows ? ` · ${n(rows.length)}` : ""}`} icon={<TrophyOutlined />}>
+      <Paged items={(rows || [])} noun="rows">{(pg) => (
       <div className="hub-table-wrapper">
         <table className="hub-table s3-table">
           <thead>
@@ -365,7 +371,7 @@ export function ProspectQueue({ base, canVerify, onChanged }) {
           <tbody>
             {!rows && <tr><td colSpan={8}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {rows && !rows.length && <tr><td colSpan={8}><div className="s3-empty">No prospect matches these filters.</div></td></tr>}
-            {(rows || []).map((r) => (
+            {pg.map((r) => (
               <tr key={r._id} className="s3-click" title="Click for full details" onClick={() => setView({ phone: r.phone, name: r.name })}>
                 <td><b>{r.name}</b><div className="s3-muted">{r.phone}</div></td>
                 <td><Pill color={PROSPECT_STATE[r.verification?.status || "waiting"][1]}>{PROSPECT_STATE[r.verification?.status || "waiting"][0]}</Pill></td>
@@ -403,6 +409,7 @@ export function ProspectQueue({ base, canVerify, onChanged }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
       <p className="s3-note">A prospect counts for attendance and targets only after a Team Leader's own verification call. Nobody can verify a prospect they raised. Click a row for every call, note and recording; the person who sent it sees the same.</p>
       <DecideModal row={deciding?.row} status={deciding?.status} meId={me?._id} canExcuse={["owner", "Super Admin", "Admin", "Sales Manager"].includes(me?.role)} onClose={() => setDeciding(null)} onSaved={() => { setDeciding(null); setTick((x) => x + 1); onChanged(); }} />
       <LeadFullDetailModal lead={view} onClose={() => setView(null)} />
@@ -647,6 +654,7 @@ export function TargetsBoard({ base, canManage, canSetTargets }) {
         </div>
       }
     >
+      <Paged items={rows} noun="rows">{(pg) => (
       <div className="hub-table-wrapper">
         <table className="hub-table s3-table">
           <thead>
@@ -655,7 +663,7 @@ export function TargetsBoard({ base, canManage, canSetTargets }) {
           <tbody>
             {!data && <tr><td colSpan={8}><div className="s3-skel-rows"><i /><i /></div></td></tr>}
             {data && !rows.length && <tr><td colSpan={8}><div className="s3-empty">Nobody matches this filter.</div></td></tr>}
-            {rows.map((r) => (
+            {pg.map((r) => (
               <tr key={r.adminId} className="s3-click" tabIndex={0} title="Click for full details" onClick={() => setOpened(r)} onKeyDown={(e) => e.target === e.currentTarget && e.key === "Enter" && setOpened(r)}>
                 <td style={{ whiteSpace: "nowrap" }}><b>{r.name}</b><div className="s3-muted">{r.role}{r.team ? ` · ${r.team}` : ""}</div></td>
                 <td onClick={(e) => e.stopPropagation()}>
@@ -697,6 +705,7 @@ export function TargetsBoard({ base, canManage, canSetTargets }) {
           </tbody>
         </table>
       </div>
+      )}</Paged>
       <p className="s3-note">Click a row for everything behind its numbers. Overdue = callbacks, booked demos and future follow-ups past their time, under the assigned user, else whoever last moved the lead. Short-leave events count only one day's misses. Leave out anything outside their control before recording an event. Set the target by typing it; it saves when you click away, and the user is told. The target is measured by Team Leader verified prospects in the calendar month.</p>
       {changing && (
         <FormModal title={`Change target · ${changing.name}`} subtitle={`${changing.targetProspects} to ${draft[changing.adminId] || "not set"}`} okText="Save" why={changeWhy.trim().length < 5 ? "Write why it is changing" : ""} onOk={() => sendTarget(changing, changeWhy)} onClose={() => setChanging(null)}>

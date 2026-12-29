@@ -41,7 +41,7 @@ async function build(admin) {
       auto: true,
     },
     { key: 'calendar', title: 'Add class calendar', note: 'Your batch schedule is on the Calendar page', state: p.calendarAt ? 'done' : 'self', link: '/learn/calendar' },
-    { key: 'setup', title: 'Python + VS Code setup', note: 'Follow the setup guide', state: p.setupAt ? 'done' : 'self' },
+    { key: 'setup', title: 'Python + CLC Code setup', note: 'Follow the setup guide', state: p.setupAt ? 'done' : 'self' },
     {
       key: 'device',
       title: 'Device check (camera, mic, browser)',

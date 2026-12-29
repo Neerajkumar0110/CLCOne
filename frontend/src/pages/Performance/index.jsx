@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Select } from "antd";
 import HubTabs from "@/components/HubTabs";
+import { TrophyOutlined, TeamOutlined, UserOutlined, AimOutlined } from "@ant-design/icons";
+import "@/style/partials/hubPremium.css";
 import { HubBarChart, HubBarChartLabels, HubDonut } from "@/components/HubCharts";
 import { request } from "@/request";
 import { roleDisplay } from "@/pages/UserManagement/Users";
 import { flattenOrgTree } from "@/utils/orgTree";
 
 import UserAvatar from "@/components/UserAvatar";
-const RANGE_OPTIONS = ["1M", "3M", "6M", "1Y"];
+// date choices = the same as every Sales screen (2026-12-29)
+import { RangePick, rangeParams } from "@/components/ReportRange";
 const ALL_TEAMS = "__all_teams__";
 const ALL_AGENTS = "__all_agents__";
 const ALL_ROLES = "__all_roles__";
@@ -483,7 +486,7 @@ function TargetsTab() {
 export default function Performance() {
   const [tab, setTab] = useState("team");
   const [metric, setMetric] = useState("calls");
-  const [range, setRange] = useState("1M");
+  const [range, setRange] = useState("30");
   const [teamFilter, setTeamFilter] = useState(ALL_TEAMS);
   const [agentFilter, setAgentFilter] = useState(ALL_AGENTS);
   const [roleFilter, setRoleFilter] = useState(ALL_ROLES);
@@ -502,7 +505,7 @@ export default function Performance() {
 
   const loadPerformance = async () => {
     setLoading(true);
-    const options = { range };
+    const options = { ...rangeParams(range) };
     if (teamFilter !== ALL_TEAMS) options.team = teamFilter;
     if (agentFilter !== ALL_AGENTS) options.agent = agentFilter;
     if (roleFilter !== ALL_ROLES) options.role = roleFilter;
@@ -524,9 +527,10 @@ export default function Performance() {
     : `Your data${data?.scope?.team ? ` and ${data.scope.team}'s` : ""}`;
 
   return (
-    <div className="hub-page">
+    <div className="hub-page hub-premium" data-page="performance">
       <div className="hub-header">
-        <div>
+        <span className="hub-hero-ic" aria-hidden="true"><TrophyOutlined /></span>
+        <div className="hub-hero-txt">
           <h2>Performance</h2>
           <p>{scopeNote}</p>
         </div>
@@ -574,11 +578,7 @@ export default function Performance() {
               />
             </>
           )}
-          <select className="hub-select" value={range} onChange={(e) => setRange(e.target.value)}>
-            {RANGE_OPTIONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
+          <RangePick value={range} onChange={setRange} />
           <div className="hub-pill-filter">
             {["calls", "sales"].map((m) => (
               <button
@@ -596,9 +596,9 @@ export default function Performance() {
 
       <HubTabs
         tabs={[
-          { key: "team", label: "Team Performance" },
-          { key: "individual", label: "Individual Performance" },
-          { key: "targets", label: "Targets" },
+          { key: "team", label: "Team Performance", icon: <TeamOutlined /> },
+          { key: "individual", label: "Individual Performance", icon: <UserOutlined /> },
+          { key: "targets", label: "Targets", icon: <AimOutlined /> },
         ]}
         active={tab}
         onChange={setTab}

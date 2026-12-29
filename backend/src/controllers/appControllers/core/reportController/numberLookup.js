@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { FULL_ACCESS_ROLES } = require('../../../../services/access/salesScope');
+const { findCalls, phoneMatch } = require('../../../../services/reports/callRecordsAsCalls');
 
 // GET /api/report/number-lookup?phone=<digits> — every call ever logged
 // against that exact number, newest first. Management-only, same as
@@ -22,11 +23,9 @@ const numberLookup = async (req, res) => {
     });
   }
 
-  const Call = mongoose.model('Call');
-  const calls = await Call.find({ removed: false, phone })
-    .select('phone contactName calledBy team status duration created')
-    .sort({ created: -1 })
-    .lean();
+  // real calls (CallRecord), any phone format — matched on the last 10 digits
+  const pm = phoneMatch(phone);
+  const calls = pm ? await findCalls(pm, { limit: 500 }) : [];
 
   if (calls.length === 0) {
     return res.status(200).json({

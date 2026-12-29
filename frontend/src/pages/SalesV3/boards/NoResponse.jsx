@@ -5,6 +5,7 @@ import dayjs from "dayjs";
 import { request } from "@/request";
 import { LeadLnk, AgentLnk } from "../popups/Popups";
 import "./noResponse.css";
+import SalesInsights, { useSample } from "../components/SalesInsights";
 
 // Sales › No Response WhatsApp (2026-12-24) — backend callingController/noResponse.js.
 // A call nobody picked up → the Team Leader's WhatsApp sends "We tried reaching
@@ -21,15 +22,19 @@ const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
 const RANGES = [
   ["today", "Today"],
   ["yesterday", "Yesterday"],
-  ["7", "Last 7 days"],
-  ["30", "Last 30 days"],
+  ["7", "7 days"],
+  ["15", "15 days"],
+  ["30", "30 days"],
+  ["month", "This month"],
   ["custom", "Custom"],
 ];
 function rangeDays(range, custom) {
   const now = Date.now();
   if (range === "yesterday") return [dayOf(now - 864e5), dayOf(now - 864e5)];
   if (range === "7") return [dayOf(now - 6 * 864e5), dayOf(now)];
+  if (range === "15") return [dayOf(now - 14 * 864e5), dayOf(now)];
   if (range === "30") return [dayOf(now - 29 * 864e5), dayOf(now)];
+  if (range === "month") return [`${dayOf(now).slice(0, 8)}01`, dayOf(now)];
   if (range === "custom") return custom;
   return [dayOf(now), dayOf(now)];
 }
@@ -193,6 +198,8 @@ function Messages({ onLoaded }) {
     setPage(1);
   };
 
+  const chartQs = new URLSearchParams({ from, to, ...(status ? { status } : {}), ...(leader ? { leader } : {}), ...(agent ? { agent } : {}), ...(tap ? { tap } : {}), ...(q ? { q } : {}) }).toString();
+  const sample = useSample(`calling/no-response?${chartQs}`, (r) => r.result?.rows || [], [], { items: 100, itemsParam: "limit", maxPages: 10, pagesOf: (r) => r.result?.pages, totalOf: (r) => r.result?.total });
   const s = res?.summary || {};
   const cards = [
     ["", "All messages", s.all, "neutral", <MessageOutlined key="i" />, from === to ? dm(from + "T12:00:00+05:30") : `${dm(from + "T12:00:00+05:30")} – ${dm(to + "T12:00:00+05:30")}`],
@@ -368,6 +375,23 @@ function Messages({ onLoaded }) {
           </button>
         ))}
       </div>
+
+      <SalesInsights
+        title="Messages overview"
+        noun="message"
+        rows={sample.rows}
+        total={sample.total}
+        loading={sample.loading}
+        error={sample.error}
+        period={{ key: range, from: custom[0], to: custom[1] }}
+        dateOf={(r) => r.sentAt || r.created}
+        donutOf={(r) => (STATUS[r.status] || [r.status || "—"])[0]}
+        donutColors={{ Sent: "#0aac23", "Sending…": "#257de0", "Not sent": "#dc3c3d", Skipped: "#f2a600" }}
+        donutTitle="Message status"
+        trendTitle="Messages per day"
+        barOf={(r) => r.agentName || "Auto dialer"}
+        barTitle="Messages by user"
+      />
 
       <section className="nr-card nr-tablecard">
         {failed && !res ? (

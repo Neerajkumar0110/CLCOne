@@ -24,6 +24,13 @@ async function tokenFor(adminId) {
   return { conn, token: await getFreshAccessToken(conn) };
 }
 
+// the page that opened the popup (Origin, else Referer) — the callback page
+// posts its result back to exactly that origin (see callback.js allowlist)
+const openerOrigin = (req) => {
+  const v = req.get('origin') || req.get('referer') || '';
+  try { return v ? new URL(v).origin : undefined; } catch (e) { return undefined; }
+};
+
 // GET /api/lms/my/github
 async function status(req, res) {
   const conn = await M('GitConnection').findOne({ admin: req.admin._id, removed: false }).lean();
@@ -33,7 +40,7 @@ async function status(req, res) {
 // POST /api/lms/my/github/connect → { url } (opened in a popup)
 async function connect(req, res) {
   if (!process.env.GITHUB_CLIENT_ID || !process.env.GITHUB_REDIRECT_URI) return bad(res, 400, 'GitHub is not set up on the server yet.');
-  const state = jwt.sign({ adminId: req.admin._id, purpose: 'github-oauth' }, process.env.JWT_SECRET, { expiresIn: '10m' });
+  const state = jwt.sign({ adminId: req.admin._id, purpose: 'github-oauth', origin: openerOrigin(req) }, process.env.JWT_SECRET, { expiresIn: '10m' });
   return ok(res, { url: github.buildOAuthDialogUrl({ redirectUri: process.env.GITHUB_REDIRECT_URI, state, scope: SCOPE }) });
 }
 
