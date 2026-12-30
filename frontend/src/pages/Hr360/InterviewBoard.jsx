@@ -555,6 +555,58 @@ function Move({ d, round, meta, panel, onClose, onDone }) {
 }
 
 // ------------------------------------------------------------------ candidate detail
+// one round's CLC-room recording: the full player (slides, cameras, screen, chat)
+// opens in a new tab; when the server also gives a single video file it plays here
+function RoundRecording({ recs, loading, onReload }) {
+  const [open, setOpen] = useState(-1);
+  if (loading) return <div className="iv-rec muted"><LoadingOutlined /> Checking for a recording…</div>;
+  if (recs && recs.error) return <div className="iv-rec muted">{recs.error} <button type="button" className="h3-btn sm" onClick={onReload}><ReloadOutlined /></button></div>;
+  const list = Array.isArray(recs) ? recs : [];
+  if (!list.length) return <div className="iv-rec muted"><VideoCameraOutlined /> Recording starts when someone joins the CLC room and shows here once the room ends.</div>;
+  return (
+    <div className="iv-rec">
+      {list.map((x, i) => (
+        <div key={i} className="iv-rec-row">
+          <div className="iv-rec-h">
+            <VideoCameraOutlined />
+            <b>Recording{list.length > 1 ? ` ${i + 1}` : ''}</b>
+            <small>
+              {x.startTime ? when(new Date(x.startTime)) : ''}
+              {x.durationMin != null ? ` · ${x.durationMin} min` : ''}
+              {!x.ready ? ' · processing — ready in a few minutes' : ''}
+            </small>
+            {!x.ready && (
+              <button type="button" className="h3-btn sm" onClick={onReload} title="Check again">
+                <ReloadOutlined />
+              </button>
+            )}
+          </div>
+          {x.ready && (
+            <div className="acts">
+              {x.playbackUrl && (
+                <a className="h3-btn sm pri" href={x.playbackUrl} target="_blank" rel="noreferrer">
+                  <EyeOutlined /> Watch full recording
+                </a>
+              )}
+              {x.downloadUrl && (
+                <button type="button" className="h3-btn sm" onClick={() => setOpen(open === i ? -1 : i)}>
+                  <VideoCameraOutlined /> {open === i ? 'Hide video' : 'Play here'}
+                </button>
+              )}
+              {x.downloadUrl && (
+                <a className="h3-btn sm" href={x.downloadUrl} target="_blank" rel="noreferrer" download>
+                  <CloudUploadOutlined rotate={180} /> Download
+                </a>
+              )}
+            </div>
+          )}
+          {open === i && x.downloadUrl && <video className="iv-rec-video" src={x.downloadUrl} controls preload="metadata" />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Detail({ id, meta, panel, onClose, onChanged }) {
   const [d, setD] = useState(null);
   const [sub, setSub] = useState(null);
@@ -564,6 +616,13 @@ function Detail({ id, meta, panel, onClose, onChanged }) {
   useEffect(() => {
     load();
   }, [load]);
+  // CLC-room recordings, per round (BigBlueButton keeps processing them for a few minutes after the room ends)
+  const [recs, setRecs] = useState(null);
+  const loadRecs = useCallback(() => api.ivRecordings(id).then((r) => setRecs(r && r.success ? r.result || {} : {})), [id]);
+  const hasRoom = !!(d && d.rounds.some((x) => x.mode === 'CLC room'));
+  useEffect(() => {
+    if (hasRoom) loadRecs();
+  }, [hasRoom, loadRecs]);
   const updated = (x) => (setD(x), setSub(null), onChanged());
   const join = async (no) => {
     const w = window.open('', '_blank');
@@ -734,10 +793,10 @@ function Detail({ id, meta, panel, onClose, onChanged }) {
                           <small>
                             {d.assessments[r.no].pct != null
                               ? `Score ${d.assessments[r.no].score}/${d.assessments[r.no].total} · ${d.assessments[r.no].pct}% · ${d.assessments[r.no].eligible ? 'Eligible' : 'Not eligible'}`
-                              : 'Shows in Assessment Admin › Students — the score comes here once submitted.'}
+                              : 'Shows in Aptitude Admin › Students — the score comes here once submitted.'}
                           </small>
                         </span>
-                        <a className="h3-btn sm" href="/hr/talent-acquisition/assessment-hiring">
+                        <a className="h3-btn sm" href="/hr/talent-acquisition/aptitude-hiring">
                           Open
                         </a>
                       </div>
@@ -756,6 +815,7 @@ function Detail({ id, meta, panel, onClose, onChanged }) {
                         </small>
                       </div>
                     )}
+                    {r.mode === 'CLC room' && <RoundRecording recs={recs ? recs[r.no] : undefined} loading={!recs} onReload={loadRecs} />}
                     {r.status === 'Scheduled' && (
                       <div className="acts">
                         {(r.mode === 'CLC room' || r.meetingLink) && (
@@ -994,6 +1054,12 @@ export default function InterviewBoard({ ctx }) {
                       <td className="muted">{r.round && r.round.interviewers.length ? r.round.interviewers.join(', ') : '—'}</td>
                       <td>
                         <Pill tone={TONE[r.status]}>{LABEL[r.status]}</Pill>
+                        {r.test && r.status !== 'Cancelled' && (
+                          <small style={{ display: 'block', marginTop: 4 }}>
+                            Test: {r.test.status}
+                            {r.test.pct != null ? ` · ${r.test.pct}%` : ''}
+                          </small>
+                        )}
                         {r.onboarding && <small className={`iv-onbmini s-${r.onboarding.state.toLowerCase()}`}>Onboarding: {ONB_LABEL[r.onboarding.state] || r.onboarding.state}</small>}
                       </td>
                       <td className="more" onClick={(e) => e.stopPropagation()}>

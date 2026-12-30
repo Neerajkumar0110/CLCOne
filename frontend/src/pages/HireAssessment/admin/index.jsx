@@ -71,9 +71,9 @@ export default function HireAdmin() {
         <div className="hpa-bar hpa-noprint">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Logo size={32} />
-            <b style={{ fontSize: 15 }}>Assessment Admin</b>
+            <b style={{ fontSize: 15 }}>Aptitude Admin</b>
           </div>
-          <nav aria-label="Assessment admin">
+          <nav aria-label="Aptitude admin">
             {TABS.map(([k, label]) => (
               <button key={k} type="button" className={`hpa-tabn${view === k ? ' on' : ''}`} aria-current={view === k ? 'page' : undefined} onClick={() => go(k)}>
                 {label}

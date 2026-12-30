@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Ic from './icons';
 import { pub } from './api';
-import { Brand, Loading, StatePage, fmtDateTime } from './shared';
+import { Loading, PortalBg, PortalTop, StatePage, Steps, fmtDateTime } from './shared';
 
 // Student flow › Result (score ring, eligibility, topics) and Review Answers.
 
@@ -31,20 +31,21 @@ export function Result({ token, onReview }) {
   const r = data.result;
   const eligible = !!r.eligible;
   const deg = Math.round((Math.max(0, Math.min(100, r.pct)) / 100) * 360);
-  const ring = `conic-gradient(${eligible ? '#15803D' : '#1E40AF'} 0deg ${deg}deg, #E2E8F0 ${deg}deg 360deg)`;
   const first = String(data.name || '').split(' ')[0];
 
   return (
-    <div className="hp">
-      <Brand />
-      <div style={{ marginTop: 44, width: 56, height: 56, borderRadius: 999, background: '#F0FDF4', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Ic name="checkCircle" size={28} stroke={2.2} />
+    <div className="hp hpr hpx hpx-res">
+      <PortalBg />
+      <PortalTop />
+      <Steps current={4} />
+      <div className="hpx-done" aria-hidden="true">
+        <Ic name="checkCircle" size={30} stroke={2.2} />
       </div>
-      <h1 className="hp-h1" style={{ marginTop: 16, fontSize: 36, lineHeight: '44px' }}>
-        Assessment Completed
+      <h1 className="hp-h1 hpr-h1">
+        Aptitude Test <span className="grad">Completed</span>
       </h1>
-      <p className="hp-lead" style={{ marginTop: 8 }}>
-        Your assessment has been successfully submitted.
+      <p className="hp-lead">
+        Your aptitude test has been successfully submitted.
       </p>
       {data.autoSubmitted ? (
         <div className="hp-alert info" style={{ width: '100%', maxWidth: 880, marginTop: 20 }}>
@@ -53,82 +54,148 @@ export function Result({ token, onReview }) {
         </div>
       ) : null}
 
-      <main className="hp-card lg hp-result">
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 36 }}>
-          <div className="hp-ring" role="img" aria-label={`Score ${r.score} out of ${r.total}`} style={{ background: ring }}>
+      <main className="hp-card lg hp-result hpz">
+        <div className="hpz-hero">
+          <div className={`hpz-ring${eligible ? ' ok' : ''}`} role="img" aria-label={`Score ${r.score} out of ${r.total}`} style={{ '--deg': `${deg}deg` }}>
             <div>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#64748B' }}>Your Score</span>
-              <span style={{ fontSize: 44, lineHeight: '50px', fontWeight: 800 }}>
+              <small>Your Score</small>
+              <b>
                 {r.score}
-                <small style={{ fontSize: 18, color: '#64748B', fontWeight: 600 }}> / {r.total}</small>
+                <em> / {r.total}</em>
+              </b>
+              <span>{r.pct}%</span>
+            </div>
+          </div>
+          <div className="hpz-msg">
+            {eligible ? (
+              <span className="hpz-badge ok">
+                <Ic name="trophy" size={15} stroke={2.2} />
+                Eligible for Hiring
+              </span>
+            ) : (
+              <span className="hpz-badge">
+                <Ic name="checkCircle" size={15} stroke={2.2} />
+                Aptitude Test Completed
+              </span>
+            )}
+            <h2>{eligible ? `Excellent work, ${first}.` : 'Thank you for completing the aptitude test.'}</h2>
+            <p>
+              {eligible
+                ? `You scored above the ${data.passPct}% eligibility mark. Our recruitment team will contact you about the next stage. A confirmation has been sent to your email.`
+                : 'Your detailed result and information about our learning and career programme have been sent to your email.'}
+            </p>
+            <div className="hpz-meta">
+              <span>
+                <Ic name="target" size={14} />
+                Eligibility mark {data.passPct}%
+              </span>
+              <span>
+                <Ic name="calendar" size={14} />
+                {fmtDateTime(data.submittedAt)}
               </span>
             </div>
           </div>
-          <div style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {eligible ? (
-              <>
-                <span className="hp-pillbig" style={{ background: '#F0FDF4', color: '#15803D' }}>
-                  <Ic name="trophy" size={16} stroke={2.2} />
-                  Eligible for Hiring
-                </span>
-                <h2 style={{ fontSize: 22, lineHeight: '30px', fontWeight: 800 }}>Excellent work, {first}.</h2>
-                <p style={{ fontSize: 15, lineHeight: '24px', color: '#334155' }}>You scored above the {data.passPct}% eligibility mark. Our recruitment team will contact you about the next stage. A confirmation has been sent to your email.</p>
-              </>
-            ) : (
-              <>
-                <span className="hp-pillbig" style={{ background: '#EFF6FF', color: '#1E40AF' }}>
-                  <Ic name="checkCircle" size={16} stroke={2.2} />
-                  Assessment Completed
-                </span>
-                <h2 style={{ fontSize: 22, lineHeight: '30px', fontWeight: 800 }}>Thank you for completing the assessment.</h2>
-                <p style={{ fontSize: 15, lineHeight: '24px', color: '#334155' }}>Your detailed result and information about our learning and career programme have been sent to your email.</p>
-              </>
-            )}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 10px', fontSize: 14, color: '#64748B' }}>
-              <span style={{ fontWeight: 700, color: '#0F172A' }}>Performance {r.pct}%</span>· Submitted {fmtDateTime(data.submittedAt)} · Time taken {r.timeTakenMin} min
+        </div>
+
+        <div className="hpz-stats">
+          {[
+            ['check', 'green', 'Correct', r.correct],
+            ['x', 'red', 'Incorrect', r.incorrect],
+            ['help', 'amber', 'Unanswered', r.unanswered],
+            ['timer', 'violet', 'Time taken', `${r.timeTakenMin} min`],
+          ].map(([icon, tone, label, value], i) => (
+            <div key={label} className={`hpz-stat ${tone}`} style={{ animationDelay: `${i * 60}ms` }}>
+              <span className="ic">
+                <Ic name={icon} size={20} stroke={2.4} />
+              </span>
+              <span className="tx">
+                <small>{label}</small>
+                <b>{value}</b>
+              </span>
             </div>
-          </div>
+          ))}
         </div>
-        <div className="hp-grid3">
-          <div className="hp-st good">
-            <span>Correct answers</span>
-            <b>{r.correct}</b>
-          </div>
-          <div className="hp-st">
-            <span>Incorrect answers</span>
-            <b>{r.incorrect}</b>
-          </div>
-          <div className="hp-st">
-            <span>Unanswered</span>
-            <b>{r.unanswered}</b>
-          </div>
-        </div>
+
         {r.topics && r.topics.length ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <b style={{ fontSize: 15 }}>Score by topic</b>
-            {r.topics.map((t) => (
-              <div key={t.name} className="hp-topic">
-                <span style={{ color: '#334155' }}>{t.name}</span>
-                <div className="tr" role="img" aria-label={`${t.name} ${t.pct}%`}>
-                  <div style={{ width: `${t.pct}%` }} />
-                </div>
-                <b style={{ textAlign: 'right' }}>{t.pct}%</b>
-              </div>
-            ))}
-          </div>
+          <section className="hpz-topics" aria-labelledby="hpz-th">
+            <div className="hpz-thead">
+              <h3 id="hpz-th">
+                <span className="ic">
+                  <Ic name="barChart" size={17} />
+                </span>
+                Score by topic
+              </h3>
+              <span className="hpz-legend">
+                <i className="g" />
+                70%+ Strong
+                <i className="a" />
+                40–69% Average
+                <i className="r" />
+                Below 40% Needs work
+              </span>
+            </div>
+            <div className="hpz-tables">
+              {[0, 1].map((half) => {
+                const mid = Math.ceil(r.topics.length / 2);
+                const rows = half ? r.topics.slice(mid) : r.topics.slice(0, mid);
+                if (!rows.length) return null;
+                return (
+                  <table key={half} className="hpz-table">
+                    <thead>
+                      <tr>
+                        <th>Topic</th>
+                        <th className="bar">Score</th>
+                        <th className="num">%</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((t) => {
+                        const tone = t.pct >= 70 ? 'g' : t.pct >= 40 ? 'a' : 'r';
+                        return (
+                          <tr key={t.name}>
+                            <td>
+                              <span className={`hpz-ti ${tone}`}>{String(t.name).trim().charAt(0).toUpperCase()}</span>
+                              <span className="nm">
+                                {t.name}
+                                {t.total ? (
+                                  <small>
+                                    {t.correct || 0}/{t.total} correct
+                                  </small>
+                                ) : null}
+                              </span>
+                            </td>
+                            <td className="bar">
+                              <div className={`hpz-tr ${tone}`} role="img" aria-label={`${t.name} ${t.pct}%`}>
+                                <div style={{ width: `${Math.max(t.pct, 0)}%` }} />
+                              </div>
+                            </td>
+                            <td className="num">
+                              <b className={`hpz-pct ${tone}`}>{t.pct}%</b>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                );
+              })}
+            </div>
+          </section>
         ) : null}
-        <div className="hp-noprint" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, paddingTop: 20, borderTop: '1px solid #E2E8F0' }}>
-          <button type="button" className="hp-nav h48 pri" onClick={onReview}>
+
+        <div className="hpz-acts hp-noprint">
+          <button type="button" className="hpz-btn pri" onClick={onReview}>
+            <Ic name="eye" size={17} />
             Review Answers
           </button>
           {/* a real PDF drawn on the server (services/hr/hireResultPdf.js) — window.print() came out blank */}
-          <a className="hp-nav h48" href={pub.resultPdfUrl(token)} download style={{ textDecoration: 'none' }}>
-            <Ic name="download" size={16} />
+          <a className="hpz-btn" href={pub.resultPdfUrl(token)} download>
+            <Ic name="download" size={17} />
             Download result (PDF)
           </a>
         </div>
       </main>
-      <p style={{ marginTop: 20, fontSize: 13, color: '#64748B', display: 'flex', alignItems: 'center', gap: 8 }}>
+      <p className="hpx-note">
         <Ic name="lock" size={14} />
         This attempt is final. Contact us if you think something went wrong during the test.
       </p>
@@ -181,23 +248,27 @@ export function Review({ token, onBack }) {
   const to = Math.min(data.total, data.page * 10);
 
   return (
-    <div className="hp">
-      <div style={{ width: '100%', maxWidth: 880, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        <button type="button" className="hp-link" style={{ fontSize: 14, textDecoration: 'none' }} onClick={onBack}>
+    <div className="hp hpr hpx hpx-rev">
+      <PortalBg />
+      <PortalTop />
+      <div className="hpx-row" style={{ marginTop: 28 }}>
+        <button type="button" className="hp-link hpx-back" onClick={onBack}>
           ← Back to result
         </button>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#64748B' }}>
+        <span className="hpx-note" style={{ margin: 0 }}>
           <Ic name="lock" size={14} />
           Read-only — answers can’t be changed
         </span>
       </div>
       <div style={{ width: '100%', maxWidth: 880, marginTop: 28, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <h1 style={{ fontSize: 32, lineHeight: '40px', fontWeight: 800, letterSpacing: '-0.02em' }}>Review Answers</h1>
-        <p style={{ fontSize: 15, color: '#64748B' }}>
+        <h1 className="hpx-h1l">
+          Review <span className="grad">Answers</span>
+        </h1>
+        <p className="hpx-sub">
           Score {r.score} / {r.total} · {c.correct} correct · {c.incorrect} incorrect · {c.unanswered} unanswered
         </p>
       </div>
-      <div role="tablist" aria-label="Filter answers" style={{ width: '100%', maxWidth: 880, marginTop: 20, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div role="tablist" aria-label="Filter answers" className="hpx-tabs" style={{ width: '100%', maxWidth: 880, marginTop: 20, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {TABS.map(([k, label]) => (
           <button
             key={k}
@@ -271,7 +342,7 @@ export function Review({ token, onBack }) {
           </article>
         ))}
       </div>
-      <nav aria-label="Pages" style={{ width: '100%', maxWidth: 880, marginTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 14, color: '#64748B', flexWrap: 'wrap' }}>
+      <nav aria-label="Pages" className="hpx-tabs hpx-pager" style={{ width: '100%', maxWidth: 880, marginTop: 20, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, fontSize: 14, flexWrap: 'wrap' }}>
         <span>{data.total ? `Showing ${from}–${to} of ${data.total}` : 'Showing 0 of 0'}</span>
         <span style={{ display: 'flex', gap: 8 }}>
           <button

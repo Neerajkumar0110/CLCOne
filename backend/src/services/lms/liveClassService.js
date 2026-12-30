@@ -607,9 +607,28 @@ async function updateSchedule(id, admin, patch = {}) {
   if (patch.countsTowardSyllabus !== undefined) session.countsTowardSyllabus = !!patch.countsTowardSyllabus;
 
   let start = session.scheduledStart;
+  const beforeStart = session.scheduledStart;
   if (patch.scheduledStart) {
     const dt = new Date(patch.scheduledStart);
     if (Number.isNaN(dt.getTime())) return { error: 400, message: 'Invalid start time.' };
+    // One class per batch per day. On 24 Dec 2026 a class was moved by hand
+    // off Christmas onto 28 Dec, where the batch already had its class: two
+    // classes that day, only one taught, the other stuck "upcoming" for good
+    // (a class can't start once its window is over) and the batch's next
+    // day left empty. Moving the whole series is what Postpone is for.
+    if (session.batch && istDay(dt) !== istDay(beforeStart)) {
+      const dayStart = new Date(`${istDay(dt)}T00:00:00+05:30`);
+      const clash = await mongoose.model('LmsLiveSession').findOne({
+        _id: { $ne: session._id },
+        batch: session.batch,
+        removed: false,
+        status: { $ne: 'cancelled' },
+        scheduledStart: { $gte: dayStart, $lt: new Date(dayStart.getTime() + 86400000) },
+      }).select('title').lean();
+      if (clash) {
+        return { error: 409, message: `This batch already has "${clash.title}" on ${istDay(dt)} — only one class a day. Use Postpone to move this class together with the ones after it.` };
+      }
+    }
     start = dt;
     session.scheduledStart = dt;
   }
@@ -628,6 +647,18 @@ async function updateSchedule(id, admin, patch = {}) {
   }
   session.updated = new Date();
   await session.save();
+  if (patch.scheduledStart && new Date(beforeStart).getTime() !== new Date(session.scheduledStart).getTime()) {
+    // a time edit left no trace before (24 Dec 2026 — nobody could tell who moved the class)
+    await require('./auditLog').record({
+      module: 'liveclass',
+      action: 'reschedule.one',
+      entityType: 'LmsLiveSession',
+      entityId: session._id,
+      admin,
+      before: { scheduledStart: beforeStart },
+      after: { scheduledStart: session.scheduledStart, batchName: session.batchName, title: session.title },
+    }).catch(() => {});
+  }
 
   await mongoose.model('LiveClass').updateOne(
     { _id: session.liveClass },

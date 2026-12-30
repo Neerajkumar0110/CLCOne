@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { API_BASE_URL } from '@/config/serverApiConfig';
 import Ic from '../icons';
 import { admin } from '../api';
 import { Badge, StatusBadge, Modal, Spinner, ErrorBox, useToast, fmtDT } from './ui';
@@ -39,6 +40,106 @@ function Shot({ id, eid, kind, label }) {
         <div style={{ height: 120, borderRadius: 10, border: '1px solid #E2E8F0', background: '#F8FAFC', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, color: '#64748B' }}>{failed ? 'Could not load' : 'Loading…'}</div>
       )}
     </figure>
+  );
+}
+
+const clockOf = (sec) => {
+  const s = Math.max(0, Math.round(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const x = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+};
+
+// the full screen recording: one video per screen share, from the moment the
+// student shared the screen until the test was over (services/hr/hireRecording.js).
+// Every proctoring event inside it is a jump-to button.
+function ScreenRecording({ list, events, running }) {
+  const [pick, setPick] = useState(0);
+  const [err, setErr] = useState('');
+  const ref = useRef(null);
+  const fixing = useRef(false);
+  const parts = list || [];
+  const cur = parts[Math.min(pick, parts.length - 1)];
+  useEffect(() => setErr(''), [pick]);
+  // a browser-made WebM has no length in its header: run to the end once so the bar can seek
+  const onMeta = () => {
+    const v = ref.current;
+    if (v && v.duration === Infinity) {
+      fixing.current = true;
+      v.currentTime = 1e101;
+    }
+  };
+  const onTime = () => {
+    const v = ref.current;
+    if (v && fixing.current && v.duration !== Infinity) {
+      fixing.current = false;
+      v.currentTime = 0;
+    }
+  };
+  const jump = (sec) => {
+    const v = ref.current;
+    if (!v) return;
+    v.currentTime = Math.max(0, sec - 3);
+    v.play().catch(() => {});
+  };
+  const inPart = cur ? (events || []).filter((e) => e.atMs && e.atMs >= cur.startMs - 2000 && e.atMs <= cur.startMs + cur.seconds * 1000 + 10000) : [];
+  return (
+    <section className="hpa-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 15 }}>Screen recording</b>
+        <span style={{ fontSize: 12, color: '#64748B' }}>{parts.length ? `${parts.length} recording${parts.length > 1 ? 's' : ''} · ${clockOf(parts.reduce((t, p) => t + p.seconds, 0))} in all` : ''}</span>
+      </div>
+      {!parts.length ? (
+        <div style={{ fontSize: 13, color: '#64748B' }}>The recording starts when the student shares the entire screen in the system check, and appears here as it arrives.</div>
+      ) : (
+        <>
+          {parts.length > 1 ? (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {parts.map((p, i) => (
+                <button key={p.part} type="button" className={`hpa-chip${i === pick ? ' on' : ''}`} onClick={() => setPick(i)} style={{ padding: '6px 12px', borderRadius: 999, border: `1px solid ${i === pick ? '#4F46E5' : '#E2E8F0'}`, background: i === pick ? '#EEF2FF' : '#fff', color: i === pick ? '#3730A3' : '#334155', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+                  {`Share ${p.no}`} · {fmtDT(p.startedAt)} · {clockOf(p.seconds)}
+                  {p.attemptNo > 1 ? ` · attempt ${p.attemptNo}` : ''}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {cur ? (
+            <>
+              <video
+                key={cur.url}
+                ref={ref}
+                src={`${API_BASE_URL}${cur.url}`}
+                controls
+                preload="metadata"
+                onLoadedMetadata={onMeta}
+                onTimeUpdate={onTime}
+                onError={() => setErr('The recording could not be played. Reload the page and try again.')}
+                style={{ width: '100%', maxHeight: 520, borderRadius: 12, background: '#0F172A', display: 'block' }}
+              />
+              <div style={{ fontSize: 12.5, color: '#64748B' }}>
+                Started {fmtDT(cur.startedAt)} · last piece {fmtDT(cur.endedAt)} · {clockOf(cur.seconds)} · {fmtSize(cur.bytes)}
+                {cur.stopped ? ' · complete' : running ? ' · still recording — reload to see the latest' : ' · the browser was closed before the last piece'}
+              </div>
+              {err ? <div style={{ fontSize: 13, color: '#B91C1C' }}>{err}</div> : null}
+              {inPart.length ? (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#64748B' }}>Jump to event:</span>
+                  {inPart.map((e, i) => {
+                    const sec = (e.atMs - cur.startMs) / 1000;
+                    return (
+                      <button key={i} type="button" onClick={() => jump(sec)} title={e.detail || e.label} style={{ padding: '4px 10px', borderRadius: 999, border: `1px solid ${e.ended ? '#FECACA' : '#FDE68A'}`, background: e.ended ? '#FEF2F2' : '#FFFBEB', color: TONE[e.tone] || '#334155', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                        {clockOf(sec)} · {e.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -222,7 +323,7 @@ export default function StudentDetail({ id, onBack }) {
         <div className="hpa-alert bad" style={{ alignItems: 'flex-start' }}>
           <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
           <span>
-            <b>Assessment ended for breaking a proctoring rule</b> — {d.ended.reason} {fmtDT(d.ended.at)}
+            <b>Aptitude test ended for breaking a proctoring rule</b> — {d.ended.reason} {fmtDT(d.ended.at)}
             {d.ended.q ? ` · Question ${d.ended.q}` : ''}. The student was emailed the reason with the camera photo and screenshot, and is not eligible. Use Allow re-attempt if the review finds it was a mistake.
           </span>
         </div>
@@ -230,7 +331,7 @@ export default function StudentDetail({ id, onBack }) {
       {d.running ? (
         <div className="hpa-alert info">
           <Ic name="timer" size={18} style={{ flex: 'none', marginTop: 1 }} />
-          <span>The student is taking the assessment now. It ends at {fmtDT(d.endsAt)}; this page refreshes every 20 seconds.</span>
+          <span>The student is taking the aptitude test now. It ends at {fmtDT(d.endsAt)}; this page refreshes every 20 seconds.</span>
         </div>
       ) : null}
 
@@ -268,7 +369,7 @@ export default function StudentDetail({ id, onBack }) {
                 </div>
               </div>
             ) : (
-              <span style={{ fontSize: 13, color: '#64748B' }}>{d.running ? 'The assessment is in progress.' : 'Not taken yet.'}</span>
+              <span style={{ fontSize: 13, color: '#64748B' }}>{d.running ? 'The aptitude test is in progress.' : 'Not taken yet.'}</span>
             )}
             {r && r.topics && r.topics.length ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
@@ -377,6 +478,8 @@ export default function StudentDetail({ id, onBack }) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+          <ScreenRecording list={d.recordings} events={d.events} running={d.running} />
+
           <section className="hpa-card" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <b style={{ fontSize: 15 }}>Proctoring summary</b>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -401,7 +504,7 @@ export default function StudentDetail({ id, onBack }) {
             <div style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <b style={{ fontSize: 15 }}>Proctoring event log</b>
               <span style={{ fontSize: 12, color: '#64748B' }}>
-                {d.assessmentId ? `Assessment ID ${d.assessmentId} · ` : ''}Student ID {d.studentId}
+                {d.assessmentId ? `Aptitude ID ${d.assessmentId} · ` : ''}Student ID {d.studentId}
               </span>
             </div>
             {d.events.length ? (
@@ -437,7 +540,7 @@ export default function StudentDetail({ id, onBack }) {
                 </table>
               </div>
             ) : (
-              <div style={{ padding: '6px 20px 18px', fontSize: 13, color: '#64748B' }}>{attempted ? 'No events were recorded.' : 'Events appear here once the student starts the assessment.'}</div>
+              <div style={{ padding: '6px 20px 18px', fontSize: 13, color: '#64748B' }}>{attempted ? 'No events were recorded.' : 'Events appear here once the student starts the aptitude test.'}</div>
             )}
             <div style={{ padding: '14px 20px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, color: '#334155', borderTop: '1px solid #E2E8F0' }}>
               <Ic name="info" size={16} color="#1E40AF" style={{ flex: 'none' }} />
@@ -466,8 +569,8 @@ export default function StudentDetail({ id, onBack }) {
         <Modal title={confirm === 'reattempt' ? 'Allow a re-attempt?' : 'Send the link again?'} onClose={() => !acting && setConfirm(null)}>
           <p>
             {confirm === 'reattempt'
-              ? `${d.name} gets one more attempt. The current result${r ? ` (${r.pct}%)` : ''} is kept under Earlier attempts, the proctoring log starts fresh, and a new assessment link is emailed to ${d.email}.`
-              : `A new assessment link will be emailed to ${d.email}. Earlier links keep working${d.status === 'Link Expired' ? ', and the link gets a fresh validity' : ''}.`}
+              ? `${d.name} gets one more attempt. The current result${r ? ` (${r.pct}%)` : ''} is kept under Earlier attempts, the proctoring log starts fresh, and a new aptitude test link is emailed to ${d.email}.`
+              : `A new aptitude test link will be emailed to ${d.email}. Earlier links keep working${d.status === 'Link Expired' ? ', and the link gets a fresh validity' : ''}.`}
           </p>
           <div className="acts">
             <button type="button" className="hpa-btn" onClick={() => setConfirm(null)} disabled={acting}>

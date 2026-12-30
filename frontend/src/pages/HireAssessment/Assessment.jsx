@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ic from './icons';
 import { pub } from './api';
-import { Logo } from './shared';
+import { PortalBg } from './shared';
+import logoUrl from './clc-logo-original.png';
 import { media, camError, screenError, watchCamera, watchLoud, snapCamera, snapScreen, cid as newCid } from './proctor';
 
 // Student flow › Assessment (+ the Submit modal). The timer is the server's:
@@ -24,12 +25,12 @@ const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { hour12: false });
 const SEVERE = ['TAB_SWITCH', 'CAMERA_OFF', 'SCREEN_SHARE_STOPPED', 'MULTIPLE_PEOPLE', 'PHONE', 'LOUD_NOISE'];
 const MAX_WARNINGS = 3;
 const WARN_TEXT = {
-  WINDOW_BLUR: ['You clicked outside the assessment window.', 'Stay in this window until you submit.'],
+  WINDOW_BLUR: ['You clicked outside the aptitude test window.', 'Stay in this window until you submit.'],
   FULLSCREEN_EXIT: ['You left full screen.', 'Go back to full screen to continue.'],
   MIC_OFF: ['Your microphone was turned off.', 'Turn it back on to continue.'],
   NO_FACE: ['We can’t see your face.', 'Keep your face visible to the camera.'],
   COPY_PASTE: ['Copy and paste are not allowed.', 'Answer every question yourself.'],
-  DEVTOOLS_OPEN: ['Developer tools are not allowed.', 'Close them and continue the assessment.'],
+  DEVTOOLS_OPEN: ['Developer tools are not allowed.', 'Close them and continue the aptitude test.'],
 };
 const OFFLINE = { tone: 'bad', title: 'You are offline.', text: 'Your answers are kept on this page and will be saved when you reconnect. The timer keeps running.', action: null };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -49,6 +50,11 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
   const endsAt = new Date(attempt.endsAt).getTime();
   const [left, setLeft] = useState(endsAt - (Date.now() + offset.current));
   const [warn, setWarn] = useState(null);
+  // most warnings seen so far (the banner closes; the count in Test Progress stays)
+  const [warnSeen, setWarnSeen] = useState(Number(attempt.warningCount || attempt.warnings || 0));
+  useEffect(() => {
+    if (warn && warn.count > warnSeen) setWarnSeen(warn.count);
+  }, [warn, warnSeen]);
   const [online, setOnline] = useState(navigator.onLine);
   const [confirm, setConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -155,7 +161,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
       const b = { at: Date.now(), cid: null };
       b.timer = setTimeout(async () => {
         if (document.hidden || doneRef.current || document.hasFocus()) return;
-        b.cid = await report('WINDOW_BLUR', { note: 'clicked outside the assessment window' });
+        b.cid = await report('WINDOW_BLUR', { note: 'clicked outside the aptitude test window' });
       }, 1000);
       blur = b;
     };
@@ -423,7 +429,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
       ? {
           tone: warn.count >= MAX_WARNINGS - 1 ? 'bad' : '',
           title: `Warning ${warn.count} of ${MAX_WARNINGS}: ${WARN_TEXT[warn.type][0]}`,
-          text: `${WARN_TEXT[warn.type][1]} This was recorded at ${clock(warn.at)} with a photo and a screenshot. ${warn.count >= MAX_WARNINGS - 1 ? 'One more warning ends the assessment.' : `${MAX_WARNINGS - warn.count} more warnings end the assessment.`}`,
+          text: `${WARN_TEXT[warn.type][1]} This was recorded at ${clock(warn.at)} with a photo and a screenshot. ${warn.count >= MAX_WARNINGS - 1 ? 'One more warning ends the aptitude test.' : `${MAX_WARNINGS - warn.count} more warnings end the aptitude test.`}`,
           action: warn.type === 'FULLSCREEN_EXIT' ? 'Return to full screen' : 'OK',
           fs: warn.type === 'FULLSCREEN_EXIT',
         }
@@ -450,43 +456,48 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
   };
 
   return (
-    <div className="hp flat" style={{ userSelect: 'none' }}>
-      <header className="hp-top">
-        <div className="hp-top-id">
-          <div className="hp-logo sm" aria-hidden="true">
-            CL
+    <div className="hp flat hpr hpx hpx-test hpt" style={{ userSelect: 'none' }}>
+      <PortalBg />
+      <header className="hpt-head">
+        <div className="hpt-brand">
+          <img src={logoUrl} alt="Career Lab Consulting" width={197} height={46} />
+        </div>
+        <div className="hpt-title">
+          <span className="hpt-codeic" aria-hidden="true">
+            <Ic name="code" size={24} stroke={2.4} />
+          </span>
+          <div>
+            <h1>{attempt.title}</h1>
+            <p>{attempt.name} · Online Proctored</p>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <span className="t">{attempt.title}</span>
-            <span className="s">{attempt.name} · Online proctored</span>
-          </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#334155' }}>
-          <Ic name="clipboard" size={16} />
-          Question <b>{cur + 1}</b> / {total}
+        <div className="hpt-pills">
+          <span className="hpt-pill">
+            <Ic name="clipboard" size={18} />
+            Question {cur + 1} / {total}
+          </span>
+          <span className={`hpt-pill hpt-timer${left < 60000 ? ' crit' : left < 600000 ? ' low' : ''}`} role="timer" aria-label={`Time remaining ${Math.floor(left / 60000)} minutes`}>
+            <Ic name="timer" size={19} />
+            {hms(left)}
+          </span>
+          <span className={`hpt-pill hpt-live${gate ? ' warn' : ''}`}>
+            <i />
+            {gate ? 'Paused' : 'Proctored'}
+          </span>
         </div>
-        <div className={`hp-timer${left < 60000 ? ' crit' : left < 600000 ? ' low' : ''}`} role="timer" aria-label={`Time remaining ${Math.floor(left / 60000)} minutes`}>
-          <Ic name="timer" size={16} />
-          {hms(left)}
-        </div>
-        <div className={`hp-proct${gate ? ' warn' : ''}`}>
-          <i />
-          {gate ? 'Paused' : 'Proctored'}
-        </div>
-        <div className="hp-cam" role="img" aria-label={camOn ? 'Your camera is on' : 'Your camera is off'}>
-          {camOn ? <video ref={camRef} muted playsInline autoPlay /> : <Ic name="user" size={16} />}
+        <div className="hpt-cam" role="img" aria-label={camOn ? 'Your camera is on' : 'Your camera is off'}>
+          {camOn ? <video ref={camRef} muted playsInline autoPlay /> : <Ic name="user" size={20} />}
         </div>
       </header>
-      <div className="hp-progress" aria-hidden="true">
-        <div style={{ width: `${Math.round((answeredAll / total) * 100)}%` }} />
-      </div>
 
-      <div className="hp-body">
+      <div className="hpt-body">
         {W ? (
-          <div className={`hp-banner${W.tone === 'bad' ? ' bad' : ''}`} role="alert">
-            <Ic name={!online ? 'wifiOff' : 'alert'} size={18} style={{ flex: 'none' }} />
-            <span style={{ flex: 1 }}>
-              <b>{W.title}</b> {W.text}
+          <div className={`hpt-warn${W.tone === 'bad' ? ' bad' : ''}`} role="alert">
+            <span className="hpt-warn-ic">
+              <Ic name={!online ? 'wifiOff' : 'alert'} size={26} />
+            </span>
+            <span className="hpt-warn-tx">
+              <b>{W.title.split(':')[0]}:</b> {W.title.split(':').slice(1).join(':').trim()} {W.text}
             </span>
             {W.action ? (
               <button
@@ -502,89 +513,150 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
           </div>
         ) : null}
 
-        <section className="hp-card hp-qcard" aria-labelledby="hp-qtext">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <span className="hp-qno">QUESTION {cur + 1}</span>
-            <span style={{ display: 'flex', gap: 8, fontSize: 12, fontWeight: 600, color: '#334155' }}>
-              <span className="hp-tagchip">{q.topic}</span>
-              <span className="hp-tagchip">
-                {q.marks} mark{q.marks === 1 ? '' : 's'}
+        <div className="hpt-grid">
+          <section className="hpt-card hpt-q" aria-labelledby="hp-qtext">
+            <div className="hpt-qtop">
+              <span className="hpt-qtag">QUESTION {cur + 1}</span>
+              <span className="hpt-tags">
+                <span className="topic">
+                  <Ic name="layers" size={16} />
+                  {q.topic}
+                </span>
+                <span>
+                  <Ic name="star" size={15} />
+                  {q.marks} mark{q.marks === 1 ? '' : 's'}
+                </span>
               </span>
-            </span>
-          </div>
-          <h1 id="hp-qtext" className="hp-qtext" tabIndex={-1} ref={qRef} style={{ outline: 'none' }}>
-            {q.text}
-          </h1>
-          <div role="radiogroup" aria-labelledby="hp-qtext" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {q.options.map((o, i) => {
-              const on = answers[cur] === i;
-              return (
-                <button key={i} type="button" role="radio" aria-checked={on} className={`hp-opt${on ? ' on' : ''}`} onClick={() => pick(i)} disabled={submitting}>
-                  <span className="key">{KEYS[i]}</span>
-                  <span className="ot">{o}</span>
+            </div>
+            <h2 id="hp-qtext" className="hpt-qtext" tabIndex={-1} ref={qRef}>
+              {String(q.text).split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : <span key={i}>{part}</span>))}
+            </h2>
+            <div role="radiogroup" aria-labelledby="hp-qtext" className="hpt-opts">
+              {q.options.map((o, i) => {
+                const on = answers[cur] === i;
+                return (
+                  <button key={i} type="button" role="radio" aria-checked={on} className={`hpt-opt${on ? ' on' : ''}`} onClick={() => pick(i)} disabled={submitting}>
+                    <span className="k">{KEYS[i]}</span>
+                    <span className="ot">{o}</span>
+                    {on ? (
+                      <span className="tick" aria-hidden="true">
+                        <Ic name="check" size={15} stroke={3} />
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="hpt-ctrl">
+              <button type="button" className="hpt-prev" onClick={() => go(cur - 1)} disabled={cur === 0}>
+                <Ic name="chevronLeft" size={18} />
+                Previous
+              </button>
+              <button type="button" className={`hpt-mark${marked.has(cur) ? ' on' : ''}`} aria-pressed={marked.has(cur)} onClick={toggleMark}>
+                <Ic name="flag" size={17} />
+                {marked.has(cur) ? 'Marked for review' : 'Mark for review'}
+              </button>
+              {cur < total - 1 ? (
+                <button type="button" className="hpt-next" onClick={() => go(cur + 1)}>
+                  Next
+                  <Ic name="chevronRight" size={18} />
                 </button>
-              );
-            })}
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 6 }}>
-            <button type="button" className="hp-nav" onClick={() => go(cur - 1)} disabled={cur === 0}>
-              <Ic name="chevronLeft" size={16} />
-              Previous
-            </button>
-            <button type="button" className={`hp-mark${marked.has(cur) ? ' on' : ''}`} aria-pressed={marked.has(cur)} onClick={toggleMark}>
-              <Ic name="flag" size={15} />
-              {marked.has(cur) ? 'Marked for review' : 'Mark for review'}
-            </button>
-            {cur < total - 1 ? (
-              <button type="button" className="hp-nav pri" onClick={() => go(cur + 1)}>
-                Next
-                <Ic name="chevronRight" size={16} />
-              </button>
-            ) : (
-              <button type="button" className="hp-nav pri" onClick={() => setConfirm(true)}>
-                Finish
-                <Ic name="chevronRight" size={16} />
-              </button>
-            )}
-          </div>
-        </section>
+              ) : (
+                <button type="button" className="hpt-next" onClick={() => setConfirm(true)}>
+                  Finish
+                  <Ic name="send" size={17} />
+                </button>
+              )}
+            </div>
+          </section>
 
-        <section className="hp-card" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }} aria-label="Question palette">
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <b style={{ fontSize: 14 }}>Questions</b>
-            <div className="hp-legend">
+          <aside className="hpt-prog" aria-label="Test progress">
+            <div className="hpt-art" aria-hidden="true">
+              <i className="o1" />
+              <i className="o2" />
+              <div className="hpt-laptop">
+                <div className="scr">
+                  <Ic name="code" size={46} stroke={2.8} />
+                </div>
+                <div className="kb" />
+                <div className="base" />
+              </div>
+            </div>
+            <h3>Test Progress</h3>
+            <div className="hpt-line">
+              <div className="tr" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((answeredAll / total) * 100)} aria-label="Answered questions">
+                <i style={{ width: `${Math.round((answeredAll / total) * 100)}%` }} />
+              </div>
+              <b>{Math.round((answeredAll / total) * 100)}%</b>
+            </div>
+            <div className="hpt-stats">
+              <div>
+                <Ic name="help" size={19} />
+                <span>Answered</span>
+                <b>
+                  {answeredAll} / {total}
+                </b>
+              </div>
+              <div>
+                <Ic name="timer" size={19} />
+                <span>Time remaining</span>
+                <b>{hms(left)}</b>
+              </div>
+              <div>
+                <Ic name="shieldCheck" size={19} />
+                <span>Proctoring</span>
+                <b className={gate ? 'chip amber' : 'chip green'}>{gate ? 'Paused' : 'Active'}</b>
+              </div>
+              <div>
+                <Ic name="camera" size={19} />
+                <span>Warnings</span>
+                <b className="chip peach">
+                  {warnSeen} / {MAX_WARNINGS}
+                </b>
+              </div>
+            </div>
+            <span className="hpt-save" aria-live="polite">
+              <i className={pending ? 'busy' : ''} />
+              {pending ? (online ? 'Saving…' : 'Not saved yet — waiting for internet') : 'All answers saved'}
+            </span>
+            <button type="button" className="hpt-submit" onClick={() => setConfirm(true)}>
+              <Ic name="send" size={16} />
+              Submit Test
+            </button>
+          </aside>
+        </div>
+
+        <section className="hpt-card hpt-pal" aria-label="Question palette">
+          <div className="hpt-palhead">
+            <h3>
+              <Ic name="grid" size={22} />
+              Questions
+            </h3>
+            <div className="hpt-legend">
               <span>
-                <i style={{ width: 12, height: 12, background: '#1E40AF' }} />
-                Answered {counts.answered}
+                <i className="a" />
+                Answered ({counts.answered})
               </span>
               <span>
-                <i style={{ width: 10, height: 10, border: '1px solid #CBD5E1' }} />
-                Not answered {counts.notAnswered}
+                <i />
+                Not Answered ({counts.notAnswered})
               </span>
               <span>
-                <i style={{ width: 12, height: 12, background: '#FEF3C7' }} />
-                Marked {counts.marked}
+                <i className="m" />
+                Marked ({counts.marked})
               </span>
             </div>
           </div>
-          <div className="hp-pal">
+          <div className="hpt-qgrid">
             {attempt.questions.map((x, i) => {
-              const cls = i === cur ? 'c' : marked.has(i) ? 'f' : answers[i] !== undefined ? 'a' : 'u';
+              const cls = [answers[i] !== undefined ? 'a' : '', marked.has(i) ? 'm' : '', i === cur ? 'c' : ''].join(' ');
               const label = `Question ${i + 1}, ${marked.has(i) ? 'marked for review' : answers[i] !== undefined ? 'answered' : 'not answered'}${i === cur ? ', current' : ''}`;
               return (
-                <button key={i} type="button" className={`hp-q ${cls}`} aria-label={label} aria-current={i === cur ? 'true' : undefined} onClick={() => go(i)}>
+                <button key={i} type="button" className={cls} aria-label={label} aria-current={i === cur ? 'true' : undefined} onClick={() => go(i)}>
                   {i + 1}
                 </button>
               );
             })}
-          </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 4, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: '#64748B' }} aria-live="polite">
-              {pending ? (online ? 'Saving…' : 'Not saved yet — waiting for internet') : 'All answers saved'}
-            </span>
-            <button type="button" className="hp-nav" style={{ borderColor: '#1E40AF', color: '#1E40AF' }} onClick={() => setConfirm(true)}>
-              Submit Assessment
-            </button>
           </div>
         </section>
       </div>
@@ -597,7 +669,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <h2 id="hp-sub-title" style={{ fontSize: 22, lineHeight: '30px', fontWeight: 800 }}>
-                Are you sure you want to submit your assessment?
+                Are you sure you want to submit your aptitude test?
               </h2>
               <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Once submitted, you can’t change your answers.</p>
             </div>
@@ -628,10 +700,10 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
             ) : null}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <button type="button" className="hp-nav h48" style={{ flex: 1 }} onClick={() => setConfirm(false)} disabled={submitting} autoFocus>
-                Continue Assessment
+                Continue Aptitude Test
               </button>
               <button type="button" className="hp-nav h48 pri" style={{ flex: 1 }} onClick={() => finish(false)} disabled={submitting}>
-                {submitting ? 'Submitting…' : 'Submit Assessment'}
+                {submitting ? 'Submitting…' : 'Submit Aptitude Test'}
               </button>
             </div>
           </div>
@@ -659,7 +731,7 @@ export default function Assessment({ token, attempt, onDone, onEnded }) {
                 {!camOn && !screenOn ? 'Turn your camera and screen sharing back on' : !camOn ? 'Turn your camera and microphone back on' : 'Share your entire screen again'}
               </h2>
               <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>
-                The assessment is paused until proctoring is back on. <b style={{ color: '#0F172A' }}>The timer keeps running</b> — {hms(left)} left. This was recorded.
+                The aptitude test is paused until proctoring is back on. <b style={{ color: '#0F172A' }}>The timer keeps running</b> — {hms(left)} left. This was recorded.
               </p>
             </div>
             {gateMsg ? (

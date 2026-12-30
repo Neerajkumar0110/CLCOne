@@ -134,3 +134,60 @@
 :root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-shared .ant-card { background: var(--sv3-surface); border-color: transparent; }
 :root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-shared .ant-table-thead > tr > th { background: var(--sv3-soft) !important; color: var(--sv3-text); }
 :root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-shared .ant-table-tbody > tr:hover > td { background: var(--sv3-soft) !important; }
+
+/* Wait between connected calls — per person (2026-12-30) */
+.sv3 .sv3-speed-kpis > div.bad:not(.sv3-shared *) { background: linear-gradient(140deg, #ffffff 30%, #fdecec 100%); border-color: #f5cccc; }
+.sv3 .sv3-speed-kpis > div.bad strong:not(.sv3-shared *) { color: #B42318; }
+.sv3 .sv3-gap-people { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.sv3 .sv3-gap-people li { display: grid; grid-template-columns: minmax(90px, 1.1fr) 2fr 62px 96px; align-items: center; gap: 10px; font-size: 12.5px; padding: 6px 10px; border-radius: 12px; background: #fff; border: 1px solid #edf0f4; box-shadow: 0 1px 2px rgba(16,24,40,.04); transition: transform .15s ease, box-shadow .15s ease; }
+.sv3 .sv3-gap-people li:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(16,24,40,.08); }
+.sv3 .sv3-gap-people .nm { font-weight: 600; color: #1D2939; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv3 .sv3-gap-people .bar { height: 8px; border-radius: 99px; background: #F2F4F7; overflow: hidden; }
+.sv3 .sv3-gap-people .bar b { display: block; height: 100%; border-radius: 99px; animation: sv3GapGrow .6s ease both; }
+.sv3 .sv3-gap-people .v { text-align: right; color: #101828; }
+.sv3 .sv3-gap-people small { text-align: right; font-weight: 600; border-radius: 99px; padding: 2px 8px; }
+.sv3 .sv3-gap-people small.low { color: #B54708; background: #FFF6E5; }
+.sv3 .sv3-gap-people small.ok { color: #067647; background: #E7F8EE; }
+@keyframes sv3GapGrow { from { width: 0 !important; } }
+
+/* Dialer day summary (2026-12-30) */
+.sv3 .sv3-fun { margin-top: 14px; padding: 16px; border-radius: 18px; background: linear-gradient(160deg, #ffffff 0%, #f6f9ff 100%); border: 1px solid #e4eaf5; box-shadow: 0 8px 24px rgba(16,24,40,.06); }
+.sv3 .sv3-fun-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sv3 .sv3-fun-h b { display: inline-flex; align-items: center; gap: 6px; color: #101828; font-size: 14px; }
+.sv3 .sv3-fun-tag { font-size: 11px; font-weight: 600; color: #3538CD; background: #EEF4FF; border-radius: 99px; padding: 2px 9px; }
+.sv3 .sv3-fun-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+.sv3 .sv3-fun-tile { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; background: #fff; border: 1px solid #edf0f4; box-shadow: 0 2px 6px rgba(16,24,40,.05); animation: sv3FunIn .45s ease both; transition: transform .15s ease, box-shadow .15s ease; }
+.sv3 .sv3-fun-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(16,24,40,.09); }
+.sv3 .sv3-fun-tile > i { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: #fff; box-shadow: 0 6px 14px rgba(16,24,40,.15); }
+.sv3 .sv3-fun-tile.blue > i { background: linear-gradient(135deg, #2E90FA, #3538CD); }
+.sv3 .sv3-fun-tile.green > i { background: linear-gradient(135deg, #14B8A6, #0F766E); }
+.sv3 .sv3-fun-tile.red > i { background: linear-gradient(135deg, #F97066, #D92D20); }
+.sv3 .sv3-fun-tile.amber > i { background: linear-gradient(135deg, #FDB022, #DC6803); }
+.sv3 .sv3-fun-tile > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sv3 .sv3-fun-tile small { font-size: 11.5px; color: #667085; font-weight: 600; }
+.sv3 .sv3-fun-tile strong { font-size: 22px; line-height: 1.15; color: #101828; }
+.sv3 .sv3-fun-tile span { font-size: 11.5px; color: #667085; }
+.sv3 .sv3-fun-sub { display: flex; justify-content: space-between; align-items: center; margin: 16px 0 6px; font-size: 12px; font-weight: 600; color: #475467; flex-wrap: wrap; gap: 6px; }
+.sv3 .sv3-fun-sub .lg { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: #667085; }
+.sv3 .sv3-fun-sub .lg i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-left: 6px; }
+.sv3 .sv3-fun-sub .lg i.d { background: #84ADFF; } .sv3 .sv3-fun-sub .lg i.c { background: #0F766E; } .sv3 .sv3-fun-sub .lg i.s { background: #FEE4E2; border: 1px solid #FDA29B; }
+.sv3 .sv3-fun-hours { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(44px, 1fr); gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.sv3 .sv3-fun-hours .col { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-radius: 12px; transition: background .15s ease; }
+.sv3 .sv3-fun-hours .col:hover { background: #F2F4F7; }
+.sv3 .sv3-fun-hours .col.slow { background: #FEF3F2; box-shadow: inset 0 0 0 1px #FECDCA; }
+.sv3 .sv3-fun-hours .n { font-size: 11px; color: #344054; }
+.sv3 .sv3-fun-hours .bars { height: 92px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.sv3 .sv3-fun-hours .bars span { width: 11px; border-radius: 4px 4px 0 0; animation: sv3FunGrow .6s ease both; transform-origin: bottom; }
+.sv3 .sv3-fun-hours .bars .d { background: linear-gradient(180deg, #84ADFF, #2E90FA); }
+.sv3 .sv3-fun-hours .bars .c { background: linear-gradient(180deg, #2DD4BF, #0F766E); }
+.sv3 .sv3-fun-hours small { font-size: 10.5px; color: #667085; white-space: nowrap; }
+.sv3 .sv3-fun-hours em { font-style: normal; font-size: 10.5px; font-weight: 700; color: #0F766E; }
+.sv3 .sv3-fun-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; font-size: 12px; color: #B42318; background: #FEF3F2; border: 1px solid #FECDCA; }
+@keyframes sv3FunIn { from { opacity: 0; transform: translateY(6px); } }
+@keyframes sv3FunGrow { from { transform: scaleY(0); } }
+
+/* New lead → first dial (2026-12-30) */
+.sv3 .sv3-nl { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #e4e7ec; animation: sv3FunIn .45s ease both; }
+.sv3 .sv3-nl-src { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sv3 .sv3-nl-src span { font-size: 11.5px; color: #475467; background: linear-gradient(135deg, #F8F9FC, #EEF4FF); border: 1px solid #E0EAFF; border-radius: 99px; padding: 3px 10px; }
+.sv3 .sv3-nl-src b { color: #3538CD; }

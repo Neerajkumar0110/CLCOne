@@ -1,8 +1,12 @@
 // Proctoring helpers for the Assessment & Hiring portal.
 // The camera / microphone and screen streams are kept here (outside React)
-// so they survive moving from System Check to the Assessment screen. Nothing
-// is recorded or uploaded: only events (tab switch, screen share stopped…)
-// go to the server, with the time and the question number.
+// so they survive moving from System Check to the Assessment screen. Events
+// (tab switch, screen share stopped…) go to the server with the time and the
+// question number; the shared screen itself is recorded from the moment it is
+// shared (screenRec below, 2026-12-30) and sent in 5-second pieces. Camera and
+// microphone are not recorded.
+
+import { pub } from './api';
 
 const subs = new Set();
 const state = { cam: null, screen: null };
@@ -45,10 +49,12 @@ export const media = {
     if (state.screen) state.screen.getTracks().forEach((t) => t.stop());
     s.getTracks().forEach((t) => t.addEventListener('ended', notify));
     state.screen = s;
+    screenRec.start(s);
     notify();
     return s;
   },
   stopAll() {
+    screenRec.stop();
     [state.cam, state.screen].forEach((s) => s && s.getTracks().forEach((t) => t.stop()));
     state.cam = null;
     state.screen = null;
@@ -315,3 +321,109 @@ export function watchLoud(stream, onLoud) {
     return () => {};
   }
 }
+
+// ── full screen recording (2026-12-30) ───────────────────────────────────────
+// Each screen share is recorded as one WebM "part" (screen only, no audio),
+// cut into 5-second pieces that are sent in order to
+// /api/hire-public/session/<token>/recording (services/hr/hireRecording.js).
+// Pieces wait here while there is no token yet or the internet is down, and
+// keep uploading after submit while this page stays open. Staff watch the
+// whole recording in Admin › Students › the student.
+const REC_SLICE_MS = 5000;
+const REC_BPS = 350000; // ~0.2 MB a piece, ~120 MB for 45 minutes
+const rec = { mr: null, part: '', token: '', queue: [], sending: false, wait: 0, timer: null, dead: new Set(), closed: false };
+const recMime = () => {
+  if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return '';
+  return ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => window.MediaRecorder.isTypeSupported(m)) || '';
+};
+const recSend = (item) => pub.recording(rec.token, item);
+async function recPump() {
+  if (rec.sending || !rec.token || rec.closed) return;
+  rec.sending = true;
+  try {
+    while (rec.queue.length && !rec.closed) {
+      const item = rec.queue[0];
+      if (rec.dead.has(item.part)) {
+        rec.queue.shift();
+        continue;
+      }
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await recSend(item);
+        rec.queue.shift();
+        rec.wait = 0;
+      } catch (e) {
+        const code = e && e.code;
+        if (code === 'closed' || code === 'full' || e.status === 404 || e.status === 413) {
+          // the test is over / the link is gone / the space is used up — stop sending
+          rec.closed = code === 'closed' || e.status === 404;
+          if (!rec.closed) rec.dead.add(item.part);
+          if (rec.closed) rec.queue = [];
+          continue;
+        }
+        if (code === 'gap' || (e.status === 400 && code !== 'consent')) {
+          // the server lost this part's order — the rest of it can't be joined; start a fresh part
+          rec.dead.add(item.part);
+          if (item.part === rec.part && media.screenLive()) screenRec.start(state.screen);
+          continue;
+        }
+        // offline / server busy / not agreed yet: try again a little later
+        rec.wait = Math.min(30000, rec.wait ? rec.wait * 2 : 2000);
+        clearTimeout(rec.timer);
+        rec.timer = setTimeout(recPump, rec.wait);
+        break;
+      }
+    }
+  } finally {
+    rec.sending = false;
+  }
+}
+export const screenRec = {
+  // the email link's token — pieces recorded before it is known wait in the queue
+  attach(token) {
+    if (!token || token === rec.token) return;
+    rec.token = token;
+    rec.closed = false;
+    recPump();
+  },
+  start(stream) {
+    screenRec.stop();
+    const track = stream && stream.getVideoTracks()[0];
+    if (!window.MediaRecorder || !track) return;
+    const mime = recMime();
+    let mr;
+    try {
+      mr = new window.MediaRecorder(new MediaStream([track]), { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: REC_BPS });
+    } catch (e) {
+      return;
+    }
+    const part = cid().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+    const startedAt = Date.now();
+    let seq = 0;
+    mr.ondataavailable = (e) => {
+      if (!e.data || !e.data.size) return;
+      rec.queue.push({ part, seq: seq++, blob: e.data, startedAt, mime: mr.mimeType || mime || 'video/webm', last: mr.state === 'inactive' });
+      recPump();
+    };
+    try {
+      mr.start(REC_SLICE_MS);
+    } catch (e) {
+      return;
+    }
+    rec.mr = mr;
+    rec.part = part;
+  },
+  stop() {
+    const mr = rec.mr;
+    rec.mr = null;
+    if (mr && mr.state !== 'inactive') {
+      try {
+        mr.stop(); // the last piece arrives in ondataavailable
+      } catch (e) {
+        /* already stopped */
+      }
+    }
+  },
+  recording: () => !!(rec.mr && rec.mr.state === 'recording'),
+  pending: () => rec.queue.length,
+};

@@ -248,7 +248,7 @@ async function portalOf(rounds) {
   const ids = rounds.map((r) => r.hireCandidateId).filter((x) => mongoose.isValidObjectId(x));
   if (!ids.length) return {};
   const H = require('../hr/hireAssessment');
-  const rows = await M('HireCandidate').find({ _id: { $in: ids } }).select('status result studentId removed timeline').lean();
+  const rows = await M('HireCandidate').find({ _id: { $in: ids } }).select('status result studentId removed timeline linkExpires attempt.startedAt attempt.submittedAt').lean();
   const by = new Map(rows.map((h) => [String(h._id), h]));
   const out = {};
   for (const r of rounds) {
@@ -278,7 +278,9 @@ async function ASSESSMENT_LINKS() {
 async function list(viewer) {
   const rows = await M('HrInterview').find({ removed: false }).sort({ created: -1 }).limit(500).lean();
   const ob = await onboardingOf(rows.map((f) => f.joinFormId).filter(Boolean));
-  const out = rows.map((f) => ({ ...row(f, viewer), onboarding: ob.get(String(f.joinFormId)) || null }));
+  // live status of the portal test, for rows whose current round is an Assessment
+  const tests = await portalOf(rows.map((f) => ({ no: String(f._id), hireCandidateId: (current(f) || {}).hireCandidateId })));
+  const out = rows.map((f) => ({ ...row(f, viewer), test: tests[String(f._id)] || null, onboarding: ob.get(String(f.joinFormId)) || null }));
   const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }) + 'T00:00:00+05:30');
   const tomorrow = new Date(today.getTime() + 864e5);
   return {
@@ -509,10 +511,15 @@ async function ensureRoom(f, r) {
     meetingID: r.meetingId,
     moderatorPW: r.moderatorPW,
     attendeePW: r.attendeePW,
-    record: 'false',
-    welcome: `Welcome to your Career Lab Consulting interview — ${r.type}.`,
+    // every CLC-room interview is recorded from the first join to the end, and the
+    // panel can't stop it by mistake (2026-12-30); HR watches it in the interview drawer
+    record: 'true',
+    autoStartRecording: 'true',
+    allowStartStopRecording: 'false',
+    welcome: `Welcome to your Career Lab Consulting interview — ${r.type}. This interview is recorded.`,
     logoutURL: 'https://careerlabconsulting.com',
-    duration: String(Math.max(60, (r.durationMin || 45) + 60)),
+    // the room closes 15 min after the round's time (45 min by default); BBB counts from the first join
+    duration: String((r.durationMin || 45) + 15),
     meta_source: 'clc-interview',
   });
   return provider;
@@ -536,6 +543,30 @@ async function candidateJoin(token, no) {
   if (w !== 'open') return { state: w, r, f };
   const provider = await ensureRoom(f, r);
   return { redirect: await provider.getJoinUrl(r, { role: 'viewer', fullName: f.candidate.name }), r, f };
+}
+// the CLC-room recordings of every round (BigBlueButton getRecordings), keyed by round no
+async function recordings(id) {
+  const f = await load(id);
+  const rounds = (f.rounds || []).filter((r) => r.mode === 'CLC room' && r.meetingId);
+  if (!rounds.length) return {};
+  const { getMeetingProvider } = require('../lms/meeting');
+  const provider = getMeetingProvider();
+  if (!provider.getRecordings) return {};
+  const out = {};
+  await Promise.all(
+    rounds.map(async (r) => {
+      try {
+        const list = await provider.getRecordings({ meetingId: r.meetingId });
+        out[r.no] = (list || [])
+          .filter((x) => x.state !== 'deleted')
+          .sort((a, b) => (a.startTime || 0) - (b.startTime || 0))
+          .map((x) => ({ state: x.state || '', ready: /^(published|unpublished)$/.test(x.state || ''), playbackUrl: x.playbackUrl || '', downloadUrl: x.downloadUrl || '', durationMin: x.durationMin, startTime: x.startTime, endTime: x.endTime }));
+      } catch (e) {
+        out[r.no] = { error: 'Could not reach the video room server.' };
+      }
+    })
+  );
+  return out;
 }
 // interviewer / HR (logged in)
 async function panelJoin(id, no, by) {
@@ -569,7 +600,7 @@ function inviteHtml({ name, position, type, when, duration, mode, link, location
     </table>
     ${note ? `<div style="margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#f5f4ff;color:#3f3e5a;font-size:13px;white-space:pre-line">${esc(note)}</div>` : ''}
     ${link ? btn(link, test ? 'Start the assessment' : 'Join the interview') : ''}
-    <p style="color:#889;font-size:13px;margin:0">${test ? (link ? 'Open the test at the start time on a laptop with a steady internet connection.' : 'Our HR team will share the test with you at the start time. Keep a laptop and steady internet ready.') : mode === 'CLC room' ? 'The room opens 15 minutes before the time. Use Chrome on a laptop or phone, allow camera and microphone.' : 'Please be on time. Reply to this email if you need another time.'}</p>`);
+    <p style="color:#889;font-size:13px;margin:0">${test ? (link ? 'Open the test at the start time on a laptop with a steady internet connection.' : 'Our HR team will share the test with you at the start time. Keep a laptop and steady internet ready.') : mode === 'CLC room' ? 'The room opens 15 minutes before the time. Use Chrome on a laptop or phone, allow camera and microphone. The interview is recorded (video, audio and shared screen) for our hiring team.' : 'Please be on time. Reply to this email if you need another time.'}</p>`);
 }
 function panelHtml({ name, position, type, when, duration, mode, crmLink, location, phone }) {
   const test = mode === 'Assessment';
@@ -666,5 +697,6 @@ module.exports = {
   draftFile,
   candidateJoin,
   panelJoin,
+  recordings,
   _emailHtml: { inviteHtml, panelHtml, selectedHtml, rejectedHtml },
 };

@@ -1622,6 +1622,146 @@ async function exceptions(req, res) {
 // and the ratio = calls made ÷ capacity. Dialer-on time comes from the pool
 // on/off log (attendance() above); calls from CallRecord (agent = who took it).
 const WRAP_SEC = 15;
+// Real wait of a Sales person between two connected calls (user ask 2026-12-30: "Average time
+// dikha rha hai wo working nhi hai, kam se kam 10 minute se jyada ka time le rha hai") —
+// the old "Time to connect" was dial → answered (~14 s), not how long a person sat waiting.
+// Gap = previous connected call ended → next connected call answered, same person, same IST
+// day. Gaps over BREAK_GAP_MIN are a lunch / break / logout, counted apart (breaks) and left
+// out of the average.
+const BREAK_GAP_MIN = 60;
+// New lead → first dial (user ask 2026-12-30: "jo new lead a rhi hai to ek lead ko dial hone me
+// average kitna time lag rha hai"). Every lead created in the range, its first OUTBOUND call
+// (auto dialer, instant lead or a user's own dial) after it came in. "Calling hours" counts the
+// wait only inside 10:00–20:00 IST — a lead at 11 PM dialled at 10:02 AM waited 2 min of shift.
+const L10 = (p) => String(p || '').replace(/\D/g, '').slice(-10);
+const phoneVariants = (p) => [p, `91${p}`, `+91${p}`, `0${p}`, `+91 ${p}`, `91 ${p}`, `+91-${p}`, `${p.slice(0, 5)} ${p.slice(5)}`, `+91 ${p.slice(0, 5)} ${p.slice(5)}`];
+function shiftSecs(a, b) {
+  // seconds between a and b that fall inside 10:00–20:00 IST
+  const D = require('../../../services/calling/dailyTarget');
+  let t = a.getTime();
+  const end = b.getTime();
+  let sec = 0;
+  while (t < end) {
+    const ist = new Date(t + 330 * 60000);
+    const day0 = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - 330 * 60000;
+    const ws = day0 + D.START * 60000;
+    const we = day0 + D.END * 60000;
+    const from = Math.max(t, ws);
+    const to = Math.min(end, we);
+    if (to > from) sec += (to - from) / 1000;
+    t = day0 + 24 * 3600 * 1000;
+  }
+  return sec;
+}
+async function newLeadSpeed(from, to) {
+  const leads = await mongoose
+    .model('Lead')
+    .find({ removed: false, created: { $gte: from, $lte: to }, phone: { $nin: [null, ''] } })
+    .select('phone created source')
+    .sort({ created: -1 })
+    .limit(5000)
+    .lean();
+  const list = leads.map((l) => ({ p: L10(l.phone), at: new Date(l.created), source: l.source || 'Other' })).filter((l) => l.p.length === 10);
+  if (!list.length) return { leads: 0 };
+  const firstAt = new Map(); // phone → sorted outbound call times after the earliest lead
+  const ps = [...new Set(list.map((l) => l.p))];
+  const minAt = new Date(Math.min(...list.map((l) => l.at.getTime())));
+  for (let i = 0; i < ps.length; i += 400) {
+    const chunk = ps.slice(i, i + 400);
+    const rows = await mongoose
+      .model('CallRecord')
+      .find({ direction: 'Outbound', created: { $gte: minAt }, phone: { $in: chunk.flatMap(phoneVariants) } })
+      .select('phone created')
+      .sort({ created: 1 })
+      .lean();
+    rows.forEach((r) => {
+      const k = L10(r.phone);
+      if (!firstAt.has(k)) firstAt.set(k, []);
+      firstAt.get(k).push(new Date(r.created));
+    });
+  }
+  const waits = [];
+  const work = [];
+  const bySrc = new Map();
+  let notDialed = 0;
+  let waitingNow = 0;
+  const now = Date.now();
+  for (const l of list) {
+    const call = (firstAt.get(l.p) || []).find((t) => t >= l.at);
+    if (!call) {
+      notDialed++;
+      if (now - l.at.getTime() < 24 * 3600 * 1000) waitingNow++;
+      continue;
+    }
+    const w = (call - l.at) / 1000;
+    const ws = shiftSecs(l.at, call);
+    waits.push(w);
+    work.push(ws);
+    const b = bySrc.get(l.source) || { source: l.source, n: 0, sec: 0 };
+    b.n++;
+    b.sec += ws;
+    bySrc.set(l.source, b);
+  }
+  const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
+  const med = (a) => (a.length ? Math.round([...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]) : null);
+  const B = [
+    ['lt1', 'Under 1 min', 0, 60],
+    ['lt5', '1–5 min', 60, 300],
+    ['lt30', '5–30 min', 300, 1800],
+    ['lt120', '30 min – 2 h', 1800, 7200],
+    ['more', 'Over 2 h', 7200, Infinity],
+  ];
+  return {
+    leads: list.length,
+    dialed: waits.length,
+    notDialed,
+    waitingNow,
+    avgSec: avg(waits),
+    medianSec: med(waits),
+    avgWorkSec: avg(work),
+    medianWorkSec: med(work),
+    buckets: B.map(([key, label, lo, hi]) => ({ key, label, n: work.filter((x) => x >= lo && x < hi).length })),
+    sources: [...bySrc.values()].sort((a, b) => b.n - a.n).slice(0, 6).map((x) => ({ source: x.source, n: x.n, avgWorkSec: Math.round(x.sec / x.n) })),
+    capped: leads.length >= 5000,
+  };
+}
+function talkGaps(list, users) {
+  const nameOf = new Map(users.map((u) => [String(u._id), wd.fullName(u) || u.email]));
+  const dayOf = (d) => new Date(new Date(d).getTime() + 330 * 60000).toISOString().slice(0, 10);
+  const per = new Map();
+  let prev = null;
+  for (const c of list) {
+    const a = String(c.agent);
+    if (!per.has(a)) per.set(a, { gaps: [], breaks: 0, connected: 0 });
+    const p = per.get(a);
+    p.connected++;
+    if (prev && String(prev.agent) === a && dayOf(prev.answeredAt) === dayOf(c.answeredAt)) {
+      const end = prev.endedAt && prev.endedAt > prev.answeredAt ? new Date(prev.endedAt) : new Date(new Date(prev.answeredAt).getTime() + (prev.duration || 0) * 1000);
+      const g = Math.max(0, (new Date(c.answeredAt) - end) / 1000);
+      if (g > BREAK_GAP_MIN * 60) p.breaks++;
+      else p.gaps.push(g);
+    }
+    prev = c;
+  }
+  const avg = (a) => (a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null);
+  const med = (a) => (a.length ? Math.round([...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]) : null);
+  const all = [];
+  const people = [];
+  for (const [a, p] of per) {
+    all.push(...p.gaps);
+    people.push({ adminId: a, name: nameOf.get(a) || '—', connected: p.connected, avgSec: avg(p.gaps), medianSec: med(p.gaps), breaks: p.breaks, over5: p.gaps.filter((g) => g >= 300).length });
+  }
+  people.sort((x, y) => (y.avgSec || 0) - (x.avgSec || 0));
+  return {
+    n: all.length,
+    avgSec: avg(all),
+    medianSec: med(all),
+    over5: all.filter((g) => g >= 300).length,
+    over10: all.filter((g) => g >= 600).length,
+    breakGapMin: BREAK_GAP_MIN,
+    people,
+  };
+}
 const SHIFT_WORK_MIN = 8 * 60; // the policy's 8h day
 async function dialerReport(req, res) {
   const q = req.query;
@@ -1629,7 +1769,11 @@ async function dialerReport(req, res) {
   const { users } = await salesUsers(q);
   if (!users.length) return res.status(200).json({ success: true, message: 'ok', result: null });
   const ids = users.map((u) => u._id);
-  const [att, perAgent, perHour, speedAgg] = await Promise.all([
+  // whole floor (no person / team picked) → the pool's own lines too: a pool call has no agent
+  // until someone takes it, so dials, cuts and "answered, nobody free" only show up this way
+  const wholeFloor = !q.adminId && !q.team && !q._leaderTeam && !q.self;
+  const funnelMatch = { removed: false, created: { $gte: from, $lte: to }, ...(wholeFloor ? { $or: [{ agent: { $in: ids } }, { agent: null }] } : { agent: { $in: ids } }) };
+  const [att, perAgent, perHour, speedAgg, connList, funnelAgg, newLeads] = await Promise.all([
     attendance(users, dayKeys, from, to),
     mongoose.model('CallRecord').aggregate([
       { $match: { removed: false, agent: { $in: ids }, created: { $gte: from, $lte: to } } },
@@ -1701,7 +1845,60 @@ async function dialerReport(req, res) {
         },
       },
     ]),
+    // every connected call (for the real wait between two talks — 2026-12-30)
+    mongoose
+      .model('CallRecord')
+      .find({ removed: false, agent: { $in: ids }, created: { $gte: from, $lte: to }, answeredAt: { $ne: null }, agentLegAnswered: { $ne: false }, duration: { $gt: 0 } })
+      .select('agent answeredAt endedAt duration')
+      .sort({ agent: 1, answeredAt: 1 })
+      .lean(),
+    // Dialer day summary (user ask 2026-12-30): dials, connected, cut / busy, answered but
+    // nobody free — plus the same per hour so a stopped dialer shows
+    mongoose.model('CallRecord').aggregate([
+      { $match: funnelMatch },
+      {
+        $project: {
+          hour: { $hour: { date: '$created', timezone: TZ } },
+          out: { $eq: ['$direction', 'Outbound'] },
+          conn: { $cond: [CONNECTED, 1, 0] },
+          answered: { $cond: [{ $and: [{ $ne: ['$answeredAt', null] }, { $ne: ['$status', 'failed'] }] }, 1, 0] },
+          noAgent: { $cond: [{ $and: [{ $ne: ['$answeredAt', null] }, { $ne: ['$status', 'failed'] }, { $eq: [{ $ifNull: ['$agent', null] }, null] }] }, 1, 0] },
+          cause: { $toLower: { $concat: [{ $ifNull: ['$providerRaw.HangupCauseName', ''] }, ' ', { $ifNull: ['$providerRaw.CallStatus', ''] }, ' ', { $ifNull: ['$status', ''] }] } },
+        },
+      },
+      {
+        $project: {
+          hour: 1, out: 1, conn: 1, answered: 1, noAgent: 1,
+          rejected: { $cond: [{ $and: [{ $eq: ['$conn', 0] }, { $regexMatch: { input: '$cause', regex: 'reject' } }] }, 1, 0] },
+          busy: { $cond: [{ $and: [{ $eq: ['$conn', 0] }, { $not: [{ $regexMatch: { input: '$cause', regex: 'reject' } }] }, { $regexMatch: { input: '$cause', regex: 'busy' } }] }, 1, 0] },
+        },
+      },
+      {
+        $facet: {
+          total: [{ $group: { _id: null, dials: { $sum: { $cond: ['$out', 1, 0] } }, calls: { $sum: 1 }, connected: { $sum: '$conn' }, answered: { $sum: '$answered' }, noAgent: { $sum: '$noAgent' }, rejected: { $sum: '$rejected' }, busy: { $sum: '$busy' } } }],
+          hours: [{ $group: { _id: '$hour', dials: { $sum: { $cond: ['$out', 1, 0] } }, connected: { $sum: '$conn' }, noAgent: { $sum: '$noAgent' }, cut: { $sum: { $add: ['$rejected', '$busy'] } } } }, { $sort: { _id: 1 } }],
+        },
+      },
+    ]),
+    newLeadSpeed(from, to).catch((e) => ({ leads: 0, error: e.message })),
   ]);
+  const ft = (funnelAgg[0] && funnelAgg[0].total[0]) || { dials: 0, calls: 0, connected: 0, answered: 0, noAgent: 0, rejected: 0, busy: 0 };
+  const pc = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+  const funnel = {
+    wholeFloor,
+    dials: ft.dials,
+    calls: ft.calls,
+    connected: ft.connected,
+    connectRate: pc(ft.connected, ft.dials),
+    rejected: ft.rejected,
+    busy: ft.busy,
+    cutRate: pc(ft.rejected + ft.busy, ft.dials),
+    answered: ft.answered,
+    noAgent: ft.noAgent,
+    noAgentRate: pc(ft.noAgent, ft.answered),
+    hours: ((funnelAgg[0] && funnelAgg[0].hours) || []).map((h) => ({ hour: h._id, dials: h.dials, connected: h.connected, noAgent: h.noAgent, cut: h.cut })),
+  };
+  const between = talkGaps(connList, users);
   const sp = (speedAgg[0] && speedAgg[0].speed[0]) || null;
   const speed = sp
     ? {
@@ -1710,6 +1907,7 @@ async function dialerReport(req, res) {
         minWaitSec: Math.round(sp.minSec),
         maxWaitSec: Math.round(sp.maxSec),
         avgRingSec: sp.ringN ? Math.round(sp.ringSec / sp.ringN) : null,
+        between,
         buckets: [
           { key: 'lt10', label: 'Under 10 s', n: sp.b10 },
           { key: 'lt20', label: '10–20 s', n: sp.b20 },
@@ -1791,8 +1989,11 @@ async function dialerReport(req, res) {
       totals,
       rows: rows.filter((r) => r.daysWorked || r.calls || r.dialerMin).sort((a, b) => b.calls - a.calls),
       hours: perHour.map((h) => ({ hour: h._id, calls: h.calls, connected: h.connected })),
-      speed,
+      speed: speed || (between.n ? { connected: 0, buckets: [], between } : null),
       outcomes,
+      between,
+      funnel,
+      newLeads,
     },
   });
 }

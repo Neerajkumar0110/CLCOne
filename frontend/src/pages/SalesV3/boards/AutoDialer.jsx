@@ -492,6 +492,7 @@ export default function AutoDialer() {
                 </div>
               ) : <div className="mut" style={{ marginTop: 8 }}>No calls in this range.</div>}
             </div>
+            <DialerFunnel f={rep?.funnel} />
             <DialerSpeed rep={rep} />
           </>
         )}
@@ -594,6 +595,111 @@ function DialerCharts({ range, cr, agent }) {
   );
 }
 
+// Dialer day summary (user ask 2026-12-30): every dial of the range — pool lines too on the
+// whole-floor view — connected, cut / busy by the customer, answered but nobody free, and the
+// same per calling hour so a stopped / slow dialer shows at once.
+const hh = (h) => `${h % 12 || 12}${h < 12 ? " AM" : " PM"}`;
+function DialerFunnel({ f }) {
+  if (!f) return null;
+  const pct = (n) => (n == null ? "—" : `${n}%`);
+  const tiles = [
+    { k: "dials", ico: "phone", tone: "blue", label: "Total dials", v: nf(f.dials), sub: `outbound${f.calls > f.dials ? ` · ${nf(f.calls)} with ${nf(f.calls - f.dials)} inbound` : ""}${f.wholeFloor ? " · pool lines too" : ""}` },
+    { k: "conn", ico: "checkc", tone: "green", label: "Connected", v: nf(f.connected), sub: `${pct(f.connectRate)} of dials · customer + user talked` },
+    { k: "cut", ico: "stop", tone: "red", label: "Cut / busy", v: `${nf(f.rejected)} / ${nf(f.busy)}`, sub: `${pct(f.cutRate)} of dials · cut by customer / line busy` },
+    { k: "free", ico: "users", tone: "amber", label: "Answered, nobody free", v: nf(f.noAgent), sub: `${pct(f.noAgentRate)} of ${nf(f.answered)} answered · no user was free` },
+  ];
+  // calling window 10 AM – 8 PM, empty hours shown as 0 so a stopped dialer is visible
+  const by = new Map((f.hours || []).map((h) => [h.hour, h]));
+  const hours = [];
+  for (let h = 10; h < 20; h++) hours.push(by.get(h) || { hour: h, dials: 0, connected: 0, noAgent: 0, cut: 0 });
+  (f.hours || []).forEach((h) => { if ((h.hour < 10 || h.hour >= 20) && h.dials) hours.push(h); });
+  hours.sort((a, b) => a.hour - b.hour);
+  const max = Math.max(1, ...hours.map((h) => h.dials));
+  const slowAt = max * 0.35;
+  const slow = hours.filter((h) => h.hour >= 10 && h.hour < 20 && h.dials < slowAt);
+  return (
+    <div className="sv3-fun">
+      <div className="sv3-fun-h">
+        <b><Ico n="gauge" s={15} /> Dialer day summary</b>
+        {f.wholeFloor && <span className="sv3-fun-tag">incl. pool lines</span>}
+      </div>
+      <div className="sv3-fun-tiles">
+        {tiles.map((t, i) => (
+          <div key={t.k} className={`sv3-fun-tile ${t.tone}`} style={{ animationDelay: `${i * 60}ms` }}>
+            <i><Ico n={t.ico} s={17} /></i>
+            <div><small>{t.label}</small><strong>{t.v}</strong><span>{t.sub}</span></div>
+          </div>
+        ))}
+      </div>
+      {f.dials > 0 && (
+        <>
+          <div className="sv3-fun-sub">
+            <span>Dials per hour</span>
+            <span className="lg"><i className="d" /> dials <i className="c" /> connected <i className="s" /> slow hour</span>
+          </div>
+          <div className="sv3-fun-hours" role="img" aria-label="Dials and connected calls per hour">
+            {hours.map((h) => {
+              const isSlow = h.hour >= 10 && h.hour < 20 && h.dials < slowAt;
+              return (
+                <div key={h.hour} className={`col${isSlow ? " slow" : ""}`} title={`${hh(h.hour)}: ${nf(h.dials)} dials · ${nf(h.connected)} connected · ${nf(h.cut)} cut/busy · ${nf(h.noAgent)} answered, nobody free`}>
+                  <b className="n">{nf(h.dials)}</b>
+                  <div className="bars">
+                    <span className="d" style={{ height: `${Math.max(h.dials ? 3 : 0, (h.dials / max) * 100)}%` }} />
+                    <span className="c" style={{ height: `${Math.max(h.connected ? 3 : 0, (h.connected / max) * 100)}%` }} />
+                  </div>
+                  <small>{hh(h.hour)}</small>
+                  <em>{nf(h.connected)}</em>
+                </div>
+              );
+            })}
+          </div>
+          {slow.length > 0 && (
+            <div className="sv3-fun-note"><Ico n="info" s={14} /> Dialer slow / stopped at {slow.map((h) => hh(h.hour)).join(", ")} — under a third of the busiest hour ({nf(max)} dials). Usually no leads left to dial, or nobody on the dialer.</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// New lead → first dial (user ask 2026-12-30): how long a lead that just came in waits for its
+// first call. Main number = calling-hours wait (10 AM–8 PM), clock time shown beside it.
+const NL_C = ["#0F766E", "#14B8A6", "#F59E0B", "#F97316", "#DC2626"];
+function NewLeadSpeed({ n }) {
+  if (!n) return null;
+  const bMax = Math.max(1, ...((n.buckets || []).map((b) => b.n)));
+  return (
+    <div className="sv3-nl">
+      <b className="sv3-speed-h"><Ico n="zap" s={15} /> New lead → first dial</b>
+      {!n.leads ? <div className="mut" style={{ marginTop: 8 }}>No new leads in this range.</div> : (
+        <>
+          <div className="sv3-speed-kpis">
+            <div className={n.avgWorkSec >= 300 ? "bad" : ""}><small>Average</small><strong>{secs(n.avgWorkSec)}</strong><span>lead came in → first call (10 AM–8 PM)</span></div>
+            <div><small>Typical (median)</small><strong>{secs(n.medianWorkSec)}</strong><span>half the leads were faster</span></div>
+            <div><small>Leads dialled</small><strong>{nf(n.dialed)} / {nf(n.leads)}</strong><span>new leads in this range</span></div>
+            <div className={n.notDialed ? "bad" : ""}><small>Not dialled yet</small><strong>{nf(n.notDialed)}</strong><span>{nf(n.waitingNow)} came in the last 24 h</span></div>
+          </div>
+          <div className="mut" style={{ margin: "8px 0 2px", fontSize: 11.5 }}>Clock time (incl. night / before 10 AM): average {secs(n.avgSec)} · median {secs(n.medianSec)}</div>
+          <ul className="sin-bars" style={{ marginTop: 10 }}>
+            {(n.buckets || []).map((b, i) => (
+              <li key={b.key} style={{ "--c": NL_C[i] }} title={`${b.label}: ${nf(b.n)} leads`}>
+                <span className="sin-bl">{b.label}</span>
+                <span className="sin-bt"><b style={{ width: `${Math.max(b.n ? 3 : 0, (b.n / bMax) * 100)}%` }} /></span>
+                <b className="sin-bv">{nf(b.n)} · {n.dialed ? Math.round((b.n / n.dialed) * 100) : 0}%</b>
+              </li>
+            ))}
+          </ul>
+          {(n.sources || []).length > 1 && (
+            <div className="sv3-nl-src">
+              {n.sources.map((x) => <span key={x.source}><b>{x.source}</b> {nf(x.n)} · {secs(x.avgWorkSec)}</span>)}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 // How long a call takes to connect (dial → customer answered) + the share of every result
 // (dialer-report speed / outcomes, 2026-12-28)
 const OUT_C = { connected: "#0F766E", missed: "#EA580C", rejected: "#DC2626", busy: "#F59E0B", noAnswer: "#94A3B8", failed: "#1E293B", voicemail: "#7C3AED", other: "#CBD5E1" };
@@ -604,18 +710,34 @@ function DialerSpeed({ rep }) {
   const total = outs.reduce((a, o) => a + o.n, 0);
   const bMax = Math.max(1, ...((sp?.buckets || []).map((b) => b.n)));
   const pct = (n) => (total ? (n / total) * 100 : 0);
+  const bw = rep?.between || sp?.between || {};
+  const gapMax = Math.max(60, ...((bw.people || []).map((p) => p.avgSec || 0)));
   return (
     <div className="sv3-speed">
       <div className="sv3-speed-card">
-        <b className="sv3-speed-h"><Ico n="clock" s={15} /> Time to connect</b>
+        <b className="sv3-speed-h"><Ico n="clock" s={15} /> Wait between connected calls</b>
         {!sp ? <div className="mut" style={{ marginTop: 8 }}>No connected calls in this range.</div> : (
           <>
+            {/* real wait of a person: one connected call ended → next connected call (2026-12-30) */}
             <div className="sv3-speed-kpis">
-              <div><small>Average</small><strong>{secs(sp.avgWaitSec)}</strong><span>dial → customer answered</span></div>
-              <div><small>Fastest</small><strong>{secs(sp.minWaitSec)}</strong><span>quickest pick-up</span></div>
-              <div><small>Slowest</small><strong>{secs(sp.maxWaitSec)}</strong><span>longest wait</span></div>
-              {sp.avgRingSec != null && <div><small>Ringing</small><strong>{secs(sp.avgRingSec)}</strong><span>ring → answered</span></div>}
+              <div className={bw.avgSec >= 300 ? "bad" : ""}><small>Average wait</small><strong>{secs(bw.avgSec)}</strong><span>call ended → next connected</span></div>
+              <div><small>Typical (median)</small><strong>{secs(bw.medianSec)}</strong><span>half the waits are shorter</span></div>
+              <div className={bw.over10 ? "bad" : ""}><small>Waits over 10 min</small><strong>{nf(bw.over10 || 0)}</strong><span>of {nf(bw.n || 0)} waits · breaks &gt; {bw.breakGapMin || 60} min left out</span></div>
+              <div><small>Dial → answered</small><strong>{secs(sp.avgWaitSec)}</strong><span>ringing only{sp.avgRingSec != null ? ` · ring ${secs(sp.avgRingSec)}` : ""}</span></div>
             </div>
+            {(bw.people || []).length > 0 && (
+              <ul className="sv3-gap-people">
+                {bw.people.map((p) => (
+                  <li key={p.adminId} title={`${p.name}: ${nf(p.connected)} connected · average wait ${secs(p.avgSec)} · median ${secs(p.medianSec)} · ${nf(p.over5)} waits over 5 min · ${nf(p.breaks)} breaks`}>
+                    <span className="nm">{p.name}</span>
+                    <span className="bar"><b style={{ width: `${Math.min(100, ((p.avgSec || 0) / Math.max(1, gapMax)) * 100)}%`, background: (p.avgSec || 0) >= 600 ? "#DC2626" : (p.avgSec || 0) >= 300 ? "#F59E0B" : "#0F766E" }} /></span>
+                    <b className="v">{secs(p.avgSec)}</b>
+                    <small className={p.connected >= 100 ? "ok" : "low"}>{nf(p.connected)} connected</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mut" style={{ margin: "10px 0 4px", fontSize: 12 }}>Dial → answered, every connected call</div>
             <ul className="sin-bars" style={{ marginTop: 12 }}>
               {sp.buckets.map((b, i) => (
                 <li key={b.key} style={{ "--c": ["#0F766E", "#14B8A6", "#F59E0B", "#F97316", "#DC2626"][i] }} title={`${b.label}: ${nf(b.n)} calls`}>
@@ -642,6 +764,7 @@ function DialerSpeed({ rep }) {
             </ul>
           </>
         )}
+        <NewLeadSpeed n={rep?.newLeads} />
       </div>
     </div>
   );

@@ -150,7 +150,7 @@ export const HR360_RECORD_SCREENS = Object.values(NEW).filter((t) => !['dashboar
 const GROUPS = [
   ['overview', 'Overview', DashboardOutlined, ['dashboard', 'workforce', 'analytics']],
   ['people', 'People & organization', TeamOutlined, ['employees', 'org', 'movements', 'documents', 'quality', 'users']],
-  ['talent-acquisition', 'Talent acquisition', UserAddOutlined, ['recruitment', 'requisitions', 'interviews', 'offers', 'career', 'onboarding', 'assessment-hiring']],
+  ['talent-acquisition', 'Talent acquisition', UserAddOutlined, ['recruitment', 'requisitions', 'interviews', 'offers', 'career', 'onboarding', 'aptitude-hiring']],
   ['time', 'Time & attendance', FieldTimeOutlined, ['attendance', 'work-tracker', 'roster', 'punches', 'timesheets', 'leave', 'ledger']],
   ['payroll-finance', 'Payroll & finance', WalletOutlined, ['payroll', 'salary', 'payments', 'tax', 'settlement', 'benefits', 'expenses', 'travel']],
   ['talent', 'Talent & experience', StarOutlined, ['performance', 'succession', 'learning', 'engagement', 'helpdesk', 'employeehome', 'managerhome']],
@@ -181,6 +181,9 @@ const REPLACED = {
   recognition: 'talent/engagement',
   assets: 'operations/assets',
   exit: 'operations/exit',
+  // Assessment & Hiring renamed Aptitude & Hiring (2026-12-29) — old links land
+  'assessment-hiring': 'talent-acquisition/aptitude-hiring',
+  'talent-acquisition/assessment-hiring': 'talent-acquisition/aptitude-hiring',
 };
 
 export function hr360Tabs(oldTabs) {

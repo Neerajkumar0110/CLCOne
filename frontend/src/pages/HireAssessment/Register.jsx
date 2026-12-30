@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Ic from './icons';
 import { pub } from './api';
-import { Brand, Steps, usePortalFont, useTitle } from './shared';
+import { Brand, Steps, PortalBg, PortalTop, usePortalFont, useTitle } from './shared';
+import studentUrl from './student.png';
 
 // /assessment — Registration (design: Student flow › Registration) and the
 // "Registration Successful" screen. No header, no sidebar, no login.
@@ -16,6 +18,14 @@ const FALLBACK = {
 };
 const EMPTY = { name: '', email: '', mobile: '', dob: '', gender: '', college: '', course: '', specialization: '', currentYear: '', semester: '', graduationYear: '', cgpa: '', pincode: '', city: '', state: '', linkedin: '', github: '' };
 const ORDER = ['name', 'email', 'mobile', 'dob', 'gender', 'college', 'course', 'specialization', 'currentYear', 'semester', 'graduationYear', 'cgpa', 'pincode', 'city', 'state', 'resume', 'linkedin', 'github'];
+// The form is filled in three parts, one after another, on this same
+// Register step (2026-12-29): Personal → Academic → Additional.
+const PARTS = [
+  { key: 'personal', label: 'Personal', icon: 'user', fields: ['name', 'email', 'mobile', 'dob', 'gender'] },
+  { key: 'academic', label: 'Academic', icon: 'cap', fields: ['college', 'course', 'specialization', 'currentYear', 'semester', 'graduationYear', 'cgpa'] },
+  { key: 'more', label: 'Additional', icon: 'mapPin', fields: ['pincode', 'city', 'state', 'resume', 'linkedin', 'github'] },
+];
+const partOf = (k) => Math.max(0, PARTS.findIndex((p) => p.fields.includes(k)));
 
 const digits = (v) => String(v || '').replace(/\D/g, '');
 const fmtMobile = (d) => (d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5, 10)}` : d);
@@ -189,6 +199,132 @@ function CollegeInput({ value, onChange, onBlur, error }) {
   );
 }
 
+// ── Register look (2026-12-29 design): dark navy page, glowing steps,
+// gradient headline, form card + a "why take it" side card ─────────────────
+const HELP = [
+  ['Which email should I use?', 'Any email you check often — your aptitude test link is sent there. It usually arrives within a minute; look in Spam too.'],
+  ['My resume will not upload', 'Use a PDF or DOCX file of 5 MB or less.'],
+  ['LinkedIn link is not accepted', 'Copy the link of your own profile, for example https://linkedin.com/in/your-name.'],
+  ['City and state did not fill in', 'Check the 6-digit PIN code, or type your city and pick your state yourself.'],
+  ['Can I go back and change something?', 'Yes — press Back. Nothing you typed is lost until you submit.'],
+];
+const PERKS = [
+  ['target', 'Know Your Skills', 'blue'],
+  ['barChart', 'Get a Performance Score', 'green'],
+  ['zap', 'Identify Career Opportunities', 'orange'],
+  ['trophy', 'Personalized Recommendations', 'violet'],
+];
+function RegAside() {
+  return (
+    <aside className="hpr-aside" aria-label="What you get">
+      <div className="hpr-student">
+        <div className="halo" />
+        <span className="spark s1" />
+        <span className="spark s2" />
+        <span className="spark s3" />
+        <img src={studentUrl} alt="Student ready for the aptitude test" width={520} height={558} />
+      </div>
+      <ul className="hpr-perks">
+        {PERKS.map(([icon, label, c], i) => (
+          <li key={label} style={{ animationDelay: `${0.15 + i * 0.08}s` }}>
+            <span className={c}>
+              <Ic name={icon} size={20} />
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
+      <svg className="hpr-aside-wave" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="hpraw" x1="0" x2="1">
+            <stop offset="0" stopColor="#A78BFA" />
+            <stop offset="1" stopColor="#60A5FA" />
+          </linearGradient>
+        </defs>
+        <path d="M0 80 C 90 30, 170 110, 260 60 S 370 10, 400 30 L 400 120 L 0 120 Z" fill="url(#hpraw)" />
+      </svg>
+    </aside>
+  );
+}
+
+// Right after registering: take the test now (Instructions → System check → Assessment →
+// Result open here, one after another) or later from the emailed link.
+function Choice({ email, start, onLater }) {
+  const navigate = useNavigate();
+  const [going, setGoing] = useState(false);
+  const go = () => {
+    setGoing(true);
+    navigate(`/assessment/start/${encodeURIComponent(start)}`);
+  };
+  return (
+    <div className="hp hpr">
+      <PortalBg />
+      <PortalTop help={HELP} />
+      <Steps current={1} />
+      <main className="hp-card lg hpc2" aria-labelledby="hp-choice-h">
+        <div className="hpc2-head">
+          <div className="hpc2-tick" aria-hidden="true">
+            <Ic name="checkCircle" size={30} stroke={2.2} />
+            <i className="c1" />
+            <i className="c2" />
+            <i className="c3" />
+            <i className="c4" />
+          </div>
+          <h1 id="hp-choice-h">
+            Registration <span>Successful</span>
+          </h1>
+          <div className="hpc2-mail">
+            <Ic name="mailCheck" size={16} />
+            <b>{email}</b>
+            <em>Link sent</em>
+          </div>
+          <p>Your aptitude test link is saved in this email. When would you like to take the test?</p>
+        </div>
+
+        <div className="hpc2-opts" role="group" aria-label="Choose when to take the test">
+          <section className="hpc2-opt now">
+            <span className="hpc2-tag">Recommended</span>
+            <span className="hpc2-ic">
+              <Ic name="zap" size={24} />
+            </span>
+            <h2>Start test now</h2>
+            <ul>
+              <li><Ic name="check" size={14} stroke={2.6} />Instructions, system check &amp; test open here</li>
+              <li><Ic name="check" size={14} stroke={2.6} />Your result right after you submit</li>
+            </ul>
+            <button type="button" className="hpc2-btn pri" onClick={go} disabled={going}>
+              {going ? <span className="hpc2-spin" aria-hidden="true" /> : null}
+              {going ? 'Opening…' : 'Start test now'}
+              {!going ? <Ic name="arrowRight" size={18} /> : null}
+            </button>
+          </section>
+          <section className="hpc2-opt later">
+            <span className="hpc2-ic">
+              <Ic name="calendar" size={24} />
+            </span>
+            <h2>I’ll take it later</h2>
+            <ul>
+              <li><Ic name="check" size={14} stroke={2.6} />Open the link in your email any time</li>
+              <li><Ic name="check" size={14} stroke={2.6} />Works until the link expires</li>
+            </ul>
+            <button type="button" className="hpc2-btn" onClick={onLater} disabled={going}>
+              <Ic name="mail" size={17} />
+              Take it later
+            </button>
+          </section>
+        </div>
+
+        <div className="hpc2-need">
+          <span>Before you start:</span>
+          <em><Ic name="laptop" size={15} />Laptop or desktop</em>
+          <em><Ic name="camera" size={15} />Camera &amp; mic</em>
+          <em><Ic name="wifi" size={15} />Steady internet</em>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function Success({ email }) {
   const [state, setState] = useState('idle'); // idle | sending | sent | error
   const [msg, setMsg] = useState('');
@@ -203,8 +339,9 @@ function Success({ email }) {
     }
   };
   return (
-    <div className="hp">
-      <Brand />
+    <div className="hp hpr">
+      <PortalBg />
+      <PortalTop help={HELP} />
       <main className="hp-card lg hp-success" aria-labelledby="hp-success-h">
         <div className="hp-halo">
           <div>
@@ -214,7 +351,7 @@ function Success({ email }) {
         <h1 id="hp-success-h" style={{ fontSize: 28, lineHeight: '36px', fontWeight: 800, letterSpacing: '-0.01em' }}>
           Registration Successful
         </h1>
-        <p style={{ maxWidth: 440, fontSize: 15, lineHeight: '24px', color: '#64748B' }}>Thank you for registering. Your assessment link has been sent to your registered email address.</p>
+        <p style={{ maxWidth: 440, fontSize: 15, lineHeight: '24px', color: '#64748B' }}>Thank you for registering. Your aptitude test link has been sent to your registered email address.</p>
         <div className="hp-sent">
           <span className="hp-chip s36">
             <Ic name="mailCheck" size={18} />
@@ -259,7 +396,7 @@ function Success({ email }) {
 
 export default function Register() {
   usePortalFont();
-  useTitle('Start your assessment');
+  useTitle('Start your aptitude test');
   const [opts, setOpts] = useState(FALLBACK);
   const [v, setV] = useState(EMPTY);
   const [file, setFile] = useState(null);
@@ -270,7 +407,11 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [done, setDone] = useState(null);
+  const [later, setLater] = useState(false);
   const [over, setOver] = useState(false);
+  const [part, setPart] = useState(0); // 0 Personal · 1 Academic · 2 Additional
+  const [partTried, setPartTried] = useState({}); // Next pressed on a part with gaps
+  const formTop = useRef(null);
   const fileRef = useRef(null);
   // PIN code → City + State (India Post directory via /hire-public/pincode)
   const [pinInfo, setPinInfo] = useState({ status: 'idle', msg: '' });
@@ -320,7 +461,29 @@ export default function Register() {
     if (fe) e.resume = fe;
     return e;
   }, [v, file, opts]);
-  const shown = (k) => serverErr[k] || ((submitted || touched[k]) && errors[k]) || '';
+  const shown = (k) => serverErr[k] || ((submitted || touched[k] || partTried[partOf(k)]) && errors[k]) || '';
+  const partErrors = (i) => PARTS[i].fields.filter((k) => errors[k]);
+  const focusField = (k) => {
+    const el = document.getElementById(k === 'resume' ? 'hp-resume' : `hp-${k}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => el.focus({ preventScroll: true }), 300);
+    }
+  };
+  const goPart = (i) => {
+    setPart(i);
+    setFormErr('');
+    setTimeout(() => formTop.current && formTop.current.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
+  const next = () => {
+    const bad = partErrors(part);
+    if (bad.length) {
+      setPartTried((t) => ({ ...t, [part]: true }));
+      focusField(bad[0]);
+      return;
+    }
+    goPart(part + 1);
+  };
 
   const set = (k) => (e) => {
     const val = e && e.target ? e.target.value : e;
@@ -340,15 +503,17 @@ export default function Register() {
 
   const submit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
     setFormErr('');
+    // Enter on part 1 or 2 moves on, it doesn't submit
+    if (part < PARTS.length - 1) {
+      next();
+      return;
+    }
+    setSubmitted(true);
     if (Object.keys(errors).length) {
       const first = ORDER.find((k) => errors[k]);
-      const el = document.getElementById(first === 'resume' ? 'hp-resume' : `hp-${first}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        setTimeout(() => el.focus({ preventScroll: true }), 300);
-      }
+      if (partOf(first) !== part) setPart(partOf(first));
+      setTimeout(() => focusField(first), 50);
       return;
     }
     const fd = new FormData();
@@ -358,35 +523,49 @@ export default function Register() {
     setProgress(0);
     try {
       const r = await pub.register(fd, (p) => p.total && setProgress(Math.round((p.loaded / p.total) * 100)));
-      setDone(r.email);
+      setDone({ email: r.email, start: r.start || '' });
       window.scrollTo(0, 0);
     } catch (err) {
       setServerErr(err.errors || {});
       setFormErr(err.message);
       const first = ORDER.find((k) => err.errors && err.errors[k]);
       if (first) {
-        const el = document.getElementById(first === 'resume' ? 'hp-resume' : `hp-${first}`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        // the server's complaint may be about an earlier part — open it
+        if (partOf(first) !== part) setPart(partOf(first));
+        setTimeout(() => focusField(first), 50);
       }
     } finally {
       setBusy(false);
     }
   };
 
-  if (done) return <Success email={done} />;
+  if (done && done.start && !later) return <Choice email={done.email} start={done.start} onLater={() => setLater(true)} />;
+  if (done) return <Success email={done.email} />;
 
   const fileErr = shown('resume');
   return (
-    <div className="hp">
-      <Brand className="reg" />
+    <div className="hp hpr">
+      <PortalBg />
+      <PortalTop help={HELP} />
       <Steps current={0} />
-      <h1 className="hp-h1 reg" style={{ marginTop: 40 }}>
-        Start Your Assessment Journey
+      <h1 className="hp-h1 reg hpr-h1">
+        <span className="spark a" aria-hidden="true" />
+        Start Your{' '}
+        <span className="grad">
+          Aptitude Journey
+          <svg className="swoosh" viewBox="0 0 220 18" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M4 13 C 60 3, 150 2, 216 9" />
+          </svg>
+        </span>
+        <span className="spark b" aria-hidden="true" />
+        <span className="spark c" aria-hidden="true" />
       </h1>
-      <p className="hp-lead reg">Complete your details below to begin your assessment process.</p>
+      <p className="hp-lead reg">Complete your details below to begin your aptitude test process.</p>
 
-      <form className="hp-card hp-form" onSubmit={submit} noValidate aria-describedby={formErr ? 'hp-form-err' : undefined}>
-        <section aria-labelledby="hp-sec-personal">
+      <div className="hpr-layout">
+      <form ref={formTop} className="hp-card hp-form" onSubmit={submit} noValidate aria-describedby={formErr ? 'hp-form-err' : undefined}>
+        {part === 0 ? (
+        <section className="hp-part-in" aria-labelledby="hp-sec-personal">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="user" size={20} />
@@ -400,7 +579,7 @@ export default function Register() {
             <Field name="name" label="Full Name" icon="user" error={shown('name')}>
               <input id="hp-name" name="name" value={v.name} onChange={set('name')} onBlur={blur('name')} autoComplete="name" placeholder="e.g. Priya Sharma" aria-invalid={!!shown('name')} aria-describedby={shown('name') ? 'hp-name-err' : undefined} maxLength={80} />
             </Field>
-            <Field name="email" label="Email Address" icon="mail" error={shown('email')} help="Your assessment link will be sent here">
+            <Field name="email" label="Email Address" icon="mail" error={shown('email')} help="Your aptitude test link will be sent here">
               <input id="hp-email" name="email" type="email" value={v.email} onChange={set('email')} onBlur={blur('email')} autoComplete="email" placeholder="name@college.edu" aria-invalid={!!shown('email')} aria-describedby={shown('email') ? 'hp-email-err' : undefined} maxLength={120} />
             </Field>
           </div>
@@ -415,7 +594,7 @@ export default function Register() {
                 onChange={(e) => set('mobile')(digits(e.target.value).slice(0, 10))}
                 onBlur={blur('mobile')}
                 autoComplete="tel-national"
-                placeholder="10-digit mobile number"
+                placeholder="10-digit number"
                 aria-invalid={!!shown('mobile')}
                 aria-describedby={shown('mobile') ? 'hp-mobile-err' : undefined}
               />
@@ -423,15 +602,15 @@ export default function Register() {
             <Field name="dob" label="Date of Birth" icon="calendar" error={shown('dob')}>
               <input id="hp-dob" name="dob" type="date" value={v.dob} min={minDob} max={maxDob} onChange={set('dob')} onBlur={blur('dob')} autoComplete="bday" aria-invalid={!!shown('dob')} aria-describedby={shown('dob') ? 'hp-dob-err' : undefined} />
             </Field>
-            <Field name="gender" label="Gender" error={shown('gender')}>
+            <Field name="gender" label="Gender" icon="users" error={shown('gender')}>
               <Select name="gender" value={v.gender} onChange={set('gender')} onBlur={blur('gender')} options={opts.genders} error={shown('gender')} />
             </Field>
           </div>
         </section>
+        ) : null}
 
-        <div className="hp-sep" />
-
-        <section aria-labelledby="hp-sec-academic">
+        {part === 1 ? (
+        <section className="hp-part-in" aria-labelledby="hp-sec-academic">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="cap" size={20} />
@@ -442,7 +621,7 @@ export default function Register() {
             </div>
           </div>
           <div className="hp-row2">
-            <Field name="college" label="College / University Name" icon="cap" error={shown('college')}>
+            <Field name="college" label="College / University Name" icon="landmark" error={shown('college')}>
               <CollegeInput value={v.college} onChange={set('college')} onBlur={blur('college')} error={shown('college')} />
             </Field>
             <Field name="course" label="Course" icon="book" error={shown('course')}>
@@ -450,29 +629,29 @@ export default function Register() {
             </Field>
           </div>
           <div className="hp-row3">
-            <Field name="specialization" label="Specialization" error={shown('specialization')}>
+            <Field name="specialization" label="Specialization" icon="layers" error={shown('specialization')}>
               <input id="hp-specialization" name="specialization" value={v.specialization} onChange={set('specialization')} onBlur={blur('specialization')} placeholder="e.g. Computer Science" aria-invalid={!!shown('specialization')} aria-describedby={shown('specialization') ? 'hp-specialization-err' : undefined} maxLength={120} />
             </Field>
-            <Field name="currentYear" label="Current Year" error={shown('currentYear')}>
+            <Field name="currentYear" label="Current Year" icon="calendar" error={shown('currentYear')}>
               <Select name="currentYear" value={v.currentYear} onChange={set('currentYear')} onBlur={blur('currentYear')} options={opts.years} error={shown('currentYear')} />
             </Field>
-            <Field name="semester" label="Current Semester" error={shown('semester')}>
+            <Field name="semester" label="Current Semester" icon="layers" error={shown('semester')}>
               <Select name="semester" value={v.semester} onChange={set('semester')} onBlur={blur('semester')} options={opts.semesters} error={shown('semester')} />
             </Field>
           </div>
           <div className="hp-row2">
-            <Field name="graduationYear" label="Graduation Year" error={shown('graduationYear')}>
+            <Field name="graduationYear" label="Graduation Year" icon="cap" error={shown('graduationYear')}>
               <Select name="graduationYear" value={v.graduationYear} onChange={set('graduationYear')} onBlur={blur('graduationYear')} options={opts.graduationYears} error={shown('graduationYear')} />
             </Field>
-            <Field name="cgpa" label="Percentage / CGPA" required={false} error={shown('cgpa')}>
+            <Field name="cgpa" label="Percentage / CGPA" required={false} icon="percent" error={shown('cgpa')}>
               <input id="hp-cgpa" name="cgpa" value={v.cgpa} onChange={set('cgpa')} onBlur={blur('cgpa')} placeholder="e.g. 8.4 CGPA or 78%" aria-invalid={!!shown('cgpa')} aria-describedby={shown('cgpa') ? 'hp-cgpa-err' : undefined} maxLength={20} />
             </Field>
           </div>
         </section>
+        ) : null}
 
-        <div className="hp-sep" />
-
-        <section aria-labelledby="hp-sec-more">
+        {part === 2 ? (
+        <section className="hp-part-in" aria-labelledby="hp-sec-more">
           <div className="hp-sec-head">
             <span className="hp-chip">
               <Ic name="mapPin" size={20} />
@@ -492,10 +671,10 @@ export default function Register() {
             >
               <input id="hp-pincode" name="pincode" value={v.pincode} onChange={(e) => set('pincode')(digits(e.target.value).slice(0, 6))} onBlur={blur('pincode')} inputMode="numeric" autoComplete="postal-code" placeholder="e.g. 411001" aria-invalid={!!shown('pincode')} aria-describedby={shown('pincode') ? 'hp-pincode-err' : undefined} maxLength={6} />
             </Field>
-            <Field name="city" label="City" error={shown('city')}>
+            <Field name="city" label="City" icon="building" error={shown('city')}>
               <input id="hp-city" name="city" value={v.city} onChange={set('city')} onBlur={blur('city')} autoComplete="address-level2" placeholder="e.g. Pune" aria-invalid={!!shown('city')} aria-describedby={shown('city') ? 'hp-city-err' : undefined} maxLength={80} />
             </Field>
-            <Field name="state" label="State" error={shown('state')}>
+            <Field name="state" label="State" icon="globe" error={shown('state')}>
               <Select name="state" value={v.state} onChange={set('state')} onBlur={blur('state')} options={opts.states} placeholder="Select state" error={shown('state')} />
             </Field>
           </div>
@@ -582,6 +761,7 @@ export default function Register() {
             </Field>
           </div>
         </section>
+        ) : null}
 
         <div className="hp-sep" />
         {formErr ? (
@@ -589,23 +769,44 @@ export default function Register() {
             <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
             <span>{formErr}</span>
           </div>
-        ) : submitted && Object.keys(errors).length ? (
+        ) : (submitted && Object.keys(errors).length) || (partTried[part] && partErrors(part).length) ? (
           <div className="hp-alert bad" role="alert">
             <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
             <span>Please correct the highlighted fields.</span>
           </div>
         ) : null}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#64748B' }}>
+          <span className="hpr-foot">
             <Ic name="lock" size={16} />
-            Your details are encrypted and used only for this assessment.
+            Your details{' '}
+            <span className="hpr-enc">
+              <Ic name="shieldCheck" size={16} />
+              encrypted
+            </span>{' '}
+            and used only for this aptitude test.
           </span>
-          <button type="submit" className={`hp-btn${busy ? ' busy' : ''}`} disabled={busy} aria-busy={busy}>
-            {busy ? 'Submitting…' : 'Submit & Continue'}
-            {!busy ? <Ic name="arrowRight" size={18} /> : null}
-          </button>
+          <span className="hpr-btns">
+            {part > 0 ? (
+              <button type="button" className="hp-btn ghost" disabled={busy} onClick={() => goPart(part - 1)}>
+                Back
+              </button>
+            ) : null}
+            {part < PARTS.length - 1 ? (
+              <button type="button" className="hp-btn" onClick={next}>
+                Next
+                <Ic name="arrowRight" size={18} />
+              </button>
+            ) : (
+              <button type="submit" className={`hp-btn${busy ? ' busy' : ''}`} disabled={busy} aria-busy={busy}>
+                {busy ? 'Submitting…' : 'Submit & Continue'}
+                {!busy ? <Ic name="arrowRight" size={18} /> : null}
+              </button>
+            )}
+          </span>
         </div>
       </form>
+      <RegAside />
+      </div>
     </div>
   );
 }

@@ -285,7 +285,7 @@ export default function Questions() {
         <div className="hpa-alert warn">
           <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
           <span>
-            The assessment is set to {data.needed} questions but only {data.active} are active{data.active ? `, so each attempt will have ${data.active}` : ' — students can’t start until questions are added'}. Add questions or change the number in Settings.
+            The aptitude test is set to {data.needed} questions but only {data.active} are active{data.active ? `, so each attempt will have ${data.active}` : ' — students can’t start until questions are added'}. Add questions or change the number in Settings.
           </span>
         </div>
       ) : null}

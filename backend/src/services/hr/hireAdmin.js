@@ -108,7 +108,7 @@ const csvCell = (v) => {
 async function exportCsv(q = {}) {
   const docs = await C().find(buildQuery(q)).sort({ created: -1 }).limit(20000).lean();
   const now = new Date();
-  const head = ['Student ID', 'Name', 'Email', 'Mobile', 'Date of birth', 'Gender', 'College', 'Course', 'Specialization', 'Current year', 'Semester', 'Graduation year', 'CGPA / %', 'City', 'State', 'PIN code', 'LinkedIn', 'GitHub', 'Registered', 'Status', 'Score %', 'Correct', 'Incorrect', 'Unanswered', 'Eligibility', 'Proctoring events', 'Attempts', 'Assessment ID', 'Submitted', 'Reviewer note'];
+  const head = ['Student ID', 'Name', 'Email', 'Mobile', 'Date of birth', 'Gender', 'College', 'Course', 'Specialization', 'Current year', 'Semester', 'Graduation year', 'CGPA / %', 'City', 'State', 'PIN code', 'LinkedIn', 'GitHub', 'Registered', 'Status', 'Score %', 'Correct', 'Incorrect', 'Unanswered', 'Eligibility', 'Proctoring events', 'Attempts', 'Aptitude ID', 'Submitted', 'Reviewer note'];
   const lines = [head.map(csvCell).join(',')];
   for (const d of docs) {
     const r = d.result || {};
@@ -149,7 +149,7 @@ async function resendLinks(q = {}, { dry = false } = {}) {
 // ── one student ──────────────────────────────────────────────────────────────
 const EVENT_LABEL = {
   TAB_SWITCH: ['Tab switch', 'switched to another tab or window', 'red'],
-  WINDOW_BLUR: ['Left the window', 'clicked outside the assessment window', 'amber'],
+  WINDOW_BLUR: ['Left the window', 'clicked outside the aptitude test window', 'amber'],
   LOUD_NOISE: ['Talking / loud sound', 'continuous talking or loud sound', 'red'],
   DEVTOOLS_OPEN: ['Developer tools', 'tried to open the browser developer tools', 'amber'],
   FULLSCREEN_EXIT: ['Full-screen exit', '', 'amber'],
@@ -175,7 +175,7 @@ async function detail(id) {
     ['Link opened', t.linkOpenedAt],
     ['Instructions viewed · consent given', t.consentAt || t.instructionsAt],
     ['System check completed', t.systemCheckAt],
-    ['Assessment started', t.startedAt],
+    ['Aptitude test started', t.startedAt],
     [d.status === 'Test Ended' ? 'Ended — proctoring rule broken' : d.attempt && d.attempt.autoSubmitted ? 'Submitted automatically (time up) · evaluated' : 'Submitted · evaluated', t.submittedAt],
   ].map(([label, at]) => ({ label, at: at || null, when: at ? fmtDayTime(at) : '' }));
   const ev = d.events || [];
@@ -204,6 +204,7 @@ async function detail(id) {
         warned: e.warned === false ? 'No' : 'Yes',
         rule: e.ended ? 'Test ended' : e.severe ? 'Ends test' : 'Warning',
         ended: !!e.ended,
+        atMs: new Date(e.at).getTime(), // to jump the screen recording to this moment
         evidence: e.evidence ? String(e.evidence) : null,
       };
     });
@@ -243,6 +244,8 @@ async function detail(id) {
     systemCheck: d.systemCheck || null,
     ended: d.status === 'Test Ended' ? { type: d.attempt.endedType, reason: d.attempt.endedReason, at: d.attempt.endedAt, q: d.attempt.endedQ, evidence: d.attempt.endedEvidence ? String(d.attempt.endedEvidence) : null } : null,
     warningCount: d.warningCount || 0,
+    // the full screen recording (one entry per screen share), signed links valid 6 h
+    recordings: require('./hireRecording').forAdmin(d),
     evidence: await mongoose.model('HireEvidence').find({ candidate: d._id }).sort({ at: 1 }).select('type q at ended camera screen').lean().then((list) => list.map((x) => ({ id: String(x._id), type: x.type, label: (EVENT_LABEL[x.type] || [x.type])[0], q: x.q, at: x.at, ended: !!x.ended, camera: !!x.camera, screen: !!x.screen }))),
     reviewerNote: d.reviewerNote || '',
     reviewerNoteBy: d.reviewerNoteBy || '',
@@ -279,7 +282,7 @@ async function saveNote(id, text, by) {
 async function allowReattempt(id, by) {
   const d = await C().findOne({ _id: oid(id), removed: false });
   if (!d) throw err(404, 'Student not found.');
-  if (d.attempt && d.attempt.startedAt && !d.attempt.submittedAt) throw err(409, 'The student is taking the assessment right now.');
+  if (d.attempt && d.attempt.startedAt && !d.attempt.submittedAt) throw err(409, 'The student is taking the aptitude test right now.');
   if (!(d.attempt && d.attempt.startedAt)) throw err(409, 'The student has not used their attempt yet — use Resend link instead.');
   const S = await H.getSettings();
   const now = new Date();
@@ -317,8 +320,17 @@ async function resendOne(id) {
   const d = await C().findOne({ _id: oid(id), removed: false });
   if (!d) throw err(404, 'Student not found.');
   const ok = await H.resendFor(d);
-  if (!ok) throw err(409, 'The student has already started or finished the assessment.');
+  if (!ok) throw err(409, 'The student has already started or finished the aptitude test.');
   return detail(id);
+}
+
+// Admin › Students › Delete: hidden from every list and count (soft delete, the record stays in
+// the database) and every emailed link stops working. The same email may register again.
+async function removeStudent(id, by = '') {
+  const now = new Date();
+  const r = await C().updateOne({ _id: oid(id), removed: false }, { $set: { removed: true, removedAt: now, removedBy: by, tokenHashes: [], updated: now } });
+  if (!r.matchedCount) throw err(404, 'Student not found.');
+  return { ok: true };
 }
 
 // ── analytics ────────────────────────────────────────────────────────────────
@@ -526,11 +538,11 @@ async function importCsv(text) {
 
 // ── emails tab ───────────────────────────────────────────────────────────────
 const EMAILS = [
-  { key: 'hire-assessment-link', name: 'Your assessment link', when: 'Right after registration, and when a link is resent' },
-  { key: 'hire-assessment-score', name: 'Your assessment results', when: 'Right after the assessment is scored' },
+  { key: 'hire-assessment-link', name: 'Your aptitude test link', when: 'Right after registration, and when a link is resent' },
+  { key: 'hire-assessment-score', name: 'Your aptitude test results', when: 'Right after the aptitude test is scored' },
   { key: 'hire-eligible', name: 'Eligible for the next hiring stage', when: 'After scoring, when the score is at or above the pass mark' },
   { key: 'hire-programme', name: 'Results & learning opportunity', when: 'After scoring, when the score is below the pass mark' },
-  { key: 'hire-test-ended', name: 'Assessment ended — proctoring violation', when: 'At once, when a proctoring rule ends the assessment (with the camera photo and screenshot of that moment)' },
+  { key: 'hire-test-ended', name: 'Aptitude test ended — proctoring violation', when: 'At once, when a proctoring rule ends the aptitude test (with the camera photo and screenshot of that moment)' },
 ];
 async function emails() {
   const keys = EMAILS.map((e) => e.key);
@@ -572,6 +584,7 @@ module.exports = {
   saveNote,
   allowReattempt,
   resendOne,
+  removeStudent,
   analytics,
   questions,
   createQuestion,

@@ -27,6 +27,27 @@ const general = rateLimit({ windowMs: 60 * 1000, max: 300, standardHeaders: true
 const registerLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 12, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many attempts from this network. Please wait a few minutes and try again.' } });
 const resendLimit = rateLimit({ windowMs: 10 * 60 * 1000, max: 6, standardHeaders: true, legacyHeaders: false, message: { success: false, message: 'Too many requests. Please wait a few minutes and try again.' } });
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 + 1, files: 1 } });
+
+// full screen recording (services/hr/hireRecording.js) — before `general`: a college lab
+// shares one IP, and every student sends a piece every 5 s, so the limit is per link
+const REC = require('../../services/hr/hireRecording');
+const recLimit = rateLimit({ windowMs: 60 * 1000, max: 90, keyGenerator: (req) => `rec:${req.params.token}`, standardHeaders: true, legacyHeaders: false });
+publicRouter.post(
+  '/session/:token/recording',
+  recLimit,
+  express.raw({ type: () => true, limit: REC.MAX_CHUNK }),
+  wrap(async (req, res) => ok(res, await REC.chunk(req.params.token, req.query || {}, req.body)))
+);
+// the signed link staff open from Admin › Students (a <video> can't send the login header)
+publicRouter.get(
+  '/recording/:id/:part/:exp/:sig.webm',
+  wrap(async (req, res) => {
+    const file = REC.fileForLink(req.params.id, req.params.part, req.params.exp, req.params.sig);
+    res.sendFile(file, { headers: { 'Content-Type': 'video/webm', 'Cache-Control': 'private, max-age=600', 'X-Robots-Tag': 'noindex' } }, (e) => {
+      if (e && !res.headersSent) res.status(e.status || 500).end();
+    });
+  })
+);
 publicRouter.use(general);
 
 publicRouter.get('/ping', (req, res) => res.status(200).json({ success: true, result: { t: Date.now() } }));
@@ -168,6 +189,7 @@ adminRouter.get(
 );
 adminRouter.post('/students/:id/note', wrap(async (req, res) => ok(res, await A.saveNote(req.params.id, (req.body || {}).note, req.hireBy))));
 adminRouter.post('/students/:id/reattempt', wrap(async (req, res) => ok(res, await A.allowReattempt(req.params.id, req.hireBy))));
+adminRouter.delete('/students/:id', wrap(async (req, res) => ok(res, await A.removeStudent(req.params.id, req.hireBy))));
 adminRouter.post('/students/:id/resend', wrap(async (req, res) => ok(res, await A.resendOne(req.params.id))));
 
 adminRouter.get('/analytics', wrap(async (req, res) => ok(res, await A.analytics(req.query))));

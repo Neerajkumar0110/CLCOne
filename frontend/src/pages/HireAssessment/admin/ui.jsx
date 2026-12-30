@@ -23,9 +23,11 @@ export function Badge({ tone = 'grey', dot = false, children, style }) {
     </span>
   );
 }
+// stored statuses keep their names ('Assessment Started' …); this screen shows them as Aptitude
+export const apt = (s) => (typeof s === 'string' ? s.replace(/Assessment/g, 'Aptitude').replace(/assessment/g, 'aptitude') : s);
 export const StatusBadge = ({ status }) => (
   <Badge tone={STATUS_TONE[status] || 'grey'} dot>
-    {status}
+    {apt(status)}
   </Badge>
 );
 
@@ -35,7 +37,7 @@ export function Filter({ label, value, onChange, options, allLabel = 'All', noAl
       {label}:
       <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
         {noAll ? null : <option value="">{allLabel}</option>}
-        {options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o} value={o}>{o}</option>))}
+        {options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{apt(o[1])}</option> : <option key={o} value={o}>{apt(o)}</option>))}
       </select>
       <Ic name="chevronDown" size={14} className="caret" />
     </label>

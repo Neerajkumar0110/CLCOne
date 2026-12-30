@@ -77,9 +77,9 @@ export default function Settings() {
       {saveErr ? <ErrorBox message={saveErr} /> : null}
 
       <section className="hpa-card hpa-sec">
-        <h2>Assessment</h2>
+        <h2>Aptitude test</h2>
         <p>Changes apply to attempts started after you save. Attempts already running keep their time.</p>
-        <F label="Assessment name" hint="Shown on the test screen and in every email.">
+        <F label="Aptitude test name" hint="Shown on the test screen and in every email.">
           <input className="hpa-input" value={s.title} maxLength={120} onChange={set('title')} />
         </F>
         <div className="hpa-form3">

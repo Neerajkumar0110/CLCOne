@@ -39,7 +39,7 @@ const DEFAULTS = {
   questionCount: 10,
   paperLevel: 'Easy', // Easy | Medium | Hard — the level of the paper's questions
   easyCount: 0, // this many Easy questions in every paper, the rest at paperLevel (2026-12-04: 10 Easy + 90 Hard)
-  durationMin: 90,
+  durationMin: 45, // 2026-12-30: 90 → 45 min (the question count stays as set)
   passPct: 90,
   linkValidDays: 7,
   resultValidDays: 30,
@@ -52,6 +52,11 @@ async function getSettings() {
   if (settingsCache.value && Date.now() - settingsCache.at < 15000) return settingsCache.value;
   const row = await SET().findOne({ key: 'main' }).lean();
   const d = (row && row.data) || {};
+  // one time (2026-12-30): a saved 90-min test becomes 45 min; a time set later in Settings is kept
+  if (row && !row.dur45) {
+    if (Number(d.durationMin) === 90) d.durationMin = 45;
+    await SET().updateOne({ key: 'main' }, { $set: { ...(Number((row.data || {}).durationMin) === 90 ? { 'data.durationMin': 45 } : {}), dur45: true } }, { strict: false });
+  }
   const value = { ...DEFAULTS, ...d, programme: { ...DEFAULTS.programme, ...(d.programme || {}) }, contact: { ...DEFAULTS.contact, ...(d.contact || {}) } };
   settingsCache = { at: Date.now(), value };
   return value;
@@ -93,7 +98,7 @@ async function saveSettings(body = {}, by = '') {
     if (!okUrl(u)) throw err(400, `${label} must start with http:// or https://`);
   }
   if (data.contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.contact.email)) throw err(400, 'Contact email is not a valid email address.');
-  await SET().updateOne({ key: 'main' }, { $set: { data, updatedBy: by, updated: new Date() } }, { upsert: true });
+  await SET().updateOne({ key: 'main' }, { $set: { data, updatedBy: by, updated: new Date(), dur45: true } }, { upsert: true, strict: false });
   settingsCache = { at: 0, value: null };
   return getSettings();
 }
@@ -257,9 +262,12 @@ async function register(body, file) {
     if (existing.status === 'Evaluated' || (existing.attempt && existing.attempt.startedAt)) {
       throw err(409, 'This email address has already taken the assessment. Check your inbox for your result, or contact us if you need help.', { errors: { email: 'This email has already taken the assessment' } });
     }
-    // registered before and not started: send the link again (details unchanged)
-    await resendFor(existing);
-    return { email: existing.email, again: true };
+    // registered before and not started: send the link again (details unchanged). The same
+    // person filling the form again (same mobile as on the record) may also start right here;
+    // anyone else typing that email only gets the link sent to the owner's inbox.
+    const token = await resendFor(existing, { returnToken: true });
+    const same = !!token && !!existing.mobile && cleanMobile(existing.mobile) === cleanMobile(values.mobile);
+    return { email: existing.email, again: true, ...(same ? { start: token } : {}) };
   }
 
   const S = await getSettings();
@@ -281,12 +289,15 @@ async function register(body, file) {
   } catch (e) {
     console.error('[hire] link email failed for', doc.email, e.message);
   }
-  return { email: doc.email, again: false };
+  // the person who just filled the form may start right here ("Start test now") — only for a
+  // brand-new registration; an email registered earlier gets its link by email only
+  return { email: doc.email, again: false, start: token };
 }
 
 // HRMS › Interviews: an Assessment round on the CLC portal puts the candidate straight into
 // Students (no registration form) and emails the personal test link. The same email registering
 // later on /aptitudetest gets this record's link again (register → existing → resendFor).
+const INTERVIEW_COLLEGE = 'Interview — Career Lab Consulting';
 async function inviteFromInterview({ name, email, mobile, position, interviewId }, by = '') {
   const mail = String(email || '').trim().toLowerCase();
   if (!mail) throw err(400, 'The candidate has no email — add it to send the test.');
@@ -294,7 +305,16 @@ async function inviteFromInterview({ name, email, mobile, position, interviewId 
   if (existing) {
     const done = existing.status === 'Evaluated' || (existing.attempt && existing.attempt.startedAt);
     if (!done) {
-      await C().updateOne({ _id: existing._id }, { $set: { source: existing.source || 'Interview', interviewId: interviewId || existing.interviewId || '', invitedBy: by || existing.invitedBy || '', updated: new Date() } });
+      // an entry made by an earlier (cancelled / deleted) interview takes the new interview's
+      // details; one the candidate registered themselves keeps what they filled in the form
+      const latest = {};
+      if (existing.college === INTERVIEW_COLLEGE) {
+        const phone = String(mobile || '').replace(/[^\d+]/g, '').slice(-10);
+        if (String(name || '').trim()) latest.name = String(name).trim().slice(0, 120);
+        if (phone) latest.mobile = phone;
+        if (position) latest.course = String(position).slice(0, 80);
+      }
+      await C().updateOne({ _id: existing._id }, { $set: { ...latest, source: existing.source || 'Interview', interviewId: interviewId || existing.interviewId || '', invitedBy: by || existing.invitedBy || '', updated: new Date() } });
       await resendFor(existing);
     }
     const fresh = await C().findById(existing._id).lean();
@@ -308,7 +328,7 @@ async function inviteFromInterview({ name, email, mobile, position, interviewId 
     email: mail,
     mobile: String(mobile || '').replace(/[^\d+]/g, '').slice(-10),
     course: String(position || '').slice(0, 80) || undefined,
-    college: 'Interview — Career Lab Consulting',
+    college: INTERVIEW_COLLEGE,
     studentId: await nextStudentId(),
     tokenHashes: [hash(token)],
     linkExpires: endOfDayIST(now, S.linkValidDays),
@@ -324,7 +344,7 @@ async function inviteFromInterview({ name, email, mobile, position, interviewId 
 }
 
 // a new link (the old ones keep working); an expired, never-started link gets a fresh validity
-async function resendFor(doc) {
+async function resendFor(doc, { returnToken = false } = {}) {
   if (doc.status === 'Evaluated' || (doc.attempt && doc.attempt.startedAt && !doc.attempt.submittedAt)) return false;
   const S = await getSettings();
   const token = newToken();
@@ -334,7 +354,7 @@ async function resendFor(doc) {
   await C().updateOne({ _id: doc._id }, { $push: { tokenHashes: { $each: [hash(token)], $slice: -20 } }, $set: set });
   const fresh = await C().findById(doc._id);
   await sendLink(fresh, token);
-  return true;
+  return returnToken ? token : true;
 }
 async function resendByEmail(email) {
   const doc = await C().findOne({ email: str(email, 120).toLowerCase(), removed: false });
@@ -776,7 +796,7 @@ async function sendEndedNotices(doc) {
       type: 'hire.test-ended',
       title: `Assessment ended for malpractice: ${doc.name}`,
       body: `${S.title} — ${a.endedReason}`,
-      link: `/hr/assessment-hiring?hire=students&student=${doc._id}`,
+      link: `/hr/talent-acquisition/aptitude-hiring?hire=students&student=${doc._id}`,
     });
   } catch (e) {
     /* best-effort */

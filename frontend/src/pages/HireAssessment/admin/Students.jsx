@@ -23,6 +23,20 @@ export default function Students({ onOpen }) {
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [resend, setResend] = useState(null); // { count } | { sending } | null
+  const [del, setDel] = useState(null); // { row, busy } | null
+  const doDelete = async () => {
+    setDel((d) => ({ ...d, busy: true }));
+    try {
+      await admin.removeStudent(del.row.id);
+      toast(`${del.row.name} deleted.`);
+      setDel(null);
+      if (data && data.rows.length === 1 && page > 1) setPage((p) => p - 1);
+      else load();
+    } catch (e) {
+      setDel((d) => ({ ...d, busy: false }));
+      toast(e.message, true);
+    }
+  };
 
   const filters = { q: dq, ...f };
   const key = JSON.stringify(filters);
@@ -89,7 +103,7 @@ export default function Students({ onOpen }) {
   const to = data ? Math.min(data.total, data.page * data.size) : 0;
 
   return (
-    <div className="hpa-page">
+    <div className="hpa-page hpa-wide">
       <div className="hpa-head">
         <div>
           <h1>Students</h1>
@@ -144,20 +158,20 @@ export default function Students({ onOpen }) {
             )}
           </div>
         ) : (
-          <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
+          <div className="hpa-stu" style={{ opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
             <table>
               <thead>
                 <tr>
                   <th>Student</th>
                   <th>Mobile</th>
-                  <th>College</th>
-                  <th>Course</th>
+                  <th>College / Course</th>
                   <th>Registered</th>
                   <th>Status</th>
                   <th>Score</th>
                   <th>Eligibility</th>
                   <th>Flags</th>
                   <th>Attempt</th>
+                  <th className="act" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -178,7 +192,7 @@ export default function Students({ onOpen }) {
                             {r.name}
                           </button>
                           {r.source === 'Interview' && (
-                            <span className="hpa-src" title={`Assessment sent from HRMS › Interviews${r.invitedBy ? ` by ${r.invitedBy}` : ''}`}>
+                            <span className="hpa-src" title={`Aptitude test sent from HRMS › Interviews${r.invitedBy ? ` by ${r.invitedBy}` : ''}`}>
                               From interview{r.invitedBy ? ` · ${r.invitedBy}` : ''}
                             </span>
                           )}
@@ -187,8 +201,12 @@ export default function Students({ onOpen }) {
                       </div>
                     </td>
                     <td>{r.mobile}</td>
-                    <td>{r.college}</td>
-                    <td>{r.course}</td>
+                    <td className="wrap">
+                      <span className="hpa-cc">
+                        <b>{r.college || '—'}</b>
+                        {r.course ? <small>{r.course}</small> : null}
+                      </span>
+                    </td>
                     <td>{r.registered}</td>
                     <td>
                       <StatusBadge status={r.status} />
@@ -201,6 +219,20 @@ export default function Students({ onOpen }) {
                       <span style={r.flags >= 3 ? { color: '#B91C1C', fontWeight: 700 } : r.flags > 0 ? { color: '#B45309', fontWeight: 700 } : { color: '#64748B' }}>{r.flags === 0 ? 'None' : `${r.flags} event${r.flags === 1 ? '' : 's'}`}</span>
                     </td>
                     <td>{r.attempt}</td>
+                    <td className="act">
+                      <button
+                        type="button"
+                        className="hpa-del"
+                        title={`Delete ${r.name}`}
+                        aria-label={`Delete ${r.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDel({ row: r, busy: false });
+                        }}
+                      >
+                        <Ic name="trash" size={16} />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -224,14 +256,31 @@ export default function Students({ onOpen }) {
         ) : null}
       </div>
 
+      {del ? (
+        <Modal title="Delete student?" onClose={() => !del.busy && setDel(null)}>
+          <p>
+            <b>{del.row.name}</b> ({del.row.email}) will be removed from Students, counts and reports, and their aptitude test link will stop working{del.row.status === 'Assessment Started' ? ' — the test they have open ends too' : ''}. The same email can register again.
+          </p>
+          <div className="acts">
+            <button type="button" className="hpa-btn" onClick={() => setDel(null)} disabled={del.busy}>
+              Cancel
+            </button>
+            <button type="button" className="hpa-btn danger" onClick={doDelete} disabled={del.busy}>
+              <Ic name="trash" size={16} />
+              {del.busy ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+
       {resend ? (
-        <Modal title="Resend assessment links" onClose={() => !resend.sending && setResend(null)}>
+        <Modal title="Resend aptitude test links" onClose={() => !resend.sending && setResend(null)}>
           {resend.count ? (
             <p>
-              The assessment link will be emailed again to <b>{n(resend.count)}</b> student{resend.count === 1 ? '' : 's'} in the current filter who have not started yet. Their earlier links keep working; expired links get a fresh validity.
+              The aptitude test link will be emailed again to <b>{n(resend.count)}</b> student{resend.count === 1 ? '' : 's'} in the current filter who have not started yet. Their earlier links keep working; expired links get a fresh validity.
             </p>
           ) : (
-            <p>Every student in the current filter has already started or finished the assessment — there is no one to send a link to.</p>
+            <p>Every student in the current filter has already started or finished the aptitude test — there is no one to send a link to.</p>
           )}
           <div className="acts">
             <button type="button" className="hpa-btn" onClick={() => setResend(null)} disabled={resend.sending}>

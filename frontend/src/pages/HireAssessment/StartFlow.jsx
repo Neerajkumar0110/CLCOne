@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Ic from './icons';
 import { pub } from './api';
+import { screenRec } from './proctor';
 import { Loading, StatePage, isMobileDevice, canShareScreen, fmtDateTime, usePortalFont, useTitle } from './shared';
 import Instructions from './Instructions';
 import SystemCheck from './SystemCheck';
@@ -25,11 +26,11 @@ function MobileNotice({ token, session }) {
     }
   };
   return (
-    <StatePage icon="laptop" title="Please use a laptop or desktop computer for this assessment.">
-      <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>This assessment needs your camera, microphone and screen sharing, which work only on a computer. Your link stays valid — open the same email on your laptop.</p>
+    <StatePage icon="laptop" title="Please use a laptop or desktop computer for this aptitude test.">
+      <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>This aptitude test needs your camera, microphone and screen sharing, which work only on a computer. Your link stays valid — open the same email on your laptop.</p>
       <div className="hp-kv">
         <span>
-          <span>Assessment</span>
+          <span>Aptitude Test</span>
           <b>{session.assessment.title}</b>
         </span>
         {session.linkExpires ? (
@@ -80,12 +81,16 @@ export default function StartFlow() {
   useEffect(() => {
     load(true);
   }, [load]);
+  // the screen recording starts with the screen share; its pieces go up with this link's token
+  useEffect(() => {
+    if (token) screenRec.attach(token);
+  }, [token]);
   useEffect(() => {
     if (step === 'instructions') pub.instructions(token).catch(() => {});
   }, [step, token]);
 
-  const titles = { instructions: 'Before you begin', system: 'System check', test: 'Assessment', result: 'Your result', ended: 'Assessment ended' };
-  useTitle(isReview ? 'Review answers' : titles[step] || 'Assessment');
+  const titles = { instructions: 'Before you begin', system: 'System check', test: 'Aptitude Test', result: 'Your result', ended: 'Aptitude Test ended' };
+  useTitle(isReview ? 'Review answers' : titles[step] || 'Aptitude Test');
 
   const onDone = useCallback(async () => {
     setAttempt(null);
@@ -96,7 +101,7 @@ export default function StartFlow() {
   if (error) {
     const invalid = error.status === 404;
     return (
-      <StatePage icon={invalid ? 'link' : 'alert'} tone="warn" title={invalid ? 'This link is not valid' : 'We couldn’t open your assessment'}>
+      <StatePage icon={invalid ? 'link' : 'alert'} tone="warn" title={invalid ? 'This link is not valid' : 'We couldn’t open your aptitude test'}>
         <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>
           {invalid ? 'Open the latest email from Career Lab Consulting and use the Start Your Assessment button. If you can’t find it, register again with the same email and we will resend your link.' : error.message}
         </p>
@@ -117,8 +122,8 @@ export default function StartFlow() {
   if (step === 'ended') {
     const e = session.ended || {};
     return (
-      <StatePage icon="alert" tone="bad" title="Your assessment was ended">
-        <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Our proctoring system detected a breach of the assessment rules, so the assessment was ended automatically.</p>
+      <StatePage icon="alert" tone="bad" title="Your aptitude test was ended">
+        <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Our proctoring system detected a breach of the aptitude test rules, so the aptitude test was ended automatically.</p>
         <div className="hp-alert bad" style={{ width: '100%', textAlign: 'left' }}>
           <Ic name="alert" size={18} style={{ flex: 'none', marginTop: 1 }} />
           <b>{e.reason || 'A proctoring rule was broken.'}</b>
@@ -148,7 +153,7 @@ export default function StartFlow() {
     if (step === 'result-expired') {
       return (
         <StatePage icon="clock" tone="warn" title="This result link has expired">
-          <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Result links stay open for a limited time after the assessment. Your result was also sent to your email.</p>
+          <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Result links stay open for a limited time after the aptitude test. Your result was also sent to your email.</p>
         </StatePage>
       );
     }
@@ -157,7 +162,7 @@ export default function StartFlow() {
 
   if (step === 'expired') {
     return (
-      <StatePage icon="clock" tone="warn" title="This assessment link has expired">
+      <StatePage icon="clock" tone="warn" title="This aptitude test link has expired">
         <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>The link was valid until {fmtDateTime(session.linkExpires)}. Ask for a new one and it will be emailed to {session.student.email}.</p>
         <ResendButton token={token} />
       </StatePage>
@@ -165,8 +170,8 @@ export default function StartFlow() {
   }
   if (step === 'used') {
     return (
-      <StatePage icon="lock" tone="warn" title="This assessment has already been taken">
-        <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Each student can take the assessment once. Contact us if you think something went wrong.</p>
+      <StatePage icon="lock" tone="warn" title="This aptitude test has already been taken">
+        <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>Each student can take the aptitude test once. Contact us if you think something went wrong.</p>
       </StatePage>
     );
   }
@@ -189,7 +194,7 @@ export default function StartFlow() {
   if (step === 'system') {
     if (!session.ready) {
       return (
-        <StatePage icon="clock" title="The assessment opens soon">
+        <StatePage icon="clock" title="The aptitude test opens soon">
           <p style={{ fontSize: 14, lineHeight: '22px', color: '#64748B' }}>The questions are not ready yet. Please try again a little later — your link stays valid.</p>
           <button type="button" className="hp-nav h48" style={{ width: '100%' }} onClick={() => load(false)}>
             Check again
@@ -214,7 +219,7 @@ export default function StartFlow() {
     );
   }
   if (step === 'test') {
-    if (!attempt) return <Loading label="Opening your assessment…" />;
+    if (!attempt) return <Loading label="Opening your aptitude test…" />;
     return <Assessment token={token} attempt={attempt} onDone={onDone} onEnded={onDone} />;
   }
   return <Loading />;

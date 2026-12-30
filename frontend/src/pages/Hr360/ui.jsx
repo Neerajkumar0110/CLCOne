@@ -41,6 +41,7 @@ export const api = {
   ivOnboarding: (id, body = {}) => request.post({ entity: `hr360/interviews/${id}/onboarding`, jsonData: body }),
   ivDelete: (id) => request.post({ entity: `hr360/interviews/${id}/delete`, jsonData: {} }),
   ivJoin: (id, no) => request.get({ entity: `hr360/interviews/${id}/join?r=${no}` }),
+  ivRecordings: (id) => request.get({ entity: `hr360/interviews/${id}/recordings` }),
   joinApprove: (id, body) => request.post({ entity: `hr360/join/${id}/approve`, jsonData: body || {} }),
   joinReject: (id, body) => request.post({ entity: `hr360/join/${id}/reject`, jsonData: body }),
   joinRole: (id, body) => request.post({ entity: `hr360/join/${id}/role`, jsonData: body }),

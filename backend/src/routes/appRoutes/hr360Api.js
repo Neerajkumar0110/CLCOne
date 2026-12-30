@@ -324,6 +324,7 @@ router.get('/interviews/draft-file/:fileId', canEdit, wrap(async (req, res) => s
 router.post('/interviews', canEdit, wrap(async (req, res) => ok(res, await iv.create(req.admin, req.body), 'Interview scheduled.')));
 router.get('/interviews/:id', wrap(async (req, res) => ok(res, await iv.detail(req.params.id, req.admin))));
 router.get('/interviews/:id/resume', wrap(async (req, res) => sendFile(res, await iv.resumeFile(req.params.id))));
+router.get('/interviews/:id/recordings', wrap(async (req, res) => ok(res, await iv.recordings(req.params.id))));
 router.get('/interviews/:id/join', wrap(async (req, res) => ok(res, await iv.panelJoin(req.params.id, req.query.r, req.admin))));
 router.post('/interviews/:id/done', canEdit, wrap(async (req, res) => ok(res, await iv.markDone(req.params.id, req.body, req.admin), 'Marked done.')));
 router.post('/interviews/:id/next', canEdit, wrap(async (req, res) => ok(res, await iv.nextRound(req.params.id, req.body, req.admin), 'Next round scheduled.')));

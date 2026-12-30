@@ -107,6 +107,20 @@ const schema = new mongoose.Schema({
   },
 
   events: [event],
+  // the full screen recording, one row per screen share (services/hr/hireRecording.js)
+  recordings: [
+    {
+      _id: false,
+      part: String, // file uploads-private/hire-recordings/<_id>/<part>.webm
+      attemptNo: Number,
+      startedAt: Date,
+      endedAt: Date, // when the last piece arrived
+      chunks: { type: Number, default: 0 },
+      bytes: { type: Number, default: 0 },
+      mime: String,
+      stopped: { type: Boolean, default: false }, // the browser sent the last piece
+    },
+  ],
   eventCount: { type: Number, default: 0 },
   warningCount: { type: Number, default: 0 }, // warnings (not severe) in this attempt; 3 end it
   previousAttempts: [{ _id: false, result: mongoose.Schema.Types.Mixed, startedAt: Date, submittedAt: Date, eventCount: Number, resetAt: Date, resetBy: String }],
@@ -120,6 +134,8 @@ const schema = new mongoose.Schema({
   interviewId: { type: String, default: '' },
   invitedBy: { type: String, default: '' },
   removed: { type: Boolean, default: false },
+  removedAt: { type: Date },
+  removedBy: { type: String, default: '' },
   created: { type: Date, default: Date.now },
   updated: { type: Date, default: Date.now },
 });

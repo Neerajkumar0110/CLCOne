@@ -42,6 +42,9 @@ export const pub = {
   // designed result PDF (logo + watermark) — opened as a plain download link
   resultPdfUrl: (token) => `${API_BASE_URL}hire-public/${t(token)}/result.pdf`,
   review: (token, params) => call(pubHttp.get(`${t(token)}/review`, { params })),
+  // one 5-second piece of the screen recording (proctor.js · screenRec)
+  recording: (token, { part, seq, blob, startedAt, mime, last }) =>
+    call(pubHttp.post(`${t(token)}/recording`, blob, { params: { part, seq, startedAt, mime, last: last ? 1 : undefined }, headers: { 'Content-Type': 'application/octet-stream' }, timeout: 60000 })),
   resendSession: (token) => call(pubHttp.post(`${t(token)}/resend`)),
 };
 
@@ -79,6 +82,7 @@ export const admin = {
   },
   note: (id, note) => call(adminHttp().post(`students/${id}/note`, { note })),
   reattempt: (id) => call(adminHttp().post(`students/${id}/reattempt`)),
+  removeStudent: (id) => call(adminHttp().delete(`students/${id}`)),
   resendOne: (id) => call(adminHttp().post(`students/${id}/resend`)),
   analytics: (params) => call(adminHttp().get('analytics', { params })),
   questions: (params) => call(adminHttp().get('questions', { params })),

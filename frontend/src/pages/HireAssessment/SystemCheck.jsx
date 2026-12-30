@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Ic from './icons';
-import { Brand, isMobileDevice } from './shared';
+import { isMobileDevice, PortalBg, PortalTop, Steps } from './shared';
 import { pub } from './api';
 import { media, camError, screenError, browserInfo, measureInternet, micMeter, watchCamera } from './proctor';
 
@@ -167,15 +167,17 @@ export default function SystemCheck({ token, onBack, onStart }) {
     checking: ['Checking your connection…', 'Checking'],
     good: ['Stable connection, low delay.', 'Good'],
     fair: ['Connection is a little slow but usable. Avoid downloads while you take the test.', 'Fair'],
-    slow: ['Your connection is too slow for the assessment. Move closer to the router or switch networks.', 'Slow'],
+    slow: ['Your connection is too slow for the aptitude test. Move closer to the router or switch networks.', 'Slow'],
     offline: ['You are offline. Connect to the internet and check again.', 'Offline'],
   }[net.level] || ['', ''];
 
   return (
-    <div className="hp">
-      <Brand />
-      <h1 className="hp-h1" style={{ marginTop: 44 }}>
-        System Check
+    <div className="hp hpr hpx hpx-sys">
+      <PortalBg />
+      <PortalTop />
+      <Steps current={2} />
+      <h1 className="hp-h1 hpr-h1">
+        System <span className="grad">Check</span>
       </h1>
       <p className="hp-lead">Let’s make sure your device is ready before starting.</p>
 
@@ -193,7 +195,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
             <div style={{ height: 4, width: `${Math.round((passed / 6) * 100)}%`, background: '#15803D', transition: 'width .3s' }} />
           </div>
 
-          <Row icon="camera" title="Camera" state={camOk ? 'ok' : camState === 'wait' ? 'wait' : 'need'} pill={camOk ? 'Ready' : camState === 'wait' ? 'Waiting' : 'Permission required'} text={camOk ? 'Camera access is required to verify your presence during the assessment.' : camState === 'wait' ? 'Allow camera and microphone when your browser asks.' : camMsg}>
+          <Row icon="camera" title="Camera" state={camOk ? 'ok' : camState === 'wait' ? 'wait' : 'need'} pill={camOk ? 'Ready' : camState === 'wait' ? 'Waiting' : 'Permission required'} text={camOk ? 'Camera access is required to verify your presence during the aptitude test.' : camState === 'wait' ? 'Allow camera and microphone when your browser asks.' : camMsg}>
             {!camOk && camState === 'bad' ? (
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                 <button type="button" className="hp-sm pri" onClick={askCam}>
@@ -202,9 +204,9 @@ export default function SystemCheck({ token, onBack, onStart }) {
               </div>
             ) : null}
           </Row>
-          <Row icon="mic" title="Microphone" state={micOk ? 'ok' : camState === 'wait' ? 'wait' : 'need'} pill={micOk ? 'Ready' : camState === 'wait' ? 'Waiting' : 'Permission required'} text={micOk ? 'Microphone access is required for assessment monitoring.' : 'Microphone access is required for assessment monitoring. It is asked for together with the camera.'} />
+          <Row icon="mic" title="Microphone" state={micOk ? 'ok' : camState === 'wait' ? 'wait' : 'need'} pill={micOk ? 'Ready' : camState === 'wait' ? 'Waiting' : 'Permission required'} text={micOk ? 'Microphone access is required for aptitude test monitoring.' : 'Microphone access is required for aptitude test monitoring. It is asked for together with the camera.'} />
           {screenOk ? (
-            <Row icon="screenShare" title="Screen sharing" state="ok" pill="Ready" text="Entire screen is shared. Keep it on until you submit." />
+            <Row icon="screenShare" title="Screen sharing" state="ok" pill="Ready" text="Entire screen is shared and is being recorded (no sound). Keep it on until you submit." />
           ) : (
             <Row
               icon="screenShare"
@@ -213,7 +215,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
               pill="Permission required"
               text={
                 <>
-                  Screen sharing is required to maintain assessment integrity. When the browser asks, choose <b style={{ fontSize: 13, color: '#334155' }}>Entire screen</b> and click Share.
+                  Screen sharing is required to maintain aptitude test integrity. When the browser asks, choose <b style={{ fontSize: 13, color: '#334155' }}>Entire screen</b> and click Share.
                 </>
               }
             >
@@ -243,7 +245,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
               ) : null}
             </Row>
           )}
-          <Row icon="globe" title="Browser" state={br.supported ? 'ok' : 'bad'} pill={br.supported ? 'Supported' : 'Not supported'} text={br.supported ? `${br.label} — supported.` : `${br.label} can’t run this proctored assessment. Use the latest Google Chrome or Microsoft Edge.`} />
+          <Row icon="globe" title="Browser" state={br.supported ? 'ok' : 'bad'} pill={br.supported ? 'Supported' : 'Not supported'} text={br.supported ? `${br.label} — supported.` : `${br.label} can’t run this proctored aptitude test. Use the latest Google Chrome or Microsoft Edge.`} />
           <Row icon="wifi" title="Internet" state={net.level === 'checking' ? 'wait' : net.ok ? 'ok' : 'bad'} pill={netText[1]} text={netText[0]}>
             {net.level !== 'checking' && !net.ok ? (
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -258,7 +260,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
             title="Device"
             state={!mobile && wide ? 'ok' : 'bad'}
             pill={!mobile && wide ? 'Compatible' : 'Not compatible'}
-            text={!mobile && wide ? 'Laptop / desktop with a screen wide enough for the assessment.' : 'Please use a laptop or desktop computer with a larger screen (at least 800 pixels wide).'}
+            text={!mobile && wide ? 'Laptop / desktop with a screen wide enough for the aptitude test.' : 'Please use a laptop or desktop computer with a larger screen (at least 800 pixels wide).'}
             last
           />
         </section>
@@ -286,7 +288,7 @@ export default function SystemCheck({ token, onBack, onStart }) {
           </div>
           <div className="hp-card" style={{ padding: 18, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
             <Ic name="shield" size={20} color="#1E40AF" style={{ flex: 'none' }} />
-            <span style={{ fontSize: 13, lineHeight: '20px', color: '#334155' }}>Video and audio are checked in your browser only to keep this assessment fair. If a rule is broken, a camera photo and a screenshot are taken. The assessment opens in full screen when you start.</span>
+            <span style={{ fontSize: 13, lineHeight: '20px', color: '#334155' }}>Video and audio are checked in your browser only to keep this aptitude test fair. If a rule is broken, a camera photo and a screenshot are taken. The aptitude test opens in full screen when you start.</span>
           </div>
         </aside>
       </div>
@@ -298,11 +300,11 @@ export default function SystemCheck({ token, onBack, onStart }) {
         </div>
       ) : null}
       <div style={{ width: '100%', maxWidth: 1040, marginTop: 24, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        <button type="button" className="hp-link" style={{ fontSize: 14, textDecoration: 'none' }} onClick={onBack}>
+        <button type="button" className="hp-link hpx-back" onClick={onBack}>
           ← Back to instructions
         </button>
         <button type="button" className={`hp-btn${busy ? ' busy' : ''}`} disabled={!allOk || busy} onClick={start}>
-          {busy ? 'Starting…' : 'Start Assessment'}
+          {busy ? 'Starting…' : 'Start Aptitude Test'}
           {allOk && !busy ? <Ic name="arrowRight" size={18} /> : null}
         </button>
       </div>

@@ -94,7 +94,7 @@ export default function Analytics() {
           <small>{pctTxt(k.registeredShare)} of all students</small>
         </div>
         <div className="hpa-card hpa-kpi">
-          <span>Assessment started</span>
+          <span>Aptitude test started</span>
           <b>{n(k.started)}</b>
           <small>{pctTxt(k.startedShare)} of registered</small>
         </div>
@@ -106,7 +106,7 @@ export default function Analytics() {
         <div className="hpa-card hpa-kpi">
           <span>Average score</span>
           <b>{k.completed ? pctTxt(k.avgScore) : '—'}</b>
-          <small>{k.completed ? `Median ${k.medianScore}%` : 'No completed assessments yet'}</small>
+          <small>{k.completed ? `Median ${k.medianScore}%` : 'No completed aptitude tests yet'}</small>
         </div>
         <div className="hpa-card hpa-kpi good">
           <span>{d.passPct}%+ eligible</span>
@@ -141,7 +141,7 @@ export default function Analytics() {
 
         <section className="hpa-card hpa-ch">
           <div>
-            <h2>Assessment completion</h2>
+            <h2>Aptitude test completion</h2>
             <p>Where students are in the journey</p>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -160,9 +160,9 @@ export default function Analytics() {
         <section className="hpa-card hpa-ch">
           <div>
             <h2>Score distribution</h2>
-            <p>Completed assessments by score band · green = hiring eligible</p>
+            <p>Completed aptitude tests by score band · green = hiring eligible</p>
           </div>
-          <Bars label={`Score distribution of ${k.completed} completed assessments`} items={d.bands.map((b) => ({ key: b.label, value: b.count, good: b.eligible, tip: `${b.label}: ${b.count} student${b.count === 1 ? '' : 's'}` }))} />
+          <Bars label={`Score distribution of ${k.completed} completed aptitude tests`} items={d.bands.map((b) => ({ key: b.label, value: b.count, good: b.eligible, tip: `${b.label}: ${b.count} student${b.count === 1 ? '' : 's'}` }))} />
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${d.bands.length}, minmax(0, 1fr))`, gap: 8, padding: '0 4px', fontSize: 11, color: '#64748B', textAlign: 'center' }}>
             {d.bands.map((b) => (
               <span key={b.label}>{b.label}</span>
@@ -173,7 +173,7 @@ export default function Analytics() {
         <section className="hpa-card hpa-ch">
           <div>
             <h2>Eligibility</h2>
-            <p>Share of completed assessments at {d.passPct}% or above</p>
+            <p>Share of completed aptitude tests at {d.passPct}% or above</p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 28, flexWrap: 'wrap' }}>
             <div role="img" aria-label={`${pctTxt(k.eligibleShare)} eligible, ${n(k.below)} below ${d.passPct}%`} style={{ width: 160, height: 160, borderRadius: 999, background: k.completed ? `conic-gradient(#15803D 0deg ${elDeg}deg, #CBD5E1 ${elDeg}deg 360deg)` : '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>

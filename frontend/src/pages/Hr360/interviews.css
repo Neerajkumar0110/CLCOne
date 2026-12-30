@@ -187,3 +187,14 @@
 .iv-portal.ok { background: linear-gradient(120deg, #e6f6ef, #f6fdf9); border-color: #bfe8d6; } .iv-portal.ok > .anticon { color: #087e66; }
 .iv-portal.bad { background: linear-gradient(120deg, #fdecec, #fff8f8); border-color: #f5c2c7; } .iv-portal.bad > .anticon { color: #c0293b; }
 .iv-portal a.h3-btn { text-decoration: none; }
+
+/* CLC-room recording of a round (2026-12-30) */
+.iv-rec { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(120deg, #eef0ff, #f8f8ff); border: 1px solid #d9dcfb; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: #1e1b4b; }
+.iv-rec.muted { flex-direction: row; align-items: center; gap: 8px; color: #706f8c; background: #fafafe; border-color: #ececf6; }
+.iv-rec-row { display: flex; flex-direction: column; gap: 8px; }
+.iv-rec-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.iv-rec-h > .anticon { color: #4f46e5; font-size: 15px; }
+.iv-rec-h small { color: #706f8c; font-size: 11.5px; }
+.iv-rec .acts { display: flex; gap: 6px; flex-wrap: wrap; margin: 0; }
+.iv-rec a.h3-btn { text-decoration: none; }
+.iv-rec-video { width: 100%; max-height: 360px; border-radius: 10px; background: #0b0b14; }
