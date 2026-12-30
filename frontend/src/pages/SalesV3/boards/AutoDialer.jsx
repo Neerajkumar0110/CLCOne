@@ -284,6 +284,8 @@ export default function AutoDialer() {
   const myRow = (rep?.rows || []).find((r) => String(r.adminId) === String(me?._id));
   const tlRow = ts.leader && ts.value !== "team" ? (rep?.rows || []).find((r) => String(r.adminId) === String(scopeAdminId(ts, me?._id))) || {} : null;
   const t = tlRow || (ts.leader ? rep?.totals || {} : scope === "mine" ? myRow || {} : rep?.totals || {});
+  const myRowView = !!tlRow || (!ts.leader && scope === "mine");
+  const hourRows = myRowView ? [tlRow || myRow].filter((r) => r && r.adminId) : rep?.rows || [];
   const a = rep?.assumptions || {};
   const cph = t.dialerMin ? Math.round(((t.calls || 0) / (t.dialerMin / 60)) * 10) / 10 : null;
   const connectRate = t.calls ? Math.round(((t.connected || 0) / t.calls) * 100) : null;
@@ -293,7 +295,7 @@ export default function AutoDialer() {
     ["Full-shift capacity", t.shiftRatio != null ? `${t.shiftRatio}% used` : "—", `${t.daysWorked || 0} person-days × 8h`, t.shiftRatio, "gauge"],
     ["Connect rate", connectRate != null ? `${connectRate}%` : "—", `${nf(t.connected)} of ${nf(t.calls)} calls`, connectRate, "target"],
     ["Calls / hour of dialer", cph ?? "—", `per person · max ${a.callsPerHourMax || "—"} an hour`, cph != null && a.callsPerHourMax ? (cph / a.callsPerHourMax) * 100 : null, "zap"],
-    ["Dialer on", hm(t.dialerMin), `${t.dialerUse ?? (t.activeMin ? Math.round((t.dialerMin / t.activeMin) * 100) : "—")}% of logged-in time`, t.dialerUse ?? (t.activeMin ? (t.dialerMin / t.activeMin) * 100 : null), "clock"],
+    ["Dialer on", t.daysWorked > 1 || !myRowView ? hm(Math.round((t.dialerMin || 0) / Math.max(1, t.daysWorked || 1))) : hm(t.dialerMin), `${t.daysWorked > 1 || !myRowView ? "a person a day · " : ""}${t.dialerUse ?? (t.activeMin ? Math.round((t.dialerMin / t.activeMin) * 100) : "—")}% of logged-in time`, t.dialerUse ?? (t.activeMin ? (t.dialerMin / t.activeMin) * 100 : null), "clock"],
     ["Talk time", talk(t.talkSec), t.dialerMin ? `${Math.round((t.talkSec / 60 / t.dialerMin) * 100)}% of the callers’ dialer time` : "—", t.dialerMin ? (t.talkSec / 60 / t.dialerMin) * 100 : null, "mic"],
     ["Calls a day", nf(scope === "mine" ? (t.daysWorked ? Math.round((t.calls || 0) / t.daysWorked) : t.calls) : t.perDay), daysToClear ? `${nf(st.leadsWaiting)} leads waiting ≈ ${daysToClear} day${daysToClear > 1 ? "s" : ""} to clear` : "average per working day", null, "cal"],
   ];
@@ -469,7 +471,8 @@ export default function AutoDialer() {
         </div>
         {range === "custom" && !(cr.from && cr.to) ? <Empty text="Pick both dates." /> : !rep ? <Skel h={160} /> : (
           <>
-            <div className="kpis" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" }}>
+            <div className="sv3-sec-h"><b><Ico n="gauge" s={15} /> At a glance</b><span>{RANGES.find((r) => r[0] === range)?.[1] || "Custom"} · {myRowView ? "one person" : `${nf(rep?.totals?.people || 0)} people`}</span></div>
+            <div className="kpis sv3-live-kpis">
               {tiles.map(([l, v, s, g, ic]) => (
                 <div key={l} className="kpi">
                   <div className="l"><i><Ico n={ic} s={14} /></i>{l}</div>
@@ -492,6 +495,7 @@ export default function AutoDialer() {
                 </div>
               ) : <div className="mut" style={{ marginTop: 8 }}>No calls in this range.</div>}
             </div>
+            <DialerHours rows={hourRows} />
             <DialerFunnel f={rep?.funnel} />
             <DialerSpeed rep={rep} />
           </>
@@ -592,6 +596,75 @@ function DialerCharts({ range, cr, agent }) {
       dateOf={(r) => r.startedAt || r.created} donutOf={(r) => resultOf(r)[0]}
       donutColors={{ Connected: "#0aac23", "Not answered": "#98a2b3", Busy: "#f2a600", Failed: "#dc3c3d", "Not picked": "#f47230" }}
       donutTitle="Call result" trendTitle="Calls per day" barOf={(r) => r.agentName || "—"} barTitle="Calls by user" drill="calls" noun="call" />
+  );
+}
+
+// Dialer hours — every person, every day (user ask 2026-12-30: "daily ka aise do ki sab ka
+// dialer kitne hours chala hai"). Main number = really on the dialer (switch on, CRM open, not on
+// a break); "switch on" = the raw Start Dialer → Stop time, so a forgotten switch shows.
+const dLabel = (k) => new Date(`${k}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", weekday: "short", timeZone: "Asia/Kolkata" });
+const tm = (d) => (d ? new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—");
+const hTone = (m) => (m == null ? "na" : m >= 360 ? "g" : m >= 180 ? "a" : "r");
+function DialerHours({ rows }) {
+  const list = (rows || []).filter((r) => (r.days || []).some((d) => d.poolMin || d.dialerMin || d.calls));
+  if (!list.length) return null;
+  const keys = [...new Set(list.flatMap((r) => (r.days || []).map((d) => d.dayKey)))].sort();
+  const perDay = keys.length <= 7;
+  const sorted = [...list].sort((a, b) => (b.dialerMin || 0) - (a.dialerMin || 0));
+  return (
+    <div className="sv3-hrs">
+      <div className="sv3-sec-h">
+        <b><Ico n="clock" s={15} /> Dialer hours — every person, every day</b>
+        <span className="lg"><i className="g" /> 6 h+ <i className="a" /> 3–6 h <i className="r" /> under 3 h</span>
+      </div>
+      <p className="sv3-hrs-sub">Big number = really on the dialer (switch on, CRM open, not on a break). Small = how long the Start Dialer switch stayed on · calls · connected.</p>
+      <div className="sv3-hrs-wrap">
+        <table className="sv3-hrs-t">
+          <thead>
+            <tr>
+              <th className="who">Person</th>
+              {perDay ? keys.map((k) => <th key={k}>{dLabel(k)}</th>) : <><th>Days</th><th>Average a day</th></>}
+              <th>Total on dialer</th>
+              <th>Switch on</th>
+              <th>Calls</th>
+              <th>Connected</th>
+              <th>Calls / hour</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r) => {
+              const by = new Map((r.days || []).map((d) => [d.dayKey, d]));
+              const worked = (r.days || []).filter((d) => d.poolMin || d.dialerMin || d.calls).length;
+              return (
+                <tr key={r.adminId}>
+                  <td className="who"><span className="av">{(r.name || "?").trim().charAt(0).toUpperCase()}</span><div><b>{r.name}</b><small>{r.role}</small></div></td>
+                  {perDay ? keys.map((k) => {
+                    const d = by.get(k);
+                    if (!d || !(d.poolMin || d.dialerMin || d.calls)) return <td key={k} className="cell na"><span className="mut">—</span></td>;
+                    return (
+                      <td key={k} className={`cell ${hTone(d.dialerMin)}`} title={`${dLabel(k)} · on the dialer ${hm(d.dialerMin || 0)} · switch on ${hm(d.poolMin || 0)} · logged in ${tm(d.loginAt)}–${tm(d.endAt)} · ${d.calls} calls · ${d.connected} connected`}>
+                        <strong>{d.dialerMin == null ? "—" : hm(d.dialerMin)}</strong>
+                        <small>switch {hm(d.poolMin || 0)} · {nf(d.calls)} calls · {nf(d.connected)} conn.</small>
+                      </td>
+                    );
+                  }) : (
+                    <>
+                      <td>{nf(worked)}</td>
+                      <td className={`cell ${hTone(worked ? (r.dialerMin || 0) / worked : null)}`}><strong>{worked ? hm(Math.round((r.dialerMin || 0) / worked)) : "—"}</strong></td>
+                    </>
+                  )}
+                  <td className="tot"><strong>{hm(r.dialerMin || 0)}</strong></td>
+                  <td>{hm(r.poolMin || 0)}</td>
+                  <td>{nf(r.calls)}</td>
+                  <td><span className={`pill ${r.connected >= 100 * Math.max(1, worked) ? "ok" : "low"}`}>{nf(r.connected)}</span></td>
+                  <td>{r.callsPerHour ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

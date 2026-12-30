@@ -320,7 +320,7 @@ async function attendance(users, dayKeys, from, to) {
   for (let k = policy.weekStart(dayKeys[0]); k < dayKeys[0]; k = istDay(new Date(wd.istAt(k, '12:00').getTime() + 864e5))) weekKeys.push(k);
   const activityFrom = wd.dayBounds(weekKeys[0] || dayKeys[0]).start;
   const dayStart = wd.dayBounds(dayKeys[0]).start;
-  const [sessions, leaves, holidays, activity, callDays, facts] = await Promise.all([
+  const [sessions, leaves, holidays, activity, callDays, facts, callTimes] = await Promise.all([
     mongoose.model('WorkSession').find({ admin: { $in: ids }, dayKey: { $in: [...weekKeys, ...dayKeys] } }).lean(),
     mongoose
       .model('LeaveRequest')
@@ -339,7 +339,43 @@ async function attendance(users, dayKeys, from, to) {
       { $group: { _id: { a: '$agent', d: { $dateToString: { format: '%Y-%m-%d', date: '$created', timezone: TZ } } }, firstAt: { $min: '$created' }, lastAt: { $max: { $ifNull: ['$endedAt', '$created'] } }, talkSec: callTotals.talkSec } },
     ]),
     policyFacts(ids, dayKeys, dayStart, to),
+    // every call's time span — a call proves the CRM was open (see "CRM closed" gaps below)
+    mongoose
+      .model('CallRecord')
+      .find({ removed: false, agent: { $in: ids }, created: { $gte: dayStart, $lte: to } })
+      .select('agent created endedAt')
+      .lean(),
   ]);
+  // agent → call spans [created, ended + CALL_COVER_MIN]: the socket session log (LoginActivity)
+  // breaks into dozens of 1–2 min rows on every reload / network flicker (Rubi: 76 rows on
+  // 29 Dec), and every gap over 5 min between them was cut from "Dialer on" as "CRM closed"
+  // although calls were coming in (user ask 2026-12-30: "Dialer on me galat data a rha hai").
+  // A gap is now "CRM closed" only where no call was ringing / talking / just ended.
+  const CALL_COVER_MIN = 10;
+  const callCover = new Map();
+  for (const c of callTimes) {
+    const k = String(c.agent);
+    if (!callCover.has(k)) callCover.set(k, []);
+    const st = new Date(c.created).getTime();
+    const en = Math.max(st, c.endedAt ? new Date(c.endedAt).getTime() : st);
+    callCover.get(k).push({ start: st, end: en + CALL_COVER_MIN * 60000 });
+  }
+  // spans minus covers → the parts of each span no cover touches
+  const minusSpans = (list, covers) => {
+    let out = list.map((x) => ({ ...x }));
+    for (const c of covers) {
+      const next = [];
+      for (const x of out) {
+        if (c.end <= x.start || c.start >= x.end) next.push(x);
+        else {
+          if (c.start > x.start) next.push({ start: x.start, end: c.start });
+          if (c.end < x.end) next.push({ start: c.end, end: x.end });
+        }
+      }
+      out = next;
+    }
+    return out;
+  };
   const key = (a, d) => `${a}|${d}`;
   const sBy = new Map(sessions.map((s) => [key(s.admin, s.dayKey), s]));
   const cBy = new Map(callDays.map((c) => [key(c._id.a, c._id.d), c]));
@@ -477,7 +513,10 @@ async function attendance(users, dayKeys, from, to) {
           .filter((x) => String(x.admin) === uid && new Date(x.loginAt).getTime() <= stop && (!x.logoutAt || new Date(x.logoutAt).getTime() >= ds.getTime()))
           .map((x) => ({ start: new Date(x.loginAt).getTime(), end: x.logoutAt ? new Date(x.logoutAt).getTime() : stop }))
           .sort((a, b) => a.start - b.start);
-        if (sessions.length && !outs.length) {
+        // No CRM session at all that day (while others have them, so the log works) = the CRM was
+        // never open: until 2026-12-30 such a day counted the whole forgotten pool_on as dialer time
+        // (29 Dec: 3 people "8–10 h on the dialer" with 0–3 calls and the CRM never opened).
+        if (!outs.length && (sessions.length || (facts.crm || []).length)) {
           let at = ds.getTime();
           for (const x of sessions) {
             if (x.start - at > POLICY.disconnectGraceMin * 60000) gaps.push({ start: at, end: x.start });
@@ -485,7 +524,8 @@ async function attendance(users, dayKeys, from, to) {
           }
           if (stop - at > POLICY.disconnectGraceMin * 60000) gaps.push({ start: at, end: stop });
         }
-        const onDialer = policy.spanMinutes(spans, [...holes, ...gaps]);
+        const closed = minusSpans(gaps, callCover.get(uid) || []).filter((g) => g.end - g.start > POLICY.disconnectGraceMin * 60000);
+        const onDialer = policy.spanMinutes(spans, [...holes, ...closed]);
         const c = cBy.get(key(uid, dk));
         const metrics = {
           verifiedProspects: facts.verified.get(key(uid, dk)) || 0,
@@ -560,6 +600,8 @@ async function attendance(users, dayKeys, from, to) {
         breakMin,
         activeMin,
         dialerMin,
+        // raw pool_on → pool_off minutes (the Start Dialer switch), before breaks / CRM-closed gaps
+        poolMin: pool,
         // Working (not on a break) but out of the dialer.
         offMin: dialerMin == null ? null : Math.max(0, activeMin - dialerMin),
         breaks,
@@ -1773,7 +1815,7 @@ async function dialerReport(req, res) {
   // until someone takes it, so dials, cuts and "answered, nobody free" only show up this way
   const wholeFloor = !q.adminId && !q.team && !q._leaderTeam && !q.self;
   const funnelMatch = { removed: false, created: { $gte: from, $lte: to }, ...(wholeFloor ? { $or: [{ agent: { $in: ids } }, { agent: null }] } : { agent: { $in: ids } }) };
-  const [att, perAgent, perHour, speedAgg, connList, funnelAgg, newLeads] = await Promise.all([
+  const [att, perAgent, perHour, speedAgg, connList, funnelAgg, newLeads, perAgentDay] = await Promise.all([
     attendance(users, dayKeys, from, to),
     mongoose.model('CallRecord').aggregate([
       { $match: { removed: false, agent: { $in: ids }, created: { $gte: from, $lte: to } } },
@@ -1881,7 +1923,13 @@ async function dialerReport(req, res) {
       },
     ]),
     newLeadSpeed(from, to).catch((e) => ({ leads: 0, error: e.message })),
+    // calls / connected per person per day (Dialer hours table, 2026-12-30)
+    mongoose.model('CallRecord').aggregate([
+      { $match: { removed: false, agent: { $in: ids }, created: { $gte: from, $lte: to } } },
+      { $group: { _id: { a: '$agent', d: { $dateToString: { format: '%Y-%m-%d', date: '$created', timezone: TZ } } }, calls: { $sum: 1 }, connected: sumIf(CONNECTED), talkSec: callTotals.talkSec } },
+    ]),
   ]);
+  const dayCalls = new Map(perAgentDay.map((x) => [`${x._id.a}|${x._id.d}`, x]));
   const ft = (funnelAgg[0] && funnelAgg[0].total[0]) || { dials: 0, calls: 0, connected: 0, answered: 0, noAgent: 0, rejected: 0, busy: 0 };
   const pc = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
   const funnel = {
@@ -1951,6 +1999,13 @@ async function dialerReport(req, res) {
       ratio: capacity ? Math.round((c.calls / capacity) * 1000) / 10 : null,
       shiftRatio: shiftCapacity ? Math.round((c.calls / shiftCapacity) * 1000) / 10 : null,
       callsPerHour: dialerMin ? Math.round((c.calls / dialerMin) * 600) / 10 : null,
+      poolMin: days.reduce((s2, d) => s2 + (d.poolMin || 0), 0),
+      // every day of the range: dialer switch on, really on the dialer (CRM open, no break),
+      // logged-in time, calls, connected
+      days: days.map((d) => {
+        const dc = dayCalls.get(`${uid}|${d.dayKey}`) || {};
+        return { dayKey: d.dayKey, poolMin: d.poolMin, dialerMin: d.dialerMin, activeMin: d.activeMin, loginAt: d.startAt || null, endAt: d.endAt || null, calls: dc.calls || 0, connected: dc.connected || 0, talkSec: dc.talkSec || 0, workingDay: d.workingDay };
+      }),
     };
   });
   const sum = (k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
