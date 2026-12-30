@@ -7,4 +7,8 @@ module.exports = function startHireAssessmentTick() {
   const H = require('../services/hr/hireAssessment');
   setTimeout(() => H.tick().catch(() => {}), 40 * 1000);
   setInterval(() => H.tick().catch(() => {}), 60 * 1000);
+  // form students registered before the New Lead hand-off (2026-12-30) or whose hand-off failed
+  // go to Sales › New Lead once, a minute after boot (pushToLead skips interview candidates,
+  // staff numbers and anyone already sent; one lead per number)
+  setTimeout(() => H.pushAllToLeads().then((r) => (r.sent || r.existed) && console.log('[hire] form students → New Lead', JSON.stringify(r))).catch((e) => console.error('[hire] → New Lead failed:', e.message)), 60 * 1000);
 };

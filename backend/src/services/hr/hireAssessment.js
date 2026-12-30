@@ -289,9 +289,79 @@ async function register(body, file) {
   } catch (e) {
     console.error('[hire] link email failed for', doc.email, e.message);
   }
+  // the student goes to Sales › New Lead too, with the college (user ask 2026-12-30)
+  pushToLead(doc).catch((e) => console.error('[hire] new lead failed for', doc.studentId, e.message));
   // the person who just filled the form may start right here ("Start test now") — only for a
   // brand-new registration; an email registered earlier gets its link by email only
   return { email: doc.email, again: false, start: token };
+}
+
+// Aptitude form → Sales New Lead (user ask 2026-12-30: "aptitude form fill karke uska data new
+// lead me bhejna hai, college show karna hai, jo interview se data ayega usko nhi bhejna hai").
+// Only students who filled the /aptitudetest form: a candidate put here by HRMS › Interviews
+// (source Interview / interviewId / the interview college) is never sent. One lead per number —
+// a number already in Leads keeps its lead and stage (only an empty college is filled in). A CRM
+// user's own number (a staff test) is skipped so the dialer never rings our own people.
+// No instant call: the student may be taking the test right then — the Lead Pool dials New Lead
+// in its normal order.
+const AVATAR_COLORS = ['#2563EB', '#722ED1', '#13C2C2', '#FA8C16', '#EB2F96', '#52C41A'];
+const fromInterview = (d) => d.source === 'Interview' || !!d.interviewId || d.college === 'Interview — Career Lab Consulting';
+async function pushToLead(doc) {
+  const d = doc && doc.toObject ? doc.toObject() : doc;
+  if (!d || d.removed || d.leadId || fromInterview(d)) return { skipped: 'not a form student' };
+  const p = cleanMobile(d.mobile || '').slice(-10);
+  if (p.length !== 10) return { skipped: 'no mobile' };
+  if (await require('../whatsapp/teamShare').isStaffNumber(p).catch(() => false)) return { skipped: 'staff number' };
+  const Lead = mongoose.model('Lead');
+  const course = [d.course, d.specialization].filter(Boolean).join(' — ');
+  const found = await Lead.findOne({ removed: false, phoneNormalized: p }).select('_id college').lean();
+  let id;
+  if (found) {
+    id = found._id;
+    if (!found.college && d.college) await Lead.updateOne({ _id: id }, { $set: { college: d.college } });
+  } else {
+    const answers = [
+      ['Student ID', d.studentId],
+      ['College', d.college],
+      ['Course', course],
+      ['Current year', d.currentYear],
+      ['Semester', d.semester],
+      ['Graduation year', d.graduationYear],
+      ['CGPA', d.cgpa],
+      ['LinkedIn', d.linkedin],
+      ['GitHub', d.github],
+    ].filter(([, v]) => v).map(([label, value]) => ({ key: `aptitude_${label.toLowerCase().replace(/\W+/g, '_')}`, label, value: String(value).slice(0, 300) }));
+    const lead = await new Lead({
+      name: d.name,
+      phone: p,
+      email: d.email || undefined,
+      source: 'Aptitude Test',
+      college: d.college || undefined,
+      education: course || undefined,
+      highestQualification: d.course || undefined,
+      persona: 'Student / Fresher',
+      gender: d.gender || undefined,
+      city: d.city || undefined,
+      state: d.state || undefined,
+      message: `Aptitude test registration (${d.studentId}) — ${d.college || 'college not given'}${course ? ` · ${course}` : ''}`,
+      formAnswers: answers,
+      color: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+    }).save();
+    id = lead._id;
+  }
+  await C().updateOne({ _id: d._id }, { $set: { leadId: id, leadAt: new Date() } });
+  return { leadId: String(id), existed: !!found };
+}
+// every form student not yet in Leads (one-time catch-up, and safe to run again)
+async function pushAllToLeads() {
+  const list = await C().find({ removed: false, leadId: null }).lean();
+  const out = { sent: 0, existed: 0, skipped: {} };
+  for (const d of list) {
+    const r = await pushToLead(d).catch((e) => ({ skipped: e.message }));
+    if (r.leadId) r.existed ? out.existed++ : out.sent++;
+    else out.skipped[r.skipped] = (out.skipped[r.skipped] || 0) + 1;
+  }
+  return out;
 }
 
 // HRMS › Interviews: an Assessment round on the CLC portal puts the candidate straight into
@@ -894,6 +964,8 @@ async function tick() {
 }
 
 module.exports = {
+  pushToLead,
+  pushAllToLeads,
   DEFAULTS,
   STATUS,
   PRE_START,

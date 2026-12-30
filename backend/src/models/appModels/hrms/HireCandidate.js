@@ -133,6 +133,9 @@ const schema = new mongoose.Schema({
   source: { type: String, default: '' },
   interviewId: { type: String, default: '' },
   invitedBy: { type: String, default: '' },
+  // the Sales lead this form student was sent to (hireAssessment.pushToLead, 2026-12-30)
+  leadId: { type: mongoose.Schema.ObjectId, default: null },
+  leadAt: { type: Date },
   removed: { type: Boolean, default: false },
   removedAt: { type: Date },
   removedBy: { type: String, default: '' },

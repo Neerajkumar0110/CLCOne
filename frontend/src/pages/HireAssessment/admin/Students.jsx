@@ -196,6 +196,9 @@ export default function Students({ onOpen }) {
                               From interview{r.invitedBy ? ` · ${r.invitedBy}` : ''}
                             </span>
                           )}
+                          {r.inLeads && (
+                            <span className="hpa-src lead" title="Sent to Sales › New Lead with the college">In New Lead</span>
+                          )}
                           <span style={{ fontSize: 12, color: '#64748B' }}>{r.email}</span>
                         </div>
                       </div>

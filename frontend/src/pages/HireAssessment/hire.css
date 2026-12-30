@@ -1229,3 +1229,4 @@
 @media (max-width: 900px) { .hpz-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hpz-tables { grid-template-columns: minmax(0, 1fr); } .hpz-tables > table + table { border-left: 0; border-top: 1px solid #EEF2F8; } }
 @media (max-width: 560px) { .hpz-hero { justify-content: center; text-align: center; } .hpz-badge { align-self: center; } .hpz-meta { justify-content: center; } .hpz-table .bar { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hpz-ring, .hpz-stat { animation: none; } }
+.hpa-src.lead { background: linear-gradient(135deg, #DCFCE7, #CCFBF1); color: #047857; }
