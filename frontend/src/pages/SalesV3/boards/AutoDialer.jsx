@@ -450,7 +450,7 @@ export default function AutoDialer() {
         </>
       ) : null}
 
-      <div className="card">
+      <div className="card sv3-live-card">
         <div className="ch">
           <div><H3 n="pulse">Live dialer numbers</H3><p>{ts.leader ? (ts.value === "me" ? "Your numbers" : ts.value === "team" ? "Your team on the dialer" : `${ts.member ? ts.member.name : "Member"}’s numbers`) : scope === "mine" ? "Your numbers" : "Every caller on the dialer"} · updates live while the dialer runs</p></div>
           <div className="row">
@@ -482,9 +482,9 @@ export default function AutoDialer() {
                 </div>
               ))}
             </div>
-            <div style={{ marginTop: 14 }}>
-              <div className="row" style={{ justifyContent: "space-between" }}>
-                <b style={{ fontSize: 13.5, display: "inline-flex", gap: 6, alignItems: "center" }}><Ico n="ratio" s={15} /> Connect ratio · {nf(conn)} of {nf(t.calls)} calls</b>
+            <div className="sv3-speed-card sv3-bx-connect">
+              <div className="row sv3-box-h" style={{ justifyContent: "space-between", flexDirection: "row", alignItems: "center", flexWrap: "wrap" }}>
+                <b className="sv3-speed-h"><Ico n="ratio" s={15} /> Connect ratio · {nf(conn)} of {nf(t.calls)} calls</b>
                 <div className="legend"><span><i className="dot" style={{ background: "#0F766E" }} />Connected</span><span><i className="dot" style={{ background: "#94A3B8" }} />Not picked up</span><span><i className="dot" style={{ background: "#EA580C" }} />Missed by agent</span></div>
               </div>
               {t.calls ? (
@@ -605,7 +605,115 @@ function DialerCharts({ range, cr, agent }) {
 const dLabel = (k) => new Date(`${k}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", weekday: "short", timeZone: "Asia/Kolkata" });
 const tm = (d) => (d ? new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—");
 const hTone = (m) => (m == null ? "na" : m >= 360 ? "g" : m >= 180 ? "a" : "r");
+// one fixed colour per person (sidebar order of the list, never by rank)
+const PERSON_C = ["#2E90FA", "#0F766E", "#7C3AED", "#F59E0B", "#E11D48", "#0891B2", "#65A30D", "#C2410C", "#475569", "#DB2777"];
+// Chart view of the same numbers (user ask 2026-12-31): ≤ 7 days → each day a group with one bar
+// per person; longer ranges → one bar per person = average on the dialer a day. Lines at 3 h and 6 h.
+// one day (user ask 2026-12-31: "ek din ke liye ye chart achha nhi hai"): a ranked board —
+// summary tiles, then one row per person: hours bar on an 8 h scale with 3 h / 6 h marks,
+// login → end time, switch-on time, calls and connected
+function DialerHoursDay({ list, k, colorOf }) {
+  const rows = list.map((r) => ({ r, d: (r.days || []).find((x) => x.dayKey === k) || {} })).map((x) => ({ ...x, m: x.d.dialerMin || 0 })).sort((a, b) => b.m - a.m);
+  const max = Math.max(480, ...rows.map((x) => x.m));
+  const avg = rows.length ? Math.round(rows.reduce((a, x) => a + x.m, 0) / rows.length) : 0;
+  const calls = rows.reduce((a, x) => a + (x.d.calls || 0), 0);
+  const conn = rows.reduce((a, x) => a + (x.d.connected || 0), 0);
+  const under3 = rows.filter((x) => x.m < 180).length;
+  const top = rows[0];
+  const pctOf = (m) => `${(m / max) * 100}%`;
+  return (
+    <div className="sv3-hd">
+      <div className="sv3-hd-kpis">
+        <div className="blue"><small>Average on the dialer</small><strong>{hm(avg)}</strong><span>{nf(rows.length)} people · {dLabel(k)}</span></div>
+        <div className="green"><small>Longest</small><strong>{top ? hm(top.m) : "—"}</strong><span>{top ? top.r.name : "—"}</span></div>
+        <div className={under3 ? "red" : "green"}><small>Under 3 h</small><strong>{nf(under3)}</strong><span>{under3 ? "people below the 3 h mark" : "everyone crossed 3 h"}</span></div>
+        <div className="amber"><small>Calls · connected</small><strong>{nf(calls)} · {nf(conn)}</strong><span>{calls ? Math.round((conn / calls) * 100) : 0}% connect rate</span></div>
+      </div>
+      <div className="sv3-hd-scale"><span /><span className="ax">{[0, 2, 4, 6, 8].filter((h) => h * 60 <= max).map((h) => <em key={h} style={{ left: pctOf(h * 60) }}>{h}h</em>)}</span><span /></div>
+      <ul className="sv3-hd-list">
+        {rows.map(({ r, d, m }, i) => (
+          <li key={r.adminId} style={{ animationDelay: `${i * 40}ms` }} title={`${r.name} · on the dialer ${hm(m)} · switch on ${hm(d.poolMin || 0)} · logged in ${tm(d.loginAt)}–${tm(d.endAt)} · ${nf(d.calls || 0)} calls · ${nf(d.connected || 0)} connected`}>
+            <span className="who"><span className="rk">{i + 1}</span><span className="av" style={{ background: colorOf.get(String(r.adminId)) }}>{(r.name || "?").trim().charAt(0).toUpperCase()}</span><span className="nm"><b>{r.name}</b><small>{d.loginAt ? `${tm(d.loginAt)} – ${tm(d.endAt)}` : r.role}</small></span></span>
+            <span className="track">
+              <b className={hTone(m)} style={{ width: pctOf(m) }} />
+              <em className="ref" style={{ left: pctOf(180) }} />
+              <em className="ref six" style={{ left: pctOf(360) }} />
+            </span>
+            <span className="val"><strong className={hTone(m)}>{hm(m)}</strong><small>switch {hm(d.poolMin || 0)}</small></span>
+            <span className="chips"><i>{nf(d.calls || 0)} calls</i><i className={(d.connected || 0) >= 100 ? "ok" : "low"}>{nf(d.connected || 0)} conn.</i></span>
+          </li>
+        ))}
+      </ul>
+      <div className="sv3-hc-note"><em className="ref" /> 3 h <em className="ref six" /> 6 h · bar = hours really on the dialer · <span className="sv3-hd-lg"><i className="g" /> 6 h+ <i className="a" /> 3–6 h <i className="r" /> under 3 h</span></div>
+    </div>
+  );
+}
+function DialerHoursChart({ list, keys, perDay }) {
+  const people = [...list].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const colorOf = new Map(people.map((p, i) => [String(p.adminId), PERSON_C[i % PERSON_C.length]]));
+  if (keys.length === 1) return <DialerHoursDay list={list} k={keys[0]} colorOf={colorOf} />;
+  if (!perDay) {
+    const avg = people.map((r) => {
+      const worked = (r.days || []).filter((d) => d.poolMin || d.dialerMin || d.calls).length;
+      return { r, worked, m: worked ? Math.round((r.dialerMin || 0) / worked) : 0 };
+    }).sort((a, b) => b.m - a.m);
+    const max = Math.max(480, ...avg.map((x) => x.m));
+    return (
+      <div className="sv3-hc-h">
+        {avg.map(({ r, worked, m }) => (
+          <div key={r.adminId} className="sv3-hc-row" title={`${r.name}: ${hm(m)} a day on the dialer · ${nf(worked)} days · ${nf(r.calls)} calls · ${nf(r.connected)} connected`}>
+            <span className="nm"><i style={{ background: colorOf.get(String(r.adminId)) }} />{r.name}</span>
+            <span className="track">
+              <b className={hTone(m)} style={{ width: `${(m / max) * 100}%` }} />
+              <em className="ref" style={{ left: `${(180 / max) * 100}%` }} />
+              <em className="ref six" style={{ left: `${(360 / max) * 100}%` }} />
+            </span>
+            <strong>{hm(m)}</strong>
+          </div>
+        ))}
+        <div className="sv3-hc-note"><em className="ref" /> 3 h <em className="ref six" /> 6 h · average a day on the dialer</div>
+      </div>
+    );
+  }
+  const max = Math.max(480, ...people.flatMap((r) => (r.days || []).map((d) => d.dialerMin || 0)));
+  const y = (m) => `${(m / max) * 100}%`;
+  const ticks = [0, 2, 4, 6, 8, 10, 12].filter((h) => h * 60 <= max);
+  return (
+    <div className="sv3-hc">
+      <div className="sv3-hc-plot">
+        <div className="sv3-hc-y">{ticks.map((h) => <span key={h} style={{ bottom: y(h * 60) }}>{h}h</span>)}</div>
+        <div className="sv3-hc-area">
+          {ticks.map((h) => <i key={h} className="grid" style={{ bottom: y(h * 60) }} />)}
+          <i className="line three" style={{ bottom: y(180) }}><span>3 h</span></i>
+          <i className="line six" style={{ bottom: y(360) }}><span>6 h</span></i>
+          {keys.map((k) => (
+            <div key={k} className="day">
+              <div className="bars">
+                {people.map((r) => {
+                  const d = (r.days || []).find((x) => x.dayKey === k);
+                  const m = d ? d.dialerMin || 0 : 0;
+                  const on = d && (d.poolMin || d.dialerMin || d.calls);
+                  return (
+                    <span key={r.adminId} className={on ? "" : "off"} style={{ height: on ? `max(3px, ${y(m)})` : 0, background: colorOf.get(String(r.adminId)) }}
+                      title={on ? `${r.name} · ${dLabel(k)}\nOn the dialer ${hm(m)} · switch on ${hm(d.poolMin || 0)}\n${nf(d.calls)} calls · ${nf(d.connected)} connected` : `${r.name} · ${dLabel(k)}: not on the dialer`}>
+                      {on && m >= 60 ? <em>{Math.round(m / 6) / 10}</em> : null}
+                    </span>
+                  );
+                })}
+              </div>
+              <small>{dLabel(k)}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="sv3-hc-leg">
+        {people.map((r) => <span key={r.adminId}><i style={{ background: colorOf.get(String(r.adminId)) }} />{r.name} <b>{hm(r.dialerMin || 0)}</b></span>)}
+      </div>
+    </div>
+  );
+}
 function DialerHours({ rows }) {
+  const [view, setView] = useState("chart");
   const list = (rows || []).filter((r) => (r.days || []).some((d) => d.poolMin || d.dialerMin || d.calls));
   if (!list.length) return null;
   const keys = [...new Set(list.flatMap((r) => (r.days || []).map((d) => d.dayKey)))].sort();
@@ -615,10 +723,15 @@ function DialerHours({ rows }) {
     <div className="sv3-hrs">
       <div className="sv3-sec-h">
         <b><Ico n="clock" s={15} /> Dialer hours — every person, every day</b>
-        <span className="lg"><i className="g" /> 6 h+ <i className="a" /> 3–6 h <i className="r" /> under 3 h</span>
+        <span className="sv3-hc-tools">
+          {view === "table" && <span className="lg"><i className="g" /> 6 h+ <i className="a" /> 3–6 h <i className="r" /> under 3 h</span>}
+          <span className="seg" role="group" aria-label="Chart or table">
+            {[["chart", "Chart"], ["table", "Table"]].map(([k, l]) => <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}</button>)}
+          </span>
+        </span>
       </div>
-      <p className="sv3-hrs-sub">Big number = really on the dialer (switch on, CRM open, not on a break). Small = how long the Start Dialer switch stayed on · calls · connected.</p>
-      <div className="sv3-hrs-wrap">
+      <p className="sv3-hrs-sub">{view === "chart" ? (keys.length === 1 ? "One day: everyone ranked by hours really on the dialer (switch on, CRM open, not on a break), with login time, switch-on time, calls and connected." : perDay ? "Bar height = hours really on the dialer (switch on, CRM open, not on a break), one colour per person. Hover a bar for switch-on time, calls and connected." : "Average hours a day really on the dialer, per person. Hover for days, calls and connected.") : "Big number = really on the dialer (switch on, CRM open, not on a break). Small = how long the Start Dialer switch stayed on · calls · connected."}</p>
+      {view === "chart" ? <DialerHoursChart list={list} keys={keys} perDay={perDay} /> : <div className="sv3-hrs-wrap">
         <table className="sv3-hrs-t">
           <thead>
             <tr>
@@ -663,7 +776,7 @@ function DialerHours({ rows }) {
             })}
           </tbody>
         </table>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -742,8 +855,8 @@ function NewLeadSpeed({ n }) {
   if (!n) return null;
   const bMax = Math.max(1, ...((n.buckets || []).map((b) => b.n)));
   return (
-    <div className="sv3-nl">
-      <b className="sv3-speed-h"><Ico n="zap" s={15} /> New lead → first dial</b>
+    <div className="sv3-speed-card sv3-nl sv3-bx-nl">
+      <div className="sv3-box-h"><b className="sv3-speed-h"><Ico n="zap" s={15} /> New lead → first dial</b><span>how long a new lead waits for its first call</span></div>
       {!n.leads ? <div className="mut" style={{ marginTop: 8 }}>No new leads in this range.</div> : (
         <>
           <div className="sv3-speed-kpis">
@@ -787,8 +900,8 @@ function DialerSpeed({ rep }) {
   const gapMax = Math.max(60, ...((bw.people || []).map((p) => p.avgSec || 0)));
   return (
     <div className="sv3-speed">
-      <div className="sv3-speed-card">
-        <b className="sv3-speed-h"><Ico n="clock" s={15} /> Wait between connected calls</b>
+      <div className="sv3-speed-card sv3-bx-wait">
+        <div className="sv3-box-h"><b className="sv3-speed-h"><Ico n="clock" s={15} /> Wait between connected calls</b><span>one connected call ended → the next connected call</span></div>
         {!sp ? <div className="mut" style={{ marginTop: 8 }}>No connected calls in this range.</div> : (
           <>
             {/* real wait of a person: one connected call ended → next connected call (2026-12-30) */}
@@ -798,7 +911,12 @@ function DialerSpeed({ rep }) {
               <div className={bw.over10 ? "bad" : ""}><small>Waits over 10 min</small><strong>{nf(bw.over10 || 0)}</strong><span>of {nf(bw.n || 0)} waits · breaks &gt; {bw.breakGapMin || 60} min left out</span></div>
               <div><small>Dial → answered</small><strong>{secs(sp.avgWaitSec)}</strong><span>ringing only{sp.avgRingSec != null ? ` · ring ${secs(sp.avgRingSec)}` : ""}</span></div>
             </div>
-            {(bw.people || []).length > 0 && (
+          </>
+        )}
+      </div>
+      {sp && (bw.people || []).length > 0 && (
+        <div className="sv3-speed-card sv3-bx-people">
+          <div className="sv3-box-h"><b className="sv3-speed-h"><Ico n="users" s={15} /> Wait per person</b><span>average wait · connected calls (target 100)</span></div>
               <ul className="sv3-gap-people">
                 {bw.people.map((p) => (
                   <li key={p.adminId} title={`${p.name}: ${nf(p.connected)} connected · average wait ${secs(p.avgSec)} · median ${secs(p.medianSec)} · ${nf(p.over5)} waits over 5 min · ${nf(p.breaks)} breaks`}>
@@ -809,8 +927,11 @@ function DialerSpeed({ rep }) {
                   </li>
                 ))}
               </ul>
-            )}
-            <div className="mut" style={{ margin: "10px 0 4px", fontSize: 12 }}>Dial → answered, every connected call</div>
+        </div>
+      )}
+      {sp && (
+        <div className="sv3-speed-card sv3-bx-dial">
+          <div className="sv3-box-h"><b className="sv3-speed-h"><Ico n="phone" s={15} /> Dial → answered</b><span>ringing time of every connected call</span></div>
             <ul className="sin-bars" style={{ marginTop: 12 }}>
               {sp.buckets.map((b, i) => (
                 <li key={b.key} style={{ "--c": ["#0F766E", "#14B8A6", "#F59E0B", "#F97316", "#DC2626"][i] }} title={`${b.label}: ${nf(b.n)} calls`}>
@@ -820,11 +941,10 @@ function DialerSpeed({ rep }) {
                 </li>
               ))}
             </ul>
-          </>
-        )}
-      </div>
-      <div className="sv3-speed-card">
-        <b className="sv3-speed-h"><Ico n="ratio" s={15} /> Every result · ratio of {nf(total)} calls</b>
+        </div>
+      )}
+      <div className="sv3-speed-card sv3-bx-ratio">
+        <div className="sv3-box-h"><b className="sv3-speed-h"><Ico n="ratio" s={15} /> Every result · ratio of {nf(total)} calls</b><span>share of each call result</span></div>
         {!total ? <div className="mut" style={{ marginTop: 8 }}>No calls in this range.</div> : (
           <>
             <div className="sv3-ratio" role="img" aria-label="Share of every call result" style={{ marginTop: 10 }}>
@@ -837,8 +957,8 @@ function DialerSpeed({ rep }) {
             </ul>
           </>
         )}
-        <NewLeadSpeed n={rep?.newLeads} />
       </div>
+      <NewLeadSpeed n={rep?.newLeads} />
     </div>
   );
 }

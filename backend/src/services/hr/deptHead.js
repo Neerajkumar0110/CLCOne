@@ -55,6 +55,20 @@ async function withTitleHeads(heads, rows) {
   return { heads: h, rows: r };
 }
 
+// A title that manages EVERY team (2026-12-31, user ask — the Support account's mail):
+// "AI Product and Engineering Manager" gives tasks to every staff member (the owner
+// too) except the Super Admin, sees their tasks and the team reports. Their pseudo
+// department is ALL_DEPT ('All'); everything else about their account stays as it is.
+const MANAGER_TITLES = ['AI Product and Engineering Manager'];
+const ALL_DEPT = 'All';
+async function jobTitleOf(me) {
+  if (!me) return '';
+  if (typeof me.jobTitle === 'string') return me.jobTitle;
+  const a = await require('mongoose').model('Admin').findById(me._id).select('jobTitle').lean().catch(() => null);
+  return (a && a.jobTitle) || '';
+}
+const isTeamManager = async (me) => !!me && !me.demoAccount && me.role !== 'Student' && MANAGER_TITLES.includes(await jobTitleOf(me));
+
 // every user (tracked or not) + their department, cached 60 s
 let cache = null;
 async function everyone() {
@@ -74,6 +88,7 @@ const clear = () => {
 // the department this user heads, or null
 async function headDeptOf(me) {
   if (!me || me.demoAccount) return null;
+  if (await isTeamManager(me)) return ALL_DEPT;
   const { heads } = await everyone();
   // owner / Super Admin / Admin / Student head nothing — unless a title makes them a head
   // (IT Manager, 2026-12-22: the owner account heads IT = Web Development + AI)
@@ -88,7 +103,9 @@ async function headDeptOf(me) {
 // ids of the people in that department (the head included)
 async function deptMemberIds(dept) {
   const { rows } = await everyone();
+  // every staff member — never the Super Admin, a learner or a demo login
+  if (dept === ALL_DEPT) return rows.filter((r) => !['Super Admin', 'Student'].includes(r.role) && !isTestAccount(r)).map((r) => String(r._id));
   return rows.filter((r) => r.dept === dept).map((r) => String(r._id));
 }
 
-module.exports = { HEAD_ORDER, deptHeads, everyone, clear, headDeptOf, deptMemberIds, withTitleHeads, TITLE_HEADS };
+module.exports = { MANAGER_TITLES, ALL_DEPT, isTeamManager, HEAD_ORDER, deptHeads, everyone, clear, headDeptOf, deptMemberIds, withTitleHeads, TITLE_HEADS };

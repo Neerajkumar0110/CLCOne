@@ -295,6 +295,20 @@ router.route('/students/unassigned-list').get(catchErrors(lms.studentsUnassigned
   const { LMS_FULL_ACCESS_ROLES } = require('../../../config/roles');
   const mgmtOnly = (fn) => catchErrors(async (req, res) => (LMS_FULL_ACCESS_ROLES.includes(req.admin.role) ? fn(req, res) : res.status(403).json({ success: false, result: null, message: 'Management role required.' })));
   router.route('/students/deleted-list').get(mgmtOnly(lms.studentsDeletedList));
+  // Dashboard › every tab at a glance (services/lms/tabsOverview.js, 2026-12-31)
+  const TO = require('../../../services/lms/tabsOverview');
+  // HR sees the same page over its own sidebar (tabsOverview setOf, 2026-12-31)
+  const mgmtOrHr = (fn) => catchErrors(async (req, res) => (LMS_FULL_ACCESS_ROLES.includes(req.admin.role) || req.admin.role === 'HR' ? fn(req, res) : res.status(403).json({ success: false, result: null, message: 'Management role required.' })));
+  const toSend = (fn) => mgmtOrHr(async (req, res) => {
+    try {
+      return res.status(200).json({ success: true, result: await fn(req), message: 'ok' });
+    } catch (e) {
+      return res.status(e.status || 500).json({ success: false, result: null, message: e.status ? e.message : 'Could not load the overview.' });
+    }
+  });
+  router.route('/tabs-overview').get(toSend((req) => TO.overview(req.query, req.admin)));
+  router.route('/tabs-overview/:key').get(toSend((req) => TO.tab(req.params.key, req.query, req.admin)));
+  router.route('/tabs-overview/:key/rows').get(toSend((req) => TO.rows(req.params.key, req.query, req.admin)));
   router.route('/students/:id/restore').post(mgmtOnly(lms.studentRestore));
 }
 router.route('/students/detail-by-email').get(catchErrors(lms.studentDetail));

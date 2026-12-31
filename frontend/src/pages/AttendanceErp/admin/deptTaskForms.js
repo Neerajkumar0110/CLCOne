@@ -39,10 +39,13 @@ export const DEPT_FORMS = {
   IT: {
     ph: "e.g. Fix the login page on mobile",
     color: '#334155',
-    types: ['Bug fix', 'New feature', 'Testing', 'Deployment', 'Website update'],
+    types: ['Bug fix', 'New feature', 'Testing', 'QA test cycle', 'Code review', 'Deployment', 'Website update'],
     fields: [
       { key: 'page', label: 'Page / link', type: 'text', ph: 'e.g. /leads or https://…' },
       { key: 'device', label: 'Device', type: 'select', options: ['Desktop', 'Mobile', 'Both'] },
+      // bug tracking + QA (2026-12-31, the engineering manager's mail)
+      { key: 'severity', label: 'Bug severity', type: 'select', options: ['Low', 'Medium', 'High', 'Critical'] },
+      { key: 'steps', label: 'Steps to reproduce / test', type: 'text', ph: 'e.g. Open /leads → filter → page goes blank' },
     ],
   },
   LMS: {
@@ -74,10 +77,17 @@ export const formOf = (dept) => DEPT_FORMS[dept] || null;
 
 /** [{ label, value }] for a saved task's department details (empty values dropped). */
 export function deptDetails(t) {
-  if (!t || !t.dept) return [];
+  if (!t) return [];
+  // project plan (2026-12-31): project, milestone and the task this one waits for — any task
+  const plan = [
+    t.project && { label: 'Project', value: String(t.project) },
+    t.milestone && { label: 'Milestone', value: String(t.milestone) },
+    t.dependsOn && { label: 'Waits for', value: String(t.dependsOnTitle || 'another task') },
+  ].filter(Boolean);
+  if (!t.dept) return plan;
   const form = formOf(t.dept);
   const vals = t.deptFields || {};
-  const rows = [];
+  const rows = [...plan];
   if (t.taskType) rows.push({ label: 'Type', value: t.taskType });
   (form ? form.fields : []).forEach((f) => {
     const v = vals[f.key];

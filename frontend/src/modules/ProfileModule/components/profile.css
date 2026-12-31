@@ -106,3 +106,23 @@
   .pf-linked { margin: 16px 16px 0; }
   .pf-actions { width: 100%; }
 }
+
+/* 2026-12-31: only the photo sits on the banner — the name, chips and buttons start
+   below it (they were pulled up under the banner and hidden there) */
+.pf { position: relative; overflow: hidden; }
+.pf-hero { height: 140px; }
+.pf-head { position: relative; z-index: 1; align-items: flex-start; margin-top: 0; padding-top: 0; }
+.pf-av-wrap { margin-top: -60px; }
+.pf-id { padding-top: 16px; gap: 8px; }
+.pf-actions { padding-top: 18px; padding-bottom: 0; margin-left: auto; }
+.pf-name { font-size: 28px; }
+.pf-desig { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; font-weight: 700; color: var(--hub-text, #0f172a); }
+.pf-desig .anticon { color: #0e7490; }
+.pf-desig small { font-size: 13px; font-weight: 600; color: var(--hub-muted, #64748b); }
+.pf-desig.none { font-weight: 600; color: var(--hub-muted, #64748b); }
+.pf-chip.role { color: #475569; background: rgba(100, 116, 139, 0.1); border-color: rgba(100, 116, 139, 0.25); }
+.pf-row-vl.muted { color: var(--hub-muted, #94a3b8); font-weight: 500; }
+@media (max-width: 900px) {
+  .pf-actions { margin-left: 0; padding-top: 4px; }
+  .pf-id { padding-top: 6px; }
+}

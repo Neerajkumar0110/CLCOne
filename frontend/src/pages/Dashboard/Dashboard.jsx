@@ -7,6 +7,7 @@ import { useTickets } from "@/context/ticketsContext";
 import { selectCurrentAdmin } from "@/redux/auth/selectors";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import { DASH_CONFIGS } from "@/components/dashboard/configs";
+import TabsOverview from "@/components/dashboard/TabsOverview";
 
 // Route "/" — the executive overview on the shared analytics shell. The
 // Raise-Ticket / My-Tickets shortcuts from the previous dashboard are kept as
@@ -15,18 +16,11 @@ import { DASH_CONFIGS } from "@/components/dashboard/configs";
 // A Support-role user has no sales pipeline of their own — the company-wide
 // "overview" module (calls/leads/deals) always scopes them down to their
 // auto-created "Support" team, which owns zero of that data, so it rendered
-// an all-zero dashboard. They get their own combined view instead: the
-// Support ticket-queue analytics (deliberately NOT scoped down — Support
-// already has full visibility into every ticket, see ticketController/
-// scope.js) stacked with the LMS/students analytics that used to live on a
-// separate "LMS ▸ Overview" tab (now hidden for this role — see
-// NavigationContainer.jsx — since it's folded into this one page), so
-// everything they have permission to see lives on one "/" dashboard.
-const LMS_SECTION_CONFIG = {
-  ...DASH_CONFIGS.interns,
-  title: "LMS — Candidates & Internships",
-  subtitle: "Enrolment, progress and completion, folded in from LMS ▸ Overview.",
-};
+// an all-zero dashboard. They get their own page instead (2026-12-31): every
+// sidebar tab together — LMS, Support Manager, Admin & Ops — in mixed pie /
+// bar / line charts, with the clicked rows and filters at the bottom
+// (components/dashboard/TabsOverview.jsx). The ticket and LMS dashboards that
+// used to be stacked here are gone for this role.
 
 // "Good Morning, Mamta Kumari" instead of a generic "Executive Overview" —
 // based on the viewer's own local clock, not a fixed server timezone, since
@@ -77,19 +71,31 @@ export default function Dashboard() {
     </>
   );
 
+  // Support (user ask 2026-12-31): the ticket dashboard + the LMS section are replaced by ONE
+  // page over every sidebar tab — mixed pie / bar / line charts, and the clicked data at the
+  // bottom with filters (components/dashboard/TabsOverview.jsx)
+  // HR (user ask 2026-12-31): the same page over HR's own sidebar (HRMS 360 groups)
+  if (currentAdmin?.role === "HR") {
+    return (
+      <TabsOverview
+        set="hr"
+        title={fullName ? `${greetingFor(new Date())}, ${fullName}` : "Dashboard"}
+        subtitle="Every HR tab in one place — people, hiring, attendance, leave, payroll, performance, assets, exits and more. Click any chart, tile or legend and its rows open at the bottom with filters."
+      />
+    );
+  }
+  if (isSupport) {
+    return (
+      <TabsOverview
+        title={fullName ? `${greetingFor(new Date())}, ${fullName}` : "Dashboard"}
+        subtitle="Every tab of your sidebar in one place — tickets, internships, learners, projects, assessments and more. Click any chart, tile or legend and its rows open at the bottom with filters."
+      />
+    );
+  }
+
   return (
     <>
-      <DashboardShell
-        module={isSupport ? "support" : "overview"}
-        config={greetedConfig}
-        live
-        extraActions={raiseTicketActions}
-      />
-      {isSupport && (
-        <div style={{ marginTop: 28 }}>
-          <DashboardShell module="interns" config={LMS_SECTION_CONFIG} live />
-        </div>
-      )}
+      <DashboardShell module="overview" config={greetedConfig} live extraActions={raiseTicketActions} />
       <NewTicketModal open={ticketOpen} onClose={() => setTicketOpen(false)} onAdd={addTicket} />
     </>
   );

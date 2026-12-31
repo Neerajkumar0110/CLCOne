@@ -512,7 +512,9 @@ export default function ModuleScreen({
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     let out = rows.filter((r) => matchTab(r, tab));
-    if (needle) out = out.filter((r) => columns.some((c) => String(c.value(r) ?? '').toLowerCase().includes(needle)) || String(r.email || '').toLowerCase().includes(needle) || (searchExtra && String(searchExtra(r) || '').toLowerCase().includes(needle)));
+    // 'a | b' = either (a unit made of two departments, 2026-12-31)
+    const hit = (r, nd) => columns.some((c) => String(c.value(r) ?? '').toLowerCase().includes(nd)) || String(r.email || '').toLowerCase().includes(nd) || (searchExtra && String(searchExtra(r) || '').toLowerCase().includes(nd));
+    if (needle) { const parts = needle.split(' | ').map((x) => x.trim()).filter(Boolean); out = out.filter((r) => parts.some((nd) => hit(r, nd))); }
     for (const [label, vals] of Object.entries(sel)) if (vals.length && filters[label]) out = out.filter((r) => fvals(filters[label](r)).some((v) => vals.includes(v)));
     if (adv) out = out.filter((r) => testGroup(r, adv, colMap));
     if (sort) {

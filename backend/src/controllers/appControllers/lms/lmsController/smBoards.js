@@ -276,6 +276,18 @@ async function ticketUpdate(req, res) {
     if (b.category === RESTRICTED_TICKET_CATEGORY && !canSeeRestricted(req.admin)) return bad(res, 403, 'Only admins can file into that category.');
     t.category = String(b.category).slice(0, 80);
   }
+  // Edit the ticket itself — subject / description (user ask 2026-12-31: "Raise ticket report me
+  // Edit/Update ka option", Support + owner / Super Admin / Admin). The old text stays in history.
+  if (b.subject !== undefined && String(b.subject).trim() !== String(t.subject || '')) {
+    const s = String(b.subject).trim().slice(0, 200);
+    if (!s) return bad(res, 400, 'Write a subject.');
+    hist('note', t.status, `Subject edited (was: ${String(t.subject || '').slice(0, 200)})`);
+    t.subject = s;
+  }
+  if (b.description !== undefined && String(b.description).trim() !== String(t.description || '').trim()) {
+    hist('note', t.status, 'Description edited');
+    t.description = String(b.description).trim().slice(0, 5000);
+  }
   // Support → a Teacher: waits for owner / Super Admin / Admin approval (2026-12-21)
   const teacherAsk = b.ownerId && req.admin.role === 'Support' && !t.toManagement && mongoose.isValidObjectId(b.ownerId) && String(t.owner || '') !== String(b.ownerId)
     ? await M('Admin').findOne({ _id: b.ownerId, removed: false, enabled: true, role: 'Teacher' }).select('name surname role').lean()

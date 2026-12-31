@@ -224,6 +224,67 @@ function DeleteTicket({ t, onDone, small }) {
 // Support → Teacher transfer waits for owner / Super Admin / Admin approval (2026-12-21)
 const APPROVERS = ['owner', 'Super Admin', 'Admin'];
 
+// Edit / Update a ticket from the list (user ask 2026-12-31): Support, owner, Super Admin, Admin.
+// Subject, description, category, priority and stage in one window.
+const EDITORS = ['Support', 'owner', 'Super Admin', 'Admin'];
+const canEdit = (me, t) => !!me && EDITORS.includes(me.role) && (!t.toMgmt || APPROVERS.includes(me.role));
+function EditTicket({ t, onDone }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const start = (e) => {
+    e.stopPropagation();
+    setF({ subject: t.subject || '', description: t.description || '', category: t.category || '', priority: t.priority || 'Medium', stage: t.stage || 'New' });
+    setOpen(true);
+  };
+  const save = async () => {
+    if (!f.subject.trim()) return message.error('Write a subject.');
+    const body = {};
+    if (f.subject.trim() !== (t.subject || '')) body.subject = f.subject.trim();
+    if (f.description.trim() !== (t.description || '').trim()) body.description = f.description.trim();
+    if (f.category !== t.category) body.category = f.category;
+    if (f.priority !== t.priority) body.priority = f.priority;
+    if (f.stage !== t.stage) body.stage = f.stage;
+    if (!Object.keys(body).length) return setOpen(false);
+    setBusy(true);
+    const r = await lmsApi.smTicketUpdate(t.id, body).catch((e) => ({ success: false, message: errText(e, 'Could not update the ticket.') }));
+    setBusy(false);
+    if (!r || r.success === false) return message.error((r && r.message) || 'Could not update the ticket.');
+    message.success(`${t.code} updated.`);
+    setOpen(false);
+    if (onDone) onDone();
+  };
+  return (
+    <>
+      <button type="button" className="tq-edit" title="Edit / update ticket" aria-label={`Edit ticket ${t.code}`} onClick={start} onKeyDown={(e) => e.stopPropagation()}>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+      </button>
+      {open && f && (
+        <Modal open onCancel={() => setOpen(false)} title={null} footer={null} width={620} centered destroyOnClose rootClassName="tk-edit-root" modalRender={(n) => <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{n}</div>}>
+          <div className="tk-edit">
+            <div className="tk-edit-h">
+              <span className="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg></span>
+              <div><b>Edit / update ticket</b><small>{t.code} · raised by {t.learner || '—'} · {fmtDayTime(t.created)}</small></div>
+            </div>
+            <label className="ld-label">Subject<input className="ld-inp" maxLength={200} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></label>
+            <label className="ld-label">Description<textarea className="ld-inp" rows={5} maxLength={5000} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="What the ticket is about" /></label>
+            <div className="tk-edit-row">
+              <label className="ld-label">Category<select className="ld-inp" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{[...new Set([t.category, ...CATEGORIES].filter(Boolean))].map((c) => <option key={c}>{c}</option>)}</select></label>
+              <label className="ld-label">Priority<select className="ld-inp" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{['Low', 'Medium', 'High', 'Urgent'].map((p) => <option key={p} value={p}>{PRI_LABEL[p] || p}</option>)}</select></label>
+              <label className="ld-label">Status<select className="ld-inp" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>{STAGES.map((s) => <option key={s}>{s}</option>)}</select></label>
+            </div>
+            <p className="tk-edit-note">The old subject stays in the ticket's history. Moving to Resolved closes it for the person who raised it.</p>
+            <div className="tk-edit-f">
+              <button type="button" className="ld-btn2" onClick={() => setOpen(false)}>Cancel</button>
+              <button type="button" className="ld-btn" disabled={busy} onClick={save}>{busy ? 'Updating…' : 'Update ticket'}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
 // owner / Super Admin / Admin comments — everyone who opens the ticket reads them,
 // a new comment moves the ticket to the top of the list (2026-12-21)
 export function TicketComments({ t, onSaved, pop }) {
@@ -936,7 +997,7 @@ function answerOf(t) {
 const ANSWER = { wait: ['Waiting for admin', 'wait'], replied: ['Admin replied', 'rep'], done: ['Resolved', 'done'] };
 
 // one row of the "Sent to admin" view
-function SentRow({ t, isSupport, onOpen }) {
+function SentRow({ t, isSupport, onOpen, me, onDone }) {
   const a = answerOf(t);
   const m = t.mgmt || {};
   const reply = String((a === 'wait' ? '' : m.text) || '').trim();
@@ -948,6 +1009,7 @@ function SentRow({ t, isSupport, onOpen }) {
           <span className="tq-code"><span className="tq-cat">{t.category}{t.area ? ` › ${t.area}` : ''}</span>{t.code}</span>
           <b>{t.subject || '(no subject)'}</b>
           {t.description && <span className="tq-desc">{t.description}</span>}
+          {canEdit(me, t) && <span className="tq-edit-wrap"><EditTicket t={t} onDone={onDone} /></span>}
         </div>
       </td>
       <td>
@@ -1304,7 +1366,7 @@ export default function SMTickets() {
                   {shown.map((t) => {
                     const step = STAGES.indexOf(t.stage);
                     const rowCls = isDone(t) ? 'done' : t.live.state === 'breached' ? 'late' : t.live.state === 'risk' ? 'soon' : '';
-                    if (filter === 'req') return <SentRow key={t.id} t={t} isSupport={isSupport} onOpen={() => show(t.id)} />;
+                    if (filter === 'req') return <SentRow key={t.id} t={t} isSupport={isSupport} onOpen={() => show(t.id)} me={me} onDone={reloadAll} />;
                     return (
                       <tr key={t.id} className={rowCls} tabIndex={0} onClick={() => show(t.id)} onKeyDown={(e) => e.key === 'Enter' && show(t.id)} aria-label={`${t.code} ${t.subject}`}>
                         <td>
@@ -1331,7 +1393,7 @@ export default function SMTickets() {
                           </div>
                         </td>
                         <td><AssignedCell t={t} /></td>
-                        <td><div className="tq-tl"><SlaCell sla={t.sla} withName={t.slaWith} />{APPROVERS.includes((me || {}).role) && <CommentButton t={t} onSaved={reloadAll} />}{canDelete(me) && <DeleteTicket t={t} small onDone={reloadAll} />}</div></td>
+                        <td><div className="tq-tl"><SlaCell sla={t.sla} withName={t.slaWith} />{canEdit(me, t) && <EditTicket t={t} onDone={reloadAll} />}{APPROVERS.includes((me || {}).role) && <CommentButton t={t} onSaved={reloadAll} />}{canDelete(me) && <DeleteTicket t={t} small onDone={reloadAll} />}</div></td>
                       </tr>
                     );
                   })}

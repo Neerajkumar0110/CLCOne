@@ -227,3 +227,175 @@
 .sv3 .sv3-hrs-t td.tot strong { font-size: 14px; color: #3538CD; }
 .sv3 .sv3-hrs-t .pill { font-weight: 700; border-radius: 99px; padding: 2px 9px; }
 .sv3 .sv3-hrs-t .pill.ok { color: #067647; background: #E7F8EE; } .sv3 .sv3-hrs-t .pill.low { color: #B54708; background: #FFF6E5; }
+
+/* Auto Dialer report boxes (user ask 2026-12-31): every part in its own box with a title,
+   ONE shadow only — the outer card has it; boxes and the tiles inside them are flat (border only) */
+.sv3 .sv3-speed:not(.sv3-shared *) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: stretch; }
+.sv3 .sv3-box-h { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid #edf0f4; }
+.sv3 .sv3-box-h > b { font-size: 14px; color: #101828; }
+.sv3 .sv3-box-h > b svg { color: #3538CD; }
+.sv3 .sv3-box-h > span { font-size: 12px; color: #667085; font-weight: 500; }
+.sv3 .card :is(.sv3-speed-card, .sv3-fun, .sv3-hrs):not(.sv3-shared *) { box-shadow: none; border: 1px solid #e6ebf3; background: linear-gradient(160deg, #ffffff 0%, #f8faff 100%); }
+.sv3 .sv3-nl.sv3-speed-card { margin-top: 0; padding-top: 16px; border-top: 1px solid #e6ebf3; }
+.sv3 .card :is(.sv3-gap-people li, .sv3-fun-tile, .sv3-speed-kpis > div, .sv3-live-kpis .kpi):not(.sv3-shared *) { box-shadow: none; }
+.sv3 .card :is(.sv3-gap-people li, .sv3-fun-tile, .sv3-live-kpis .kpi):hover:not(.sv3-shared *) { box-shadow: none; transform: none; border-color: #c7d2fe; background: #fafbff; }
+.sv3 .card .sv3-fun-tile > i, .sv3 .card .sv3-live-kpis .kpi .l i, .sv3 .card .sv3-hrs-t .av { box-shadow: none; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .card :is(.sv3-speed-card, .sv3-fun, .sv3-hrs):not(.sv3-shared *) { background: var(--sv3-soft); border-color: transparent; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-box-h { border-color: rgba(148, 163, 184, .2); }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-box-h > b { color: var(--sv3-text); }
+
+/* Live dialer numbers (user ask 2026-12-31, 2nd pass): boxes in tidy rows, small gaps, same
+   height per row, the SHADOW on each box — so the outer card is flat (no shadow on shadow) */
+.sv3 .card.sv3-live-card:not(.sv3-shared *) { box-shadow: none; background: transparent; border-color: transparent; padding-left: 0; padding-right: 0; }
+.sv3 .sv3-live-card :is(.sv3-speed-card, .sv3-fun, .sv3-hrs, .sv3-live-kpis .kpi):not(.sv3-shared *) {
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 10px 24px -14px rgba(15, 40, 80, .28);
+  border: 1px solid #e6ebf3; background: linear-gradient(160deg, #ffffff 0%, #f8faff 100%); border-radius: 16px;
+}
+.sv3 .sv3-live-card :is(.sv3-speed-card, .sv3-fun, .sv3-hrs):not(.sv3-shared *) { padding: 14px 16px; margin-top: 0; }
+.sv3 .sv3-live-card .sv3-live-kpis .kpi:hover:not(.sv3-shared *) { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16, 24, 40, .06), 0 16px 28px -16px rgba(15, 40, 80, .38); border-color: #c7d2fe; background: linear-gradient(160deg, #ffffff 0%, #f8faff 100%); }
+/* one gap everywhere: 12px between rows and between boxes */
+.sv3 .sv3-live-card .sv3-sec-h { margin: 0 0 8px; }
+.sv3 .sv3-live-card .kpis.sv3-live-kpis { gap: 12px; padding: 2px 2px 6px; align-items: stretch; }
+.sv3 .sv3-live-card .sv3-live-kpis .kpi { height: 100%; display: flex; flex-direction: column; }
+.sv3 .sv3-live-card .sv3-live-kpis .kpi .gauge { margin-top: auto; }
+.sv3 .sv3-live-card .sv3-bx-connect, .sv3 .sv3-live-card .sv3-hrs, .sv3 .sv3-live-card .sv3-fun, .sv3 .sv3-live-card .sv3-speed { margin-top: 12px !important; }
+.sv3 .sv3-live-card .sv3-speed:not(.sv3-shared *) { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+@media (max-width: 900px) { .sv3 .sv3-live-card .sv3-speed:not(.sv3-shared *) { grid-template-columns: 1fr; } }
+/* rows of equal partners: Wait | Every result, Wait per person | New lead, Dial → answered full width */
+.sv3 .sv3-live-card .sv3-bx-wait { order: 1; }
+.sv3 .sv3-live-card .sv3-bx-ratio { order: 2; }
+.sv3 .sv3-live-card .sv3-bx-people { order: 3; }
+.sv3 .sv3-live-card .sv3-bx-nl { order: 4; }
+.sv3 .sv3-live-card .sv3-bx-dial { order: 5; grid-column: 1 / -1; }
+.sv3 .sv3-live-card .sv3-speed > .sv3-speed-card { height: 100%; display: flex; flex-direction: column; }
+.sv3 .sv3-live-card .sv3-nl.sv3-speed-card { border-top: 1px solid #e6ebf3; padding-top: 14px; }
+/* tiles INSIDE a box stay flat (only the box carries a shadow) */
+.sv3 .sv3-live-card :is(.sv3-gap-people li, .sv3-fun-tile, .sv3-speed-kpis > div):not(.sv3-shared *) { box-shadow: none; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-live-card :is(.sv3-speed-card, .sv3-fun, .sv3-hrs, .sv3-live-kpis .kpi):not(.sv3-shared *) { background: var(--sv3-surface); border-color: transparent; }
+
+/* Wait per person (user ask 2026-12-31): compact rows, everything on ONE line with the
+   sidebar open or closed — "123 connected" never wraps, the name gets the room */
+.sv3 .sv3-live-card .sv3-gap-people { gap: 6px; margin-top: 10px; }
+.sv3 .sv3-live-card .sv3-gap-people li { grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1.6fr) auto auto; gap: 10px; padding: 7px 10px; border-radius: 10px; font-size: 12.5px; min-height: 0; }
+.sv3 .sv3-live-card .sv3-gap-people .nm { min-width: 0; }
+.sv3 .sv3-live-card .sv3-gap-people .bar { height: 7px; }
+.sv3 .sv3-live-card .sv3-gap-people .v { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 52px; }
+.sv3 .sv3-live-card .sv3-gap-people small { white-space: nowrap; font-size: 11.5px; padding: 2px 9px; line-height: 1.5; }
+@container (max-width: 380px) { .sv3 .sv3-live-card .sv3-gap-people li { grid-template-columns: minmax(0, 1fr) 40px auto auto; } }
+.sv3 .sv3-live-card .sv3-bx-people { container-type: inline-size; }
+
+/* Dialer hours chart (user ask 2026-12-31): Chart | Table, chart first */
+.sv3 .sv3-hc-tools { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sv3 .sv3-hc-tools .seg button { min-height: 30px; padding: 4px 14px; font-size: 12.5px; }
+.sv3 .sv3-hc { border: 1px solid #edf0f4; border-radius: 14px; background: #fff; padding: 14px 14px 10px; }
+.sv3 .sv3-hc-plot { display: grid; grid-template-columns: 34px 1fr; gap: 6px; }
+.sv3 .sv3-hc-y { position: relative; height: 230px; }
+.sv3 .sv3-hc-y span { position: absolute; right: 2px; transform: translateY(50%); font-size: 10.5px; color: #98A2B3; font-variant-numeric: tabular-nums; }
+.sv3 .sv3-hc-area { position: relative; height: 230px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(90px, 1fr); gap: 10px; padding-bottom: 0; }
+.sv3 .sv3-hc-area .grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #F2F4F7; pointer-events: none; }
+.sv3 .sv3-hc-area .line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed; z-index: 2; pointer-events: none; }
+.sv3 .sv3-hc-area .line.three { border-color: #F79009; }
+.sv3 .sv3-hc-area .line.six { border-color: #12B76A; }
+.sv3 .sv3-hc-area .line span { position: absolute; right: 0; top: -17px; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 99px; background: #fff; }
+.sv3 .sv3-hc-area .line.three span { color: #B54708; } .sv3 .sv3-hc-area .line.six span { color: #067647; }
+.sv3 .sv3-hc-area .day { position: relative; display: flex; flex-direction: column; min-width: 0; z-index: 1; }
+.sv3 .sv3-hc-area .bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 0 4px; border-radius: 10px; transition: background .15s ease; }
+.sv3 .sv3-hc-area .day:hover .bars { background: #F8FAFF; }
+.sv3 .sv3-hc-area .bars span { position: relative; flex: 1 1 0; max-width: 18px; min-width: 5px; border-radius: 4px 4px 0 0; transform-origin: bottom; animation: sv3FunGrow .6s ease both; cursor: default; transition: filter .15s ease; }
+.sv3 .sv3-hc-area .bars span:hover { filter: brightness(1.12) saturate(1.1); }
+.sv3 .sv3-hc-area .bars span em { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); font-style: normal; font-size: 9.5px; font-weight: 700; color: #475467; white-space: nowrap; opacity: 0; transition: opacity .15s ease; }
+.sv3 .sv3-hc-area .day:hover .bars span em { opacity: 1; }
+.sv3 .sv3-hc-area .day small { position: absolute; bottom: -22px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 600; color: #475467; white-space: nowrap; }
+.sv3 .sv3-hc-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 34px; padding-top: 10px; border-top: 1px solid #F2F4F7; }
+.sv3 .sv3-hc-leg span, .sv3 .sv3-hc-h .nm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #344054; font-weight: 600; }
+.sv3 .sv3-hc-leg b { color: #667085; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sv3 .sv3-hc-leg i, .sv3 .sv3-hc-h .nm i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+/* long ranges: one bar per person */
+.sv3 .sv3-hc-h { border: 1px solid #edf0f4; border-radius: 14px; background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.sv3 .sv3-hc-row { display: grid; grid-template-columns: minmax(110px, 180px) 1fr 70px; align-items: center; gap: 10px; }
+.sv3 .sv3-hc-h .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv3 .sv3-hc-h .track { position: relative; height: 12px; border-radius: 99px; background: #F2F4F7; }
+.sv3 .sv3-hc-h .track b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; animation: sv3GapGrow .6s ease both; }
+.sv3 .sv3-hc-h .track b.g { background: linear-gradient(90deg, #2DD4BF, #0F766E); }
+.sv3 .sv3-hc-h .track b.a { background: linear-gradient(90deg, #FDB022, #DC6803); }
+.sv3 .sv3-hc-h .track b.r { background: linear-gradient(90deg, #F97066, #D92D20); }
+.sv3 .sv3-hc-h .ref, .sv3 .sv3-hc-note .ref { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1.5px dashed #F79009; }
+.sv3 .sv3-hc-h .ref.six, .sv3 .sv3-hc-note .ref.six { border-color: #12B76A; }
+.sv3 .sv3-hc-h strong { text-align: right; font-size: 13px; color: #101828; font-variant-numeric: tabular-nums; }
+.sv3 .sv3-hc-note { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #667085; margin-top: 2px; }
+.sv3 .sv3-hc-note .ref { position: relative; display: inline-block; height: 12px; top: 0; margin-left: 6px; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.sv3-hc, .sv3-hc-h) { background: var(--sv3-surface); border-color: transparent; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 .sv3-hc-area .line span { background: var(--sv3-surface); }
+
+/* Dialer hours — one day board (user ask 2026-12-31) */
+.sv3 .sv3-hd { border: 1px solid #edf0f4; border-radius: 14px; background: #fff; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sv3 .sv3-hd-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .sv3 .sv3-hd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sv3 .sv3-hd-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid #e6ebf3; background: linear-gradient(140deg, #fff 30%, #eef4ff 100%); animation: sv3FunIn .4s ease both; }
+.sv3 .sv3-hd-kpis > div.green { background: linear-gradient(140deg, #fff 30%, #e6f7f4 100%); border-color: #d7ebe7; }
+.sv3 .sv3-hd-kpis > div.red { background: linear-gradient(140deg, #fff 30%, #fdecec 100%); border-color: #f5cccc; }
+.sv3 .sv3-hd-kpis > div.amber { background: linear-gradient(140deg, #fff 30%, #fff4e5 100%); border-color: #f3e3d3; }
+.sv3 .sv3-hd-kpis small { font-size: 11px; font-weight: 700; color: #5b6b79; text-transform: uppercase; letter-spacing: .04em; }
+.sv3 .sv3-hd-kpis strong { font: 700 20px/1.15 'Space Grotesk', Inter, sans-serif; color: #0f1e2b; }
+.sv3 .sv3-hd-kpis .red strong { color: #B42318; }
+.sv3 .sv3-hd-kpis span { font-size: 11.5px; color: #667085; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv3 .sv3-hd-scale, .sv3 .sv3-hd-list li { display: grid; grid-template-columns: minmax(170px, 230px) 1fr 92px 150px; gap: 12px; align-items: center; }
+.sv3 .sv3-hd-scale { height: 14px; margin-top: 2px; }
+.sv3 .sv3-hd-scale .ax { position: relative; height: 14px; }
+.sv3 .sv3-hd-scale em { position: absolute; transform: translateX(-50%); font-style: normal; font-size: 10.5px; color: #98A2B3; font-variant-numeric: tabular-nums; }
+.sv3 .sv3-hd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sv3 .sv3-hd-list li { padding: 8px 10px; border-radius: 12px; border: 1px solid #f0f2f6; background: linear-gradient(90deg, #fff, #fbfcff); animation: sv3FunIn .4s ease both; transition: border-color .15s ease, background .15s ease; }
+.sv3 .sv3-hd-list li:hover { border-color: #c7d2fe; background: #f8faff; }
+.sv3 .sv3-hd-list .who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.sv3 .sv3-hd-list .rk { flex: none; width: 20px; font-size: 11px; font-weight: 700; color: #98A2B3; text-align: center; }
+.sv3 .sv3-hd-list li:nth-child(-n+3) .rk { color: #3538CD; }
+.sv3 .sv3-hd-list .av { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
+.sv3 .sv3-hd-list .nm { display: flex; flex-direction: column; min-width: 0; }
+.sv3 .sv3-hd-list .nm b { font-size: 13px; color: #101828; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv3 .sv3-hd-list .nm small { font-size: 11px; color: #98A2B3; white-space: nowrap; }
+.sv3 .sv3-hd-list .track { position: relative; height: 14px; border-radius: 99px; background: #F2F4F7; }
+.sv3 .sv3-hd-list .track b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; animation: sv3GapGrow .7s ease both; }
+.sv3 .sv3-hd-list .track b.g { background: linear-gradient(90deg, #5EEAD4, #0F766E); }
+.sv3 .sv3-hd-list .track b.a { background: linear-gradient(90deg, #FEC84B, #DC6803); }
+.sv3 .sv3-hd-list .track b.r { background: linear-gradient(90deg, #FDA29B, #D92D20); }
+.sv3 .sv3-hd-list .ref { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px dashed #F79009; z-index: 1; }
+.sv3 .sv3-hd-list .ref.six { border-color: #12B76A; }
+.sv3 .sv3-hd-list .val { display: flex; flex-direction: column; align-items: flex-end; }
+.sv3 .sv3-hd-list .val strong { font-size: 14px; font-variant-numeric: tabular-nums; }
+.sv3 .sv3-hd-list .val strong.g { color: #067647; } .sv3 .sv3-hd-list .val strong.a { color: #B54708; } .sv3 .sv3-hd-list .val strong.r { color: #B42318; }
+.sv3 .sv3-hd-list .val small { font-size: 10.5px; color: #98A2B3; white-space: nowrap; }
+.sv3 .sv3-hd-list .chips { display: flex; gap: 5px; justify-content: flex-end; }
+.sv3 .sv3-hd-list .chips i { font-style: normal; font-size: 11px; font-weight: 600; white-space: nowrap; padding: 2px 8px; border-radius: 99px; color: #344054; background: #F2F4F7; }
+.sv3 .sv3-hd-list .chips i.ok { color: #067647; background: #E7F8EE; } .sv3 .sv3-hd-list .chips i.low { color: #B54708; background: #FFF6E5; }
+.sv3 .sv3-hd-lg { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; }
+.sv3 .sv3-hd-lg i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-left: 5px; }
+.sv3 .sv3-hd-lg i.g { background: #0F766E; } .sv3 .sv3-hd-lg i.a { background: #F59E0B; } .sv3 .sv3-hd-lg i.r { background: #DC2626; }
+@media (max-width: 1100px) { .sv3 .sv3-hd-scale, .sv3 .sv3-hd-list li { grid-template-columns: minmax(140px, 190px) 1fr 80px; } .sv3 .sv3-hd-list .chips, .sv3 .sv3-hd-scale > span:last-child { display: none; } }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.sv3-hd, .sv3-hd-list li, .sv3-hd-kpis > div) { background: var(--sv3-surface); border-color: transparent; }
+:root[data-palette]:not([data-palette='blueLight']) .sv3 :is(.sv3-hd-list .nm b, .sv3-hd-kpis strong) { color: var(--sv3-text); }
+
+/* Dialer hours one-day board — compact sizes (user ask 2026-12-31: "bahut bada dikh raha hai") */
+.sv3 .sv3-hd { padding: 10px 12px; gap: 8px; }
+.sv3 .sv3-hd-kpis { gap: 8px; }
+.sv3 .sv3-hd-kpis > div { padding: 7px 10px; border-radius: 10px; gap: 0; }
+.sv3 .sv3-hd-kpis small { font-size: 10px; letter-spacing: .03em; }
+.sv3 .sv3-hd-kpis strong { font-size: 16px; line-height: 1.25; }
+.sv3 .sv3-hd-kpis span { font-size: 10.5px; }
+.sv3 .sv3-hd-scale, .sv3 .sv3-hd-list li { grid-template-columns: minmax(150px, 200px) 1fr 74px 128px; gap: 10px; }
+.sv3 .sv3-hd-scale { height: 12px; margin-top: 0; }
+.sv3 .sv3-hd-scale em { font-size: 9.5px; }
+.sv3 .sv3-hd-list { gap: 4px; }
+.sv3 .sv3-hd-list li { padding: 4px 8px; border-radius: 9px; }
+.sv3 .sv3-hd-list .who { gap: 7px; }
+.sv3 .sv3-hd-list .rk { width: 14px; font-size: 10px; }
+.sv3 .sv3-hd-list .av { width: 22px; height: 22px; border-radius: 7px; font-size: 11px; }
+.sv3 .sv3-hd-list .nm b { font-size: 12px; line-height: 1.2; }
+.sv3 .sv3-hd-list .nm small { font-size: 10px; line-height: 1.2; }
+.sv3 .sv3-hd-list .track { height: 9px; }
+.sv3 .sv3-hd-list .ref { top: -3px; bottom: -3px; }
+.sv3 .sv3-hd-list .val strong { font-size: 12.5px; line-height: 1.2; }
+.sv3 .sv3-hd-list .val small { font-size: 9.5px; line-height: 1.2; }
+.sv3 .sv3-hd-list .chips { gap: 4px; }
+.sv3 .sv3-hd-list .chips i { font-size: 10px; padding: 1px 7px; }
+.sv3 .sv3-hd .sv3-hc-note { font-size: 10.5px; margin-top: 0; }
+@media (max-width: 1100px) { .sv3 .sv3-hd-scale, .sv3 .sv3-hd-list li { grid-template-columns: minmax(130px, 170px) 1fr 70px; } }

@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   CheckSquareOutlined, PlusOutlined, CustomerServiceOutlined, AppstoreOutlined, FieldTimeOutlined, UserOutlined,
   CalendarOutlined, DeleteOutlined, EditOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined, ReloadOutlined, TableOutlined, SearchOutlined, SendOutlined, FilterOutlined,
-  RiseOutlined, DollarOutlined, TeamOutlined, CodeOutlined, ReadOutlined, ApartmentOutlined, PaperClipOutlined,
+  RiseOutlined, DollarOutlined, TeamOutlined, CodeOutlined, ReadOutlined, ApartmentOutlined, PaperClipOutlined, FlagOutlined, LinkOutlined,
 } from '@ant-design/icons';
 import { useSelector } from 'react-redux';
 import { selectCurrentAdmin } from '@/redux/auth/selectors';
@@ -73,7 +73,7 @@ const rowLine = (t, r) => {
   const txt = sh.cols.filter((c) => c.type !== 'result').map((c) => String(r[c.key] || '').trim()).filter(Boolean);
   return `• ${txt.join(' — ').slice(0, 160)}${res.length ? ` [${res.join(', ')}]` : ''}`;
 };
-const EMPTY = { fromSheet: '', title: '', desc: '', assigneeId: '', dept: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '', tplId: '', targets: {}, targetFrom: ist(0), attachments: [] };
+const EMPTY = { fromSheet: '', title: '', desc: '', assigneeId: '', dept: '', panel: 'CRM', panelOther: '', hours: 2, mins: 0, due: ist(1), priority: 'Medium', sheet: 'testing', ticketId: '', ticketLabel: '', tplId: '', targets: {}, targetFrom: ist(0), attachments: [], project: '', milestone: '', dependsOn: '' };
 // Sales targets a task can carry (2026-12-14) — same keys as backend services/hr/taskTargets.js
 export const TARGET_METRICS = [
   ['calls', 'Calls made'], ['connected', 'Connected leads'], ['talkMin', 'Talk time (min)'], ['responses', 'Leads responded'],
@@ -130,7 +130,7 @@ function TeacherPick({ f, setF, meId, batches = [], itHead, locked }) {
   );
 }
 
-function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false, heads = {}, onHeadChange, headOf = '', meId = '', batches = [], itHead = null, sheets = [] }) {
+function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false, heads = {}, onHeadChange, headOf = '', meId = '', batches = [], itHead = null, sheets = [], openTasks = [] }) {
   const [f, setF] = useState(EMPTY);
   const [headEdit, setHeadEdit] = useState(false);
   const ftoast = useToast();
@@ -234,7 +234,7 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
                   <b>{head ? <>{head.name} <em>{head.role}</em></> : `No one in ${deptName(f.dept)} yet`}</b>
                 )}
               </div>
-              {!headEdit && inDept.length > 0 && <button type="button" className="tm-dhead-btn" onClick={() => setHeadEdit(true)}>Change head</button>}
+              {!headEdit && inDept.length > 0 && onHeadChange && <button type="button" className="tm-dhead-btn" onClick={() => setHeadEdit(true)}>Change head</button>}
             </div>}
             {toHead && inDept.length > 0 && (
               <div className="tm-dtypes tm-givto">
@@ -404,6 +404,21 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
             </div>
           </div>
         ) : null}
+        {!salesMode && (
+          // project plan (2026-12-31): project, milestone and the task this one has to wait for
+          <div className="tm-f full tm-plan">
+            <label><span><AppstoreOutlined /> Project <em>(optional)</em></span><input className="e-fld" value={f.project || ''} onChange={set('project')} placeholder="e.g. LMS 2.0, CRM mobile app" maxLength={60} list="tm-projects" /></label>
+            <label><span><FlagOutlined /> Milestone <em>(optional)</em></span><input className="e-fld" value={f.milestone || ''} onChange={set('milestone')} placeholder="e.g. Phase 1 · Beta release" maxLength={60} list="tm-milestones" /></label>
+            <label><span><LinkOutlined /> Depends on <em>(optional)</em></span>
+              <select className="e-fld" value={f.dependsOn || ''} onChange={set('dependsOn')}>
+                <option value="">Nothing — can start now</option>
+                {openTasks.filter((t) => t.id !== (initial && initial.id)).map((t) => <option key={t.id} value={t.id}>{String(t.title || 'Task').slice(0, 60)}{t.assigneeName ? ` · ${t.assigneeName}` : ''}</option>)}
+              </select>
+            </label>
+            <datalist id="tm-projects">{[...new Set(openTasks.map((t) => t.project).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
+            <datalist id="tm-milestones">{[...new Set(openTasks.map((t) => t.milestone).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
+          </div>
+        )}
         <div className="tm-f"><span>Priority</span>
           <div className="tm-seg">{['Low', 'Medium', 'High'].map((p) => <button key={p} type="button" className={f.priority === p ? 'on' : ''} style={{ '--c': PRIORITY_C[p] }} onClick={() => setF((x) => ({ ...x, priority: p }))}>{p}</button>)}</div>
         </div>
@@ -445,7 +460,7 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
       <div className="tm-acts">
         <span>{ok ? <>Goes to <b>{toBatch ? `all ${toBatch.length} candidates of ${f.assigneeId.slice(6)}` : toHeads ? `every department head (${headPeople.length}) — they can pass it to their team` : f.assigneeId === 'all:*' ? `everyone in every department (${inDept.length})` : toAll ? `everyone in ${deptName(f.assigneeId.slice(4))} (${inDept.length})` : who ? (String(who._id) === String(meId) ? 'you' : who.name) : ''}</b>{teacher && itHead && who && String(who._id) === String(itHead.id) ? ' (IT head)' : ''}{who && who.batch ? ` · ${who.batch}` : ''}{head && who && String(head.id) === String(who._id) ? ` (${deptName(f.dept)} head)` : ''}{form && f.taskType ? <> · <b>{f.taskType}</b></> : null} ·<b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('c:') ? f.panel.slice(2) : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> {salesMode ? <> · due <b>{fmtDue(f.due)}</b></> : <> · <b>{fmtTime(timeMin)}</b></>}</> : toHead && headOf ? `Fill the task and pick who in your ${deptName(f.dept)} team gets it` : toHead ? `Fill the task and pick who gets it — ${head ? `${head.name} (${deptName(f.dept)} head)` : 'the head'} or anyone in ${deptName(f.dept)}` : salesMode ? 'Fill the task and pick who does it' : 'Fill the task, employee, panel and time'}</span>
         <button type="button" className="e-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="e-btn p" disabled={!ok || uploading} title={uploading ? 'Wait — files are still uploading' : undefined} onClick={() => onSave({ ...f, attachments: Array.isArray(f.attachments) ? f.attachments : [], ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.dept || who.department : '', targets: isSales ? cleanTargets(f.targets) : {}, toPeople: toBatch && toBatch.length ? toBatch : toHeads ? headPeople : toAll ? inDept : null, ...(form ? { dept: f.dept, taskType: f.taskType || '', deptFields: Object.fromEntries(Object.entries(f.deptFields || {}).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, String(v).trim()])), viaHead: !!(head && String(head.id) === String(f.assigneeId)) } : { dept: '', taskType: '', deptFields: {}, viaHead: false }) })}>
+        <button type="button" className="e-btn p" disabled={!ok || uploading} title={uploading ? 'Wait — files are still uploading' : undefined} onClick={() => onSave({ ...f, dependsOnTitle: f.dependsOn ? String((openTasks.find((t) => t.id === f.dependsOn) || {}).title || '') : '', attachments: Array.isArray(f.attachments) ? f.attachments : [], ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.dept || who.department : '', targets: isSales ? cleanTargets(f.targets) : {}, toPeople: toBatch && toBatch.length ? toBatch : toHeads ? headPeople : toAll ? inDept : null, ...(form ? { dept: f.dept, taskType: f.taskType || '', deptFields: Object.fromEntries(Object.entries(f.deptFields || {}).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, String(v).trim()])), viaHead: !!(head && String(head.id) === String(f.assigneeId)) } : { dept: '', taskType: '', deptFields: {}, viaHead: false }) })}>
           <CheckSquareOutlined /> {initial && initial.id ? 'Save' : 'Assign task'}
         </button>
       </div>
@@ -463,7 +478,10 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   const isTL = !!(me && me.role === 'Team Leader');
   const headOf = head ? (isTL ? 'Sales' : (lite && lite.headOf) || '') : '';
   const leader = leaderProp || (head && (headOf === 'Sales' || isTL));
-  const headDept = head && !leader ? headOf : '';
+  // the AI Product and Engineering Manager (2026-12-31): every team — the admin's form (department
+  // picker, heads), limited by the server to staff; never deletes
+  const allMgr = !!head && !isTL && headOf === 'All';
+  const headDept = head && !leader && !allMgr ? headOf : '';
   const limited = leader || head;
   const people = lite && lite.list;
   // department heads (2026-12-18) — the server picks one per department; owner / SA / Admin may change it
@@ -589,7 +607,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   const personOf = (t) => (people || []).find((p) => String(p._id) === String(t.assigneeId)) || {};
   const deptOf = (t) => t.dept || t.assigneeDept || personOf(t).dept || personOf(t).department || 'Unassigned';
   // a head's Team tasks show only what they GAVE — what they got is in the "Given to me" tab (2026-12-21)
-  const everyAssigned = tasks.filter((t) => t.assigneeId && (!head || mine(t) || (!!me && String(t.passedById || '') === String(me._id))));
+  const everyAssigned = tasks.filter((t) => t.assigneeId && (!head || allMgr || mine(t) || (!!me && String(t.assigneeId || '') === String(me._id)) || (!!me && String(t.passedById || '') === String(me._id))));
   const allAssigned = dept ? everyAssigned.filter((t) => deptOf(t) === dept) : everyAssigned;
   const nSales = allAssigned.filter(isSalesTask).length;
   const assigned = teacher ? allAssigned : allAssigned.filter((t) => (kindTab === 'sales') === isSalesTask(t));
@@ -612,7 +630,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   }), [tasks, kindTab, prog, dept]); // eslint-disable-line react-hooks/exhaustive-deps
   const deptCards = useMemo(() => {
     const kindOk = (t) => teacher || (kindTab === 'sales') === isSalesTask(t);
-    const names = new Set([...(teacher || limited ? [] : Object.keys(DEPT_FORMS)), ...(people || []).map((p) => p.dept || p.department).filter(Boolean)]);
+    const names = new Set([...(teacher || (limited && !allMgr) ? [] : Object.keys(DEPT_FORMS)), ...(people || []).map((p) => p.dept || p.department).filter(Boolean)]);
     everyAssigned.forEach((t) => names.add(deptOf(t)));
     return [...names]
       .map((name) => {
@@ -786,8 +804,8 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   return (
     <div className="tm tm-v2 td-page">
       <TaskHero
-        title={leader ? 'Team Tasks' : headDept ? `${deptName(headDept)} Team Tasks` : 'Task Manager'}
-        subtitle={headDept ? `You head ${deptName(headDept)} — plan, assign and track your team's work.` : leader ? 'Plan, assign and track work and Sales targets for your team.' : 'Plan, assign, track and complete work—across teams, projects and modules.'}
+        title={allMgr ? 'Team Task Manager' : leader ? 'Team Tasks' : headDept ? `${deptName(headDept)} Team Tasks` : 'Task Manager'}
+        subtitle={allMgr ? 'You manage every team — plan, assign, reassign and track everyone\'s work, projects and milestones.' : headDept ? `You head ${deptName(headDept)} — plan, assign and track your team's work.` : leader ? 'Plan, assign and track work and Sales targets for your team.' : 'Plan, assign, track and complete work—across teams, projects and modules.'}
         tasks={everyAssigned}
         view={view}
         setView={setView}
@@ -828,7 +846,7 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           </div>
         </Modal>
       )}
-      <AssignModal sheets={(tasks || []).filter((t) => !isSalesTask(t) && sheetIssues(t).length > 0 && (t.status === 'Submitted' || t.status === 'Done' || t.status === 'Changes needed' || t.status === 'In progress')).sort((a, b) => String(b.submittedAt || b.assignedAt || '').localeCompare(String(a.submittedAt || a.assignedAt || ''))).slice(0, 40)} open={!!modal} onClose={() => setModal(null)} people={people} heads={teacher || limited ? {} : heads} onHeadChange={changeHead} initial={modal && modal.initial} onSave={save} teacher={teacher} leader={leader} headOf={headDept} meId={me && me._id} batches={(lite && lite.batches) || []} itHead={lite && lite.itHead} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
+      <AssignModal sheets={(tasks || []).filter((t) => !isSalesTask(t) && sheetIssues(t).length > 0 && (t.status === 'Submitted' || t.status === 'Done' || t.status === 'Changes needed' || t.status === 'In progress')).sort((a, b) => String(b.submittedAt || b.assignedAt || '').localeCompare(String(a.submittedAt || a.assignedAt || ''))).slice(0, 40)} open={!!modal} onClose={() => setModal(null)} people={people} heads={teacher || (limited && !allMgr) ? {} : heads} onHeadChange={allMgr ? null : changeHead} openTasks={(tasks || []).filter((t) => !isClosed(t) && !isSalesTask(t)).slice(0, 200)} initial={modal && modal.initial} onSave={save} teacher={teacher} leader={leader} headOf={headDept} meId={me && me._id} batches={(lite && lite.batches) || []} itHead={lite && lite.itHead} customPanels={[...new Set((tasks || []).map((t) => t.panel).filter((p) => p && !PANELS.includes(p) && !String(p).startsWith("Login as")))]} />
     </div>
   );
 }

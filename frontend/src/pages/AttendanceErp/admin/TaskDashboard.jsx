@@ -643,6 +643,9 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
       }).sort((a, b) => b.total - a.total);
     };
     const byTeam = rowsBy(deptOf, (t) => deptName(deptOf(t)));
+    // project & milestone progress (2026-12-31) — only tasks that name a project
+    const planKey = (t) => (t.project ? `${t.project}${t.milestone ? ` · ${t.milestone}` : ''}` : '');
+    const byProject = rowsBy(planKey, planKey).filter((r) => r.key);
     // every person shows (2026-12-21 user ask) — me, department heads and all employees, even with no task
     const headOfId = {};
     Object.entries(heads || {}).forEach(([d, h]) => { if (h && h.id) (headOfId[String(h.id)] = headOfId[String(h.id)] || []).push(d); });
@@ -660,18 +663,18 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
       .sort((a, b) => (b.me - a.me) || (b.heads.length - a.heads.length) || (b.total - a.total) || (b.given - a.given) || String(a.label).localeCompare(String(b.label)));
     const csv = () => {
       const q = (v) => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-      const lines = [['Task', 'Team', 'Project', 'Priority', 'Status', 'Assigned to', 'Given by', 'Given on', 'Due', 'Progress %'].join(',')]
-        .concat(list.map((t) => [t.title, deptName(deptOf(t)), t.panel, t.priority || 'Medium', isOver(t) ? 'Overdue' : STL[t.status] || t.status, t.assigneeName, t.from, createdKey(t), t.due, pctOf(t)].map(q).join(',')));
+      const lines = [['Task', 'Team', 'Panel', 'Priority', 'Status', 'Assigned to', 'Given by', 'Given on', 'Due', 'Progress %', 'Project', 'Milestone', 'Waits for'].join(',')]
+        .concat(list.map((t) => [t.title, deptName(deptOf(t)), t.panel, t.priority || 'Medium', isOver(t) ? 'Overdue' : STL[t.status] || t.status, t.assigneeName, t.from, createdKey(t), t.due, pctOf(t), t.project || '', t.milestone || '', t.dependsOn ? t.dependsOnTitle || '' : ''].map(q).join(',')));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
       a.download = `tasks-${tk}.csv`; a.click();
     };
-    const Table = ({ title, rows, person }) => (
+    const Table = ({ title, rows, person, first = 'Team' }) => (
       <section className="td-card">
         <div className="td-card-h"><b>{title}</b>{person && <input className="td-psearch" value={personQ} onChange={(e) => setPersonQ(e.target.value)} placeholder="Search a person…" />}<small>{rows.length} {person ? (rows.length === 1 ? 'person' : 'people') : rows.length === 1 ? 'row' : 'rows'}</small></div>
         <div className="td-tbl-w">
           <table className="td-tbl">
-            <thead><tr><th>{person ? 'Person' : 'Team'}</th>{person && <th>Given</th>}<th>Total</th><th>Open</th><th>Overdue</th><th>Completed</th><th>Completion</th><th>On time</th><th>Time planned</th></tr></thead>
+            <thead><tr><th>{person ? 'Person' : first}</th>{person && <th>Given</th>}<th>Total</th><th>Open</th><th>Overdue</th><th>Completed</th><th>Completion</th><th>On time</th><th>Time planned</th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={9} className="td-empty">{person ? 'No person found' : 'No task in this range'}</td></tr>}
               {rows.map((r) => (
@@ -693,6 +696,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
         {filters}
         <div className="td-rep-acts"><span>{list.length} task{list.length === 1 ? '' : 's'} in this view</span><button type="button" className="td-btn ghost" onClick={csv} disabled={!list.length}><DownloadOutlined /> Download CSV</button></div>
         <Table title="By team" rows={byTeam} />
+        {byProject.length > 0 && <Table title="By project & milestone" rows={byProject} first="Project · milestone" />}
         <Table title="By person" rows={byPerson} person />
         {detail}
       </div>

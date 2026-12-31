@@ -176,6 +176,8 @@ async function teamIds(me) {
   if (dept) (await H().deptMemberIds(dept)).forEach((x) => ids.add(String(x)));
   if (me.role === 'Team Leader') ((await require('../access/salesScope').teamLeaderIds(me).catch(() => null)) || []).forEach((x) => ids.add(String(x)));
   ids.delete(String(me._id));
+  // the AI Product and Engineering Manager (2026-12-31) sees every staff member's tasks — the owner's too
+  if (dept === H().ALL_DEPT) return [...ids].filter(oid);
   // only people below me on the Sales ladder (2026-12-22): a TL never sees the Sales Manager's or another TL's tasks
   return belowMe(me, [...ids].filter(oid));
 }
@@ -385,6 +387,7 @@ async function passScope(me) {
     let ids = (await H().deptMemberIds(dept)).map(String);
     // the AI Development (LMS) head's team = the teachers + every candidate of every batch (2026-12-22)
     if (dept === 'LMS') ids = [...new Set([...ids, ...(await require('./taskLearners').batches()).list.flatMap((b) => b.learners.map((l) => String(l._id)))])];
+    if (dept === H().ALL_DEPT) return { label: dept, title: 'Team manager', ids }; // every staff member, the owner too (2026-12-31)
     return { label: dept, title: `${dept} head`, ids: await belowMe(me, ids) };
   }
   if (me && me.role === 'Team Leader' && !me.demoAccount) {

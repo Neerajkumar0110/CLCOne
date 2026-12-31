@@ -57,6 +57,41 @@ function looksLikeImage(file) {
 
 const shape = (a) => ({ _id: a._id, name: a.name, surname: a.surname, email: a.email, photo: a.photo || '', role: a.role });
 
+// designation / department / code / joining date from HR: the Attendance ERP profile
+// first, then the HR employee record of the same email
+async function hrDetails(a) {
+  const out = { designation: '', department: '', employeeCode: '', joiningDate: null, employmentType: '', workLocation: '', manager: null };
+  try {
+    const p = await mongoose.model('ErpProfile').findOne({ admin: a._id }).select('designation department employeeCode joiningDate reportsTo').lean();
+    if (p) {
+      Object.assign(out, { designation: p.designation || '', department: p.department || '', employeeCode: p.employeeCode || '', joiningDate: p.joiningDate || null });
+      if (p.reportsTo && !a.reportsTo) {
+        const m = await Admin().findById(p.reportsTo).select('name surname role').lean();
+        if (m) out.manager = { name: [m.name, m.surname].filter(Boolean).join(' '), role: m.role };
+      }
+    }
+    if (a.email) {
+      const e = await mongoose
+        .model('Employee')
+        .findOne({ email: new RegExp(`^${escRx(String(a.email).trim())}$`, 'i'), removed: { $ne: true } })
+        .select('designation department employeeId dateOfJoining employmentType workLocation reportingManager')
+        .lean();
+      if (e) {
+        out.designation = out.designation || e.designation || '';
+        out.department = out.department || e.department || '';
+        out.employeeCode = out.employeeCode || e.employeeId || '';
+        out.joiningDate = out.joiningDate || e.dateOfJoining || null;
+        out.employmentType = e.employmentType || '';
+        out.workLocation = e.workLocation || '';
+        if (!a.reportsTo && !out.manager && e.reportingManager) out.manager = { name: e.reportingManager, role: '' };
+      }
+    }
+  } catch (e) {
+    /* HR models not loaded on this server — the login details still show */
+  }
+  return out;
+}
+
 // GET /admin/profile/me
 async function me(req, res) {
   const a = await Admin().findOne({ _id: req.admin._id, removed: { $ne: true } }).select('-__v').lean();
@@ -65,6 +100,9 @@ async function me(req, res) {
     a.reportsTo ? Admin().findOne({ _id: a.reportsTo }).select('name surname role').lean() : null,
     Admin().find({ ...sameEmail(a.email), _id: { $ne: a._id } }).select('role enabled created').lean(),
   ]);
+  // HR details (2026-12-31): the designation HR set, not the login role — the profile showed
+  // "Support" (the role) where the person's designation belongs
+  const hr = await hrDetails(a);
   return res.status(200).json({
     success: true,
     message: 'ok',
@@ -79,12 +117,18 @@ async function me(req, res) {
       salesFullAccess: !!(a.salesFullAccess && a.role === 'Team Leader'),
       subRole: a.subRole || '',
       jobTitle: a.jobTitle || '',
+      designation: hr.designation,
+      department: hr.department,
+      employeeCode: hr.employeeCode,
+      joiningDate: hr.joiningDate,
+      employmentType: hr.employmentType,
+      workLocation: hr.workLocation,
       enabled: !!a.enabled,
       businessName: a.businessName || '',
       businessSegment: a.businessSegment || '',
       created: a.created,
       lastSeenAt: a.lastSeenAt || null,
-      reportsTo: manager ? { name: [manager.name, manager.surname].filter(Boolean).join(' '), role: manager.role } : null,
+      reportsTo: manager ? { name: [manager.name, manager.surname].filter(Boolean).join(' '), role: manager.role } : hr.manager,
       linkedAccounts: linked.map((l) => ({ role: l.role, enabled: !!l.enabled, created: l.created })),
     },
   });

@@ -17,6 +17,9 @@ import {
   ClockCircleOutlined,
   SafetyCertificateOutlined,
   LinkOutlined,
+  IdcardOutlined,
+  ApartmentOutlined,
+  NumberOutlined,
 } from '@ant-design/icons';
 
 import { useProfileContext } from '@/context/profileContext';
@@ -43,13 +46,13 @@ const ago = (d) => {
 };
 const roleLabel = (r) => (r === 'owner' ? 'Owner' : r || '—');
 
-function Row({ icon, label, value }) {
+function Row({ icon, label, value, muted }) {
   return (
     <div className="pf-row">
       <span className="pf-row-ic" aria-hidden="true">{icon}</span>
       <div className="pf-row-tx">
         <span className="pf-row-lb">{label}</span>
-        <span className="pf-row-vl" title={typeof value === 'string' ? value : undefined}>{value || '—'}</span>
+        <span className={`pf-row-vl${muted ? ' muted' : ''}`} title={typeof value === 'string' ? value : undefined}>{value || '—'}</span>
       </div>
     </div>
   );
@@ -88,6 +91,7 @@ export default function AdminInfo() {
   const d = me || { name: current?.name, surname: current?.surname, email: current?.email, role: current?.role, photo: current?.photo };
   const photo = d.photo ? FILE_BASE_URL + d.photo : undefined;
   const fullName = [d.name, d.surname].filter(Boolean).join(' ');
+  const designation = (me && (me.designation || me.jobTitle)) || '';
 
   const pick = () => fileRef.current && fileRef.current.click();
   const onFile = async (e) => {
@@ -143,9 +147,22 @@ export default function AdminInfo() {
         </div>
         <div className="pf-id">
           <h1 className="pf-name">{fullName || 'My account'}</h1>
+          {/* the designation HR set — the login role is only a chip below (2026-12-31) */}
+          {me ? (
+            designation ? (
+              <div className="pf-desig">
+                <IdcardOutlined /> {designation}
+                {me.department ? <small>· {me.department}</small> : null}
+              </div>
+            ) : (
+              <div className="pf-desig none">
+                <IdcardOutlined /> Designation not set yet — HR adds it in HRMS › Employees
+              </div>
+            )
+          ) : null}
           <div className="pf-meta">
-            <span className="pf-chip">{roleLabel(d.role)}</span>
-            {d.jobTitle ? <span className="pf-chip soft">{d.jobTitle}</span> : null}
+            <span className="pf-chip role" title="Login role — what you can open in the CRM">{roleLabel(d.role)} access</span>
+            {me && me.employeeCode ? <span className="pf-chip soft">{me.employeeCode}</span> : null}
             {d.subRole ? <span className="pf-chip soft">{d.subRole}</span> : null}
             {me ? <span className={`pf-dot ${me.enabled ? 'on' : ''}`}>{me.enabled ? 'Active' : 'Disabled'}</span> : null}
           </div>
@@ -197,9 +214,14 @@ export default function AdminInfo() {
           </section>
           <section className="pf-card">
             <h2>Work</h2>
-            <Row icon={<SafetyCertificateOutlined />} label="Role" value={roleLabel(me.role)} />
-            <Row icon={<TeamOutlined />} label="Reports to" value={me.reportsTo ? `${me.reportsTo.name} · ${roleLabel(me.reportsTo.role)}` : ''} />
-            <Row icon={<TeamOutlined />} label="Business" value={[me.businessName, me.businessSegment].filter(Boolean).join(' · ')} />
+            <Row icon={<IdcardOutlined />} label="Designation" value={designation || 'Not set yet'} muted={!designation} />
+            <Row icon={<ApartmentOutlined />} label="Department" value={me.department} />
+            {me.employeeCode ? <Row icon={<NumberOutlined />} label="Employee code" value={me.employeeCode} /> : null}
+            {me.joiningDate ? <Row icon={<CalendarOutlined />} label="Joined" value={fmtDate(me.joiningDate)} /> : null}
+            {me.employmentType || me.workLocation ? <Row icon={<ClockCircleOutlined />} label="Employment" value={[me.employmentType, me.workLocation].filter(Boolean).join(' · ')} /> : null}
+            <Row icon={<TeamOutlined />} label="Reports to" value={me.reportsTo ? [me.reportsTo.name, me.reportsTo.role ? roleLabel(me.reportsTo.role) : ''].filter(Boolean).join(' · ') : ''} />
+            <Row icon={<SafetyCertificateOutlined />} label="Login role (access)" value={roleLabel(me.role)} />
+            {me.businessName || me.businessSegment ? <Row icon={<TeamOutlined />} label="Business" value={[me.businessName, me.businessSegment].filter(Boolean).join(' · ')} /> : null}
           </section>
           <section className="pf-card">
             <h2>Account</h2>

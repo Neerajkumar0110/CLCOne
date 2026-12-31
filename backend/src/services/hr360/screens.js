@@ -7,7 +7,10 @@ const { loadPeople, istDayKey, lc, PAY_ROLES } = require('./people');
 const M = (n) => mongoose.model(n);
 const DAY = 86400000;
 const OPEN_STAGES = ['Applied', 'Screening', 'Shortlisted', 'Interview', 'Assessment', 'Offer', 'On Hold'];
-const ROLE_RANK = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Manager', 'HR', 'Finance', 'Team Leader', 'Assistant Team Leader', 'Senior Executive'];
+// Teacher (the Academic Instructor) heads the AI + Academic unit — never the AI Intern (2026-12-31, user ask)
+const ROLE_RANK = ['owner', 'Super Admin', 'Admin', 'Sales Manager', 'Team Manager', 'HR', 'Finance', 'Team Leader', 'Assistant Team Leader', 'Senior Executive', 'Teacher', 'Web Developer', 'Support'];
+// units that are one and the same (2026-12-31, user ask): Artificial Intelligence = Academic Instructor
+const ONE_UNIT = { 'Artificial Intelligence': 'Artificial Intelligence & Academic Instructor', 'Academic Instructor': 'Artificial Intelligence & Academic Instructor' };
 const IN_WORK = ['Active', 'On Leave', 'Notice Period'];
 
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
@@ -282,7 +285,7 @@ async function org(viewer) {
   const open = await M('Candidate').find({ removed: false, stage: { $in: OPEN_STAGES } }).select('department').lean();
   const depts = new Map();
   for (const p of staff) {
-    const k = p.department || 'Unassigned';
+    const k = ONE_UNIT[p.department] || p.department || 'Unassigned';
     if (!depts.has(k)) depts.set(k, []);
     depts.get(k).push(p);
   }
@@ -295,10 +298,12 @@ async function org(viewer) {
     const companies = [...new Set(list.map((p) => p.company))];
     const locs = {};
     list.forEach((p) => p.location && (locs[p.location] = (locs[p.location] || 0) + 1));
-    const vacancies = open.filter((c) => (c.department || 'Unassigned') === name).length;
+    const vacancies = open.filter((c) => (ONE_UNIT[c.department] || c.department || 'Unassigned') === name).length;
     return {
       key: name,
       unit: name,
+      // the directory search for a merged unit finds both departments
+      q: Object.keys(ONE_UNIT).filter((d) => ONE_UNIT[d] === name).join(' | ') || undefined,
       parent: companies.length === 1 ? companies[0] : 'Multiple companies',
       head: head ? head.name : '—',
       location: Object.keys(locs).sort((a, b) => locs[b] - locs[a])[0] || '—',

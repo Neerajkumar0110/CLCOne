@@ -11,6 +11,7 @@ import { getSocket } from '@/socket';
 import { MODULE_NAV_KEY } from '@/config/permissionModules';
 import { FEATURE_SECTIONS, OPEN_TABS, isOpenTab } from '@/config/featureSections';
 import useWhatsAppAccess from '@/pages/WhatsApp/useWhatsAppAccess';
+import useHeadDept from '@/components/TeamTasksButton/useHeadDept';
 
 import useLanguage from '@/locale/useLanguage';
 import useBrandLogo from '@/hooks/useBrandLogo';
@@ -69,6 +70,8 @@ const CALLING_TABS = ['dashboard', 'dial', 'campaigns', 'dialer', 'agent', 'hist
 // order inside the LMS menu (LMS testing report #19): Admin & Ops, Support
 // Manager, Learner Growth
 const LMS_FOLDED = ['admin-ops', 'support-mgr', 'learner-growth'];
+// sidebar sections an HR login never sees (user ask 2026-12-31)
+const HR_HIDDEN_SECTIONS = ['sales', 'marketing', 'operations', 'project-management', 'lms', 'admin-ops', 'support-mgr', 'learner-growth', 'finance-group', 'franchisex', 'git-management', 'vercel-management'];
 
 function pathKeyFor(loc) {
   if (loc.pathname === '/') return 'dashboard';
@@ -108,6 +111,8 @@ function Sidebar({ collapsible, isMobile = false }) {
   const { isNavMenuClose } = stateApp;
   const { navMenu } = appContextAction;
   const { canView, canEdit, canDelete, role, salesFull } = usePermission();
+  // a department head's Tasks window (Given to me / Given by me) is a sidebar tab, not a header button (2026-12-31)
+  const headDept = useHeadDept();
   const { tickets } = useTickets();
   const openTicketsCount = tickets.filter((t) => t.status === 'Open').length;
   const { totalUnread } = useMessages();
@@ -407,6 +412,8 @@ function Sidebar({ collapsible, isMobile = false }) {
     { key: 'tickets', icon: <CustomerServiceOutlined />, label: withCount('Tickets', navCounts.tickets, 'Open and in-progress tickets') },
     // Self Task — personal workspace for every employee (sheets, notes, tasks, files, planner, board)
     { key: 'self-task', icon: <SnippetsOutlined />, label: 'Self Task' },
+    // department heads: the Tasks window (what I got + what I gave my team) — was the header "Tasks" button
+    ...(headDept ? [{ key: 'head-tasks', icon: <CheckSquareOutlined />, label: 'Tasks' }] : []),
 
     // ---- New business sections ---- (Sales now carries Leads / Customers
     // as sub-tabs — see config/featureSections.js. Calling is its own
@@ -514,7 +521,10 @@ function Sidebar({ collapsible, isMobile = false }) {
     .filter((item) => item.key !== 'self-task' || (!!role && !['Student', 'Learner'].includes(role)))
     // full Sales access Team Leader (user ask 2026-12-29): these live inside Sales already (Reports, Performance, Finance Payments,
     // User Management, Lead Capture Form) — no separate Reports / Finance / User Management / Support / Marketing sections
-    .filter((item) => !salesFull || !['reports-group', 'finance-group', 'user-management', 'support', 'marketing', 'dashboard', 'self-task'].includes(item.key)) // Dashboard + Self Task are Sales tabs too (no double tab)
+    // HR panel (user ask 2026-12-31): no Sales / Marketing / Operations / Project Management /
+    // LMS (+ Admin & Ops, Support Manager, Learner Growth) / Finance / FranchiseX in HR's sidebar
+    .filter((item) => role !== 'HR' || !HR_HIDDEN_SECTIONS.includes(item.key))
+    .filter((item) => !salesFull || !['reports-group','finance-group', 'user-management', 'support', 'marketing', 'dashboard', 'self-task'].includes(item.key)) // Dashboard + Self Task are Sales tabs too (no double tab)
     .filter((item) => {
       // Sales carries both Sales and Calling screens, each already filtered by its own permission
       if (item.salesMenu) return item.children ? item.children.length > 0 : true;
@@ -559,6 +569,11 @@ function Sidebar({ collapsible, isMobile = false }) {
   const onMenuClick = ({ key }) => {
     if (key === 'sales-chats') {
       window.dispatchEvent(new CustomEvent('clc:open-ad-chats'));
+      return;
+    }
+    // the Tasks page (2026-12-31: a full page like the admin's, no window any more)
+    if (key === 'head-tasks') {
+      navigate('/tasks');
       return;
     }
     // Sales One Place (v3 design) — its own full-screen app, in a new tab.

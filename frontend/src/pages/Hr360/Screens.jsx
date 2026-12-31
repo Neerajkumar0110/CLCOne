@@ -306,9 +306,9 @@ export function Org({ ctx }) {
       filters={{ Company: (r) => r.parent, 'Legal entity': (r) => r.parent, Department: (r) => r.unit }}
       tabMatch={(r, t) => (t === 'Active' || t === 'Approved' ? r.status === 'Active' : t === 'Pending' || t === 'In progress' ? r.status === 'In progress' : false)}
       renderMid={renderMid}
-      onRowClick={(r) => navigate(`/hr/people/employees?q=${encodeURIComponent(r.unit)}`)}
+      onRowClick={(r) => navigate(`/hr/people/employees?q=${encodeURIComponent(r.q || r.unit)}`)}
       rowMenu={(r) => [
-        { label: 'View employees', onClick: () => navigate(`/hr/people/employees?q=${encodeURIComponent(r.unit)}`) },
+        { label: 'View employees', onClick: () => navigate(`/hr/people/employees?q=${encodeURIComponent(r.q || r.unit)}`) },
         ...(r.head && r.head !== '—' ? [{ label: 'Open head profile', onClick: () => ctx.openByName(r.head) }] : []),
       ]}
       reloadKey={ctx.reloadKey}

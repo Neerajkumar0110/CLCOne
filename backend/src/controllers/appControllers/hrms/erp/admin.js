@@ -1077,6 +1077,13 @@ const employeesLiteBody = async (req, res) => {
     const keep = req.admin.role === 'Teacher' ? list : [];
     const have = new Set(keep.map((e) => String(e._id)));
     list = [...keep, ...all3.filter((e) => ids.has(String(e._id)) && !have.has(String(e._id)))];
+    // AI Product and Engineering Manager (2026-12-31): every staff member — the owner (IT Manager) too,
+    // never the Super Admin (deptHead.deptMemberIds)
+    if (headDept === H.ALL_DEPT) {
+      const ev = await H.everyone();
+      const got = new Set(list.map((e) => String(e._id)));
+      ev.list.filter((e) => ids.has(String(e._id)) && !got.has(String(e._id))).forEach((e) => list.push({ ...e, dept: (ev.rows.find((r) => String(r._id) === String(e._id)) || {}).dept }));
+    }
   }
   // tasks go only DOWN the Sales ladder (2026-12-22, user ask): a Team Leader / Sales head never
   // sees the Sales Manager or another Team Leader in the Assign list — themself stays
@@ -1116,6 +1123,12 @@ const employeesLiteBody = async (req, res) => {
     mgmt
       .filter((a) => !have.has(String(a._id)) && String(a._id) !== String(req.admin._id))
       .forEach((a) => rows.push({ _id: a._id, name: E.fullName(a), department: 'Management', role: a.role, dept: 'Admin', employeeCode: '' }));
+  }
+  // the team manager routes a department task to its head, like the admins do
+  if (headDept === H.ALL_DEPT) {
+    const ev = await H.everyone();
+    const inList = new Set(rows.map((r) => String(r._id)));
+    heads = Object.fromEntries(Object.entries(ev.heads || {}).filter(([, h]) => h && inList.has(String(h.id))));
   }
   if (batches) batches.forEach((b) => b.learners.forEach((l) => rows.push(l)));
   return ok(res, { list: rows, heads, headOf: headDept || undefined, batches, itHead, departments: S.departments, leaveTypes: E.LEAVE_TYPES });

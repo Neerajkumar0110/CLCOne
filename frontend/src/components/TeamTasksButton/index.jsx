@@ -22,7 +22,8 @@ import { deptName } from '@/config/roles';
 
 const HeadTaskManager = lazy(() => import('@/pages/AttendanceErp/admin/HeadTaskManager'));
 
-export default function TeamTasksButton() {
+// headless: no header button — the sidebar "Tasks" tab opens the window (event clc:open-tasks, 2026-12-31)
+export default function TeamTasksButton({ headless = false }) {
   const dept = useHeadDept();
   const me = useSelector(selectCurrentAdmin);
   const [open, setOpen] = useState(false);
@@ -42,30 +43,32 @@ export default function TeamTasksButton() {
     const q = new URLSearchParams(location.search);
     const which = q.get('teamtasks') === '1' ? 'given' : q.get('mytasks') === '1' ? 'mine' : null;
     if (!which) return;
-    setTab(which);
-    setOpen(true);
-    if (which === 'mine') my.load();
-    q.delete('teamtasks');
-    q.delete('mytasks');
-    navigate({ pathname: location.pathname, search: q.toString() ? `?${q}` : '' }, { replace: true });
+    // bell links open the Tasks PAGE (2026-12-31), not a window
+    navigate(`/tasks?tab=${which}`, { replace: location.pathname === '/tasks' });
   }, [dept, location.search]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!dept) return undefined;
+    const openIt = () => navigate('/tasks?tab=mine');
+    window.addEventListener('clc:open-tasks', openIt);
+    return () => window.removeEventListener('clc:open-tasks', openIt);
+  }, [dept]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!dept) return null;
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const late = my.openRows.filter((r) => r.due && r.due < today).length;
   return (
     <>
-      <button type="button" className={`tt-btn ${late ? 'low' : 'plain'}`} onClick={() => { setOpen(true); my.load(); }} title={`Your tasks and the tasks you gave the ${deptName(dept)} team`}>
+      {!headless && <button type="button" className={`tt-btn ${late ? 'low' : 'plain'}`} onClick={() => { setOpen(true); my.load(); }} title={dept === 'All' ? 'Your tasks and the tasks you gave every team' : `Your tasks and the tasks you gave the ${deptName(dept)} team`}>
         <CheckSquareOutlined />
         <span>Tasks</span>
         <b>{my.openRows.length}</b>
-      </button>
+      </button>}
       <Modal open={open} onCancel={() => setOpen(false)} footer={null} width="min(1180px, 94vw)" centered rootClassName="tt-modal tmh-modal wide" title={null}>
         <div className="tmh-top">
           <div className="tmh-title">
             <span className="tt-head-ic"><CheckSquareOutlined /></span>
             <div>
               <h3>Tasks</h3>
-              <p>What you got, and what you gave your {deptName(dept)} team — in one place.</p>
+              <p>{dept === 'All' ? 'What you got, and what you gave every team — with their progress and reports.' : <>What you got, and what you gave your {deptName(dept)} team — in one place.</>}</p>
             </div>
           </div>
           <div className="tmh-tabs" role="tablist" aria-label="Whose tasks">

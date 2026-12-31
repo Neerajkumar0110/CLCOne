@@ -2826,3 +2826,12 @@ td:hover .xl-addimg, td.sel .xl-addimg, .xl-addimg:focus-visible { opacity: 1; }
 .xl-long { align-items: flex-start; }
 .xl-long .xl-ta { flex: 1; min-width: 0; }
 .xl-long .xl-links { padding-top: 4px; }
+
+/* project plan row in Assign a task (2026-12-31): project · milestone · depends on */
+.tm-plan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, #F5F3FF 0%, #EEF2FF 55%, #ECFEFF 100%); border: 1px solid #E0E7FF; box-shadow: 0 6px 18px -12px rgba(79, 70, 229, .45); animation: tmPlanIn .28s ease both; }
+.tm-plan label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tm-plan label > span { font-size: 12px; font-weight: 600; color: #3730A3; display: inline-flex; align-items: center; gap: 6px; }
+.tm-plan label > span em { font-style: normal; font-weight: 500; color: #818CF8; }
+.tm-plan .e-fld { width: 100%; background: #fff; }
+@keyframes tmPlanIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) { .tm-plan { grid-template-columns: 1fr; } }

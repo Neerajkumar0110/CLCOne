@@ -170,7 +170,8 @@ const HEAD_DEPT = {
   'Human Resource': 'HR',
   Finance: 'Finance',
   'Information Technology': 'IT',
-  'Artificial Intelligence': 'IT',
+  // one unit with the Academic Instructor (2026-12-31, user ask): its head is the AI Development (LMS) head
+  'Artificial Intelligence': 'LMS',
 };
 
 // The Google Form's uploads, in order. Aadhar, PAN and the bank proof are required;

@@ -11,7 +11,7 @@ export default function DeptTaskInfo({ task, style }) {
   const c = (formOf(task.dept) || {}).color || '#64748B';
   return (
     <div className="dti" style={{ '--c': c, ...style }}>
-      <span className="dti-dept">{deptName(task.dept)}{task.viaHead ? ' · to you as head' : ''}</span>
+      <span className="dti-dept">{task.dept ? deptName(task.dept) : 'Project plan'}{task.viaHead ? ' · to you as head' : ''}</span>
       {rows.map((r) => (
         <span key={r.label} className="dti-kv"><small>{r.label}</small><b>{r.value}</b></span>
       ))}

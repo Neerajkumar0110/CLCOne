@@ -202,7 +202,8 @@ export default function HeaderContent() {
       <EnquiryQueueButton />
       {/* tickets Support gave this person — any department (2026-12-15) */}
       <AssignedTickets />
-      <TeamTasksButton />
+      {/* the Tasks window stays here; its button is the sidebar "Tasks" tab now (2026-12-31) */}
+      <TeamTasksButton headless />
       <RaiseTicketButton />
 
       {/* Leftmost (the header is row-reverse): Login / breaks / leave. */}
