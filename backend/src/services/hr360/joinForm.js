@@ -54,6 +54,11 @@ function stateOf(f) {
 
 // ------------------------------------------------------------------ HR: make / list / detail
 async function createInvite(by, body = {}) {
+  // common link: one live link is enough — hand back the one already running
+  if (body.multi) {
+    const live = await M('HrJoinForm').findOne({ removed: false, multi: true, status: { $ne: 'Cancelled' }, expiresAt: { $gt: new Date() } }).sort({ created: -1 }).lean();
+    if (live) return row(live, by, await formsOf([live]));
+  }
   const invite = {
     name: String(body.name || '').trim().slice(0, 120),
     email: lc(body.email).slice(0, 160),
@@ -65,9 +70,10 @@ async function createInvite(by, body = {}) {
   if (invite.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invite.email)) throw err(400, 'That email does not look right.');
   if (invite.department && !JOIN.DEPARTMENTS.includes(invite.department)) throw err(400, 'Pick a department from the list.');
   if (invite.designation && !JOIN.designationsOf(invite.department).includes(invite.designation)) throw err(400, 'Pick a designation of that department.');
-  const days = Math.min(30, Math.max(1, Number(body.days) || 7));
+  const days = Math.min(body.multi ? 90 : 30, Math.max(1, Number(body.days) || (body.multi ? 30 : 7)));
   const f = await M('HrJoinForm').create({
     token: crypto.randomBytes(18).toString('base64url'),
+    multi: !!body.multi,
     invite,
     expiresAt: new Date(Date.now() + days * DAY),
     createdBy: by.name,
@@ -75,14 +81,25 @@ async function createInvite(by, body = {}) {
     source: body.source === 'Interview' ? 'Interview' : '',
     interviewId: body.source === 'Interview' ? String(body.interviewId || '') : '',
   });
-  if (body.sendEmail && invite.email) await sendInviteEmail(f).catch((e) => console.error('[join] invite email failed:', e.message));
-  return row(f.toObject(), by);
+  if (body.sendEmail && invite.email && !body.multi) await sendInviteEmail(f).catch((e) => console.error('[join] invite email failed:', e.message));
+  return row(f.toObject(), by, new Map());
 }
 
-function row(f, viewer) {
+// common links: how many forms came in through each (submitted / approved / rejected)
+async function formsOf(rows) {
+  const ids = rows.filter((f) => f.multi).map((f) => String(f._id));
+  if (!ids.length) return new Map();
+  const agg = await M('HrJoinForm').aggregate([{ $match: { removed: false, parentId: { $in: ids }, status: { $in: ['Submitted', 'Approved', 'Rejected'] } } }, { $group: { _id: '$parentId', n: { $sum: 1 } } }]);
+  return new Map(agg.map((x) => [x._id, x.n]));
+}
+
+function row(f, viewer, forms) {
   const d = f.data || {};
   const name = d.name || (f.invite && f.invite.name) || '';
   return {
+    multi: !!f.multi,
+    viaCommon: !!f.parentId,
+    forms: f.multi && forms ? forms.get(String(f._id)) || 0 : undefined,
     id: String(f._id),
     link: linkOf(f.token),
     state: stateOf(f),
@@ -121,8 +138,10 @@ function row(f, viewer) {
 }
 
 async function list(viewer) {
-  const rows = await M('HrJoinForm').find({ removed: false }).select('-submitIp').sort({ created: -1 }).limit(500).lean();
-  const out = rows.map((f) => row(f, viewer));
+  // a common link's visitors who never submitted are not shown (they're only an open browser tab)
+  const rows = await M('HrJoinForm').find({ removed: false, $or: [{ parentId: { $in: [null, ''] } }, { status: { $nin: ['Sent', 'Opened'] } }] }).select('-submitIp').sort({ created: -1 }).limit(500).lean();
+  const forms = await formsOf(rows);
+  const out = rows.map((f) => row(f, viewer, forms));
   const count = (s) => out.filter((r) => r.state === s).length;
   return {
     rows: out,
@@ -198,6 +217,7 @@ async function byToken(token) {
   return f;
 }
 function openOrThrow(f) {
+  if (f.multi) throw err(409, 'Open the link again — every joiner gets their own form.');
   const s = stateOf(f);
   if (s === 'Submitted') throw err(409, 'This form is already submitted.');
   if (s === 'Cancelled') throw err(410, 'This onboarding link was cancelled by HR. Please ask HR for a new link.');
@@ -206,6 +226,25 @@ function openOrThrow(f) {
 
 async function publicView(token) {
   const f = await byToken(token);
+  if (f.multi) {
+    // common link: make this visitor's own form and send them there
+    const ms = stateOf(f);
+    if (ms === 'Cancelled') throw err(410, 'This onboarding link was cancelled by HR. Please ask HR for a new link.');
+    if (ms === 'Expired') throw err(410, 'This onboarding link has expired. Please ask HR for a new link.');
+    const child = await M('HrJoinForm').create({
+      token: crypto.randomBytes(18).toString('base64url'),
+      parentId: String(f._id),
+      invite: f.invite || {},
+      status: 'Opened',
+      openedAt: new Date(),
+      expiresAt: f.expiresAt,
+      createdBy: f.createdBy,
+      createdById: f.createdById,
+      source: 'Common link',
+    });
+    if (f.status === 'Sent') await M('HrJoinForm').updateOne({ _id: f._id }, { $set: { status: 'Opened', openedAt: new Date() } });
+    return { redirect: child.token };
+  }
   const s = stateOf(f);
   if (s === 'Sent') {
     f.status = 'Opened';

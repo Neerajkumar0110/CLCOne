@@ -20,6 +20,10 @@ const docSchema = new mongoose.Schema(
 const schema = new mongoose.Schema({
   removed: { type: Boolean, default: false },
   token: { type: String, required: true, unique: true },
+  // common link (user ask 2026-12-31): ONE link for any number of joiners — every visitor gets
+  // their own child form (parentId = this link's _id); the common link itself is never submitted
+  multi: { type: Boolean, default: false },
+  parentId: { type: String, index: true },
   status: { type: String, enum: ['Sent', 'Opened', 'Submitted', 'Approved', 'Rejected', 'Cancelled'], default: 'Sent' },
   expiresAt: Date,
   // what HR filled in when making the link (the joiner can still change department/position)

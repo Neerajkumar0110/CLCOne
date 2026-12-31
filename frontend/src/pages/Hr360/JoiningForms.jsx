@@ -116,22 +116,25 @@ function NewLink({ meta, onClose, onMade, quick = false }) {
       }
     }
   };
-  const makeQuick = () => make({ days: f.days || '7', sendEmail: false });
+  // the common link: ONE link for any number of joiners (30 days) — the running one comes back if it exists
+  const makeQuick = () => make({ days: '30', sendEmail: false, multi: true });
   useEffect(() => {
     if (quick) makeQuick();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Drawer
-      title={quick ? 'Share link — copy & send' : made ? 'Link ready to share' : 'New onboarding link'}
-      sub={quick ? 'No details needed — copy the link and send it on WhatsApp, email or anywhere. The joiner fills everything.' : made ? 'Send it to the joiner — it works once and expires on its own' : 'One link per joiner. Everything here is optional — the joiner fills the rest.'}
+      title={quick ? 'Common link — share with everyone' : made ? 'Link ready to share' : 'New onboarding link'}
+      sub={quick ? 'One link for any number of joiners — post it in a group, WhatsApp or email. Everyone who opens it gets their own form; each one comes to you for approval.' : made ? 'Send it to the joiner — it works once and expires on its own' : 'One link per joiner. Everything here is optional — the joiner fills the rest.'}
       narrow
       onClose={onClose}
       footer={
         made ? (
           <>
-            <button type="button" className="h3-btn" disabled={busy} onClick={() => (quick ? (setCopied(false), makeQuick()) : (setMade(null), setF({ days: '7', sendEmail: true })))}>
-              <PlusOutlined /> Another link
-            </button>
+            {!quick && (
+              <button type="button" className="h3-btn" disabled={busy} onClick={() => (setMade(null), setF({ days: '7', sendEmail: true }))}>
+                <PlusOutlined /> Another link
+              </button>
+            )}
             <button type="button" className="h3-btn pri" onClick={onClose}>
               Done
             </button>
@@ -167,7 +170,8 @@ function NewLink({ meta, onClose, onMade, quick = false }) {
           <span className="jn-made-ic">
             <CheckCircleOutlined />
           </span>
-          <h4>{made.name ? `${made.name}’s onboarding link` : 'Onboarding link'}</h4>
+          <h4>{quick ? 'Common onboarding link' : made.name ? `${made.name}’s onboarding link` : 'Onboarding link'}</h4>
+          {quick && <p>{made.forms ? `${made.forms} form${made.forms > 1 ? 's' : ''} came in through this link so far` : 'Works for everyone — share it as many times as you like'}</p>}
           {quick && <p className="jn-copied">{copied ? '✓ Copied — paste it anywhere' : 'Press Copy to take the link'}</p>}
           <p>
             Valid till {fmtDate(made.expiresAt)}
@@ -608,8 +612,8 @@ export default function JoiningForms({ ctx, switcher }) {
           <button type="button" className="h3-btn" onClick={load}>
             <ReloadOutlined /> Refresh
           </button>
-          <button type="button" className="h3-btn jn-quick" onClick={() => setModal({ kind: 'quick' })} disabled={!data || data.error} title="Make a link at once — no details — and copy it to share">
-            <CopyOutlined /> Copy share link
+          <button type="button" className="h3-btn jn-quick" onClick={() => setModal({ kind: 'quick' })} disabled={!data || data.error} title="One link for everyone — copy it and share it with any number of joiners">
+            <CopyOutlined /> Common link
           </button>
           <button type="button" className="h3-btn pri" onClick={() => setModal({ kind: 'new' })} disabled={!data || data.error}>
             <PlusOutlined /> New onboarding link
@@ -695,10 +699,11 @@ export default function JoiningForms({ ctx, switcher }) {
                   <tr key={r.id} className="click" onClick={() => setModal({ kind: 'detail', id: r.id })}>
                     <td>
                       <span className="h3-person">
-                        <Avatar name={r.name || '?'} />
+                        <Avatar name={r.multi ? 'Common link' : r.name || '?'} />
                         <span>
                           <b>
-                            {r.name || 'Not filled yet'}
+                            {r.multi ? `Common link · ${r.forms || 0} form${r.forms === 1 ? '' : 's'}` : r.name || 'Not filled yet'}
+                            {r.viaCommon && <span className="jn-src jn-common" title="Filled through the common link">Common link</span>}
                             {r.source === 'Interview' && (
                               <a className="jn-src" href={`/hr/talent-acquisition/interviews?open=${r.interviewId}`} onClick={(e) => e.stopPropagation()} title="Sent after the interview selection — open the interview">
                                 From interview

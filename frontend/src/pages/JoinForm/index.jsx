@@ -4,7 +4,7 @@
 // laid out as 6 steps. On submit the backend makes the employee record, the CRM
 // login and the HR documents only when HR approves (HRMS › Onboarding & probation).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   ApartmentOutlined, UserOutlined, HomeOutlined, BankOutlined, FileProtectOutlined, CheckCircleOutlined, CloudUploadOutlined,
@@ -184,6 +184,7 @@ function Message({ icon, tone, title, text }) {
 
 export default function JoinForm() {
   const { token } = useParams();
+  const navigate = useNavigate();
   const [info, setInfo] = useState(null);
   const [fail, setFail] = useState(null);
   const [step, setStep] = useState(0);
@@ -197,10 +198,23 @@ export default function JoinForm() {
   const top = useRef(null);
 
   useEffect(() => {
+    // common link (2026-12-31): this browser's own form for it, if one was made already
+    const ownKey = `clc-join-${token}`;
+    let own = '';
+    try { own = window.localStorage.getItem(ownKey) || ''; } catch (e) { own = ''; }
+    if (own && own !== token) {
+      navigate(`/join/${own}`, { replace: true });
+      return;
+    }
     api
       .view(token)
       .then((r) => {
         const x = r.result;
+        if (x && x.redirect) {
+          try { window.localStorage.setItem(ownKey, x.redirect); } catch (e) { /* storage blocked */ }
+          navigate(`/join/${x.redirect}`, { replace: true });
+          return;
+        }
         setInfo(x);
         const p = x.prefill || {};
         setF((o) => ({ ...o, name: p.name || '', email: p.email || '', phone: p.phone || '', department: p.department || '', designation: p.designation || '' }));
@@ -278,6 +292,10 @@ export default function JoinForm() {
     try {
       const r = await api.submit(token, { ...f, ifsc: String(f.ifsc || '').toUpperCase() });
       setDone(r.result);
+      // common link: sent — the next person on this device gets a fresh form from it
+      try {
+        Object.keys(window.localStorage).filter((k) => k.startsWith('clc-join-') && window.localStorage.getItem(k) === token).forEach((k) => window.localStorage.removeItem(k));
+      } catch (e) { /* storage blocked */ }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {
       const errs = (e.response && e.response.data && e.response.data.errors) || null;
