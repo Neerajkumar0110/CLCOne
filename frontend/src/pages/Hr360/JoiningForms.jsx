@@ -88,32 +88,48 @@ function Flow() {
 }
 
 // ------------------------------------------------------------------ new link
-function NewLink({ meta, onClose, onMade }) {
-  const [f, setF] = useState({ days: '7', sendEmail: true });
+// quick (user ask 2026-12-31): "ek aisa bhi dena hai jisme link copy karke share kar sake only" —
+// no details asked: the link is made at once (7 days, no email), copied, ready for WhatsApp
+function NewLink({ meta, onClose, onMade, quick = false }) {
+  const [f, setF] = useState({ days: '7', sendEmail: !quick });
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(null);
+  const [copied, setCopied] = useState(false);
   const [err, setErr] = useState('');
   const set = (k, v) => setF((o) => ({ ...o, [k]: v, ...(k === 'department' ? { designation: '' } : {}) }));
-  const make = async () => {
+  const make = async (body) => {
     setErr('');
-    if (f.sendEmail && !f.email) return setErr('Enter the joiner’s email to send the link — or untick “Email the link”.');
+    const b = body || f;
+    if (b.sendEmail && !b.email) return setErr('Enter the joiner’s email to send the link — or untick “Email the link”.');
     setBusy(true);
-    const r = await api.joinCreate({ ...f, days: Number(f.days) });
+    const r = await api.joinCreate({ ...b, days: Number(b.days) });
     setBusy(false);
     if (!r || !r.success) return setErr((r && r.message) || 'Could not make the link.');
     setMade(r.result);
     onMade();
+    if (quick && r.result && r.result.link) {
+      try {
+        await navigator.clipboard.writeText(r.result.link);
+        setCopied(true);
+      } catch (e) {
+        setCopied(false);
+      }
+    }
   };
+  const makeQuick = () => make({ days: f.days || '7', sendEmail: false });
+  useEffect(() => {
+    if (quick) makeQuick();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Drawer
-      title={made ? 'Link ready to share' : 'New onboarding link'}
-      sub={made ? 'Send it to the joiner — it works once and expires on its own' : 'One link per joiner. Everything here is optional — the joiner fills the rest.'}
+      title={quick ? 'Share link — copy & send' : made ? 'Link ready to share' : 'New onboarding link'}
+      sub={quick ? 'No details needed — copy the link and send it on WhatsApp, email or anywhere. The joiner fills everything.' : made ? 'Send it to the joiner — it works once and expires on its own' : 'One link per joiner. Everything here is optional — the joiner fills the rest.'}
       narrow
       onClose={onClose}
       footer={
         made ? (
           <>
-            <button type="button" className="h3-btn" onClick={() => (setMade(null), setF({ days: '7', sendEmail: true }))}>
+            <button type="button" className="h3-btn" disabled={busy} onClick={() => (quick ? (setCopied(false), makeQuick()) : (setMade(null), setF({ days: '7', sendEmail: true })))}>
               <PlusOutlined /> Another link
             </button>
             <button type="button" className="h3-btn pri" onClick={onClose}>
@@ -132,12 +148,27 @@ function NewLink({ meta, onClose, onMade }) {
         )
       }
     >
-      {made ? (
+      {quick && !made ? (
+        <div className="jn-made">
+          {err ? (
+            <>
+              <div className="h3-note bad" style={{ marginBottom: 14 }}>{err}</div>
+              <button type="button" className="h3-btn pri" onClick={makeQuick} disabled={busy}><LinkOutlined /> Try again</button>
+            </>
+          ) : (
+            <>
+              <div className="h3-skel" style={{ height: 56, width: 56, borderRadius: 18, margin: '0 auto 12px' }} />
+              <p>Making the link…</p>
+            </>
+          )}
+        </div>
+      ) : made ? (
         <div className="jn-made">
           <span className="jn-made-ic">
             <CheckCircleOutlined />
           </span>
           <h4>{made.name ? `${made.name}’s onboarding link` : 'Onboarding link'}</h4>
+          {quick && <p className="jn-copied">{copied ? '✓ Copied — paste it anywhere' : 'Press Copy to take the link'}</p>}
           <p>
             Valid till {fmtDate(made.expiresAt)}
             {made.mails && made.mails.some((m) => m.kind === 'invite' && m.ok) ? ` · emailed to ${made.email}` : ''}
@@ -145,7 +176,7 @@ function NewLink({ meta, onClose, onMade }) {
           <div className="jn-linkbox">
             <LinkOutlined />
             <input readOnly value={made.link} onFocus={(e) => e.target.select()} />
-            <button type="button" className="h3-btn sm" onClick={() => copy(made.link)}>
+            <button type="button" className="h3-btn sm" onClick={() => (copy(made.link), setCopied(true))}>
               <CopyOutlined /> Copy
             </button>
           </div>
@@ -577,6 +608,9 @@ export default function JoiningForms({ ctx, switcher }) {
           <button type="button" className="h3-btn" onClick={load}>
             <ReloadOutlined /> Refresh
           </button>
+          <button type="button" className="h3-btn jn-quick" onClick={() => setModal({ kind: 'quick' })} disabled={!data || data.error} title="Make a link at once — no details — and copy it to share">
+            <CopyOutlined /> Copy share link
+          </button>
           <button type="button" className="h3-btn pri" onClick={() => setModal({ kind: 'new' })} disabled={!data || data.error}>
             <PlusOutlined /> New onboarding link
           </button>
@@ -742,6 +776,7 @@ export default function JoiningForms({ ctx, switcher }) {
       </div>
 
       {modal && modal.kind === 'new' && data && <NewLink meta={data} onClose={closeModal} onMade={load} />}
+      {modal && modal.kind === 'quick' && data && <NewLink quick meta={data} onClose={closeModal} onMade={load} />}
       {modal && modal.kind === 'detail' && data && <Detail id={modal.id} meta={data} ctx={ctx} onClose={closeModal} onChanged={load} />}
     </div>
   );
