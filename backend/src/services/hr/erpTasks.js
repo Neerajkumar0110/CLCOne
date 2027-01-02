@@ -217,6 +217,27 @@ async function put(me, key, body) {
   delete t.clock; // the server keeps the clock
   if (Buffer.byteLength(JSON.stringify(t)) > MAX_BYTES) throw err(413, 'This task is too big (over 2 MB with uploaded images) — use image links instead of uploads.');
   const cur = await M().findOne({ key: String(key) });
+  // a short save (e.g. header "Mark done" sends only { status }) keeps the rest of the task —
+  // 2027-01-02: an owner's Mark done replaced 4 whole tasks with { status: 'Done' }
+  // (only for the manager save below — the employee save already keeps the rest)
+  if (cur && cur.data && cur.data.title && t.title === undefined && t.assigneeId === undefined
+    && (isAdmin(me) || ((isManager(me) || (await headDept(me))) && createdByMe(cur, me)))) {
+    const before = cur.data;
+    const merged = { ...before, ...t };
+    if (t.status && t.status !== before.status) {
+      const at = new Date().toISOString();
+      if (t.status === 'Submitted') merged.submittedAt = at;
+      if (t.status === 'Done') {
+        merged.doneAt = at;
+        merged.reviewedBy = fullName(me);
+        merged.reviewedAt = at;
+        merged.reviewNote = String(t.reviewNote || before.reviewNote || 'Marked done').slice(0, 500);
+      }
+      merged.history = [...(before.history || []), { at, by: fullName(me), status: t.status, note: t.status === 'Done' ? 'Marked done' : '' }];
+    }
+    Object.keys(t).forEach((k) => delete t[k]);
+    Object.assign(t, merged);
+  }
   // a Teacher manages a task they create, or one they created earlier
   const myDept = isAdmin(me) ? null : await headDept(me);
   if (isAdmin(me) || ((isManager(me) || myDept) && (!cur || createdByMe(cur, me)))) {
