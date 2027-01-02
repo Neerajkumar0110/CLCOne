@@ -43,6 +43,8 @@ const schema = new mongoose.Schema({
   // nextAttemptAt and is dialled again (jobs/leadPoolSyncTick.js FRESH_*).
   priority: { type: Number, default: 0 },
   nextAttemptAt: Date,
+  // one call past the redialGuard rules (set by management, cleared when dialled) — CloudCallProvider.dialLeadPoolNext
+  forceDial: Boolean,
   lastDisposition: String,
   assignedAgent: { type: mongoose.Schema.ObjectId, ref: 'Admin' },
   dncAt: Date, // set when a call/IVR marks this number Do-Not-Call

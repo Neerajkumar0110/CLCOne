@@ -227,11 +227,24 @@ async function claimLeadPoolAgent(campaignId, callRecordId) {
   // A user whose callback is due within the minute is kept for it.
   const { agents: held } = await require('../../../../jobs/callingCallbackTick').callbackHolds();
   const skip = [...held].map((id) => new mongoose.Types.ObjectId(id));
+  // only users present today (services/calling/poolAllOnGate.js, 2027-01-02) — a stale
+  // Available row from an earlier day must never be handed a customer
+  let presentIds = null;
+  try {
+    const camp = await mongoose.model('CallCampaign').findById(campaignId).select('agents isLeadPool').lean();
+    if (camp && camp.isLeadPool) {
+      const g = await require('../../../../services/calling/poolAllOnGate').poolWaitingFor(camp);
+      if (g.present) presentIds = [...g.present].map((id) => new mongoose.Types.ObjectId(id));
+    }
+  } catch (e) {
+    presentIds = null;
+  }
 
   for (let i = 0; i < 10; i++) {
     const { getConnectMode, eligibleAgentFilter } = require('../../../../services/calling/connectModes');
     const query = { campaign: campaignId, status: 'Available', awaitingOutcome: null, enquiryHold: { $ne: true }, ...eligibleAgentFilter(await getConnectMode()) };
     if (skip.length) query.agent = { $nin: skip };
+    if (presentIds) query.agent = { ...(query.agent || {}), $in: presentIds };
 
     // Fewest connected calls today first (every person 100 connected a day —
     // services/calling/agentTarget.js, 2026-12-29); each try is still the same

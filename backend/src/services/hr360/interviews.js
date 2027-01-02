@@ -214,6 +214,7 @@ async function roundFrom(body, no, by) {
     moderatorPW: mode === 'CLC room' ? crypto.randomBytes(9).toString('base64url') : '',
     attendeePW: mode === 'CLC room' ? crypto.randomBytes(9).toString('base64url') : '',
     scheduledBy: by.name,
+    scheduledById: String(by._id || ''),
   };
 }
 
@@ -590,25 +591,75 @@ const card = (inner) => `<div style="font:15px/1.6 -apple-system,Segoe UI,Roboto
 const btn = (href, text) => `<p style="margin:18px 0"><a href="${esc(href)}" style="display:inline-block;background:#5046e5;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:700">${esc(text)}</a></p><p style="color:#889;font-size:12px;word-break:break-all">${esc(href)}</p>`;
 const rowH = (k, v) => `<tr><td style="padding:6px 0;color:#667;width:130px">${esc(k)}</td><td style="padding:6px 0;font-weight:600">${v}</td></tr>`;
 
-function inviteHtml({ name, position, type, when, duration, mode, link, location, interviewers, note, rescheduled }) {
+// Interview emails are plain letters, like HR's own mails (user ask 2027-01-02):
+// Dear …, a few lines, the details as simple lines, then the HR signature.
+const HR_MAIL = () => process.env.HR_REPLY_EMAIL || 'hr@careerlabconsulting.com';
+const letter = (inner, sign = {}) => `<div style="font:14px/1.7 Arial,Helvetica,sans-serif;color:#222;max-width:640px">
+${inner}
+<p style="margin:26px 0 0"><b>Best Regards,</b><br><b>${esc(sign.name || 'Human Resources')}</b><br>${sign.title ? `<b>${esc(sign.title)}</b><br>` : ''}<b>Career Lab Consulting Pvt. Ltd.</b><br><b>Email: <a href="mailto:${esc(HR_MAIL())}" style="color:#222;text-decoration:none">${esc(HR_MAIL())}</a></b></p>
+</div>`;
+const P = (html) => `<p style="margin:0 0 14px">${html}</p>`;
+const lines = (rows) => `<p style="margin:0 0 14px">${rows.filter((x) => x && x[1]).map(([k, v]) => `<b>${esc(k)}:</b> ${v}`).join('<br>')}</p>`;
+const aLink = (href) => `<a href="${esc(href)}" style="color:#1a56db">${esc(href)}</a>`;
+const modeText = (mode, location) => (mode === 'Assessment' ? 'Online assessment' : mode === 'CLC room' ? 'Online — CLC video room' : mode === 'Online link' ? 'Online meeting' : mode === 'Phone' ? 'Phone call' : `In person — ${location || 'our office'}`);
+
+function inviteHtml({ name, position, type, when, duration, mode, link, location, interviewers, note, rescheduled, no, sign }) {
   const test = mode === 'Assessment';
-  const where = test ? 'Online assessment — no meeting' : mode === 'CLC room' ? 'Online — CLC video room (button below)' : mode === 'Online link' ? 'Online meeting (button below)' : mode === 'Phone' ? 'Phone call — we will call you' : location || 'Our office';
-  return card(`<h2 style="margin:0 0 6px;font-size:19px">${test ? (rescheduled ? 'Your assessment has a new time' : 'Your assessment is scheduled') : rescheduled ? 'Your interview has a new time' : 'Your interview is scheduled'}, ${esc(name)}</h2>
-    <p style="color:#556;margin:0 0 12px">Thank you for your interest in Career Lab Consulting${position ? ` for the <b>${esc(position)}</b> role` : ''}.</p>
-    <table style="width:100%;border-collapse:collapse;font-size:14px">
-      ${rowH('Round', esc(type))}${rowH(test ? 'Start time' : 'When', esc(when))}${rowH(test ? 'Time allowed' : 'Duration', `${esc(String(duration))} minutes`)}${rowH(test ? 'Mode' : 'Where', esc(where))}${interviewers ? rowH(test ? 'Reviewed by' : 'Interviewer', esc(interviewers)) : ''}
-    </table>
-    ${note ? `<div style="margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#f5f4ff;color:#3f3e5a;font-size:13px;white-space:pre-line">${esc(note)}</div>` : ''}
-    ${link ? btn(link, test ? 'Start the assessment' : 'Join the interview') : ''}
-    <p style="color:#889;font-size:13px;margin:0">${test ? (link ? 'Open the test at the start time on a laptop with a steady internet connection.' : 'Our HR team will share the test with you at the start time. Keep a laptop and steady internet ready.') : mode === 'CLC room' ? 'The room opens 15 minutes before the time. Use Chrome on a laptop or phone, allow camera and microphone. The interview is recorded (video, audio and shared screen) for our hiring team.' : 'Please be on time. Reply to this email if you need another time.'}</p>`);
+  const what = test ? 'assessment' : 'interview';
+  const first = !no || no <= 1;
+  const intro = rescheduled
+    ? `Please note that the time of your ${esc(type)} ${what}${position ? ` for the <b>${esc(position)}</b> position` : ''} at Career Lab Consulting has been changed. The new details are below.`
+    : first
+      ? `Thank you for your interest in Career Lab Consulting${position ? ` for the <b>${esc(position)}</b> position` : ''}. We are pleased to invite you for the ${esc(type)} ${what}.`
+      : `Congratulations! You have cleared the previous round${position ? ` for the <b>${esc(position)}</b> position` : ''}, and we are pleased to invite you for the next round — <b>${esc(type)}</b>.`;
+  const how = test
+    ? link ? 'Please open the test link at the start time on a laptop with a steady internet connection.' : 'Our HR team will share the test with you at the start time. Please keep a laptop and a steady internet connection ready.'
+    : mode === 'CLC room' ? 'Please join 5 minutes before the time using the link above. Use Chrome on a laptop or phone and allow the camera and microphone. The interview is recorded for our hiring team.'
+      : mode === 'Online link' ? 'Please join 5 minutes before the time using the link above.'
+        : mode === 'Phone' ? 'Our interviewer will call you on your registered mobile number at the time above. Please keep your phone free.'
+          : 'Please reach 10 minutes before the time and carry a copy of your resume and a photo ID.';
+  return letter(`${P(`Dear ${esc(name)},`)}
+${P(intro)}
+${P(`Please find the ${what} details below:`)}
+${lines([
+    ['Round', esc(type)],
+    ['Date & Time', esc(when)],
+    [test ? 'Time allowed' : 'Duration', `${esc(String(duration))} minutes`],
+    ['Mode', esc(modeText(mode, location))],
+    [test ? 'Reviewed by' : 'Interviewer', interviewers ? esc(interviewers) : ''],
+    [test ? 'Test link' : 'Joining link', link ? aLink(link) : ''],
+  ])}
+${note ? P(esc(note).replace(/\n/g, '<br>')) : ''}
+${P(how)}
+${P('Please reply to this email to confirm your availability, or if you need another time.')}
+${P('We wish you all the best.')}`, sign);
 }
-function panelHtml({ name, position, type, when, duration, mode, crmLink, location, phone }) {
+function panelHtml({ first, name, position, type, when, duration, mode, crmLink, location, phone, email, link, others, profile, past, note, sign }) {
   const test = mode === 'Assessment';
-  return card(`<h2 style="margin:0 0 6px;font-size:19px">${test ? `Assessment to review: ${esc(name)}` : `You are interviewing ${esc(name)}`}</h2>
-    <table style="width:100%;border-collapse:collapse;font-size:14px">
-      ${rowH('Role', esc(position || '—'))}${rowH('Round', esc(type))}${rowH('When', esc(when))}${rowH('Duration', `${esc(String(duration))} minutes`)}${rowH('Where', esc(test ? 'Online assessment' : mode === 'In person' ? location || 'Office' : mode))}${mode === 'Phone' && phone ? rowH('Candidate phone', esc(phone)) : ''}
-    </table>
-    ${btn(crmLink, test ? 'Open in HRMS — resume, result, feedback' : 'Open in HRMS — resume, join, feedback')}`);
+  return letter(`${P(`Dear ${esc(first || 'Sir/Madam')},`)}
+${P(test ? `You have been assigned to review the assessment of <b>${esc(name)}</b>${position ? ` for the <b>${esc(position)}</b> position` : ''}.` : `This is to inform you that you have been assigned to take the <b>${esc(type)}</b> interview of <b>${esc(name)}</b>${position ? ` for the <b>${esc(position)}</b> position` : ''}. Kindly be available on time.`)}
+${P('<b><u>Interview details</u></b>')}
+${lines([
+    ['Round', esc(type)],
+    ['Date & Time', esc(when)],
+    ['Duration', `${esc(String(duration))} minutes`],
+    ['Mode', esc(modeText(mode, location))],
+    ['Joining link', link ? aLink(link) : mode === 'CLC room' ? `Join from HRMS — ${aLink(crmLink)}` : ''],
+    ['Also on the panel', others ? esc(others) : ''],
+  ])}
+${P('<b><u>Candidate details</u></b>')}
+${lines([
+    ['Name', esc(name)],
+    ['Position', esc(position || '')],
+    ['Mobile', esc(phone || '')],
+    ['Email', esc(email || '')],
+    ...profile.map(([k, v]) => [k, esc(v)]),
+  ])}
+${past.length ? `${P('<b><u>Previous rounds</u></b>')}${P(past.map(esc).join('<br>'))}` : ''}
+${note ? P(`<b>Note from HR:</b> ${esc(note).replace(/\n/g, '<br>')}`) : ''}
+${P(`The resume${past.length ? ', previous round results' : ''} and the feedback form are in HRMS: ${aLink(crmLink)}`)}
+${P('After the interview, please mark the round as done in HRMS and write your feedback and rating, so that HR can take the next step.')}
+${P('Thank you for your time and support.')}`, sign);
 }
 function selectedHtml({ name, position, note, onboarding }) {
   return card(`<h2 style="margin:0 0 6px;font-size:19px">Congratulations, ${esc(name)}! 🎉</h2>
@@ -627,6 +678,29 @@ async function logMails(f, mails) {
   if (mails.length) await M('HrInterview').updateOne({ _id: f._id }, { $push: { mails: { $each: mails } } });
 }
 const isPortal = (u) => /\/(aptitudetest|aptitude|assessment)\/?$/i.test(String(u || '')); // /Aptitude now; older saved links too
+// who signs the letters: the HR person who scheduled the round (name + job title)
+async function signerOf(r) {
+  try {
+    const a = r.scheduledById && mongoose.isValidObjectId(r.scheduledById) ? await M('Admin').findById(r.scheduledById).select('name surname jobTitle role').lean() : null;
+    if (a) return { name: [a.name, a.surname].filter(Boolean).join(' '), title: a.jobTitle || (a.role === 'HR' ? 'Human Resources' : '') };
+  } catch (_) { /* fall back below */ }
+  return { name: r.scheduledBy || 'Human Resources', title: r.scheduledBy ? 'Human Resources' : '' };
+}
+// earlier rounds, one line each, for the interviewer's letter
+async function pastRounds(f, no) {
+  const out = [];
+  for (const x of (f.rounds || []).filter((y) => y.no < no && y.status !== 'Cancelled')) {
+    let res = [x.status, x.outcome, x.rating ? `${x.rating}/5` : ''].filter(Boolean).join(' · ');
+    if (x.mode === 'Assessment') {
+      try {
+        const a = await require('../hr/hireAssessment').aptitudeForLead({ phone: f.candidate.phone, email: f.candidate.email });
+        if (a && a.result) res = `Score ${a.result.score}/${a.result.total} (${a.result.pct}%) · ${a.result.eligible ? 'Eligible' : 'Not eligible'}`;
+      } catch (_) { /* keep the status line */ }
+    }
+    out.push(`Round ${x.no} · ${x.type} — ${res}${x.feedback ? ` — “${String(x.feedback).slice(0, 160)}”` : ''}`);
+  }
+  return out;
+}
 async function sendInvite(f, r, rescheduled) {
   const mailer = require('../lms/mailer');
   const mails = [];
@@ -656,16 +730,38 @@ async function sendInvite(f, r, rescheduled) {
     interviewers: (r.interviewers || []).map((x) => x.name).join(', '),
     note: [portalNote, r.note || ''].filter(Boolean).join('\n'),
     rescheduled: !!rescheduled,
+    no: r.no,
+    sign: await signerOf(r),
   };
   if (f.candidate.email) {
-    const x = await mailer.sendMail([f.candidate.email], { subject: `${rescheduled ? 'New time — ' : ''}Interview with Career Lab Consulting — ${vars.when}`, html: inviteHtml(vars), templateKey: 'hr-interview-invite', vars });
+    const x = await mailer.sendMail([f.candidate.email], { subject: `${rescheduled ? 'Rescheduled — ' : ''}${r.mode === 'Assessment' ? 'Assessment' : 'Interview'} invitation: ${r.type} round | Career Lab Consulting — ${vars.when}`, html: inviteHtml(vars), templateKey: 'hr-interview-invite', vars });
     mails.push({ to: f.candidate.email, kind: rescheduled ? 'rescheduled' : `invite r${r.no}`, at: new Date(), ok: !!(x && x.sent) });
   }
-  const panel = (r.interviewers || []).map((x) => x.email).filter(Boolean);
+  // every interviewer gets an own letter (Dear <name>) with the joining link, candidate details and past rounds
+  const panel = (r.interviewers || []).filter((x) => x.email);
   if (panel.length) {
-    const pv = { name: f.candidate.name, position: f.position || '', type: r.type, when: vars.when, duration: vars.duration, mode: r.mode, location: r.location || '', phone: f.candidate.phone || '', crmLink: `${baseUrl()}${HR_PAGE}?open=${f._id}` };
-    const y = await mailer.sendMail(panel, { subject: `Interview: ${f.candidate.name} — ${r.type}, ${vars.when}`, html: panelHtml(pv), templateKey: 'hr-interview-panel', vars: pv });
-    for (const t of panel) mails.push({ to: t, kind: `panel r${r.no}`, at: new Date(), ok: !!(y && y.sent) });
+    const crmLink = `${baseUrl()}${HR_PAGE}?open=${f._id}`;
+    const c = f.candidate || {};
+    const profile = [
+      ['Experience', c.experienceYears != null && c.experienceYears !== '' ? `${c.experienceYears} yrs` : ''],
+      ['Current company', [c.currentCompany, c.currentRole].filter(Boolean).join(' · ')],
+      ['City', c.location || ''],
+      ['Education', c.education || ''],
+      ['Skills', (c.skills || []).slice(0, 12).join(', ')],
+    ].filter((x) => x[1]);
+    const past = await pastRounds(f, r.no);
+    for (const iv of panel) {
+      const pv = {
+        first: String(iv.name || '').split(' ')[0],
+        name: c.name, position: f.position || '', type: r.type, when: vars.when, duration: vars.duration, mode: r.mode, location: r.location || '',
+        phone: c.phone || '', email: c.email || '', crmLink,
+        link: r.mode === 'Online link' ? r.meetingLink || '' : r.mode === 'Assessment' ? r.testLink || '' : '',
+        others: panel.filter((x) => x !== iv).map((x) => x.name).join(', '),
+        profile, past, note: r.note || '', sign: vars.sign,
+      };
+      const y = await mailer.sendMail([iv.email], { subject: `${rescheduled ? 'New time — ' : ''}Interview assigned: ${c.name} — ${r.type}, ${vars.when}`, html: panelHtml(pv), templateKey: 'hr-interview-panel', vars: pv });
+      mails.push({ to: iv.email, kind: `panel r${r.no}`, at: new Date(), ok: !!(y && y.sent) });
+    }
   }
   await logMails(f, mails);
 }

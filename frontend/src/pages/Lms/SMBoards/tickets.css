@@ -626,3 +626,17 @@
 @keyframes tkEditIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 :root[data-theme='dark'] .tq-edit { background: transparent; border-color: #3730a3; color: #a5b4fc; }
 :root[data-theme='dark'] .tk-edit-h b { color: #f1f5f9; }
+
+/* Ticket Management = Task Manager look (2027-01-02): no second white panel behind the page,
+   the same soft layered shadow on every card (vars --fc-sh / --fc-sh-hi from filterCards.css) */
+:root:not([data-theme='dark']) .hub-page:has(.tq.td-page) { background: transparent; }
+.tq.td-page .tq-card, .tq.td-page .tk-dept, .tq.td-page .tq-bar, .tq.td-page .ld-card, .tq.td-page .tk-rep-card,
+.tq.td-page .tq-period .ld-seg, .tq.td-page .tq-seg, .tq.td-page .tq-sent, .tq.td-page .tk-appr { box-shadow: var(--fc-sh); }
+.tq.td-page .tq-card:hover, .tq.td-page .tk-dept:hover { box-shadow: var(--fc-sh-hi); }
+.tq.td-page .tq-card.on, .tq.td-page .tk-dept.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #635BDB) 16%, transparent), var(--fc-sh-hi); }
+.tq.td-page .tq-bar .ld-inp { box-shadow: 0 1px 2px rgba(23,29,75,.05), 0 4px 12px -6px rgba(23,29,75,.14); }
+/* tighter page frame (2027-01-02, user: "etne sare gap kam kro") */
+.hub-page:has(.tq.td-page) { padding: 14px 22px 28px; }
+.hub-combo:has(.tq.td-page) .hub-combo-top { margin-bottom: 10px; }
+:root:not([data-theme='dark']) .ld-page.sm:has(> .tq.td-page), .ld-page.sm:has(> .tq.td-page) { padding-top: 0; gap: 10px; }
+.tq.td-page { gap: 12px; }

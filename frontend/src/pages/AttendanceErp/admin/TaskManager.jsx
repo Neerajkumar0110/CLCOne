@@ -17,6 +17,10 @@ import { TargetRows } from '@/components/TaskTargets';
 import { KeyOutlined } from '@ant-design/icons';
 import { deptName } from '@/config/roles';
 import TaskDashboard, { TaskHero } from './TaskDashboard';
+import { BUSINESSES, BIZ_META, bizCard } from './FilterCards';
+import PeoplePicker from './PeoplePicker';
+import '../erp.css';
+import './assignModal.css';
 import { TaskFilesPicker } from '@/components/TaskFiles';
 import { timeOver } from '@/components/TaskTimer';
 
@@ -133,6 +137,7 @@ function TeacherPick({ f, setF, meId, batches = [], itHead, locked }) {
 function AssignModal({ open, onClose, people, initial, onSave, teacher = false, customPanels = [], leader = false, heads = {}, onHeadChange, headOf = '', meId = '', batches = [], itHead = null, sheets = [], openTasks = [] }) {
   const [f, setF] = useState(EMPTY);
   const [headEdit, setHeadEdit] = useState(false);
+  const [bizF, setBizF] = useState(''); // business filter on the people (2027-01-02)
   const ftoast = useToast();
   const [uploading, setUploading] = useState(false);
   // due date follows the time: up to 8h → today, longer → one more day per 8h (2026-12-21);
@@ -150,6 +155,7 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
     // a target task opens in the Sales view again
     if (open) setF({ ...EMPTY, ...(initial || {}), dept: (initial && initial.dept) || (initial && initial.kind === 'target' ? 'Sales' : '') });
     if (open) setHeadEdit(false);
+    if (open) setBizF('');
     // "Assign task" from a department card → that department already picked
     if (open && initial && initial.preDept) pickDept(initial.preDept);
     else if (open && headOf && !(initial && initial.id)) pickDept(headOf);
@@ -178,12 +184,32 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
   const ok = f.title.trim() && f.assigneeId && timeMin > 0 && (f.panel !== 'Other' || f.panelOther.trim());
   const who = (people || []).find((p) => String(p._id) === String(f.assigneeId));
   // department → who can be picked; "everyone in <dept>" makes one task each (2026-12-14)
-  const depts = [...new Set((people || []).map((p) => p.dept).filter(Boolean))].sort();
-  const inDept = (people || []).filter((p) => !f.dept || p.dept === f.dept);
+  const bizPeople = (people || []).filter((p) => !bizF || bizCard(p.business) === bizF);
+  const depts = [...new Set(bizPeople.map((p) => p.dept).filter(Boolean))].sort();
+  const inDept = bizPeople.filter((p) => !f.dept || p.dept === f.dept);
   const toAll = String(f.assigneeId).startsWith('all:');
   // owner / Super Admin / Admin, no department picked → every department head, one task each (2026-12-21)
   const headPeople = [...new Map(Object.values(heads || {}).filter((h) => h && h.id).map((h) => [String(h.id), (people || []).find((p) => String(p._id) === String(h.id))]).filter(([, p]) => p)).values()];
   const toHeads = f.assigneeId === 'heads:';
+  // one person or many (2027-01-02): "many:id1,id2" → one task each, anyone can be picked (not only the head)
+  const isEdit = !!(initial && initial.id);
+  const manyIds = String(f.assigneeId).startsWith('many:') ? String(f.assigneeId).slice(5).split(',').filter(Boolean) : [];
+  const pickIds = manyIds.length ? manyIds : f.assigneeId && !/^(all:|heads:|batch:)/.test(String(f.assigneeId)) ? [String(f.assigneeId)] : [];
+  const manyPeople = manyIds.map((id) => (people || []).find((p) => String(p._id) === id)).filter(Boolean);
+  const setPicks = (list) => setF((x) => ({ ...x, assigneeId: !list.length ? '' : list.length === 1 ? list[0] : `many:${list.join(',')}` }));
+  const subOf = (p) => [p.role, p.dept ? deptName(p.dept) : p.department].filter(Boolean).join(' · ');
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+  const headFirst = (a, b) => (head && String(a._id) === String(head.id) ? -1 : head && String(b._id) === String(head.id) ? 1 : byName(a, b));
+  const ppGroups = leader ? [{ label: 'Your team', list: [...inDept].sort(byName) }]
+    : f.dept ? [{ label: `In ${deptName(f.dept)}`, list: [...inDept].sort(headFirst) }, { label: 'Other people', list: bizPeople.filter((p) => p.dept !== f.dept).sort(byName) }]
+      : Object.entries(bizPeople.reduce((m, p) => { (m[p.dept || ''] = m[p.dept || ''] || []).push(p); return m; }, {})).sort(([a], [b]) => (!a ? 1 : !b ? -1 : deptName(a).localeCompare(deptName(b)))).map(([d, list]) => ({ label: d ? deptName(d) : 'No department', list: list.sort(byName) }));
+  const quickTo = (v) => () => setF((x) => ({ ...x, assigneeId: v }));
+  const ppQuick = isEdit ? [] : [
+    leader && inDept.length > 1 && { key: 'team', label: `Whole team (${inDept.length})`, sub: 'one task each', on: f.assigneeId === 'all:your team', pick: quickTo('all:your team') },
+    !leader && f.dept && inDept.length > 1 && { key: 'dept', label: `Everyone in ${deptName(f.dept)} (${inDept.length})`, sub: 'one task each', on: f.assigneeId === `all:${f.dept}`, pick: quickTo(`all:${f.dept}`) },
+    !leader && !headOf && !f.dept && headPeople.length > 1 && { key: 'heads', label: `Every department head (${headPeople.length})`, sub: 'they can pass it to their team', on: f.assigneeId === 'heads:', pick: quickTo('heads:') },
+    !leader && !headOf && !f.dept && inDept.length > 1 && { key: 'every', label: `Everyone in every department (${inDept.length})`, sub: 'one task each', on: f.assigneeId === 'all:*', pick: quickTo('all:*') },
+  ].filter(Boolean);
   const toBatch = teacher && String(f.assigneeId).startsWith('batch:') ? (batches.find((b) => b.name === String(f.assigneeId).slice(6)) || { learners: [] }).learners : null;
   const isSales = leader || f.dept === 'Sales' || (who && who.dept === 'Sales');
   // Sales picked at the top → only what a Sales task needs: task, person, due date, priority, target
@@ -203,233 +229,234 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
     <Modal open={open} onClose={onClose} label="Assign task" wide>
       <ModalHead title={initial && initial.id ? 'Edit task' : 'Assign a task'} sub={f.ticketLabel ? `From ticket · ${f.ticketLabel}` : 'Who does it, in which panel, and how long it should take'} onClose={onClose} />
       <div className="tm-form">
-        {!teacher && !leader && !headOf && (
-          <div className="tm-f full tm-dept">
-            <span><AppstoreOutlined /> Department</span>
-            <div className="tm-dept-seg" role="group" aria-label="Department">
-              {['', ...depts].map((d) => (
-                <button key={d || 'all'} type="button" className={f.dept === d ? 'on' : ''} onClick={() => pickDept(d)}>{d ? deptName(d) : 'All'}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        {form && (
-          <div className="tm-f full tm-dform" style={{ '--dc': form.color }}>
-            {!headOf && <div className="tm-dhead">
-              <span className="tm-dhead-av">{head ? head.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '?'}</span>
-              <div className="tm-dhead-tx">
-                <small>{deptName(f.dept)} head</small>
-                {headEdit ? (
-                  <select
-                    className="e-fld"
-                    autoFocus
-                    value={head ? head.id : ''}
-                    onChange={(e) => { const id = e.target.value; setHeadEdit(false); if (id && onHeadChange) onHeadChange(f.dept, id).then((h) => h && setF((x) => ({ ...x, assigneeId: h.id }))); }}
-                    onBlur={() => setHeadEdit(false)}
-                  >
-                    {!head && <option value="">Choose the head…</option>}
-                    {inDept.map((p) => <option key={p._id} value={p._id}>{p.name}{p.role ? ` · ${p.role}` : ''}</option>)}
-                  </select>
-                ) : (
-                  <b>{head ? <>{head.name} <em>{head.role}</em></> : `No one in ${deptName(f.dept)} yet`}</b>
-                )}
-              </div>
-              {!headEdit && inDept.length > 0 && onHeadChange && <button type="button" className="tm-dhead-btn" onClick={() => setHeadEdit(true)}>Change head</button>}
-            </div>}
-            {toHead && inDept.length > 0 && (
-              <div className="tm-dtypes tm-givto">
-                <span>Give this task to <em>{headOf ? `— anyone in your ${deptName(f.dept)} team` : `— the head, or anyone in ${deptName(f.dept)}`}</em></span>
-                <div className="tm-people">
-                  {(() => { const all = [...inDept].sort((a, b) => (head && String(a._id) === String(head.id) ? -1 : head && String(b._id) === String(head.id) ? 1 : String(a.name).localeCompare(String(b.name)))); let vis = all.length > 5 ? all.slice(0, 4) : all; const sel = all.find((p) => String(p._id) === String(f.assigneeId)); if (sel && !vis.includes(sel)) vis = [...vis.slice(0, 3), sel]; const rest = all.filter((p) => !vis.includes(p)); return <>{vis.map((p) => {
-                    const isHead = head && String(head.id) === String(p._id);
-                    return (
-                      <button key={p._id} type="button" className={`${String(f.assigneeId) === String(p._id) ? 'on' : ''}${isHead ? ' head' : ''}`} onClick={() => setF((x) => ({ ...x, assigneeId: p._id }))} title={`${p.name}${p.role ? ` · ${p.role}` : ''}`}>
-                        <i>{String(p.name || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</i>
-                        <span><b>{p.name}</b><small>{isHead ? 'Head' : p.role || deptName(f.dept)}</small></span>
-                      </button>
-                    );
-                  })}
-                  {rest.length > 0 && (
-                    <select className="tm-more-ppl" value="" onChange={(e) => e.target.value && setF((x) => ({ ...x, assigneeId: e.target.value }))} aria-label="More people">
-                      <option value="">+{rest.length} more…</option>
-                      {rest.map((p) => <option key={p._id} value={p._id}>{p.name}{p.role ? ` · ${p.role}` : ''}</option>)}
-                    </select>
-                  )}</>; })()}
-                  {!(initial && initial.id) && inDept.length > 1 && (
-                    <button type="button" className={`all${toAll ? ' on' : ''}`} onClick={() => setF((x) => ({ ...x, assigneeId: `all:${f.dept}` }))}>
-                      <i><TeamOutlined /></i>
-                      <span><b>Everyone ({inDept.length})</b><small>one task each</small></span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-            <div className="tm-dtypes">
-              <span>{deptName(f.dept)} task type</span>
-              <div className="tm-seg">
-                {form.types.map((t) => <button key={t} type="button" className={f.taskType === t ? 'on' : ''} style={{ '--c': form.color }} onClick={() => setF((x) => ({ ...x, taskType: t }))}>{t}</button>)}
+        <section className="tm-step">
+          <div className="tm-step-h"><i>1</i><span><b>Who gets it</b><small>Business, department and the person</small></span></div>
+          <div className="tm-step-b">
+          {!teacher && !leader && !headOf && (
+            <div className="tm-f full tm-biz">
+              <span><AppstoreOutlined /> Business</span>
+              <div className="tm-biz-seg" role="group" aria-label="Business">
+                <button type="button" className={!bizF ? 'on' : ''} onClick={() => setBizF('')}><span className="tm-bz-top"><TeamOutlined /><em>{(people || []).length}</em></span><b>All</b></button>
+                {BUSINESSES.map((b) => { const n = (people || []).filter((p) => bizCard(p.business) === b).length; const m = BIZ_META[b] || {}; return (
+                  <button key={b} type="button" className={bizF === b ? 'on' : ''} style={{ '--c': m.c }} disabled={!n} title={n ? `Only people of ${b}` : `Nobody is set to ${b} in All Users yet`} onClick={() => { setBizF(b); if (f.dept && !(people || []).some((p) => p.dept === f.dept && bizCard(p.business) === b)) pickDept(''); }}><span className="tm-bz-top">{m.I ? <m.I /> : null}<em>{n}</em></span><b>{b}</b></button>
+                ); })}
               </div>
             </div>
-          </div>
-        )}
-        {!teacher && !salesMode && !(initial && initial.id) && (!f.dept || f.dept === 'IT') && (
-          <label className="tm-f full tm-tpl"><span><TableOutlined /> Start from a template</span>
-            <select
-              className="e-fld"
-              value={f.tplId}
-              onChange={(e) => {
-                const t = TASK_TEMPLATES.find((x) => x.id === e.target.value);
-                if (!t) return setF((x) => ({ ...x, tplId: '' }));
-                return setF((x) => ({ ...x, tplId: t.id, title: t.title, desc: t.desc, panel: t.panel, panelOther: t.panelOther || '', hours: Math.floor(t.timeMin / 60), mins: t.timeMin % 60, priority: t.priority, sheet: t.sheet }));
-              }}
-            >
-              <option value="">No template — write my own</option>
-              {TASK_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-            {f.tplId && <em className="tm-tpl-note">Title, details, panel, time, priority and all {(TASK_TEMPLATES.find((x) => x.id === f.tplId) || { rows: [] }).rows.length} sheet rows are filled — just choose the employee and the due date.</em>}
-          </label>
-        )}
-        {!teacher && !salesMode && !(initial && initial.id) && sheets.length > 0 && (
-          <label className="tm-f full tm-tpl tm-from-sheet"><span><TableOutlined /> From a task sheet — bugs / work to fix</span>
-            <select
-              className="e-fld"
-              value={f.fromSheet || ''}
-              onChange={(e) => {
-                const src = sheets.find((x) => x.id === e.target.value);
-                if (!src) return setF((x) => ({ ...x, fromSheet: '' }));
-                const bad = sheetIssues(src);
-                const pnl = PANELS.includes(src.panel) ? src.panel : 'Other';
-                const desc = [`Fix the ${bad.length} item${bad.length === 1 ? '' : 's'} from "${src.title}" — sheet by ${src.assigneeName || 'the team'}${src.submittedAt ? ` on ${new Date(src.submittedAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })}` : ''}. The sheet is attached to this task.`, '', ...bad.slice(0, 12).map((r) => rowLine(src, r)), bad.length > 12 ? `…and ${bad.length - 12} more in the sheet` : ''].filter((l, i) => l || i === 1).join('\n').slice(0, 2000);
-                return setF((x) => ({ ...x, fromSheet: src.id, tplId: '', title: `Fix: ${src.title}`.slice(0, 140), desc, panel: pnl, panelOther: pnl === 'Other' ? src.panel || '' : '', priority: src.priority || 'High', sheet: 'work', ...(src.dept && !headOf ? { dept: src.dept, taskType: src.taskType || x.taskType } : {}) }));
-              }}
-            >
-              <option value="">No sheet — write my own</option>
-              {sheets.map((t) => { const n = sheetIssues(t).length; return <option key={t.id} value={t.id}>{`${t.title} — ${t.assigneeName || ''} · ${n} item${n === 1 ? '' : 's'}${t.status ? ` · ${t.status}` : ''}`}</option>; })}
-            </select>
-            {f.fromSheet && <em className="tm-tpl-note">Title, details, panel, priority and the sheet&apos;s rows are filled — just choose the employee and the due date. The employee sees the same rows in their sheet.</em>}
-          </label>
-        )}
-        <label className="tm-f full"><span>Task</span><input className="e-fld" value={f.title} onChange={set('title')} placeholder={form && form.ph ? form.ph : "e.g. Test the LMS login flow"} maxLength={140} /></label>
-        <label className="tm-f full"><span>Details</span><textarea className="e-fld" rows={3} value={f.desc} onChange={set('desc')} placeholder="What exactly needs doing…" maxLength={2000} style={{ padding: '10px 12px' }} /></label>
-        {form && form.fields.length > 0 && (
-          <div className="tm-f full tm-dfields" style={{ '--dc': form.color }}>
-            <span>{deptName(f.dept)} details <em>(optional)</em></span>
-            <div className="tm-dgrid">
-              {form.fields.map((fd) => (
-                <label key={fd.key} className="tm-dfld">
-                  <small>{fd.label}</small>
-                  {fd.type === 'select' ? (
-                    <select className="e-fld" value={(f.deptFields || {})[fd.key] || ''} onChange={setField(fd.key)}>
-                      <option value="">—</option>
-                      {fd.options.map((o) => <option key={o}>{o}</option>)}
+          )}
+          {!teacher && !leader && !headOf && (
+            <div className="tm-f full tm-dept">
+              <span><AppstoreOutlined /> Department</span>
+              <div className="tm-dept-seg" role="group" aria-label="Department" style={{ '--cols': Math.max(1, Math.ceil((depts.length + 1) / 2)) }}>
+                {['', ...depts].map((d) => (
+                  <button key={d || 'all'} type="button" className={f.dept === d ? 'on' : ''} onClick={() => pickDept(d)}>{d ? deptName(d) : 'All'} <em>{d ? bizPeople.filter((p) => p.dept === d).length : bizPeople.length}</em></button>
+                ))}
+              </div>
+            </div>
+          )}
+          {form && (
+            <div className="tm-f full tm-dform" style={{ '--dc': form.color }}>
+              {!headOf && <div className="tm-dhead">
+                <span className="tm-dhead-av">{head ? head.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '?'}</span>
+                <div className="tm-dhead-tx">
+                  <small>{deptName(f.dept)} head</small>
+                  {headEdit ? (
+                    <select
+                      className="e-fld"
+                      autoFocus
+                      value={head ? head.id : ''}
+                      onChange={(e) => { const id = e.target.value; setHeadEdit(false); if (id && onHeadChange) onHeadChange(f.dept, id).then((h) => h && setF((x) => ({ ...x, assigneeId: h.id }))); }}
+                      onBlur={() => setHeadEdit(false)}
+                    >
+                      {!head && <option value="">Choose the head…</option>}
+                      {inDept.map((p) => <option key={p._id} value={p._id}>{p.name}{p.role ? ` · ${p.role}` : ''}</option>)}
                     </select>
                   ) : (
-                    <input className="e-fld" type={fd.type === 'date' ? 'date' : fd.type === 'number' || fd.type === 'money' ? 'number' : 'text'} min={fd.type === 'number' || fd.type === 'money' ? 0 : undefined} value={(f.deptFields || {})[fd.key] || ''} onChange={setField(fd.key)} placeholder={fd.ph || ''} maxLength={fd.type === 'text' ? 120 : undefined} />
+                    <b>{head ? <>{head.name} <em>{head.role}</em></> : `No one in ${deptName(f.dept)} yet`}</b>
                   )}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-        {teacher && <TeacherPick f={f} setF={setF} meId={meId} batches={batches} itHead={itHead} locked={!!(initial && initial.id)} />}
-        {!toHead && !teacher && <label className="tm-f"><span><UserOutlined /> {head ? 'Assign to (head by default)' : 'Assign to'}</span>
-          <select className="e-fld" value={f.assigneeId} onChange={set('assigneeId')}>
-            <option value="">{people ? 'Choose an employee…' : 'Loading…'}</option>
-            {leader && !(initial && initial.id) && inDept.length > 1 && <option value="all:your team">{`Whole team (${inDept.length}) — one task each`}</option>}
-            {!leader && f.dept && !(initial && initial.id) && inDept.length > 1 && <option value={`all:${f.dept}`}>{`Everyone in ${deptName(f.dept)} (${inDept.length}) — one task each`}</option>}
-            {!leader && !headOf && !f.dept && !(initial && initial.id) && headPeople.length > 1 && <option value="heads:">{`Every department head (${headPeople.length}) — one task each`}</option>}
-            {!leader && !headOf && !f.dept && !(initial && initial.id) && inDept.length > 1 && <option value="all:*">{`Everyone in every department (${inDept.length}) — one task each`}</option>}
-            {inDept.map((p) => <option key={p._id} value={p._id}>{p.name}{head && String(head.id) === String(p._id) ? ' · Head' : p.role ? ` · ${p.role}` : p.department ? ` · ${p.department}` : ''}</option>)}
-          </select>
-        </label>}
-        {salesMode || toHead ? null : teacher ? (
-          <label className="tm-f"><span><AppstoreOutlined /> Project / area</span>
-            <select className="e-fld" value={f.panel} onChange={set('panel')}>
-              {PANELS.filter((p) => p !== 'Other').map((p) => <option key={p} value={p}>{p}</option>)}
-              {customPanels.filter((p) => !PANELS.includes(p)).map((p) => <option key={`c:${p}`} value={`c:${p}`}>{p}</option>)}
-              <option value="Other">+ Add new…</option>
-            </select>
-          </label>
-        ) : (
-        <label className="tm-f"><span><AppstoreOutlined /> Panel to work in</span>
-          <select className="e-fld" value={f.panel} onChange={set('panel')}>
-            <optgroup label="Panel">
-              {PANELS.map((p) => <option key={p} value={p}>{p}</option>)}
-            </optgroup>
-            <optgroup label="Log in as (demo account · real data)">
-              {DEMO_ROLES.map((r) => <option key={r} value={`as:${r}`}>{roleName(r)}</option>)}
-            </optgroup>
-          </select>
-        </label>
-        )}
-        {!salesMode && f.panel.startsWith('as:') && (
-          <div className="tm-f full tm-demo-note">
-            <KeyOutlined />
-            <span>
-              <b>{who ? who.name : 'The employee'}</b> gets a link with this task that logs in as <b>Demo {roleName(f.panel.slice(3))}</b> — real data, full access (changes are real).
-              It works for <b>{fmtTime(timeMin)}</b> from the first click (never after the due date) and closes when the task is submitted or done.
-            </span>
-          </div>
-        )}
-        {!salesMode && f.panel === 'Other' && <label className="tm-f full"><span>{teacher ? 'New project / area' : 'Panel name'}</span><input className="e-fld" value={f.panelOther} onChange={set('panelOther')} placeholder={teacher ? 'e.g. Python course, Batch Sep 26, Website…' : 'Which panel?'} maxLength={40} /></label>}
-        {!salesMode && (
-          <div className="tm-f full tm-sched">
-            <div className="tm-sched-col">
-              <span><FieldTimeOutlined /> Time to finish</span>
-              <div className="tm-hrs">{[30, 60, 120, 180, 240, 300, 360, 420, 480].map((m) => <button key={m} type="button" className={timeMin === m ? 'on' : ''} onClick={() => setF((x) => ({ ...x, hours: Math.floor(m / 60), mins: m % 60 }))}>{fmtTime(m)}</button>)}</div>
-              <div className="tm-time">
-                <small>Or exact:</small>
-                <input className="e-fld" type="number" min={0} max={99} value={f.hours} onChange={set('hours')} aria-label="Hours" /><em>h</em>
-                <input className="e-fld" type="number" min={0} max={59} step={5} value={f.mins} onChange={set('mins')} aria-label="Minutes" /><em>min</em>
+                </div>
+                {!headEdit && inDept.length > 0 && onHeadChange && <button type="button" className="tm-dhead-btn" onClick={() => setHeadEdit(true)}>Change head</button>}
+              </div>}
+              {toHead && (
+                <div className="tm-dtypes tm-givto">
+                  <span>Give this task to <em>{headOf ? `— anyone in your ${deptName(f.dept)} team, one person or many` : `— the head, anyone in ${deptName(f.dept)} or anyone else · one person or many`}</em></span>
+                  <PeoplePicker groups={ppGroups} value={pickIds} onChange={setPicks} multi={!isEdit} headId={head ? head.id : ''} quick={ppQuick} sub={subOf} placeholder={`Choose who gets it — ${head ? head.name + ' (head)' : 'the head'} or anyone`} />
+                </div>
+              )}
+              <div className="tm-dtypes">
+                <span>{deptName(f.dept)} task type</span>
+                <div className="tm-seg">
+                  {form.types.map((t) => <button key={t} type="button" className={f.taskType === t ? 'on' : ''} style={{ '--c': form.color }} onClick={() => setF((x) => ({ ...x, taskType: t }))}>{t}</button>)}
+                </div>
               </div>
             </div>
-            <div className="tm-sched-col">
-              <span><CalendarOutlined /> Due date</span>
-              <div className="tm-hrs tm-dues">
-                <button type="button" className={!pickDate && f.due === ist(0) ? 'on' : ''} onClick={() => { setPickDate(false); setAutoDue(true); setF((x) => ({ ...x, due: ist(0) })); }}>Today<small>{fmtDue(ist(0))}</small></button>
-                <button type="button" className={!pickDate && f.due === ist(1) ? 'on' : ''} onClick={() => { setPickDate(false); setAutoDue(false); setF((x) => ({ ...x, due: ist(1) })); }}>Tomorrow<small>{fmtDue(ist(1))}</small></button>
-                <button type="button" className={pickDate || (f.due !== ist(0) && f.due !== ist(1)) ? 'on' : ''} onClick={() => { setPickDate(true); setAutoDue(false); }}><CalendarOutlined /> Pick date{(pickDate || (f.due !== ist(0) && f.due !== ist(1))) && f.due ? <small>{fmtDue(f.due)}</small> : null}</button>
+          )}
+          {teacher && <TeacherPick f={f} setF={setF} meId={meId} batches={batches} itHead={itHead} locked={!!(initial && initial.id)} />}
+          {!toHead && !teacher && <div className="tm-f full"><span><UserOutlined /> {head ? 'Assign to (head by default)' : 'Assign to'} <em className="tm-hint">{isEdit ? 'one person' : 'one person or many — each gets their own task'}</em></span>
+            <PeoplePicker groups={ppGroups} value={pickIds} onChange={setPicks} multi={!isEdit} headId={head ? head.id : ''} quick={ppQuick} sub={subOf} placeholder={people ? 'Choose an employee…' : 'Loading…'} />
+          </div>}
+            </div>
+        </section>
+        <section className="tm-step">
+          <div className="tm-step-h"><i>2</i><span><b>What to do</b><small>The task, its details and files</small></span></div>
+          <div className="tm-step-b">
+          {(!teacher && !salesMode && !(initial && initial.id)) && ((!f.dept || f.dept === 'IT') || sheets.length > 0) && (
+            <div className="tm-f full tm-quick">
+            {!teacher && !salesMode && !(initial && initial.id) && (!f.dept || f.dept === 'IT') && (
+              <label className="tm-f full tm-tpl"><span><TableOutlined /> Start from a template</span>
+                <select
+                  className="e-fld"
+                  value={f.tplId}
+                  onChange={(e) => {
+                    const t = TASK_TEMPLATES.find((x) => x.id === e.target.value);
+                    if (!t) return setF((x) => ({ ...x, tplId: '' }));
+                    return setF((x) => ({ ...x, tplId: t.id, title: t.title, desc: t.desc, panel: t.panel, panelOther: t.panelOther || '', hours: Math.floor(t.timeMin / 60), mins: t.timeMin % 60, priority: t.priority, sheet: t.sheet }));
+                  }}
+                >
+                  <option value="">No template — write my own</option>
+                  {TASK_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                {f.tplId && <em className="tm-tpl-note">Title, details, panel, time, priority and all {(TASK_TEMPLATES.find((x) => x.id === f.tplId) || { rows: [] }).rows.length} sheet rows are filled — just choose the employee and the due date.</em>}
+              </label>
+            )}
+            {!teacher && !salesMode && !(initial && initial.id) && sheets.length > 0 && (
+              <label className="tm-f full tm-tpl tm-from-sheet"><span><TableOutlined /> From a task sheet — bugs / work to fix</span>
+                <select
+                  className="e-fld"
+                  value={f.fromSheet || ''}
+                  onChange={(e) => {
+                    const src = sheets.find((x) => x.id === e.target.value);
+                    if (!src) return setF((x) => ({ ...x, fromSheet: '' }));
+                    const bad = sheetIssues(src);
+                    const pnl = PANELS.includes(src.panel) ? src.panel : 'Other';
+                    const desc = [`Fix the ${bad.length} item${bad.length === 1 ? '' : 's'} from "${src.title}" — sheet by ${src.assigneeName || 'the team'}${src.submittedAt ? ` on ${new Date(src.submittedAt).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })}` : ''}. The sheet is attached to this task.`, '', ...bad.slice(0, 12).map((r) => rowLine(src, r)), bad.length > 12 ? `…and ${bad.length - 12} more in the sheet` : ''].filter((l, i) => l || i === 1).join('\n').slice(0, 2000);
+                    return setF((x) => ({ ...x, fromSheet: src.id, tplId: '', title: `Fix: ${src.title}`.slice(0, 140), desc, panel: pnl, panelOther: pnl === 'Other' ? src.panel || '' : '', priority: src.priority || 'High', sheet: 'work', ...(src.dept && !headOf ? { dept: src.dept, taskType: src.taskType || x.taskType } : {}) }));
+                  }}
+                >
+                  <option value="">No sheet — write my own</option>
+                  {sheets.map((t) => { const n = sheetIssues(t).length; return <option key={t.id} value={t.id}>{`${t.title} — ${t.assigneeName || ''} · ${n} item${n === 1 ? '' : 's'}${t.status ? ` · ${t.status}` : ''}`}</option>; })}
+                </select>
+                {f.fromSheet && <em className="tm-tpl-note">Title, details, panel, priority and the sheet&apos;s rows are filled — just choose the employee and the due date. The employee sees the same rows in their sheet.</em>}
+              </label>
+            )}
               </div>
-              {(pickDate || (f.due !== ist(0) && f.due !== ist(1))) && <input className="e-fld tm-dpick" type="date" min={ist(0)} value={f.due} onChange={(e) => { setAutoDue(false); set('due')(e); }} autoFocus={pickDate} />}
-              <em className="tm-sched-note">{autoDue ? (timeMin <= 480 ? 'Up to 8h — due today on its own' : `${fmtTime(timeMin)} — due in ${Math.ceil(timeMin / 480)} working days`) : 'Due date set by you'}</em>
+          )}
+          <label className="tm-f full"><span>Task</span><input className="e-fld" value={f.title} onChange={set('title')} placeholder={form && form.ph ? form.ph : "e.g. Test the LMS login flow"} maxLength={140} /></label>
+          <label className="tm-f full"><span>Details</span><textarea className="e-fld" rows={3} value={f.desc} onChange={set('desc')} placeholder="What exactly needs doing…" maxLength={2000} style={{ padding: '10px 12px' }} /></label>
+          {form && form.fields.length > 0 && (
+            <div className="tm-f full tm-dfields" style={{ '--dc': form.color }}>
+              <span>{deptName(f.dept)} details <em>(optional)</em></span>
+              <div className="tm-dgrid">
+                {form.fields.map((fd) => (
+                  <label key={fd.key} className="tm-dfld">
+                    <small>{fd.label}</small>
+                    {fd.type === 'select' ? (
+                      <select className="e-fld" value={(f.deptFields || {})[fd.key] || ''} onChange={setField(fd.key)}>
+                        <option value="">—</option>
+                        {fd.options.map((o) => <option key={o}>{o}</option>)}
+                      </select>
+                    ) : (
+                      <input className="e-fld" type={fd.type === 'date' ? 'date' : fd.type === 'number' || fd.type === 'money' ? 'number' : 'text'} min={fd.type === 'number' || fd.type === 'money' ? 0 : undefined} value={(f.deptFields || {})[fd.key] || ''} onChange={setField(fd.key)} placeholder={fd.ph || ''} maxLength={fd.type === 'text' ? 120 : undefined} />
+                    )}
+                  </label>
+                ))}
+              </div>
             </div>
+          )}
+          <div className="tm-f full tm-files"><span><PaperClipOutlined /> Attachments <em>(optional — they see and open these)</em></span>
+            <TaskFilesPicker value={f.attachments} onChange={(v) => setF((x) => ({ ...x, attachments: v }))} onBusy={setUploading} onError={(m) => ftoast.res({ success: false, message: m })} />
           </div>
-        )}
-        {salesMode ? (
-          <div className="tm-f tm-period"><span><CalendarOutlined /> Period</span>
-            <div className="tm-period-row">
-              <input className="e-fld" type="date" aria-label="From" value={f.targetFrom || ist(0)} max={f.due || undefined} onChange={set('targetFrom')} />
-              <em>to</em>
-              <input className="e-fld" type="date" aria-label="To (due date)" value={f.due} min={f.targetFrom || undefined} onChange={set('due')} />
             </div>
-          </div>
-        ) : null}
-        {!salesMode && (
-          // project plan (2026-12-31): project, milestone and the task this one has to wait for
-          <div className="tm-f full tm-plan">
-            <label><span><AppstoreOutlined /> Project <em>(optional)</em></span><input className="e-fld" value={f.project || ''} onChange={set('project')} placeholder="e.g. LMS 2.0, CRM mobile app" maxLength={60} list="tm-projects" /></label>
-            <label><span><FlagOutlined /> Milestone <em>(optional)</em></span><input className="e-fld" value={f.milestone || ''} onChange={set('milestone')} placeholder="e.g. Phase 1 · Beta release" maxLength={60} list="tm-milestones" /></label>
-            <label><span><LinkOutlined /> Depends on <em>(optional)</em></span>
-              <select className="e-fld" value={f.dependsOn || ''} onChange={set('dependsOn')}>
-                <option value="">Nothing — can start now</option>
-                {openTasks.filter((t) => t.id !== (initial && initial.id)).map((t) => <option key={t.id} value={t.id}>{String(t.title || 'Task').slice(0, 60)}{t.assigneeName ? ` · ${t.assigneeName}` : ''}</option>)}
+        </section>
+        <section className="tm-step">
+          <div className="tm-step-h"><i>3</i><span><b>Where & by when</b><small>Panel, time, due date and priority</small></span></div>
+          <div className="tm-step-b">
+          {salesMode || toHead ? null : teacher ? (
+            <label className="tm-f full"><span><AppstoreOutlined /> Project / area</span>
+              <select className="e-fld" value={f.panel} onChange={set('panel')}>
+                {PANELS.filter((p) => p !== 'Other').map((p) => <option key={p} value={p}>{p}</option>)}
+                {customPanels.filter((p) => !PANELS.includes(p)).map((p) => <option key={`c:${p}`} value={`c:${p}`}>{p}</option>)}
+                <option value="Other">+ Add new…</option>
               </select>
             </label>
-            <datalist id="tm-projects">{[...new Set(openTasks.map((t) => t.project).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
-            <datalist id="tm-milestones">{[...new Set(openTasks.map((t) => t.milestone).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
+          ) : (
+          <label className="tm-f full"><span><AppstoreOutlined /> Panel to work in</span>
+            <select className="e-fld" value={f.panel} onChange={set('panel')}>
+              <optgroup label="Panel">
+                {PANELS.map((p) => <option key={p} value={p}>{p}</option>)}
+              </optgroup>
+              <optgroup label="Log in as (demo account · real data)">
+                {DEMO_ROLES.map((r) => <option key={r} value={`as:${r}`}>{roleName(r)}</option>)}
+              </optgroup>
+            </select>
+          </label>
+          )}
+          {!salesMode && f.panel.startsWith('as:') && (
+            <div className="tm-f full tm-demo-note">
+              <KeyOutlined />
+              <span>
+                <b>{who ? who.name : 'The employee'}</b> gets a link with this task that logs in as <b>Demo {roleName(f.panel.slice(3))}</b> — real data, full access (changes are real).
+                It works for <b>{fmtTime(timeMin)}</b> from the first click (never after the due date) and closes when the task is submitted or done.
+              </span>
+            </div>
+          )}
+          {!salesMode && f.panel === 'Other' && <label className="tm-f full"><span>{teacher ? 'New project / area' : 'Panel name'}</span><input className="e-fld" value={f.panelOther} onChange={set('panelOther')} placeholder={teacher ? 'e.g. Python course, Batch Sep 26, Website…' : 'Which panel?'} maxLength={40} /></label>}
+          {!salesMode && (
+            <div className="tm-f full tm-sched">
+              <div className="tm-sched-col">
+                <span><FieldTimeOutlined /> Time to finish</span>
+                <div className="tm-hrs">{[30, 60, 120, 180, 240, 300, 360, 420, 480].map((m) => <button key={m} type="button" className={timeMin === m ? 'on' : ''} onClick={() => setF((x) => ({ ...x, hours: Math.floor(m / 60), mins: m % 60 }))}>{fmtTime(m)}</button>)}</div>
+                <div className="tm-time">
+                  <small>Or exact:</small>
+                  <input className="e-fld" type="number" min={0} max={99} value={f.hours} onChange={set('hours')} aria-label="Hours" /><em>h</em>
+                  <input className="e-fld" type="number" min={0} max={59} step={5} value={f.mins} onChange={set('mins')} aria-label="Minutes" /><em>min</em>
+                </div>
+              </div>
+              <div className="tm-sched-col">
+                <span><CalendarOutlined /> Due date</span>
+                <div className="tm-hrs tm-dues">
+                  <button type="button" className={!pickDate && f.due === ist(0) ? 'on' : ''} onClick={() => { setPickDate(false); setAutoDue(true); setF((x) => ({ ...x, due: ist(0) })); }}>Today<small>{fmtDue(ist(0))}</small></button>
+                  <button type="button" className={!pickDate && f.due === ist(1) ? 'on' : ''} onClick={() => { setPickDate(false); setAutoDue(false); setF((x) => ({ ...x, due: ist(1) })); }}>Tomorrow<small>{fmtDue(ist(1))}</small></button>
+                  <button type="button" className={pickDate || (f.due !== ist(0) && f.due !== ist(1)) ? 'on' : ''} onClick={() => { setPickDate(true); setAutoDue(false); }}><CalendarOutlined /> Pick date{(pickDate || (f.due !== ist(0) && f.due !== ist(1))) && f.due ? <small>{fmtDue(f.due)}</small> : null}</button>
+                </div>
+                {(pickDate || (f.due !== ist(0) && f.due !== ist(1))) && <input className="e-fld tm-dpick" type="date" min={ist(0)} value={f.due} onChange={(e) => { setAutoDue(false); set('due')(e); }} autoFocus={pickDate} />}
+                <em className="tm-sched-note">{autoDue ? (timeMin <= 480 ? 'Up to 8h — due today on its own' : `${fmtTime(timeMin)} — due in ${Math.ceil(timeMin / 480)} working days`) : 'Due date set by you'}</em>
+              </div>
+            </div>
+          )}
+          {salesMode ? (
+            <div className="tm-f tm-period"><span><CalendarOutlined /> Period</span>
+              <div className="tm-period-row">
+                <input className="e-fld" type="date" aria-label="From" value={f.targetFrom || ist(0)} max={f.due || undefined} onChange={set('targetFrom')} />
+                <em>to</em>
+                <input className="e-fld" type="date" aria-label="To (due date)" value={f.due} min={f.targetFrom || undefined} onChange={set('due')} />
+              </div>
+            </div>
+          ) : null}
+          {!salesMode && (
+            // project plan (2026-12-31): project, milestone and the task this one has to wait for
+            <div className="tm-f full tm-plan">
+              <label><span><AppstoreOutlined /> Project <em>(optional)</em></span><input className="e-fld" value={f.project || ''} onChange={set('project')} placeholder="e.g. LMS 2.0, CRM mobile app" maxLength={60} list="tm-projects" /></label>
+              <label><span><FlagOutlined /> Milestone <em>(optional)</em></span><input className="e-fld" value={f.milestone || ''} onChange={set('milestone')} placeholder="e.g. Phase 1 · Beta release" maxLength={60} list="tm-milestones" /></label>
+              <label><span><LinkOutlined /> Depends on <em>(optional)</em></span>
+                <select className="e-fld" value={f.dependsOn || ''} onChange={set('dependsOn')}>
+                  <option value="">Nothing — can start now</option>
+                  {openTasks.filter((t) => t.id !== (initial && initial.id)).map((t) => <option key={t.id} value={t.id}>{[String(t.title || 'Task').replace(/\s*·\s*/g, ' - ').trim().slice(0, 140), t.assigneeName || 'Not assigned', t.status || '', t.due ? `due ${fmtDue(t.due)}` : ''].filter(Boolean).join(' · ')}</option>)}
+                </select>
+              </label>
+              <datalist id="tm-projects">{[...new Set(openTasks.map((t) => t.project).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
+              <datalist id="tm-milestones">{[...new Set(openTasks.map((t) => t.milestone).filter(Boolean))].map((p) => <option key={p} value={p} />)}</datalist>
+            </div>
+          )}
+          <div className="tm-f"><span>Priority</span>
+            <div className="tm-seg">{['Low', 'Medium', 'High'].map((p) => <button key={p} type="button" className={f.priority === p ? 'on' : ''} style={{ '--c': PRIORITY_C[p] }} onClick={() => setF((x) => ({ ...x, priority: p }))}>{p}</button>)}</div>
           </div>
-        )}
-        <div className="tm-f"><span>Priority</span>
-          <div className="tm-seg">{['Low', 'Medium', 'High'].map((p) => <button key={p} type="button" className={f.priority === p ? 'on' : ''} style={{ '--c': PRIORITY_C[p] }} onClick={() => setF((x) => ({ ...x, priority: p }))}>{p}</button>)}</div>
-        </div>
-        {!salesMode && !(initial && initial.id) && (!form || f.dept === 'IT') && (
-          <div className="tm-f"><span><TableOutlined /> Sheet</span>
-            <div className="tm-seg">{(teacher ? [['testing', 'Testing — only test'], ['work', 'Work — do the work']] : [['testing', 'Testing cases'], ['work', 'Work items']]).map(([k, l]) => <button key={k} type="button" className={f.sheet === k ? 'on' : ''} style={{ '--c': '#4F46E5' }} onClick={() => setF((x) => ({ ...x, sheet: k }))}>{l}</button>)}</div>
-          </div>
-        )}
-        <div className="tm-f full tm-files"><span><PaperClipOutlined /> Attachments <em>(optional — they see and open these)</em></span>
-          <TaskFilesPicker value={f.attachments} onChange={(v) => setF((x) => ({ ...x, attachments: v }))} onBusy={setUploading} onError={(m) => ftoast.res({ success: false, message: m })} />
-        </div>
+          {!salesMode && !(initial && initial.id) && (!form || f.dept === 'IT') && (
+            <div className="tm-f"><span><TableOutlined /> Sheet</span>
+              <div className="tm-seg">{(teacher ? [['testing', 'Testing — only test'], ['work', 'Work — do the work']] : [['testing', 'Testing cases'], ['work', 'Work items']]).map(([k, l]) => <button key={k} type="button" className={f.sheet === k ? 'on' : ''} style={{ '--c': '#4F46E5' }} onClick={() => setF((x) => ({ ...x, sheet: k }))}>{l}</button>)}</div>
+            </div>
+          )}
+            </div>
+        </section>
         {!teacher && isSales && (
           <div className="tm-f full tm-target">
             <div className="tm-target-hd">
@@ -458,9 +485,9 @@ function AssignModal({ open, onClose, people, initial, onSave, teacher = false, 
         )}
       </div>
       <div className="tm-acts">
-        <span>{ok ? <>Goes to <b>{toBatch ? `all ${toBatch.length} candidates of ${f.assigneeId.slice(6)}` : toHeads ? `every department head (${headPeople.length}) — they can pass it to their team` : f.assigneeId === 'all:*' ? `everyone in every department (${inDept.length})` : toAll ? `everyone in ${deptName(f.assigneeId.slice(4))} (${inDept.length})` : who ? (String(who._id) === String(meId) ? 'you' : who.name) : ''}</b>{teacher && itHead && who && String(who._id) === String(itHead.id) ? ' (IT head)' : ''}{who && who.batch ? ` · ${who.batch}` : ''}{head && who && String(head.id) === String(who._id) ? ` (${deptName(f.dept)} head)` : ''}{form && f.taskType ? <> · <b>{f.taskType}</b></> : null} ·<b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('c:') ? f.panel.slice(2) : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> {salesMode ? <> · due <b>{fmtDue(f.due)}</b></> : <> · <b>{fmtTime(timeMin)}</b></>}</> : toHead && headOf ? `Fill the task and pick who in your ${deptName(f.dept)} team gets it` : toHead ? `Fill the task and pick who gets it — ${head ? `${head.name} (${deptName(f.dept)} head)` : 'the head'} or anyone in ${deptName(f.dept)}` : salesMode ? 'Fill the task and pick who does it' : 'Fill the task, employee, panel and time'}</span>
+        <span>{ok ? <>Goes to <b>{toBatch ? `all ${toBatch.length} candidates of ${f.assigneeId.slice(6)}` : toHeads ? `every department head (${headPeople.length}) — they can pass it to their team` : f.assigneeId === 'all:*' ? `everyone in every department (${inDept.length})` : toAll ? `everyone in ${deptName(f.assigneeId.slice(4))} (${inDept.length})` : manyPeople.length ? `${manyPeople.length} people — ${manyPeople.map((p) => String(p.name).split(' ')[0]).join(', ')} (one task each)` : who ? (String(who._id) === String(meId) ? 'you' : who.name) : ''}</b>{teacher && itHead && who && String(who._id) === String(itHead.id) ? ' (IT head)' : ''}{who && who.batch ? ` · ${who.batch}` : ''}{head && who && String(head.id) === String(who._id) ? ` (${deptName(f.dept)} head)` : ''}{form && f.taskType ? <> · <b>{f.taskType}</b></> : null} ·<b>{f.panel === 'Other' ? f.panelOther : f.panel.startsWith('c:') ? f.panel.slice(2) : f.panel.startsWith('as:') ? `Login as ${roleName(f.panel.slice(3))}` : f.panel}</b> {salesMode ? <> · due <b>{fmtDue(f.due)}</b></> : <> · <b>{fmtTime(timeMin)}</b></>}</> : toHead && headOf ? `Fill the task and pick who in your ${deptName(f.dept)} team gets it` : toHead ? `Fill the task and pick who gets it — ${head ? `${head.name} (${deptName(f.dept)} head)` : 'the head'} or anyone in ${deptName(f.dept)}` : salesMode ? 'Fill the task and pick who does it' : 'Fill the task, employee, panel and time'}</span>
         <button type="button" className="e-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="e-btn p" disabled={!ok || uploading} title={uploading ? 'Wait — files are still uploading' : undefined} onClick={() => onSave({ ...f, dependsOnTitle: f.dependsOn ? String((openTasks.find((t) => t.id === f.dependsOn) || {}).title || '') : '', attachments: Array.isArray(f.attachments) ? f.attachments : [], ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.dept || who.department : '', targets: isSales ? cleanTargets(f.targets) : {}, toPeople: toBatch && toBatch.length ? toBatch : toHeads ? headPeople : toAll ? inDept : null, ...(form ? { dept: f.dept, taskType: f.taskType || '', deptFields: Object.fromEntries(Object.entries(f.deptFields || {}).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, String(v).trim()])), viaHead: !!(head && String(head.id) === String(f.assigneeId)) } : { dept: '', taskType: '', deptFields: {}, viaHead: false }) })}>
+        <button type="button" className="e-btn p" disabled={!ok || uploading} title={uploading ? 'Wait — files are still uploading' : undefined} onClick={() => onSave({ ...f, dependsOnTitle: f.dependsOn ? String((openTasks.find((t) => t.id === f.dependsOn) || {}).title || '') : '', attachments: Array.isArray(f.attachments) ? f.attachments : [], ...(f.panel.startsWith('c:') ? { panel: 'Other', panelOther: f.panel.slice(2) } : {}), timeMin, assigneeName: who ? who.name : '', assigneeDept: who ? who.dept || who.department : '', targets: isSales ? cleanTargets(f.targets) : {}, toPeople: toBatch && toBatch.length ? toBatch : toHeads ? headPeople : toAll ? inDept : manyPeople.length ? manyPeople : null, ...(form ? { dept: f.dept, taskType: f.taskType || '', deptFields: Object.fromEntries(Object.entries(f.deptFields || {}).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, String(v).trim()])), viaHead: !!(head && String(head.id) === String(f.assigneeId)) } : { dept: '', taskType: '', deptFields: {}, viaHead: false }) })}>
           <CheckSquareOutlined /> {initial && initial.id ? 'Save' : 'Assign task'}
         </button>
       </div>
@@ -522,8 +549,8 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
     }
   }, [f]);
   const [moreF, setMoreF] = useState(false);
-  // dashboard views (2026-12-21): overview / list / kanban / calendar / reports — remembered in this browser
-  const [view, setViewS] = useState(() => { try { const v = localStorage.getItem('tm.view'); return v && v !== 'list' ? v : 'overview'; } catch (e) { return 'overview'; } });
+  // dashboard views (2026-12-21): overview / list / calendar / reports (Status Board removed 2027-01-02) — remembered in this browser
+  const [view, setViewS] = useState(() => { try { const v = localStorage.getItem('tm.view'); return v && v !== 'list' && v !== 'kanban' ? v : 'overview'; } catch (e) { return 'overview'; } });
   const setView = (v) => { setViewS(v); try { localStorage.setItem('tm.view', v); } catch (e) { /* blocked */ } };
 
   const loadTickets = async () => {

@@ -5,14 +5,15 @@ import {
   CheckSquareOutlined, FolderOpenOutlined, SyncOutlined, EyeOutlined, WarningOutlined, CheckCircleOutlined, MoreOutlined,
   ArrowUpOutlined, ArrowDownOutlined, LeftOutlined, RightOutlined, ReloadOutlined, ClockCircleOutlined, DownloadOutlined,
   CloseOutlined, EditOutlined, TableOutlined, LinkOutlined, UserOutlined, FieldTimeOutlined, AimOutlined, CustomerServiceOutlined, HistoryOutlined, SendOutlined,
-  CopyOutlined, CheckOutlined, DownOutlined, TeamOutlined, RetweetOutlined, RedoOutlined } from '@ant-design/icons';
+  CopyOutlined, CheckOutlined, DownOutlined, TeamOutlined, RetweetOutlined, RedoOutlined, FilterOutlined } from '@ant-design/icons';
 import { isClosed, progressOf, TASK_ST, TASK_ST_C, PRIORITY_C, givenAgainIds } from '../portal/tasksStore';
 import { deptName } from '@/config/roles';
 import { Modal } from '../ui';
 import { deptDetails } from './deptTaskForms';
 import './taskDash.css';
+import { BizCards, DeptCards, BUSINESSES, bizCard } from './FilterCards';
 import TaskFiles from '@/components/TaskFiles';
-import TaskTimer, { timeOver, HOURS_NOTE } from '@/components/TaskTimer';
+import TaskTimer, { timeOver } from '@/components/TaskTimer';
 
 // Task Manager — dashboard design (2026-12-21, user's reference image, same to same):
 // hero + stat chips, view tabs (Overview / List / Kanban / Calendar / Reports), one filter row,
@@ -159,7 +160,6 @@ export function LineChart({ labels, series }) {
 /* ---------- hero + view tabs (shown on every view) ---------- */
 export const VIEWS = [
   ['overview', 'Overview', AppstoreOutlined],
-  ['kanban', 'Status Board', ProjectOutlined],
   ['calendar', 'Calendar', CalendarOutlined],
   ['reports', 'Reports', BarChartOutlined],
 ];
@@ -186,25 +186,12 @@ export function DashHero({ title, subtitle, chips = [], actions, views, view, se
   );
 }
 export function TaskHero({ title, subtitle, tasks, onAssign, assignLabel, onDeleteAll, view, setView }) {
-  const tk = todayKey();
-  const c = {
-    total: tasks.length,
-    over: tasks.filter((t) => !isClosed(t) && t.due && t.due < tk).length,
-    prog: tasks.filter((t) => t.status === 'In progress').length,
-    done: tasks.filter((t) => t.status === 'Done').length,
-  };
   return (
     <>
       <div className="td-hero">
         <div className="td-hero-l">
           <h2>{title}</h2>
           <p>{subtitle}</p>
-        </div>
-        <div className="td-hero-chips">
-            <span><em className="td-hc" style={{ background: ST.pri }}><CheckSquareOutlined /></em><b>{c.total}</b> <i className="td-hl">Total Tasks</i></span>
-            <span title="Overdue"><em className="td-hc" style={{ background: ST.over }}><WarningOutlined /></em><b>{c.over}</b> <i className="td-hl">Overdue</i></span>
-            <span title="In Progress"><em className="td-hc" style={{ background: ST.prog }}><SyncOutlined /></em><b>{c.prog}</b> <i className="td-hl">In Progress</i></span>
-            <span title="Completed"><em className="td-hc" style={{ background: ST.done }}><CheckCircleOutlined /></em><b>{c.done}</b> <i className="td-hl">Completed</i></span>
         </div>
         <div className="td-hero-r">
           {onDeleteAll && <button type="button" className="td-btn ghost danger" onClick={onDeleteAll}><DeleteOutlined /> Delete all tasks</button>}
@@ -222,22 +209,21 @@ export function TaskHero({ title, subtitle, tasks, onAssign, assignLabel, onDele
 
 /* ---------- the dashboard views ---------- */
 const RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom range']];
-const D0 = { panel: '', dept: '', priority: '', status: '', range: '30', from: '', to: '' };
+const D0 = { panel: '', biz: '', dept: '', priority: '', status: '', range: '30', from: '', to: '' };
 
 export default function TaskDashboard({ view, setView, tasks, people, heads = {}, me, deptOf, mine, canManage, canReviewRow, canDelete, onEdit, onOpenSheet, onStatus, onDelete, onDeleteMany, onTargets, onRepeat, onAgain, loading }) {
   const [picked, setPicked] = useState(() => new Set()); // Recent tasks: ticked rows for bulk delete
   const [selId, setSelId] = useState(null); // task open in the detail modal
   const [copied, setCopied] = useState(false);
-  const [drag, setDrag] = useState(null); // status board: id being dragged
-  const [overCol, setOverCol] = useState('');
   const [allRecent, setAllRecent] = useState(false);
   const [personQ, setPersonQ] = useState('');
   const tk = todayKey();
   const [f, setF] = useState(() => { try { return { ...D0, ...JSON.parse(localStorage.getItem('td.filters') || '{}') }; } catch (e) { return D0; } });
+  // a business saved before the cards changed (Training Division → CLC One) would show nothing
+  const fBiz = f.biz && !BUSINESSES.includes(f.biz) ? '' : f.biz;
   const setFilter = (k, v) => setF((x) => { const n = { ...x, [k]: v }; try { localStorage.setItem('td.filters', JSON.stringify(n)); } catch (e) { /* blocked */ } return n; });
   const reset = () => { setF(D0); try { localStorage.removeItem('td.filters'); } catch (e) { /* blocked */ } };
   const [trendN, setTrendN] = useState(30);
-  const [lane, setLane] = useState(''); // status board: the row shown in full
   const [recentTab, setRecentTab] = useState('all');
   const [calM, setCalM] = useState(tk.slice(0, 7));
   const [calOpen, setCalOpen] = useState(''); // day whose tasks are all shown ("+N more" clicked)
@@ -258,14 +244,20 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
   const prevWin = win && f.range !== 'custom' ? (() => { const len = daysBetween(win[0], win[1]) + 1; return [addDays(win[0], -len), addDays(win[0], -1)]; })() : null;
 
   const statusOk = (t) => !f.status || (f.status === 'Overdue' ? isOver(t) : t.status === f.status);
-  const base = tasks
+  // business → department → status cards (2027-01-02): each click narrows everything below.
+  // A task's business = its assignee's business (All Users), else the person who gave it.
+  const bizMap = useMemo(() => new Map((people || []).filter((p) => p.business).map((p) => [String(p._id), p.business])), [people]);
+  const bizOf = (t) => bizMap.get(String(t.assigneeId || '')) || bizMap.get(String(t.assignedById || t.createdById || '')) || '';
+  const bizOk = (t) => !fBiz || bizCard(bizOf(t)) === fBiz;
+  const pre0 = tasks
     .filter((t) => !f.panel || t.panel === f.panel)
-    .filter((t) => !f.dept || deptOf(t) === f.dept)
-    .filter((t) => !f.priority || (t.priority || 'Medium') === f.priority)
-    .filter(statusOk);
+    .filter((t) => !f.priority || (t.priority || 'Medium') === f.priority);
+  const baseAll = pre0.filter(bizOk).filter((t) => !f.dept || deptOf(t) === f.dept);
+  const base = baseAll.filter(statusOk);
   const inWin = (t, w) => !w || ((k) => k && k >= w[0] && k <= w[1])(createdKey(t));
   const list = base.filter((t) => inWin(t, win));
-  const prev = prevWin ? base.filter((t) => inWin(t, prevWin)) : null;
+  const listAll = baseAll.filter((t) => inWin(t, win));
+  const prev = prevWin ? baseAll.filter((t) => inWin(t, prevWin)) : null;
 
   const panels = [...new Set(tasks.map((t) => t.panel).filter(Boolean))].sort();
   // every department, also one with no task yet (2026-12-21, user ask)
@@ -279,10 +271,27 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     over: arr.filter(isOver).length,
     done: arr.filter((t) => t.status === 'Done').length,
   });
-  const k = kpiOf(list);
+  const k = kpiOf(listAll);
+  // card counts: businesses from every task in the date range, departments inside the picked business
+  const winAll = pre0.filter((t) => inWin(t, win));
+  const cardOf = (arr) => ({
+    total: arr.length,
+    open: arr.filter((t) => !isClosed(t)).length,
+    over: arr.filter(isOver).length,
+    parts: [
+      { key: 'done', value: arr.filter((t) => t.status === 'Done').length, color: ST.done },
+      { key: 'work', value: arr.filter((t) => t.status !== 'Done' && !isOver(t)).length, color: ST.prog },
+      { key: 'late', value: arr.filter(isOver).length, color: ST.over },
+    ],
+  });
+  const bizItems = BUSINESSES.map((b) => ({ key: b, ...cardOf(winAll.filter((t) => bizCard(bizOf(t)) === b)) }));
+  const untagged = winAll.filter((t) => !bizOf(t)).length;
+  const deptPool = winAll.filter(bizOk);
+  const deptItems = depts
+    .map((d) => ({ key: d, label: deptName(d), color: modColor(d), ...cardOf(deptPool.filter((t) => deptOf(t) === d)) }));
   const kp = prev ? kpiOf(prev) : null;
   const sparkDays = Array.from({ length: 14 }, (_, i) => addDays(tk, i - 13));
-  const spark = (pred) => sparkDays.map((d) => list.filter((t) => createdKey(t) === d && pred(t)).length);
+  const spark = (pred) => sparkDays.map((d) => listAll.filter((t) => createdKey(t) === d && pred(t)).length);
 
   const KPIS = [
     ['total', 'Total Tasks', CheckSquareOutlined, ST.pri, () => true, null],
@@ -388,9 +397,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
   const filters = (
     <div className="td-filters">
       <select value={f.panel} onChange={(e) => setFilter('panel', e.target.value)} aria-label="Project"><option value="">All Projects</option>{panels.map((p) => <option key={p}>{p}</option>)}</select>
-      <select value={f.dept} onChange={(e) => setFilter('dept', e.target.value)} aria-label="Team"><option value="">All Teams</option>{depts.map((d) => <option key={d} value={d}>{deptName(d)}</option>)}</select>
       <select value={f.priority} onChange={(e) => setFilter('priority', e.target.value)} aria-label="Priority"><option value="">All Priority</option>{['High', 'Medium', 'Low'].map((p) => <option key={p}>{p}</option>)}</select>
-      <select value={f.status} onChange={(e) => setFilter('status', e.target.value)} aria-label="Status"><option value="">All Status</option>{[...TASK_ST, 'Overdue'].map((s) => <option key={s} value={s}>{STL[s] || s}</option>)}</select>
       <label className="td-date"><CalendarOutlined />
         <select value={f.range} onChange={(e) => setFilter('range', e.target.value)} aria-label="Date range">{RANGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {win && f.range !== 'custom' && <small>{fmtD(win[0])} – {fmtD(win[1], true)}</small>}
@@ -435,8 +442,8 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     const dueN = t.due ? daysBetween(tk, t.due) : null;
     const dueTag = againSet.has(t.id) ? 'Given again' : !t.due || isClosed(t) ? null : timeOver(t) ? 'Time over' : over ? `${daysBetween(t.due, tk)}d overdue` : dueN === 0 ? 'Today' : dueN === 1 ? 'Tomorrow' : `${dueN} days left`;
     const side = [
-      [UserOutlined, 'Assigned to', <div className="tdx-who" key="a"><Avatar name={t.assigneeName} size={34} /><span className="tdx-who-t"><b>{t.assigneeName || "—"}</b><small>{t.assigneeRole || deptName(deptOf(t))}</small></span>{canManage(t) && <button type="button" className="tdx-pen" title="Edit task" onClick={() => { setSelId(null); onEdit(t); }}><EditOutlined /></button>}</div>],
-      [SendOutlined, 'Given by', <span key="g"><b>{t.from || 'Admin'}{mine(t) ? ' (you)' : ''}</b>{t.viaHead ? <small>via department head</small> : null}{t.passedBy ? <small>passed on by {t.passedBy}</small> : null}</span>],
+      [UserOutlined, 'Assigned to', <div className="tdx-who" key="a"><Avatar name={t.assigneeName} size={34} /><span className="tdx-who-t"><b>{t.assigneeName || "—"}</b><small>{t.assigneeRole || deptName(deptOf(t))}</small></span></div>],
+      [SendOutlined, 'Given by', <div className="tdx-who" key="g"><Avatar name={t.from || 'Admin'} size={34} /><span className="tdx-who-t"><b>{t.from || 'Admin'}{mine(t) ? ' (you)' : ''}</b>{t.viaHead ? <small>via department head</small> : null}{t.passedBy ? <small>passed on by {t.passedBy}</small> : null}</span></div>],
       [CalendarOutlined, 'Assigned on', <b key="o">{fmtD(createdKey(t), true)}</b>],
       [ClockCircleOutlined, 'Due date', <span key="d" className="tdx-due"><b>{fmtD(t.due, true)}</b>{dueTag && <em className={over ? 'bad' : dueN === 0 ? 'today' : ''}>{dueTag}</em>}</span>],
       [FolderOpenOutlined, 'Project / panel', <b key="p">{t.panel || '—'}</b>],
@@ -481,6 +488,16 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
                 <div className="tdx-prog"><span><i style={{ width: `${pc}%`, background: t.status === 'Done' ? ST.done : over ? ST.over : 'linear-gradient(90deg,#635BDB,#8B7CF6)' }} /></span><b>{pc}%</b></div>
                 <small className="tdx-note">{p.total ? `Sheet: ${p.done} of ${p.total} rows done${p.pass || p.fail ? ` · ${p.pass} pass · ${p.fail} fail` : ''}${p.blocked ? ` · ${p.blocked} blocked` : ''}` : 'Counted from the status'}</small>
               </section>
+              <section className="tdx-info wide" aria-label="Assignment and timeline">
+                <div className="tdx-info-h">
+                  <b><TeamOutlined /> Assignment & Timeline</b>
+                  {canManage(t) && <button type="button" onClick={() => { setSelId(null); onEdit(t); }}><EditOutlined /> Edit</button>}
+                </div>
+                <ul className="tdx-kv">
+                  {side.map(([I, l, v]) => <li key={l} className={l === 'Assigned to' || l === 'Given by' ? 'who' : ''}><i><I /></i><span className="k">{l}</span><span className="v">{v}</span></li>)}
+                  <li><i>{tgts.length ? <AimOutlined /> : <FieldTimeOutlined />}</i><span className="k">{tgts.length ? 'Target' : 'Time planned'}</span><span className="v"><b>{tgts.length ? `${tgts[0][1]} ${human(tgts[0][0])}` : tm || '—'}</b></span></li>
+                </ul>
+              </section>
               {(t.submitNote || t.submittedTo || t.reviewNote || t.forwardedAt) && (
                 <section className="tdx-sub">
                   <h4 className="tdx-h"><SendOutlined /> Submission & review</h4>
@@ -489,17 +506,6 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
                   {t.reviewNote && <p className="back">↩ {t.reviewNote}{t.reviewedBy ? <small> — {t.reviewedBy}</small> : null}</p>}
                 </section>
               )}
-              <section>
-                <h4 className="tdx-h"><HistoryOutlined /> Task Activities</h4>
-                <ol className="tdx-acts">
-                  {acts.slice(-12).map((a, i, arr) => (
-                    <li key={`${a.at}${i}`} className={i === 0 ? 'first' : a.st === 'Done' ? 'done' : i === arr.length - 1 ? 'last' : ''}>
-                      <i>{i === 0 || a.st === 'Done' ? <CheckOutlined /> : null}</i>
-                      <div><b>{a.title}</b><small>{[a.by && `by ${a.by}`, fmtAt(a.at)].filter(Boolean).join(' • ')}</small></div>
-                    </li>
-                  ))}
-                </ol>
-              </section>
             </main>
             <aside className="tdx-side">
               <div className="tdx-status" style={{ '--c': stC }}>
@@ -509,23 +515,19 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
                 {canReviewRow(t) && <select aria-label="Change status" value={t.status} onChange={(e) => onStatus(t, e.target.value)}>{TASK_ST.map((x) => <option key={x} value={x}>{STL[x] || x}</option>)}</select>}
               </div>
               {t.timeMin > 0 && t.clock && !tgts.length && (
-                <div className="tdx-timer"><small>Time left <em>{HOURS_NOTE}</em></small><TaskTimer task={t} /></div>
+                <div className="tdx-timer"><TaskTimer task={t} /></div>
               )}
-              <h4 className="tdx-h"><TeamOutlined /> Assignment & Timeline</h4>
-              <div className="tdx-list">
-                {side.map(([I, l, v]) => <div key={l} className="tdx-row"><i><I /></i><div><small>{l}</small>{v}</div></div>)}
-              </div>
-              <div className="tdx-ts">
-                <div className="tdx-ts-h"><b><AimOutlined /> {tgts.length ? 'Target & Status' : 'Time & Status'}</b>{canManage(t) && <button type="button" onClick={() => { setSelId(null); onEdit(t); }}><EditOutlined /> Edit</button>}</div>
-                <div className="tdx-ts-g">
-                  <div><small>{tgts.length ? 'Target' : 'Time planned'}</small><span className="tdx-tv">{tgts.length ? `${tgts[0][1]} ${human(tgts[0][0])}` : tm || '—'}</span></div>
-                  <div><small>{canReviewRow(t) ? 'Change Status' : 'Status'}</small>
-                    {canReviewRow(t) ? (
-                      <label className="tdx-sel" style={{ '--c': stC }}><i className="dot" /><select value={t.status} onChange={(e) => onStatus(t, e.target.value)}>{TASK_ST.map((x) => <option key={x} value={x}>{STL[x] || x}</option>)}</select><DownOutlined /></label>
-                    ) : <span className="tdx-sel" style={{ '--c': stC }}><i className="dot" />{STL[t.status] || t.status}</span>}
-                  </div>
-                </div>
-              </div>
+              <section className="tdx-info tdx-acts-card" aria-label="Task activities">
+                <div className="tdx-info-h"><b><HistoryOutlined /> Task Activities</b><span className="tdx-acts-n">{acts.length}</span></div>
+                <ol className="tdx-acts">
+                  {acts.slice(-12).map((a, i, arr) => (
+                    <li key={`${a.at}${i}`} className={i === 0 ? 'first' : a.st === 'Done' ? 'done' : i === arr.length - 1 ? 'last' : ''}>
+                      <i>{i === 0 || a.st === 'Done' ? <CheckOutlined /> : null}</i>
+                      <div><b>{a.title}</b><small>{[a.by && `by ${a.by}`, fmtAt(a.at)].filter(Boolean).join(' • ')}</small></div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
             </aside>
           </div>
           <footer className="tdx-foot">
@@ -542,51 +544,6 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
       </Modal>
     );
   })() : null;
-
-  if (view === 'kanban') {
-    const cols = [['Assigned', 'Open', FolderOpenOutlined], ['In progress', 'In Progress', SyncOutlined], ['Submitted', 'To Review', EyeOutlined], ['Changes needed', 'Changes Needed', WarningOutlined], ['Done', 'Completed', CheckCircleOutlined]];
-    const colC = (s) => (s === 'Submitted' ? ST.rev : s === 'Done' ? ST.done : s === 'Changes needed' ? '#EA580C' : s === 'In progress' ? ST.prog : ST.open);
-    const dropTo = (s) => { const t = tasks.find((x) => x.id === drag); setDrag(null); setOverCol(''); if (t && t.status !== s && canReviewRow(t)) onStatus(t, s); };
-    return (
-      <div className="td">
-        {filters}
-        <p className="td-board-tip">Drag a card to another column to change its status · click a card to see everything</p>
-        <div className="td-board rows">
-          {cols.map(([s, l, I]) => {
-            const items = list.filter((t) => t.status === s);
-            return (
-              <div key={s} className={`td-bcol${overCol === s ? ' drop' : ''}`} style={{ '--c': colC(s) }}
-                onDragOver={(e) => { if (drag) { e.preventDefault(); setOverCol(s); } }} onDragLeave={() => setOverCol('')} onDrop={() => dropTo(s)}>
-                <div className="td-bcol-h"><i><I /></i><b>{l}</b><span>{items.length}</span></div>
-                <div className="td-bcol-b">
-                  {items.length === 0 && <div className="td-bempty">No task here</div>}
-                  {items.slice(0, lane === s ? 200 : 8).map((t) => (
-                    <div key={t.id} className={`td-bcard${isOver(t) ? ' over' : ''}${drag === t.id ? ' dragging' : ''}`} role="button" tabIndex={0}
-                      draggable={canReviewRow(t)} onDragStart={() => setDrag(t.id)} onDragEnd={() => { setDrag(null); setOverCol(''); }}
-                      onClick={() => open(t)} onKeyDown={(e) => e.key === 'Enter' && open(t)}>
-                      <div className="td-bcard-top">
-                        <span className="td-bmod" style={{ '--c': modColor(deptOf(t)) }}>{deptName(deptOf(t))}</span>
-                        <span className="td-bpri" style={{ '--c': PRIORITY_C[t.priority || 'Medium'] }} title={`${t.priority || 'Medium'} priority`}>{t.priority || 'Medium'}</span>
-                      </div>
-                      <b className="td-bcard-t">{t.title}</b>
-                      {t.desc && <p className="td-bcard-d">{t.desc}</p>}
-                      <div className="td-bcard-p"><span><i style={{ width: `${pctOf(t)}%`, background: t.status === 'Done' ? ST.done : isOver(t) ? ST.over : ST.pri }} /></span><b>{pctOf(t)}%</b></div>
-                      <div className="td-bcard-f">
-                        <span className="td-who"><Avatar name={t.assigneeName} size={24} /><span>{t.assigneeName}</span></span>
-                        <span className={`td-bdue${isOver(t) ? ' late' : ''}`}><CalendarOutlined /> {fmtD(t.due)}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {items.length > 8 && <button type="button" className="td-lane-more" onClick={() => setLane(lane === s ? '' : s)}>{lane === s ? 'Show less' : `Show all ${items.length}`}</button>}
-              </div>
-            );
-          })}
-        </div>
-        {detail}
-      </div>
-    );
-  }
 
   if (view === 'calendar') {
     const first = `${calM}-01`;
@@ -704,15 +661,19 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
   }
 
   /* ---------- Overview ---------- */
+  const statLabel = (KPIS.find((x) => x[5] === f.status) || [])[1];
   return (
     <div className="td">
       {filters}
+      <BizCards items={bizItems} active={fBiz} onPick={(v) => { setFilter('biz', v); setFilter('dept', ''); }} untagged={untagged} unit="tasks" />
+      <DeptCards items={deptItems} active={f.dept} onPick={(v) => setFilter('dept', v)} unit="tasks" scope={fBiz} />
+      <div className="fc-head fc-stat-h"><span className="fc-head-t"><i><FilterOutlined /></i><b>Status</b><small>{[fBiz, f.dept && deptName(f.dept)].filter(Boolean).join(' · ') || 'All businesses & departments'} · click a status to see only those tasks</small></span>{f.status && <button type="button" className="fc-clear" onClick={() => setFilter('status', '')}>Showing {statLabel || f.status} · clear</button>}</div>
       <div className="td-kpis">
         {KPIS.map(([key, label, I, c, pred, stf]) => {
           const tr = trend(key);
           const good = tr && tr.up !== null ? (key === 'over' ? !tr.up : tr.up) : null;
           return (
-            <button key={key} type="button" className="td-kpi" style={{ '--c': c }} onClick={() => setFilter('status', stf ? (f.status === stf ? '' : stf) : '')} title={stf ? `Show only ${label}` : 'Show all'} aria-pressed={!!stf && f.status === stf}>
+            <button key={key} type="button" className="td-kpi" style={{ '--c': c }} onClick={() => { setFilter('status', stf ? (f.status === stf ? '' : stf) : ''); setTimeout(() => { const el = document.getElementById('td-recent'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }} title={stf ? (f.status === stf ? 'Click again to show every task' : `Show only ${label.toLowerCase()} tasks below`) : 'Show every task'} aria-pressed={stf ? f.status === stf : !f.status}>
               <span className="td-kpi-t"><i><I /></i>{label}</span>
               <b>{k[key]}</b>
               {tr ? <span className={`td-trend${good === true ? ' good' : good === false ? ' bad' : ''}`}>{tr.up === true ? <ArrowUpOutlined /> : tr.up === false ? <ArrowDownOutlined /> : null} {tr.txt} <small>{prevLabel}</small></span> : <span className="td-trend"><small>all time</small></span>}
@@ -763,7 +724,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
       </div>
 
       <div className="td-row2">
-        <section className="td-card td-recent">
+        <section className="td-card td-recent" id="td-recent">
           <div className="td-card-h">
             <b>Recent Tasks</b>
             <span className="td-rtabs">

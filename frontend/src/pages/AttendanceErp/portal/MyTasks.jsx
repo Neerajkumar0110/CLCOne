@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CheckSquareOutlined, SearchOutlined, ClockCircleOutlined, SyncOutlined, CheckCircleOutlined, WarningOutlined,
   TableOutlined, SendOutlined, ExportOutlined, UserOutlined, CalendarOutlined, CheckCircleFilled,
@@ -10,36 +10,14 @@ import SubmitTaskModal from './SubmitTaskModal';
 import { TASK_ST_C, PRIORITY_C, useTasks, progressOf, todayIst, isClosed, roleName, closeDemo, givenAgainIds } from './tasksStore';
 import { KeyOutlined } from '@ant-design/icons';
 import api, { erpPreview } from '../api';
-import { PlayCircleOutlined, PauseCircleOutlined, HourglassOutlined } from '@ant-design/icons';
+import { PlayCircleOutlined, HourglassOutlined } from '@ant-design/icons';
 import { AppstoreOutlined, FieldTimeOutlined as TimeIc } from '@ant-design/icons';
 import DeptTaskInfo from '../admin/DeptTaskInfo';
 import TaskFiles from '@/components/TaskFiles';
-import { timeOver, resumeLine, nextTaskStart } from '@/components/TaskTimer';
+import TaskTimer, { timeOver, nextTaskStart } from '@/components/TaskTimer';
 
 const fmtTime = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
-const fmtLeft = (min) => {
-  const s = Math.max(0, Math.round(min * 60));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s % 60).padStart(2, '0')}s`;
-};
 
-// one task at a time (2026-12-04): the server runs the clock; between loads the
-// running one counts down here while the employee is on duty
-function Clock({ c, now }) {
-  if (!c) return null;
-  if (c.state === 'running') {
-    const gone = c.moving ? (now - new Date(c.at).getTime()) / 60000 : 0;
-    const left = Math.max(0, c.leftMin - gone);
-    return (
-      <span className={`tk-clock ${c.moving ? 'run' : 'pause'}`} title="Only working time counts — lunch, breaks and class time don't">
-        {c.moving ? <HourglassOutlined /> : <PauseCircleOutlined />} {fmtLeft(left)} left{c.moving ? '' : /Outside task hours/.test(c.pausedFor || '') ? ` · started ✓ — ${resumeLine((Number(c.usedMin) || 0) > 0)}` : ` · paused (${c.pausedFor})`}
-      </span>
-    );
-  }
-  if (c.state === 'ended') return <span className={`tk-clock ${c.endReason === 'time' ? 'over' : 'done'}`}>{c.endReason === 'time' ? "Time over — ask for more time" : `Time used ${fmtTime(Math.round(c.usedMin))}`}</span>;
-  return null;
-}
 
 // /employee/tasks — the tasks given to me (server: GET /me/tasks, 2026-12-01).
 // Each task opens its own sheet (e.g. testing cases) in a new tab; when it's
@@ -58,11 +36,6 @@ export default function MyTasks() {
   const [tab, setTab] = useState('Open');
   const [submitting, setSubmitting] = useState(null);
   const [starting, setStarting] = useState('');
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
   const running = tasks.find((t) => t.clock && t.clock.state === 'running' && !isClosed(t));
   const startTask = async (t) => {
     setStarting(t.id);
@@ -156,11 +129,11 @@ export default function MyTasks() {
                     <span className={over ? 'late' : ''}><CalendarOutlined /> {over ? 'Overdue · ' : 'Due '}{t.due}</span>
                     <i className="ts-chip" style={{ '--c': PRIORITY_C[t.priority] }}>{t.priority}</i>
                     {gone(t) ? <i className="ts-chip" style={{ '--c': '#DC2626' }}>Overdue</i> : <i className="ts-chip" style={{ '--c': TASK_ST_C[t.status] }}>{t.status}</i>}
-                    {!sent && !gone(t) && <Clock c={t.clock} now={now} />}
                   </div>
                 </div>
               </button>
               <div className="tk-side">
+                {!sent && !gone(t) && t.timeMin > 0 && t.clock && t.clock.state !== 'waiting' && <TaskTimer task={t} />}
                 <div className="tk-prog">
                   <div className="ts-prog-bar"><i style={{ width: `${p.pct}%` }} /></div>
                   <span><b>{p.done}</b>/{p.total} run · <b className="ok">{p.pass || 0}</b> pass · <b className="bad">{p.fail || 0}</b> fail</span>

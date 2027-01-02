@@ -30,6 +30,7 @@ const roundSchema = new mongoose.Schema(
     moderatorPW: String,
     attendeePW: String,
     scheduledBy: String,
+    scheduledById: String,
   },
   { _id: false }
 );

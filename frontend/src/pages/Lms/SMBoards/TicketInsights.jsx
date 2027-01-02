@@ -28,7 +28,7 @@ export const DEPT_META = {
   Management: { c: '#4F46E5', ic: 'M12 2 3 7l9 5 9-5-9-5ZM3 17l9 5 9-5M3 12l9 5 9-5' },
   Unassigned: { c: '#94A3B8', ic: 'M12 8v4M12 16h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z' },
 };
-const ORDER = ['Support', 'LMS', 'Sales', 'Finance', 'HR', 'IT', 'Management', 'Unassigned'];
+export const ORDER = ['Support', 'LMS', 'Sales', 'Finance', 'HR', 'IT', 'Management', 'Unassigned'];
 export const metaOf = (d) => DEPT_META[d] || { c: '#64748B', ic: DEPT_META.Management.ic };
 export function DeptIcon({ d, size = 18 }) {
   return (

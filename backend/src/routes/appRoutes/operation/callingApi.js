@@ -97,6 +97,13 @@ router.route('/team-activity/:id/auto-start').post(catchErrors(c.teamActivitySet
 
 // ── agent calling screen ───────────────────────────────────────────────
 router.route('/agent/active').get(catchErrors(c.agentActive));
+// Call window: the lead's Aptitude & Hiring test (registered / given / score / eligible) — 2027-01-02
+router.route('/agent/lead-aptitude').get(
+  catchErrors(async (req, res) => {
+    const { leadId, phone, email } = req.query || {};
+    res.json({ success: true, result: await require('../../../services/hr/hireAssessment').aptitudeForLead({ leadId, phone, email }) });
+  })
+);
 // Live Hindi transcript of a call — own call, or manager/admin tier (2026-12-31)
 router.route('/agent/call/:id/transcript').get(
   catchErrors(async (req, res) => {

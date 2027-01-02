@@ -1,19 +1,42 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, message, Modal } from 'antd';
+import {
+  AlertOutlined, ClockCircleOutlined, FireOutlined, CheckCircleOutlined, SearchOutlined, ReloadOutlined,
+  DownOutlined, UserOutlined, SendOutlined, SmileOutlined, HistoryOutlined,
+} from '@ant-design/icons';
 import lmsApi from '../api';
 import SlaTimer from '@/components/SlaTimer';
-import { SMPage, useLoad, Loading, res, fmtDayTime, errText } from './shared';
+import PeoplePicker from '@/pages/AttendanceErp/admin/PeoplePicker';
+import { useLoad, Loading, res, fmtDayTime, errText } from './shared';
+import './escalations.css';
 
 // Staff escalations (LMS testing report #01): Support raises a ticket against
 // the office staff member responsible for an incomplete / overdue task.
 // Management sees every one; the task owner is not changed. Each row keeps
 // raised / resolved timestamps, the time taken and the 48 h timer.
+// 2027-01-02: premium redesign — all rows load once, so the KPI cards always
+// show the full counts and work as filters; people picker for the staff member.
 
 const hrs = (h) => (h == null ? '—' : h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${h} h` : `${Math.round((h / 24) * 10) / 10} days`);
+const initials = (n) => String(n || '?').split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const PRI = { Urgent: '#DC2626', High: '#EA580C', Medium: '#CA8A04', Low: '#16A34A' };
+const FILTERS = [
+  { k: 'open', l: 'Open', test: (r) => r.status !== 'Resolved' },
+  { k: 'overdue', l: 'Task overdue', test: (r) => r.taskOverdue },
+  { k: 'breached', l: '48 h breached', test: (r) => r.breached },
+  { k: 'resolved', l: 'Resolved', test: (r) => r.status === 'Resolved' },
+  { k: 'all', l: 'All', test: () => true },
+];
 
 function RaiseForm({ staff, onDone }) {
-  const [f, setF] = useState({ againstId: '', task: '', details: '', taskDueAt: '', priority: 'High' });
+  const blank = { againstId: '', task: '', details: '', taskDueAt: '', priority: 'High' };
+  const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
+  const groups = useMemo(() => {
+    const m = {};
+    staff.forEach((s) => { (m[s.role || 'Staff'] = m[s.role || 'Staff'] || []).push({ _id: s.id, name: s.name, role: s.role }); });
+    return Object.keys(m).sort().map((k) => ({ label: k, list: m[k] }));
+  }, [staff]);
   const go = async () => {
     if (!f.againstId) return message.warning('Pick the responsible staff member.');
     if (f.task.trim().length < 3) return message.warning('Describe the pending task.');
@@ -22,7 +45,7 @@ function RaiseForm({ staff, onDone }) {
       const r = await lmsApi.smEscalationCreate({ ...f, taskDueAt: f.taskDueAt ? new Date(f.taskDueAt).toISOString() : undefined });
       if (r && r.success === false) throw new Error(r.message);
       message.success(r.message || 'Escalation raised.');
-      setF({ againstId: '', task: '', details: '', taskDueAt: '', priority: 'High' });
+      setF(blank);
       onDone();
     } catch (e) {
       message.error(errText(e, 'Could not raise it.'));
@@ -31,31 +54,49 @@ function RaiseForm({ staff, onDone }) {
     }
   };
   return (
-    <section className="ld-card" aria-label="Raise an escalation">
-      <div className="ld-hd"><b style={{ fontSize: 14 }}>Raise an escalation</b><span className="ld-muted" style={{ fontSize: 12 }}>visible to management</span></div>
-      <label className="ld-label">Responsible staff member
-        <select className="ld-inp" value={f.againstId} onChange={(e) => setF({ ...f, againstId: e.target.value })}>
-          <option value="">— Pick a staff member</option>
-          {staff.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.role})</option>)}
-        </select>
-      </label>
-      <label className="ld-label">Pending task<input className="ld-inp" value={f.task} maxLength={300} onChange={(e) => setF({ ...f, task: e.target.value })} placeholder="e.g. Upload Week 6 recordings for OCT262330PM" /></label>
-      <label className="ld-label">Details / evidence<textarea className="ld-inp" style={{ height: 64, padding: 8, resize: 'vertical' }} value={f.details} onChange={(e) => setF({ ...f, details: e.target.value })} placeholder="What is missing, since when, what was tried" /></label>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        <label className="ld-label">Task was due<input className="ld-inp" type="datetime-local" value={f.taskDueAt} onChange={(e) => setF({ ...f, taskDueAt: e.target.value })} /></label>
-        <label className="ld-label">Priority<select className="ld-inp" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{['Urgent', 'High', 'Medium', 'Low'].map((p) => <option key={p}>{p}</option>)}</select></label>
+    <section className="esc-card esc-raise" aria-label="Raise an escalation">
+      <div className="esc-raise-h">
+        <i><AlertOutlined /></i>
+        <span><b>Raise an escalation</b><small>Visible to management · the task owner is not changed</small></span>
       </div>
-      <button type="button" className="ld-btn" disabled={busy} onClick={go}>{busy ? 'Raising…' : 'Raise escalation'}</button>
+      <div className="esc-raise-b">
+        <div className="esc-fld"><span><UserOutlined /> Responsible staff member</span>
+          <PeoplePicker groups={groups} value={f.againstId ? [f.againstId] : []} onChange={(ids) => setF({ ...f, againstId: ids[ids.length - 1] || '' })} multi={false} placeholder="Pick a staff member…" sub={(p) => p.role || ''} />
+        </div>
+        <label className="esc-fld"><span>Pending task</span>
+          <input value={f.task} maxLength={300} onChange={(e) => setF({ ...f, task: e.target.value })} placeholder="e.g. Upload Week 6 recordings for OCT262330PM" />
+        </label>
+        <label className="esc-fld"><span>Details / evidence <em>(optional)</em></span>
+          <textarea rows={3} value={f.details} onChange={(e) => setF({ ...f, details: e.target.value })} placeholder="What is missing, since when, what was tried" />
+        </label>
+        <label className="esc-fld"><span><ClockCircleOutlined /> Task was due <em>(optional)</em></span>
+          <input type="datetime-local" value={f.taskDueAt} onChange={(e) => setF({ ...f, taskDueAt: e.target.value })} />
+        </label>
+        <div className="esc-fld"><span>Priority</span>
+          <div className="esc-pri" role="group" aria-label="Priority">
+            {['Urgent', 'High', 'Medium', 'Low'].map((p) => (
+              <button key={p} type="button" className={f.priority === p ? 'on' : ''} style={{ '--c': PRI[p] }} onClick={() => setF({ ...f, priority: p })}><i />{p}</button>
+            ))}
+          </div>
+        </div>
+        <button type="button" className="esc-go" disabled={busy} onClick={go}><SendOutlined /> {busy ? 'Raising…' : 'Raise escalation'}</button>
+      </div>
     </section>
   );
 }
 
 export default function SMEscalations() {
-  const [status, setStatus] = useState('open');
+  const [filter, setFilter] = useState('open');
+  const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
-  const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smEscalations(status)), [status]);
+  const { data, loading, error, reload } = useLoad(async () => res(await lmsApi.smEscalations('all')), []);
+  const rowsAll = (data && data.rows) || [];
+  const counts = useMemo(() => Object.fromEntries(FILTERS.map((x) => [x.k, rowsAll.filter(x.test).length])), [rowsAll]);
   if (loading && !data) return <Loading />;
   if (error) return <Alert type="error" showIcon message={error} style={{ margin: 24 }} />;
+  const fx = FILTERS.find((x) => x.k === filter) || FILTERS[0];
+  const needle = q.trim().toLowerCase();
+  const rows = rowsAll.filter(fx.test).filter((r) => !needle || `${r.code} ${r.against} ${r.task} ${r.raisedBy}`.toLowerCase().includes(needle));
   const act = async (r, body, ok) => {
     try {
       const out = await lmsApi.smEscalationUpdate(r.id, body);
@@ -76,80 +117,108 @@ export default function SMEscalations() {
       onOk: () => act(r, { resolve: true, note }, 'Resolved.'),
     });
   };
-  const k = data.kpis;
+  const KPI = [
+    { k: 'open', l: 'Open', v: counts.open, hint: 'waiting for a fix', I: AlertOutlined, c: '#6366F1' },
+    { k: 'overdue', l: 'Task overdue', v: counts.overdue, hint: 'past the task due time', I: ClockCircleOutlined, c: '#D97706' },
+    { k: 'breached', l: '48 h breached', v: counts.breached, hint: 'open for over 48 hours', I: FireOutlined, c: '#DC2626' },
+    { k: 'resolved', l: 'Resolved', v: counts.resolved, hint: 'closed with a note', I: CheckCircleOutlined, c: '#059669' },
+  ];
+  const maxOpen = Math.max(1, ...data.byStaff.map((s) => s.open));
   return (
-    <SMPage title="Staff escalations" sub="Internal accountability — tasks that are incomplete, overdue or breached">
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        {[['Open', k.open], ['Task overdue', k.overdue], ['48 h breached', k.breached], ['Resolved', k.resolved]].map(([l, v]) => (
-          <div key={l} className="ld-card" style={{ padding: 14 }}><span className="ld-muted" style={{ fontSize: 12 }}>{l}</span><b style={{ fontSize: 22 }}>{v}</b></div>
+    <div className="ld-page sm"><div className="esc-page">
+      <header className="esc-hero">
+        <i className="esc-hero-ic"><AlertOutlined /></i>
+        <div>
+          <h1>Staff escalations</h1>
+          <p>Internal accountability — tasks that are incomplete, overdue or breached</p>
+        </div>
+        <button type="button" className="esc-ghost" onClick={reload} disabled={loading}><ReloadOutlined spin={loading} /> Refresh</button>
+      </header>
+
+      <div className="esc-kpis">
+        {KPI.map(({ k, l, v, hint, I, c }) => (
+          <button key={k} type="button" className={`esc-kpi${filter === k ? ' on' : ''}`} style={{ '--c': c }} onClick={() => setFilter(filter === k ? 'all' : k)} aria-pressed={filter === k}>
+            <span className="esc-kpi-top"><i><I /></i><small>{l}</small></span>
+            <b>{v}</b>
+            <em>{hint}</em>
+          </button>
         ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 14, alignItems: 'start' }} className="sm-g">
-        <section className="ld-card" aria-label="Escalations">
-          <div className="ld-hd">
-            <b style={{ fontSize: 14 }}>Escalations</b>
-            <span style={{ display: 'flex', gap: 6 }}>
-              {['open', 'resolved', 'all'].map((s) => (
-                <button key={s} type="button" className={status === s ? 'ld-btn' : 'ld-btn2'} style={{ height: 30, padding: '0 12px', textTransform: 'capitalize' }} onClick={() => setStatus(s)}>{s}</button>
-              ))}
-            </span>
+
+      <div className="esc-grid">
+        <section className="esc-card" aria-label="Escalations">
+          <div className="esc-list-h">
+            <div className="esc-list-t"><b>Escalations</b><span>{rows.length} shown</span></div>
+            <label className="esc-search"><SearchOutlined /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search ticket, person or task…" /></label>
           </div>
-          {data.rows.length === 0 && <div className="ld-empty">No escalations here.</div>}
-          <div style={{ overflowX: 'auto' }}>
-            <table className="ld-table" style={{ width: '100%', fontSize: 13 }}>
-              <thead><tr><th>Ticket</th><th>Against</th><th>Task</th><th>Task due</th><th>Raised</th><th>Timer</th><th>Resolved</th><th>Time taken</th><th /></tr></thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <React.Fragment key={r.id}>
-                    <tr>
-                      <td><button type="button" className="ld-link" onClick={() => setOpen(open === r.id ? null : r.id)}>{r.code}</button></td>
-                      <td><b>{r.against}</b></td>
-                      <td style={{ maxWidth: 240 }}>{r.task}</td>
-                      <td>{r.taskDueAt ? <span style={{ color: r.taskOverdue ? '#b91c1c' : undefined }}>{fmtDayTime(r.taskDueAt)}{r.taskOverdue ? ' · overdue' : ''}</span> : '—'}</td>
-                      <td>{fmtDayTime(r.raisedAt)}<div className="ld-muted" style={{ fontSize: 11 }}>by {r.raisedBy}</div></td>
-                      <td><SlaTimer created={r.raisedAt} slaDueAt={r.slaDueAt} status={r.status} /></td>
-                      <td>{r.resolvedAt ? <>{fmtDayTime(r.resolvedAt)}<div className="ld-muted" style={{ fontSize: 11 }}>by {r.resolvedBy}</div></> : '—'}</td>
-                      <td>{hrs(r.elapsedHours)}</td>
-                      <td>
-                        {r.status === 'Resolved' ? (
-                          <button type="button" className="ld-btn2" style={{ height: 28 }} onClick={() => act(r, { reopen: true }, 'Reopened.')}>Reopen</button>
-                        ) : (
-                          <button type="button" className="ld-btn" style={{ height: 28 }} onClick={() => resolve(r)}>Resolve</button>
-                        )}
-                      </td>
-                    </tr>
-                    {open === r.id && (
-                      <tr>
-                        <td colSpan={9} style={{ background: '#f8fafc' }}>
-                          {r.details && <div style={{ whiteSpace: 'pre-wrap', marginBottom: 6 }}>{r.details}</div>}
-                          <ol style={{ margin: 0, paddingLeft: 18 }}>
-                            {r.history.map((h, i) => <li key={i}><b>{h.action}</b> · {fmtDayTime(h.at)} · {h.by}{h.note ? ` — ${h.note}` : ''}</li>)}
-                          </ol>
-                          {r.resolution && <div style={{ marginTop: 6 }}><span className="ld-muted">Resolution: </span>{r.resolution}</div>}
-                        </td>
-                      </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
+          <div className="esc-tabs" role="tablist">
+            {FILTERS.map((x) => (
+              <button key={x.k} type="button" role="tab" aria-selected={filter === x.k} className={filter === x.k ? 'on' : ''} onClick={() => setFilter(x.k)}>{x.l}<em>{counts[x.k]}</em></button>
+            ))}
           </div>
-        </section>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <RaiseForm staff={data.staff} onDone={reload} />
-          {data.byStaff.length > 0 && (
-            <section className="ld-card" aria-label="Open by staff member">
-              <div className="ld-hd"><b style={{ fontSize: 14 }}>Open by staff member</b></div>
-              {data.byStaff.map((s) => (
-                <div key={s.name} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '4px 0', borderTop: '1px solid #eef2f7' }}>
-                  <span>{s.name}</span>
-                  <span>{s.open} open{s.overdue ? ` · ${s.overdue} overdue` : ''}{s.breached ? ` · ${s.breached} over 48 h` : ''}</span>
+
+          {rows.length === 0 ? (
+            <div className="esc-empty">
+              <i>{filter === 'resolved' ? <HistoryOutlined /> : <SmileOutlined />}</i>
+              <b>{needle ? `Nothing matches “${q}”` : filter === 'resolved' ? 'Nothing resolved yet' : filter === 'all' ? 'No escalations yet' : 'All clear — nothing to chase'}</b>
+              <small>{needle ? 'Try another name, ticket number or task.' : 'When a staff task is missed, raise it from the form on the right — management sees it here with a 48 h timer.'}</small>
+            </div>
+          ) : (
+            <div className="esc-rows">
+              <div className="esc-row esc-row-h" aria-hidden="true"><span>Ticket</span><span>Against · task</span><span>Task due</span><span>Raised</span><span>Timer</span><span>Time taken</span><span /></div>
+              {rows.map((r) => (
+                <div key={r.id} className={`esc-item${open === r.id ? ' open' : ''}${r.status === 'Resolved' ? ' done' : r.breached ? ' hot' : ''}`}>
+                  <div className="esc-row">
+                    <span className="esc-code">
+                      <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}><DownOutlined className="esc-caret" />{r.code}</button>
+                      <em className="esc-pri-b" style={{ '--c': PRI[r.priority] || '#64748b' }}>{r.priority}</em>
+                    </span>
+                    <span className="esc-who">
+                      <i>{initials(r.against)}</i>
+                      <span><b>{r.against}</b><small title={r.task}>{r.task}</small></span>
+                    </span>
+                    <span className="esc-cell">{r.taskDueAt ? <><b className={r.taskOverdue ? 'bad' : ''}>{fmtDayTime(r.taskDueAt)}</b>{r.taskOverdue && <small className="bad">overdue</small>}</> : <small>—</small>}</span>
+                    <span className="esc-cell"><b>{fmtDayTime(r.raisedAt)}</b><small>by {r.raisedBy}</small></span>
+                    <span className="esc-cell"><SlaTimer created={r.raisedAt} slaDueAt={r.slaDueAt} status={r.status} /></span>
+                    <span className="esc-cell"><b>{hrs(r.elapsedHours)}</b>{r.resolvedAt ? <small>resolved {fmtDayTime(r.resolvedAt)}</small> : <small>still open</small>}</span>
+                    <span className="esc-act">
+                      {r.status === 'Resolved'
+                        ? <button type="button" className="esc-ghost sm" onClick={() => act(r, { reopen: true }, 'Reopened.')}>Reopen</button>
+                        : <button type="button" className="esc-solve" onClick={() => resolve(r)}><CheckCircleOutlined /> Resolve</button>}
+                    </span>
+                  </div>
+                  {open === r.id && (
+                    <div className="esc-more">
+                      {r.details && <p className="esc-det">{r.details}</p>}
+                      <ol className="esc-tl">
+                        {r.history.map((h, i) => <li key={i}><b>{h.action}</b><span>{fmtDayTime(h.at)} · {h.by}</span>{h.note && <em>{h.note}</em>}</li>)}
+                      </ol>
+                      {r.resolution && <div className="esc-res"><CheckCircleOutlined /> <span><b>Resolution</b> {r.resolution}{r.resolvedBy ? ` — ${r.resolvedBy}` : ''}</span></div>}
+                    </div>
+                  )}
                 </div>
               ))}
-            </section>
+            </div>
           )}
+        </section>
+
+        <div className="esc-side">
+          <RaiseForm staff={data.staff} onDone={reload} />
+          <section className="esc-card esc-staff" aria-label="Open by staff member">
+            <div className="esc-list-t"><b>Open by staff member</b><span>{data.byStaff.length} people</span></div>
+            {data.byStaff.length ? data.byStaff.map((s) => (
+              <div key={s.name} className="esc-st">
+                <i>{initials(s.name)}</i>
+                <span className="esc-st-tx">
+                  <b>{s.name}</b>
+                  <span className="esc-bar"><span style={{ width: `${(s.open / maxOpen) * 100}%` }} /></span>
+                  <small>{s.open} open{s.overdue ? ` · ${s.overdue} overdue` : ''}{s.breached ? ` · ${s.breached} over 48 h` : ''}</small>
+                </span>
+              </div>
+            )) : <div className="esc-mini-empty"><CheckCircleOutlined /> Nobody has an open escalation</div>}
+          </section>
         </div>
       </div>
-    </SMPage>
+    </div></div>
   );
 }

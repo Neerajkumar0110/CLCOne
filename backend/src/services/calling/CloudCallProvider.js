@@ -435,6 +435,26 @@ class CloudCallProvider extends CallingProvider {
         { sort: { priority: -1, attempts: 1, created: 1 }, new: true }
       );
       if (!next) break;
+      // forceDial (one-off, set by management — 2027-01-02 1–2 Jan leads):
+      // one call goes out even past the already-spoke / gap / per-day rules;
+      // only a staff number or a call live right now still stops it. Cleared
+      // as it is dialled, so any retry follows the normal rules.
+      if (next.forceDial) {
+        const rg = require('./redialGuard');
+        const staff = await require('../whatsapp/teamShare').isStaffNumber(next.phone).catch(() => false);
+        const live = rg.liveCallNow ? await rg.liveCallNow(next.phone).catch(() => false) : false;
+        await CallLead.updateOne({ _id: next._id }, { $unset: { forceDial: 1 } });
+        if (staff) {
+          await CallLead.updateOne({ _id: next._id }, { $set: { status: 'Completed', nextAttemptAt: null }, $inc: { attempts: -1 } });
+          continue;
+        }
+        if (live) {
+          await CallLead.updateOne({ _id: next._id }, { $set: { status: 'Queued', nextAttemptAt: new Date(Date.now() + 15 * 60 * 1000), forceDial: true }, $inc: { attempts: -1 } });
+          continue;
+        }
+        lead = next;
+        continue;
+      }
       const guard = await autoDialCheck(next.phone);
       if (guard.ok) lead = next;
       else if (guard.final) {
@@ -859,6 +879,12 @@ class CloudCallProvider extends CallingProvider {
         // up an agent's slot, only a truly in-flight (dialing/ringing) one does.
         // Only agents who can take a customer in the pool's connect mode
         // (line up for alwaysOn / browser phone ready) — connectModes.js.
+        // Waits until every present Sales pool member has the auto dialer on
+        // (user ask 2027-01-02) — services/calling/poolAllOnGate.js.
+        const gate = await require('./poolAllOnGate').poolWaitingFor(camp).catch(() => ({ wait: false, missing: [], present: null }));
+        poolPace.waitingFor = gate.missing.map((m) => m.name);
+        poolPace.waitReason = gate.reason || '';
+        if (gate.wait) continue;
         const { getConnectMode, eligibleAgentFilter } = require('./connectModes');
         const poolStates = await AgentCallState.find({
           campaign: camp._id,
@@ -875,7 +901,8 @@ class CloudCallProvider extends CallingProvider {
         // shows mid-call (a manual dial, an inbound transfer, a missed
         // hangup webhook) is not really free — don't over-dial on them.
         const poolBusy = await agentsOnLiveCalls(poolStates.map((s) => s.agent));
-        const availableAgents = poolStates.filter((s) => !poolBusy.has(String(s.agent)) && notHeld(s.agent)).length;
+        // only users present today (poolAllOnGate) — a stale Available row from an earlier day is not a free agent
+        const availableAgents = poolStates.filter((s) => !poolBusy.has(String(s.agent)) && notHeld(s.agent) && (!gate.present || gate.present.has(String(s.agent)))).length;
         if (availableAgents === 0) continue;
         // Only the UNANSWERED lines count against the budget here: a
         // lead-pool call that connected has already claimed its agent (see

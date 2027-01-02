@@ -315,6 +315,8 @@ const status = async (req, res) => {
       leadsBlocked: wait.blocked,
       participants,
       poolExhausted: wait.now === 0,
+      // pool waits until every present Sales member has the dialer on (poolAllOnGate.js)
+      ...(await require('../../../../services/calling/poolAllOnGate').poolWaitingFor(camp).then((g) => ({ waitingFor: g.missing.map((m) => m.name), waitReason: g.reason || '' })).catch(() => ({ waitingFor: [], waitReason: '' }))),
       stage: camp.leadPoolStage || 'New Lead',
       stages: stagesOf(camp),
       stageQueue: await stageQueueSummary(camp).catch(() => []),

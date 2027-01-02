@@ -270,6 +270,41 @@
   display: none;
 }
 
+/* Collapsed: section tabs with a sub-menu (Sales, Marketing, Messenger …) get the
+   SAME box as plain tabs, so every icon sits on one straight centre line
+   (user ask 2027-01-02 — they were drifting left/right). */
+.navigation .ant-menu-inline-collapsed > .ant-menu-item,
+.navigation .ant-menu-inline-collapsed > .ant-menu-submenu > .ant-menu-submenu-title,
+.navigation .ant-menu-inline-collapsed > .ant-menu-item-group > .ant-menu-item-group-list > .ant-menu-item,
+.navigation .ant-menu-inline-collapsed > .ant-menu-item-group > .ant-menu-item-group-list > .ant-menu-submenu > .ant-menu-submenu-title {
+  margin: 6px 10px !important;
+  width: calc(100% - 20px) !important;
+  height: 44px !important;
+  line-height: 44px !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transform: none !important;
+}
+.navigation .ant-menu-inline-collapsed .ant-menu-submenu-title .ant-menu-item-icon,
+.navigation .ant-menu-inline-collapsed .ant-menu-submenu-title > .anticon,
+.navigation .ant-menu-inline-collapsed .ant-menu-submenu-title > svg {
+  margin: 0 !important;
+  font-size: 18px;
+  line-height: 1;
+}
+.navigation .ant-menu-inline-collapsed .ant-menu-item > .ant-menu-item-icon,
+.navigation .ant-menu-inline-collapsed .ant-menu-item > .anticon,
+.navigation .ant-menu-inline-collapsed .ant-menu-item > svg {
+  width: 18px;
+  flex: 0 0 18px;
+}
+.navigation .ant-menu-inline-collapsed .ant-menu-submenu-title .ant-menu-title-content,
+.navigation .ant-menu-inline-collapsed .ant-menu-submenu-title .ant-menu-submenu-arrow {
+  display: none !important;
+}
+
 /* Ant Design renders its own trigger wrapper with position:fixed by default — override it
    so our trigger sits inline at the bottom of the sidebar instead of floating separately. */
 .navigation .ant-layout-sider-trigger {

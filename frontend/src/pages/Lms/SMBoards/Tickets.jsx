@@ -14,7 +14,7 @@ import { deptName, teamName } from '@/config/roles';
 import TicketDashboard, { T_PRI_C, T_PRI_L, T_STAGE_C } from './TicketDashboard';
 import { Avatar } from '@/pages/AttendanceErp/admin/TaskDashboard';
 import { DashHero } from '@/pages/AttendanceErp/admin/TaskDashboard';
-import { AppstoreOutlined, UnorderedListOutlined, ProjectOutlined, BarChartOutlined, FolderOpenOutlined, WarningOutlined, FieldTimeOutlined, CheckCircleOutlined, SettingOutlined, DownloadOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, UnorderedListOutlined, BarChartOutlined, SettingOutlined, DownloadOutlined } from '@ant-design/icons';
 import { PeriodFilter, usePeriod, periodRange as lmsRange } from '@/components/LmsUi/Insights';
 
 // S3 — ticket queue with SLA: filter pills (open / SLA at risk / unassigned
@@ -1116,29 +1116,6 @@ function periodRange(p) {
 }
 const inRange = (at, r) => !!at && (!r || (dayjs(at).valueOf() >= r[0].valueOf() && dayjs(at).valueOf() <= r[1].valueOf()));
 // assigned in the period: an 'assigned' step in its history, or an owner given at creation (auto routing)
-const assignedIn = (t, r) => (t.history || []).some((h) => h.action === 'assigned' && inRange(h.at, r)) || (!!t.ownerId && !(t.history || []).some((h) => h.action === 'assigned') && inRange(t.created, r));
-const PENDING_STAGES = ['New', 'Triaged', 'Assigned'];
-function PeriodCounts({ rows, range }) {
-  const made = rows.filter((t) => inRange(t.created, range));
-  const items = [
-    ['Created', made.length, 'raised in this period'],
-    ['Assigned', rows.filter((t) => assignedIn(t, range)).length, 'given an owner in this period'],
-    ['Pending', made.filter((t) => PENDING_STAGES.includes(t.stage)).length, 'raised now, work not started'],
-    ['In progress', made.filter((t) => t.stage === 'In progress').length, 'raised now, being worked'],
-    ['Closed', rows.filter((t) => isDone(t) && inRange(t.resolvedAt || t.updated, range)).length, 'resolved / closed in this period'],
-  ];
-  return (
-    <div className="tq-period-counts" aria-label="Ticket counts for the selected period">
-      {items.map(([l, n, h]) => (
-        <div key={l} className="tq-pc" title={h}>
-          <b>{n}</b>
-          <span>{l}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export default function SMTickets() {
   const [filter, setFilter] = useState('open');
   const [period, setPeriod] = usePeriod('sm.tickets', 'all');
@@ -1159,7 +1136,7 @@ export default function SMTickets() {
   const [ownerF, setOwnerF] = useState('');
   const [raiser, setRaiser] = useState('');
   // dashboard views (2026-12-21, same design as Task Manager): overview / list / board / report
-  const [view, setViewS] = useState(() => { try { return localStorage.getItem('tk.view') || 'overview'; } catch (e) { return 'overview'; } });
+  const [view, setViewS] = useState(() => { try { const v = localStorage.getItem('tk.view'); return v && v !== 'board' ? v : 'overview'; } catch (e) { return 'overview'; } });
   const setView = (v) => { setViewS(v); try { localStorage.setItem('tk.view', v); } catch (e) { /* blocked */ } };
   // any filter / search change starts again at page 1
   useEffect(() => setPage(1), [filter, q, cat, pri, src, per, reqKind, reqState, period, dept, ownerF, raiser]);
@@ -1227,26 +1204,19 @@ export default function SMTickets() {
         <DashHero
           title="Ticket Management"
           subtitle="Raise, assign, track and resolve tickets—across departments, learners and staff."
-          chips={[
-            { label: 'Open', value: rows.filter((t) => !isDone(t)).length, color: '#2563EB', icon: <FolderOpenOutlined /> },
-            { label: 'Overdue', value: rows.filter((t) => !isDone(t) && t.live.state === 'breached').length, color: '#DC2626', icon: <WarningOutlined /> },
-            { label: 'Due Soon', value: rows.filter((t) => !isDone(t) && t.live.state === 'risk').length, color: '#D97706', icon: <FieldTimeOutlined /> },
-            { label: 'Resolved', value: rows.filter(isDone).length, color: '#059669', icon: <CheckCircleOutlined /> },
-          ]}
           actions={<>
             {list.length > 0 && <button type="button" className="td-btn ghost" onClick={() => exportCsv(list)} title="Download the ticket list (with acknowledgement and delay split) as CSV"><DownloadOutlined /> Export</button>}
             <button type="button" className="td-btn primary" onClick={() => setRouting(true)} title="Initial owner, owner by category, acknowledge and overdue hours"><SettingOutlined /> Routing &amp; SLA</button>
           </>}
           views={[
             ['overview', 'Overview', AppstoreOutlined],
-            ['list', 'Ticket List', UnorderedListOutlined, rows.filter((t) => !isDone(t) && t.live.state === 'breached').length],
-            ['board', 'Status Board', ProjectOutlined],
+            ['list', 'Ticket List', UnorderedListOutlined],
             ['report', 'Reports', BarChartOutlined],
           ]}
           view={view}
           setView={(v) => { setView(v); if (v === 'report' && (filter === 'prb' || filter === 'req')) setFilter('open'); }}
         />
-        {(view === 'overview' || view === 'board') && (
+        {view === 'overview' && (
           <TicketDashboard view={view} rows={rows} myId={myId} onOpen={show} onList={(k) => { setFilter(k === 'all' ? 'open' : k); setView('list'); }} />
         )}
         {(view === 'list' || view === 'report') && <>
@@ -1296,7 +1266,6 @@ export default function SMTickets() {
           <PeriodFilter value={period} onChange={setPeriod} />
           {range && <span className="ld-muted tq-period-lbl">{range[0].format('DD MMM YYYY')} – {range[1].format('DD MMM YYYY')}</span>}
         </div>
-        {range && <PeriodCounts rows={rows} range={range} />}
         </>
         )}
 
@@ -1338,8 +1307,6 @@ export default function SMTickets() {
               ⏳ Teacher transfers <i>{apprRows.length} waiting</i>
             </button>
           )}
-          {filter !== 'prb' && filter !== 'req' && <button type="button" className="ld-btn2" onClick={() => setRouting(true)} title="Initial owner, owner by category, acknowledge and overdue hours">⚙ Routing &amp; SLA</button>}
-          {filter !== 'prb' && filter !== 'req' && list.length > 0 && <button type="button" className="ld-btn2" onClick={() => exportCsv(list)} title="Download this list (with acknowledgement and delay split) as CSV">⬇ Export</button>}
           {filter !== 'prb' && <span className="tq-count">{list.length !== base.length ? `${list.length} of ${base.length}` : `${list.length} ${list.length === 1 ? 'ticket' : 'tickets'}`}</span>}
         </div>
 

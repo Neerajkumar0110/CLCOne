@@ -205,6 +205,11 @@ async function ticketList(req, res) {
   ]);
   const supportNames = new Set((await M('Admin').find({ role: 'Support' }).select('name surname email').lean()).map(nameOf));
   const list = rows.map((t) => ({ ...ticketRow(t, roster), mgmt: mgmtAnswer(t, supportNames) }));
+  // business line (2027-01-02, Ticket Management business cards): learner tickets = Training
+  // Division (the LMS); staff tickets = the raiser's business, else the owner's (Admin.businessName)
+  const bizIds = [...new Set(rows.flatMap((t) => [t.createdBy, t.owner]).filter((x) => x && mongoose.isValidObjectId(String(x))).map(String))];
+  const biz = new Map((await M('Admin').find({ _id: { $in: bizIds } }).select('businessName').lean()).filter((a) => a.businessName).map((a) => [String(a._id), a.businessName]));
+  rows.forEach((t, i) => { list[i].business = t.source === 'student' ? 'Training Division' : biz.get(String(t.createdBy || '')) || biz.get(String(t.owner || '')) || ''; });
   const open = list.filter((t) => !['Resolved', 'Closed'].includes(t.stage));
   const routing = await require('../../../../services/support/ticketRouting').getRouting();
   const ackDue = (t) => new Date(t.created).getTime() + routing.ackHours * HOUR;

@@ -270,6 +270,17 @@ function isValidSubStatus(stage, subStatus) {
   return !!cfg && cfg.subStatuses.includes(subStatus);
 }
 
+// Where a New Lead came from → its own New Lead sub-status (user ask 2027-01-02).
+// Meta = Facebook / Instagram lead form, or a WhatsApp chat that came from a Meta ad
+// (click-to-WhatsApp, lead.chatAd). College / University = Aptitude & Hiring form student.
+// null = stays on the default (By Auto Dialer) sub-status.
+function newLeadOriginSub(lead = {}) {
+  if (!lead) return null;
+  if (lead.source === 'Aptitude Test') return 'College / University';
+  if (lead.source === 'Facebook Ads' || lead.facebookLeadId || (lead.chatAd && (lead.chatAd.title || lead.chatAd.sourceUrl || lead.chatAd.thumb))) return 'Meta';
+  return null;
+}
+
 function defaultSubStatus(stage) {
   const cfg = stageConfig(stage);
   return cfg ? cfg.subStatuses[0] : '';
@@ -404,6 +415,7 @@ module.exports = {
   isValidStage,
   isValidSubStatus,
   defaultSubStatus,
+  newLeadOriginSub,
   statusLabel,
   stageForStatus,
   resolveLegacyStage,

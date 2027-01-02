@@ -335,7 +335,20 @@ async function callbackDialCheck(cb, now = Date.now()) {
   return { ok: true };
 }
 
+// A call to this number ringing / talking right now (forceDial still waits for it).
+async function liveCallNow(phone, now = Date.now()) {
+  const p = last10(phone);
+  if (p.length < 8) return false;
+  const r = await mongoose
+    .model('CallRecord')
+    .findOne({ phone: { $in: variants(p) }, status: { $in: LIVE }, endedAt: null, created: { $gte: new Date(now - LIVE_STALE_MS) } })
+    .select('_id')
+    .lean();
+  return !!r;
+}
+
 module.exports = {
+  liveCallNow,
   blockedSet,
   autoDialCheck,
   dialCheck,

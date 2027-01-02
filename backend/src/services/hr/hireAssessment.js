@@ -354,6 +354,66 @@ async function pushToLead(doc) {
   await C().updateOne({ _id: d._id }, { $set: { leadId: id, leadAt: new Date() } });
   return { leadId: String(id), existed: !!found };
 }
+// Call window (Sales): what this lead did on the Aptitude portal — registered, test given or
+// not, score, eligible or not (user ask 2027-01-02). Matched by the lead it was sent to, else
+// by the last 10 digits of the mobile, else by email. Newest registration wins.
+function aptitudeVerdict(d) {
+  const a = d.attempt || {};
+  const r = d.result || {};
+  if (d.status === 'Evaluated' || a.submittedAt) {
+    if (a.endedType && a.endedReason) return { key: 'ended', label: 'Test ended — a rule was broken', tone: 'red' };
+    if (r.eligible === true) return { key: 'eligible', label: 'Test given — Eligible', tone: 'green' };
+    if (r.eligible === false) return { key: 'not-eligible', label: 'Test given — Not eligible', tone: 'red' };
+    return { key: 'given', label: 'Test given — result pending', tone: 'amber' };
+  }
+  if (a.startedAt) return { key: 'in-progress', label: 'Test started, not finished', tone: 'amber' };
+  return { key: 'not-given', label: 'Registered — test NOT given yet', tone: 'gray' };
+}
+async function aptitudeForLead({ leadId, phone, email } = {}) {
+  const or = [];
+  if (leadId && mongoose.isValidObjectId(leadId)) or.push({ leadId: new mongoose.Types.ObjectId(String(leadId)) });
+  const p = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (p.length === 10) or.push({ mobile: { $regex: `${p}$` } });
+  const mail = String(email || '').trim().toLowerCase();
+  if (mail) or.push({ email: mail });
+  if (!or.length) return null;
+  const d = await C()
+    .findOne({ removed: { $ne: true }, $or: or })
+    .sort({ createdAt: -1, _id: -1 })
+    .select('studentId name college course specialization currentYear semester graduationYear cgpa city state status timeline attempt.startedAt attempt.submittedAt attempt.autoSubmitted attempt.endedType attempt.endedReason attemptsUsed attemptsAllowed result linkExpires warningCount source interviewId')
+    .lean();
+  if (!d) return null;
+  const r = d.result || {};
+  const a = d.attempt || {};
+  const t = d.timeline || {};
+  return {
+    studentId: d.studentId || '',
+    college: d.college || '',
+    course: [d.course, d.specialization].filter(Boolean).join(' — '),
+    year: [d.currentYear && (/year/i.test(d.currentYear) ? d.currentYear : `Year ${d.currentYear}`), d.semester && (/sem/i.test(d.semester) ? d.semester : `Semester ${d.semester}`), d.graduationYear && `Passing ${d.graduationYear}`].filter(Boolean).join(' · '),
+    cgpa: d.cgpa || '',
+    place: [d.city, d.state].filter(Boolean).join(', '),
+    fromInterview: fromInterview(d),
+    status: d.status || 'Registered',
+    verdict: aptitudeVerdict(d),
+    registeredAt: t.registeredAt || null,
+    linkOpenedAt: t.linkOpenedAt || null,
+    startedAt: a.startedAt || t.startedAt || null,
+    submittedAt: a.submittedAt || t.submittedAt || null,
+    autoSubmitted: !!a.autoSubmitted,
+    endedReason: a.endedReason || '',
+    attemptsUsed: d.attemptsUsed || 0,
+    attemptsAllowed: d.attemptsAllowed || 1,
+    linkExpires: d.linkExpires || null,
+    warnings: d.warningCount || 0,
+    result: d.status === 'Evaluated' || a.submittedAt ? {
+      score: r.score, total: r.total, pct: r.pct, correct: r.correct, incorrect: r.incorrect,
+      unanswered: r.unanswered, questions: r.questions, eligible: r.eligible, timeTakenMin: r.timeTakenMin,
+      topics: (r.topics || []).slice(0, 6).map((x) => ({ name: x.name, pct: x.pct })),
+    } : null,
+  };
+}
+
 // every form student not yet in Leads (one-time catch-up, and safe to run again)
 async function pushAllToLeads() {
   const list = await C().find({ removed: false, leadId: null }).lean();
@@ -968,6 +1028,7 @@ async function tick() {
 module.exports = {
   pushToLead,
   pushAllToLeads,
+  aptitudeForLead,
   DEFAULTS,
   STATUS,
   PRE_START,

@@ -1131,6 +1131,12 @@ const employeesLiteBody = async (req, res) => {
     heads = Object.fromEntries(Object.entries(ev.heads || {}).filter(([, h]) => h && inList.has(String(h.id))));
   }
   if (batches) batches.forEach((b) => b.learners.forEach((l) => rows.push(l)));
+  // business line of each person (Admin.businessName) — Task Manager business cards (2027-01-02)
+  try {
+    const ids = rows.map((r) => r._id).filter((x) => mongoose.isValidObjectId(String(x)));
+    const bz = new Map((await mongoose.model('Admin').find({ _id: { $in: ids } }).select('businessName').lean()).map((a) => [String(a._id), a.businessName || '']));
+    rows.forEach((r) => { if (bz.get(String(r._id))) r.business = bz.get(String(r._id)); });
+  } catch (e) { /* cards then show people without a business */ }
   return ok(res, { list: rows, heads, headOf: headDept || undefined, batches, itHead, departments: S.departments, leaveTypes: E.LEAVE_TYPES });
 };
 

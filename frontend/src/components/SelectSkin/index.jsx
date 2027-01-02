@@ -54,7 +54,12 @@ export default function SelectSkin() {
     if (!opts.some((o) => !o.group)) return;
     setQ('');
     setHi(sel.selectedIndex);
-    setSt({ sel, opts, rect: sel.getBoundingClientRect() });
+    // inside a modal / drawer the list stays within it (2027-01-02: "Depends on" ran off the modal)
+    const host = sel.closest('[role="dialog"], .e-modal, .ant-modal-content, .ant-drawer-content');
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const hb = host ? host.getBoundingClientRect() : null;
+    const bounds = hb ? { l: Math.max(8, hb.left + 8), r: Math.min(vw - 8, hb.right - 8) } : { l: 8, r: vw - 8 };
+    setSt({ sel, opts, rect: sel.getBoundingClientRect(), bounds });
   };
 
   const pick = (o) => {
@@ -170,12 +175,11 @@ export default function SelectSkin() {
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!st || !el) return;
-    const vw = document.documentElement.clientWidth || window.innerWidth; // without the scrollbar
     const w = el.offsetWidth;
-    const { rect } = st;
+    const { rect, bounds } = st;
     let left = rect.left;
-    if (left + w > vw - 8) left = rect.right - w; // right-align with the select
-    left = Math.max(8, Math.min(left, vw - 8 - w));
+    if (left + w > bounds.r) left = rect.right - w; // right-align with the select
+    left = Math.max(bounds.l, Math.min(left, bounds.r - w));
     el.style.left = left + "px";
   }, [st]);
 
@@ -194,9 +198,10 @@ export default function SelectSkin() {
   const vh = window.innerHeight;
   // at least as wide as the select, wider (up to 560px) for long option names;
   // the layout effect below pulls it back inside the screen
-  const minW = Math.min(Math.max(rect.width, 220), vw - 16);
-  const maxW = Math.max(minW, Math.min(560, vw - 16));
-  const left = Math.max(8, Math.min(rect.left, vw - minW - 8));
+  const room = Math.max(160, st.bounds.r - st.bounds.l);
+  const minW = Math.min(Math.max(rect.width, 220), room, vw - 16);
+  const maxW = Math.max(minW, Math.min(560, room));
+  const left = Math.max(st.bounds.l, Math.min(rect.left, st.bounds.r - minW));
   const below = vh - rect.bottom - 8;
   const above = rect.top - 8;
   const up = below < 260 && above > below;
@@ -229,7 +234,11 @@ export default function SelectSkin() {
             onClick={() => pick(o)}
             title={o.label.length > 60 ? o.label : undefined}
           >
-            <span className="ss-txt">{o.label}</span>
+            {(() => {
+              const parts = String(o.label).split(' · ');
+              if (parts.length < 2 || !parts[0].trim()) return <span className="ss-txt">{o.label}</span>;
+              return <span className="ss-txt two"><span className="ss-main">{parts[0]}</span><small className="ss-sub">{parts.slice(1).join(' · ')}</small></span>;
+            })()}
             {o.idx === st.sel.selectedIndex && (
               <svg className="ss-tick" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             )}

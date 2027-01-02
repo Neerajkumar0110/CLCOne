@@ -54,6 +54,7 @@ import {
   suggest,
 } from "@/config/leadPersonas";
 import SendCurriculumButton from "./SendCurriculumButton";
+import AptitudeCard from "./AptitudeCard";
 import LiveTranscript from "./LiveTranscript";
 import "./ActiveCallModal.css";
 
@@ -1471,6 +1472,9 @@ export default function ActiveCallModal() {
 
           {/* Right Panel: In-Call Form (Requirements, Budget, Disposition, Notes) */}
           <div className="incall-right-panel">
+            {/* Aptitude & Hiring student: test given or not, score, eligible (shows only for them) */}
+            <AptitudeCard leadId={crmLeadData?._id} phone={callData?.phone || crmLeadData?.phone} email={crmLeadData?.email} />
+
             {/* 1. "Kya Chahiye" / Requirement Section */}
             <div className="incall-card">
               <div className="incall-card-title">

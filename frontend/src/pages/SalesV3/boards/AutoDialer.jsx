@@ -332,6 +332,11 @@ export default function AutoDialer() {
                 <span>Calling hours 10:00–20:00</span>
               </div>
               <div className="sv3-dc-prog" role="img" aria-label={`${Math.round(callingDone())}% of calling hours done`}><b style={{ width: `${callingDone()}%` }} /></div>
+              {st?.waitReason && (
+                <div className="sv3-dc-warn" role="status">
+                  Calls are on hold — {st.waitingFor?.length ? `waiting for ${st.waitingFor.join(", ")} to turn the auto dialer on` : "nobody has logged in for the day yet"}
+                </div>
+              )}
               {st?.poolExhausted && (
                 <div className="sv3-dc-warn">
                   {st.leadsLater

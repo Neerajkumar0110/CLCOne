@@ -831,6 +831,12 @@ function InstantLeadPool() {
           </div>
         )}
 
+        {data && data.waitReason && (
+          <div role="status" style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, marginBottom: 12, fontWeight: 600 }}>
+            <PoweroffOutlined /> Calls are on hold — {data.waitingFor && data.waitingFor.length ? `waiting for ${data.waitingFor.join(", ")} to turn the auto dialer on` : "nobody has logged in for the day yet"}
+          </div>
+        )}
+
         {data && data.poolExhausted && (
           <div style={{ background: "#fff7ed", border: "1px solid #fed7aa", color: "#9a3412", borderRadius: 10, padding: "8px 12px", fontSize: 12.5, marginBottom: 12 }}>
             <PoweroffOutlined /> No leads left in {(data.stages || [data.stage || "New Lead"]).join(", ")} right now — it'll pick up automatically as new ones come in.

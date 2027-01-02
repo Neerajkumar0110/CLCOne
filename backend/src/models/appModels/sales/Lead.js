@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const { STAGE_NAMES, resolveStageSub } = require('../../../config/leadStages');
+const { STAGE_NAMES, resolveStageSub, defaultSubStatus, newLeadOriginSub } = require('../../../config/leadStages');
 
 // One entry per stage / sub-status change — the full audit trail the UI
 // renders in the lead detail panel.
@@ -370,6 +370,16 @@ schema.pre('save', function syncPipeline(next) {
   const r = resolveStageSub({ stage: this.stage, subStatus: this.subStatus, status: this.status });
   this.stage = r.stage;
   this.subStatus = r.subStatus;
+  // New Lead on the plain default sub-status → the sub-status of where it came from
+  // (Meta / College / University). A sub-status someone picked by hand is left alone.
+  if (r.stage === 'New Lead' && r.subStatus === defaultSubStatus('New Lead')) {
+    const own = newLeadOriginSub(this);
+    if (own) {
+      const o = resolveStageSub({ stage: 'New Lead', subStatus: own });
+      this.subStatus = o.subStatus;
+      r.status = o.status;
+    }
+  }
   this.status = r.status;
   if (this.isModified('stage') && !this.isModified('stageUpdatedAt')) {
     this.stageUpdatedAt = new Date();

@@ -217,6 +217,12 @@ async function saveChatAd(lead, ad, at) {
     .model('Lead')
     .updateOne({ _id: lead._id, chatAd: { $exists: false } }, { $set: { chatAd: { ...ad, at: at || new Date() } } })
     .catch(() => {});
+  // a New Lead from a Meta ad → Lead Stages › New Lead › Meta (only from the plain default sub-status)
+  const { defaultSubStatus, statusLabel } = require('../../../../config/leadStages');
+  await mongoose
+    .model('Lead')
+    .updateOne({ _id: lead._id, removed: false, stage: 'New Lead', subStatus: defaultSubStatus('New Lead') }, { $set: { subStatus: 'Meta', status: statusLabel('New Lead', 'Meta') } })
+    .catch(() => {});
 }
 
 // Store one webhook body as a chat message (+ lead). Used live and to replay

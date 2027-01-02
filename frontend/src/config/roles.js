@@ -92,7 +92,7 @@ export const subRoleLabel = (role, r) => String(r).replace(new RegExp(`^${role}\
 
 // Business line picked on Add/Edit User; Sales users also pick a segment.
 // Mirrors backend/src/config/roles.js.
-export const BUSINESS_NAMES = ["AI Development", "Training Division", "FreelanceX", "HireX", "SaaS Products", "FranchiseX"];
+export const BUSINESS_NAMES = ["AI Development", "Training Division", "FreelanceX", "HireX", "SaaS Products", "FranchiseX", "GetInternship"];
 export const BUSINESS_SEGMENTS = ["B2B Segment", "B2C Segment"];
 
 // Groups the flat ROLES list into departments, purely for the Add/Edit User

@@ -216,12 +216,12 @@ const P = {
     return { subject: 'We received your onboarding form', html: L('../hr360/joinForm')._emailHtml.receivedHtml(vars), vars };
   },
   'hr-interview-invite': () => {
-    const vars = { name: NAME, position: 'Business Development Executive', type: 'HR screening', when: 'Mon, 4 Jan 2027, 11:00 am', duration: 45, mode: 'CLC room', link: 'https://example.com/api/hr-interview-public/sample/join?r=1', location: '', interviewers: 'Neha (HR)', note: 'Keep your resume handy.' };
-    return { subject: 'Interview with Career Lab Consulting — ' + vars.when, html: L('../hr360/interviews')._emailHtml.inviteHtml(vars), vars };
+    const vars = { name: NAME, position: 'Business Development Executive', type: 'Technical', when: 'Mon, 4 Jan 2027, 11:00 am', duration: 45, mode: 'CLC room', link: 'https://example.com/api/hr-interview-public/sample/join?r=2', location: '', interviewers: 'Neha Sharma', note: 'Keep your resume handy.', no: 2, sign: { name: 'Shivani Giri', title: 'Manager Human Resources' } };
+    return { subject: 'Interview invitation: Technical round | Career Lab Consulting — ' + vars.when, html: L('../hr360/interviews')._emailHtml.inviteHtml(vars), vars };
   },
   'hr-interview-panel': () => {
-    const vars = { name: NAME, position: 'Business Development Executive', type: 'Technical', when: 'Mon, 4 Jan 2027, 11:00 am', duration: 45, mode: 'CLC room', location: '', phone: '', crmLink: 'https://example.com/hr/talent-acquisition/interviews' };
-    return { subject: 'Interview: ' + NAME + ' — Technical', html: L('../hr360/interviews')._emailHtml.panelHtml(vars), vars };
+    const vars = { first: 'Neha', name: NAME, position: 'Business Development Executive', type: 'Technical', when: 'Mon, 4 Jan 2027, 11:00 am', duration: 45, mode: 'CLC room', location: '', phone: '98XXXXXX10', email: 'candidate@example.com', link: '', others: '', crmLink: 'https://example.com/hr/talent-acquisition/interviews', profile: [['Experience', '2 yrs'], ['City', 'Indore']], past: ['Round 1 · Assessment / test — Score 98/100 (98%) · Eligible'], note: '', sign: { name: 'Shivani Giri', title: 'Manager Human Resources' } };
+    return { subject: 'Interview assigned: ' + NAME + ' — Technical, ' + vars.when, html: L('../hr360/interviews')._emailHtml.panelHtml(vars), vars };
   },
   'hr-interview-selected': () => {
     const vars = { name: NAME, position: 'Business Development Executive', note: '', onboarding: true };

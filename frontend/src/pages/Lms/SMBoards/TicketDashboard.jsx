@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import {
   CustomerServiceOutlined, FolderOpenOutlined, WarningOutlined, FieldTimeOutlined, UserDeleteOutlined, CheckCircleOutlined,
-  ArrowUpOutlined, ArrowDownOutlined, CalendarOutlined, ReloadOutlined, ClockCircleOutlined, InboxOutlined, FilterOutlined, SyncOutlined,
+  ArrowUpOutlined, ArrowDownOutlined, CalendarOutlined, ReloadOutlined, ClockCircleOutlined, FilterOutlined,
 } from '@ant-design/icons';
 import { Donut, LineChart, Spark, Avatar, modColor } from '@/pages/AttendanceErp/admin/TaskDashboard';
 import { deptName, teamName } from '@/config/roles';
-import { deptOfTicket } from './TicketInsights';
+import { deptOfTicket, ORDER as DEPT_ORDER, metaOf } from './TicketInsights';
+import { BizCards, DeptCards, BUSINESSES, bizCard } from '@/pages/AttendanceErp/admin/FilterCards';
 
 // Tickets — same dashboard design as the Task Manager (user ask 2026-12-21), counted from the
 // real tickets: KPI cards with trend, tickets by department, raised vs resolved, team workload,
-// recent tickets, SLA ending soon, resolution rate; plus a Status Board by stage.
+// recent tickets, SLA ending soon, resolution rate (Status Board removed 2027-01-02).
 
 const DAY = 864e5;
 const keyOf = (iso) => (iso ? new Date(Date.parse(iso) + 5.5 * 3600e3).toISOString().slice(0, 10) : '');
@@ -32,28 +33,56 @@ const hLeft = (t) => {
 };
 const fmtH = (h) => { const a = Math.abs(h); return a >= 48 ? `${Math.round(a / 24)}d` : a >= 1 ? `${Math.round(a)}h` : `${Math.max(1, Math.round(a * 60))}m`; };
 const RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom range']];
-const D0 = { dept: '', cat: '', pri: '', src: '', range: '30', from: '', to: '' };
+const D0 = { biz: '', dept: '', stat: '', cat: '', pri: '', src: '', range: '30', from: '', to: '' };
 
 export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
   const slaTitle = (t) => (t.sla && t.sla.dueAt ? `48 h SLA — due ${new Date(t.sla.dueAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '');
   const tk = todayKey();
   const [f, setF] = useState(() => { try { return { ...D0, ...JSON.parse(localStorage.getItem('tkd.filters') || '{}') }; } catch (e) { return D0; } });
+  // a business saved before the cards changed (Training Division → CLC One) would show nothing
+  const fBiz = f.biz && !BUSINESSES.includes(f.biz) ? '' : f.biz;
   const setFilter = (k, v) => setF((x) => { const n = { ...x, [k]: v }; try { localStorage.setItem('tkd.filters', JSON.stringify(n)); } catch (e) { /* blocked */ } return n; });
   const reset = () => { setF(D0); try { localStorage.removeItem('tkd.filters'); } catch (e) { /* blocked */ } };
   const [trendN, setTrendN] = useState(30);
-  const [lane, setLane] = useState(''); // status board: the row shown in full
   const [tab, setTab] = useState('all');
   const [all, setAll] = useState(false);
 
   const win = f.range === 'all' ? null : f.range === 'month' ? [`${tk.slice(0, 7)}-01`, tk] : f.range === 'custom' ? [f.from || '0000-01-01', f.to || '9999-12-31'] : [addDays(tk, -((Number(f.range) || 30) - 1)), tk];
   const prevWin = win && f.range !== 'custom' ? (() => { const len = daysBetween(win[0], win[1]) + 1; return [addDays(win[0], -len), addDays(win[0], -1)]; })() : null;
-  const base = rows
-    .filter((t) => !f.dept || deptOfTicket(t) === f.dept)
+  // business → department → status cards (2027-01-02): each click narrows everything below
+  const pre0 = rows
     .filter((t) => !f.cat || t.category === f.cat)
     .filter((t) => !f.pri || t.priority === f.pri)
     .filter((t) => !f.src || (f.src === 'student' ? t.source === 'student' : t.source !== 'student'));
   const inWin = (t, w) => !w || ((k) => k && k >= w[0] && k <= w[1])(keyOf(t.created));
-  const list = base.filter((t) => inWin(t, win));
+  const bizOk = (t) => !fBiz || bizCard(t.business) === fBiz;
+  const base = pre0.filter(bizOk).filter((t) => !f.dept || deptOfTicket(t) === f.dept);
+  const listAll = base.filter((t) => inWin(t, win));
+  const STAT = { open: (t) => !isDone(t), late: isLate, soon: isRisk, unas: (t) => !isDone(t) && !t.owner, done: isDone };
+  const list = f.stat && STAT[f.stat] ? listAll.filter(STAT[f.stat]) : listAll;
+  // card counts: businesses from every ticket in the date range, departments inside the picked business
+  const winAll = pre0.filter((t) => inWin(t, win));
+  const cardOf = (arr) => ({
+    total: arr.length,
+    open: arr.filter((t) => !isDone(t)).length,
+    over: arr.filter(isLate).length,
+    parts: [
+      { key: 'done', value: arr.filter(isDone).length, color: ST.done },
+      { key: 'work', value: arr.filter((t) => !isDone(t) && !isLate(t)).length, color: ST.prog },
+      { key: 'late', value: arr.filter(isLate).length, color: ST.over },
+    ],
+  });
+  const bizItems = BUSINESSES.map((b) => ({ key: b, ...cardOf(winAll.filter((t) => bizCard(t.business) === b)) }));
+  const untagged = winAll.filter((t) => !t.business).length;
+  const deptPool = winAll.filter(bizOk);
+  // every department always shows, also with 0 tickets (same order as the Ticket List)
+  const deptItems = [...new Set([...DEPT_ORDER, ...rows.map(deptOfTicket), f.dept].filter(Boolean))]
+    .map((d) => ({ key: d, label: d === 'Unassigned' ? 'Not assigned' : deptName(d), color: DEPT_ORDER.includes(d) ? metaOf(d).c : deptC(d), ...cardOf(deptPool.filter((t) => deptOfTicket(t) === d)) }))
+    .sort((a, b) => (DEPT_ORDER.indexOf(a.key) + 99) % 99 - (DEPT_ORDER.indexOf(b.key) + 99) % 99 || a.label.localeCompare(b.label));
+  const pickStat = (key) => {
+    setFilter('stat', key === 'total' || f.stat === key ? '' : key);
+    setTimeout(() => { const el = document.getElementById('tkd-recent'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  };
   const prev = prevWin ? base.filter((t) => inWin(t, prevWin)) : null;
   const depts = [...new Set(rows.map(deptOfTicket))].sort((a, b) => deptName(a).localeCompare(deptName(b)));
   const cats = [...new Set(rows.map((t) => t.category).filter(Boolean))].sort();
@@ -66,10 +95,10 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
     unas: arr.filter((t) => !isDone(t) && !t.owner).length,
     done: arr.filter(isDone).length,
   });
-  const k = kpiOf(list);
+  const k = kpiOf(listAll);
   const kp = prev ? kpiOf(prev) : null;
   const sparkDays = Array.from({ length: 14 }, (_, i) => addDays(tk, i - 13));
-  const spark = sparkDays.map((d) => list.filter((t) => keyOf(t.created) === d).length);
+  const spark = sparkDays.map((d) => listAll.filter((t) => keyOf(t.created) === d).length);
   const KPIS = [
     ['total', 'Total Tickets', CustomerServiceOutlined, ST.pri, true],
     ['open', 'Open', FolderOpenOutlined, ST.prog],
@@ -120,11 +149,6 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
   };
   const recent = list.filter(TABS[tab]).sort((a, b) => (b.lastCommentAt ? Date.parse(b.lastCommentAt) : 0) - (a.lastCommentAt ? Date.parse(a.lastCommentAt) : 0) || Date.parse(b.created) - Date.parse(a.created));
   const ending = base.filter((t) => !isDone(t) && t.sla && t.sla.dueAt && t.live && t.live.state !== 'paused').sort((a, b) => Date.parse(a.sla.dueAt) - Date.parse(b.sla.dueAt)).slice(0, 6);
-  const cDone = k.done;
-  const cWork = list.filter((t) => !isDone(t) && t.owner).length;
-  const cNew = k.unas;
-  const cTot = cDone + cWork + cNew;
-  const cPct = cTot ? Math.round((cDone / cTot) * 100) : 0;
 
   const Pri = ({ p }) => <span className="td-pri" style={{ '--c': T_PRI_C[p] || '#64748B' }}>{T_PRI_L[p] || p || 'Normal'}</span>;
   const Stage = ({ t }) => (isLate(t) ? <span className="td-st" style={{ '--c': ST.over }}>Overdue</span> : <span className="td-st" style={{ '--c': t.waiting ? ST.soon : T_STAGE_C[t.stage] || ST.open }}>{t.waiting ? `Waiting · ${t.waiting}` : t.stage}</span>);
@@ -132,7 +156,6 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
 
   const filters = (
     <div className="td-filters">
-      <select value={f.dept} onChange={(e) => setFilter('dept', e.target.value)} aria-label="Department"><option value="">All Departments</option>{depts.map((d) => <option key={d} value={d}>{d === 'Unassigned' ? 'Not assigned' : deptName(d)}</option>)}</select>
       <select value={f.cat} onChange={(e) => setFilter('cat', e.target.value)} aria-label="Category"><option value="">All Categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
       <select value={f.pri} onChange={(e) => setFilter('pri', e.target.value)} aria-label="Priority"><option value="">All Priority</option>{Object.keys(T_PRI_L).map((p) => <option key={p} value={p}>{T_PRI_L[p]}</option>)}</select>
       <select value={f.src} onChange={(e) => setFilter('src', e.target.value)} aria-label="Raised by"><option value="">Learners & Staff</option><option value="student">Learners</option><option value="crm">Staff</option></select>
@@ -145,56 +168,19 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
     </div>
   );
 
-  if (view === 'board') {
-    const cols = [['New', 'New', InboxOutlined, (t) => t.stage === 'New'], ['Triaged', 'Triaged', FilterOutlined, (t) => t.stage === 'Triaged'], ['Assigned', 'Assigned', UserDeleteOutlined, (t) => t.stage === 'Assigned'], ['In progress', 'In Progress', SyncOutlined, (t) => t.stage === 'In progress'], ['Resolved', 'Resolved', CheckCircleOutlined, isDone]];
-    return (
-      <div className="td">
-        {filters}
-        <p className="td-board-tip">Tickets by stage · click a ticket to open it and move it on</p>
-        <div className="td-board rows">
-          {cols.map(([s, l, I, fn]) => {
-            const items = list.filter(fn).sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
-            return (
-              <div key={s} className="td-bcol" style={{ '--c': T_STAGE_C[s] }}>
-                <div className="td-bcol-h"><i><I /></i><b>{l}</b><span>{items.length}</span></div>
-                <div className="td-bcol-b">
-                  {items.length === 0 && <div className="td-bempty">No ticket here</div>}
-                  {items.slice(0, lane === s ? 200 : 8).map((t) => {
-                    const h = hLeft(t);
-                    return (
-                      <div key={t.id} className={`td-bcard${isLate(t) ? ' over' : ''}`} role="button" tabIndex={0} onClick={() => onOpen(t.id)} onKeyDown={(e) => e.key === 'Enter' && onOpen(t.id)}>
-                        <div className="td-bcard-top">
-                          <span className="td-bmod" style={{ '--c': deptC(deptOfTicket(t)) }}>{t.code}</span>
-                          <span className="td-bpri" style={{ '--c': T_PRI_C[t.priority] }}>{T_PRI_L[t.priority] || t.priority}</span>
-                        </div>
-                        <b className="td-bcard-t">{t.subject || '(no subject)'}</b>
-                        <p className="td-bcard-d">{t.category}{t.description ? ` · ${t.description}` : ''}</p>
-                        <div className="td-bcard-f">
-                          {t.owner ? <span className="td-who"><Avatar name={teamName(t.owner)} size={24} /><span>{teamName(t.owner)}</span></span> : <span className="td-none">Nobody yet</span>}
-                          <span className={`td-bdue${isLate(t) ? ' late' : ''}`}>{isDone(t) ? <><CheckCircleOutlined /> {fmtD(keyOf(t.resolvedAt || t.created))}</> : h == null || (t.live && t.live.state === 'paused') ? <><ClockCircleOutlined /> {t.waiting ? 'Paused' : '—'}</> : <><ClockCircleOutlined /> {h < 0 ? `${fmtH(h)} late` : `${fmtH(h)} left`}</>}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                {items.length > 8 && <button type="button" className="td-lane-more" onClick={() => setLane(lane === s ? '' : s)}>{lane === s ? 'Show less' : `Show all ${items.length}`}</button>}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="td">
       {filters}
+      <BizCards items={bizItems} active={fBiz} onPick={(v) => { setFilter('biz', v); setFilter('dept', ''); }} untagged={untagged} unit="tickets" />
+      <DeptCards items={deptItems} active={f.dept} onPick={(v) => setFilter('dept', v)} unit="tickets" scope={fBiz} />
+      <div className="fc-head fc-stat-h"><span className="fc-head-t"><i><FilterOutlined /></i><b>Status</b><small>{[fBiz, f.dept && (f.dept === 'Unassigned' ? 'Not assigned' : deptName(f.dept))].filter(Boolean).join(' · ') || 'All businesses & departments'} · click a status to see only those tickets</small></span>{f.stat && <button type="button" className="fc-clear" onClick={() => setFilter('stat', '')}>Showing {(KPIS.find((x) => x[0] === f.stat) || [])[1]} · clear</button>}</div>
       <div className="td-kpis">
         {KPIS.map(([key, label, I, c, sp, badUp]) => {
           const tr = trend(key);
           const good = tr && tr.up !== null ? (badUp ? !tr.up : tr.up) : null;
           return (
-            <button key={key} type="button" className="td-kpi" style={{ '--c': c }} onClick={() => onList(key === 'total' ? 'all' : key === 'unas' ? 'unas' : key)} title={`Open the ${label.toLowerCase()} list`}>
+            <button key={key} type="button" className="td-kpi" style={{ '--c': c }} aria-pressed={key === 'total' ? !f.stat : f.stat === key} onClick={() => pickStat(key)} title={key === 'total' ? 'Show every ticket' : f.stat === key ? 'Click again to show every ticket' : `Show only ${label.toLowerCase()} tickets below`}>
               <span className="td-kpi-t"><i><I /></i>{label}</span>
               <b>{k[key]}</b>
               {tr ? <span className={`td-trend${good === true ? ' good' : good === false ? ' bad' : ''}`}>{tr.up === true ? <ArrowUpOutlined /> : tr.up === false ? <ArrowDownOutlined /> : null} {tr.txt} <small>{prevLabel}</small></span> : <span className="td-trend"><small>all time</small></span>}
@@ -243,7 +229,7 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
       </div>
 
       <div className="td-row2">
-        <section className="td-card td-recent">
+        <section className="td-card td-recent" id="tkd-recent">
           <div className="td-card-h">
             <b>Recent Tickets</b>
             <span className="td-rtabs">
@@ -289,17 +275,6 @@ export default function TicketDashboard({ view, rows, myId, onOpen, onList }) {
                 })}
               </ul>
             )}
-          </section>
-          <section className="td-card">
-            <div className="td-card-h"><b>Resolution Rate</b><small>{(RANGES.find((r) => r[0] === f.range) || [0, ''])[1].toLowerCase()}</small></div>
-            <div className="td-comp">
-              <Donut size={132} thick={16} center={`${cPct}%`} sub="Resolved" data={[{ label: 'Resolved', value: cDone, color: ST.done }, { label: 'Being worked on', value: cWork, color: ST.prog }, { label: 'Not assigned', value: cNew, color: '#94A3B8' }]} />
-              <ul className="td-leg">
-                <li><i style={{ background: ST.done }} /><span>Resolved</span><b>{cDone}</b></li>
-                <li><i style={{ background: ST.prog }} /><span>Being worked on</span><b>{cWork}</b></li>
-                <li><i style={{ background: '#94A3B8' }} /><span>Not assigned</span><b>{cNew}</b></li>
-              </ul>
-            </div>
           </section>
         </div>
       </div>

@@ -46,7 +46,7 @@ const ALL_SUB_ROLES = Object.values(SUB_ROLES).flat();
 // Which business line a user works for — picked on Add/Edit User. Sales users
 // additionally pick a BUSINESS_SEGMENTS entry. Mirrored in
 // frontend/src/config/roles.js.
-const BUSINESS_NAMES = ['AI Development', 'Training Division', 'FreelanceX', 'HireX', 'SaaS Products', 'FranchiseX'];
+const BUSINESS_NAMES = ['AI Development', 'Training Division', 'FreelanceX', 'HireX', 'SaaS Products', 'FranchiseX', 'GetInternship'];
 const BUSINESS_SEGMENTS = ['B2B Segment', 'B2C Segment'];
 
 // 'owner' is the account backend/src/setup/setup.js bootstraps — it's the

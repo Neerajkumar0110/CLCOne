@@ -1,0 +1,101 @@
+/* Assign a task — 3 clear steps (2027-01-02): 1 Who gets it · 2 What to do · 3 Where & by when.
+   Loaded after erp.css; matches its indigo "Assign task modal v2" look. */
+.e-modal .tm-form { gap: 14px; }
+.e-modal .tm-step { grid-column: 1 / -1; position: relative; min-width: 0; border-radius: 18px; border: 1px solid #e8ecf4; background: #fff;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 6px 16px -6px rgba(15,23,42,.08), 0 18px 32px -20px rgba(79,70,229,.22);
+  animation: tmStepIn .28s ease-out both; }
+.e-modal .tm-step:nth-child(2) { animation-delay: .04s; }
+.e-modal .tm-step:nth-child(3) { animation-delay: .08s; }
+@keyframes tmStepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.e-modal .tm-step-h { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #eef1f6;
+  background: linear-gradient(120deg, #f5f3ff, #fafbff 60%, #fff); border-radius: 18px 18px 0 0; }
+.e-modal .tm-step-h i { flex: 0 0 auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-style: normal; font-size: 13.5px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #6366f1, #7c3aed); box-shadow: 0 6px 14px -5px rgba(99,102,241,.7); }
+.e-modal .tm-step-h span { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.e-modal .tm-step-h b { font-size: 14.5px; font-weight: 800; color: #0f172a; letter-spacing: -0.01em; }
+.e-modal .tm-step-h small { font-size: 12px; color: #64748b; }
+.e-modal .tm-step-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; padding: 14px 16px 16px; align-items: start; }
+
+/* inside a step the old per-field box goes — the step card is the box */
+.e-modal .tm-step .tm-f.tm-dept, .e-modal .tm-step .tm-f.tm-biz { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.e-modal .tm-step .tm-f.tm-dept::before { display: none; }
+.e-modal .tm-step .tm-f.tm-dept:hover { transform: none; box-shadow: none; }
+.e-modal .tm-step .tm-tpl { padding: 12px 14px; border-radius: 14px; }
+
+/* Business chips — same shape as the department chips, each in its business colour */
+.e-modal .tm-biz-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.e-modal .tm-biz-seg button { --c: #6366f1; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid #e8ecf4; background: #f8fafc; font: inherit; font-size: 13px; font-weight: 600; color: #334155; cursor: pointer;
+  transition: border-color .15s, background .15s, box-shadow .15s, color .15s; }
+.e-modal .tm-biz-seg button .anticon { color: var(--c); }
+.e-modal .tm-biz-seg button em { font-style: normal; font-size: 11.5px; font-weight: 800; min-width: 20px; text-align: center; padding: 1px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 12%, #fff); color: var(--c); }
+.e-modal .tm-biz-seg button:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 7%, #fff); border-color: color-mix(in srgb, var(--c) 40%, #e8ecf4); color: #0f172a; }
+.e-modal .tm-biz-seg button.on { background: var(--c); border-color: transparent; color: #fff; font-weight: 700; box-shadow: 0 8px 18px -7px color-mix(in srgb, var(--c) 75%, transparent); }
+.e-modal .tm-biz-seg button:first-child.on { background: linear-gradient(135deg, #6366f1, #7c3aed); }
+.e-modal .tm-biz-seg button.on .anticon { color: #fff; }
+.e-modal .tm-biz-seg button.on em { background: rgba(255,255,255,.24); color: #fff; }
+.e-modal .tm-biz-seg button:disabled { opacity: .45; cursor: not-allowed; }
+.e-modal .tm-biz-seg button:focus-visible, .e-modal .tm-dept-seg button:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+
+/* template + task sheet side by side */
+.e-modal .tm-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.e-modal .tm-quick > .tm-f { grid-column: auto; }
+
+/* footer stays in view while scrolling a long form */
+/* .e-modal has 22px padding: the bar bleeds to the modal's edges and sits on its bottom edge */
+.e-modal .tm-acts { position: sticky; bottom: -22px; z-index: 2; margin: 16px -22px -22px; padding: 14px 22px; border: 0; border-top: 1px solid #e8ecf4; border-radius: 0 0 16px 16px;
+  background: rgba(255,255,255,.96); backdrop-filter: blur(8px); box-shadow: 0 -12px 24px -18px rgba(15,23,42,.35); }
+
+@media (max-width: 640px) { .e-modal .tm-step-b { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .e-modal .tm-step { animation: none; } .e-modal .tm-biz-seg button { transition: none; } }
+
+[data-theme='dark'] .e-modal .tm-step, [data-theme='dark'] .e-modal .tm-acts { background: #141a2e; border-color: #26304a; }
+[data-theme='dark'] .e-modal .tm-step-h { background: linear-gradient(120deg, #1e1b3a, #161c30); border-color: #26304a; }
+[data-theme='dark'] .e-modal .tm-step-h b { color: #e8ebf7; }
+[data-theme='dark'] .e-modal .tm-step-h small { color: #94a3b8; }
+[data-theme='dark'] .e-modal .tm-biz-seg button { background: #1a2138; border-color: #2c3652; color: #d5d9ea; }
+
+/* ── 2027-01-02 b: every chip row on one line, nothing cut; names may wrap to 2 lines ── */
+.e-modal .tm-biz-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; }
+.e-modal .tm-biz-seg button { height: auto; min-height: 58px; padding: 8px 10px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; text-align: left; white-space: normal; line-height: 1.2; border-radius: 14px; background: #fff; }
+.e-modal .tm-biz-seg button > span.tm-bz-top { display: flex; width: 100%; align-items: center; justify-content: space-between; }
+.e-modal .tm-biz-seg button .anticon { font-size: 15px; }
+.e-modal .tm-biz-seg button b { font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.e-modal .tm-dept-seg { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; flex-wrap: nowrap; }
+.e-modal .tm-dept-seg button { height: auto; min-height: 40px; padding: 6px 10px; white-space: normal; line-height: 1.2; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 6px; overflow-wrap: anywhere; }
+.e-modal .tm-dept-seg button em { font-style: normal; font-size: 11px; font-weight: 800; padding: 0 6px; border-radius: 999px; background: #eef2ff; color: #4f46e5; }
+.e-modal .tm-dept-seg button.on em { background: rgba(255,255,255,.25); color: #fff; }
+.e-modal .tm-dform .tm-seg { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }
+.e-modal .tm-dform .tm-seg button { height: auto; min-height: 36px; padding: 6px 10px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; border-radius: 12px; text-align: center; }
+.e-modal .tm-f > span .tm-hint { font-style: normal; font-weight: 500; font-size: 11.5px; color: #94a3b8; margin-left: 4px; }
+
+/* ── dropdowns: one look for every select in the modal ── */
+.e-modal .tm-form select.e-fld, .e-modal .tm-form .tm-tpl select, .e-modal .tm-form .tm-dhead select {
+  -webkit-appearance: none; appearance: none; cursor: pointer; padding-right: 42px !important; font-weight: 500; color: #0f172a;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236366f1' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 12px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+.e-modal .tm-form select.e-fld:hover { border-color: #c7d2fe; background-color: #fafaff; }
+.e-modal .tm-form select.e-fld:focus { border-color: #818cf8; box-shadow: 0 0 0 4px rgba(99,102,241,.14); }
+.e-modal select.e-fld option { font-weight: 500; color: #0f172a; padding: 6px; }
+
+[data-theme='dark'] .e-modal .tm-form select.e-fld { background-color: #141a2e; color: #e8ebf7; }
+
+/* the open people list sits above the next step cards (steps animate → own stacking layer) */
+.e-modal .tm-step:has(.pp.open), .e-modal .tm-dform:has(.pp.open) { z-index: 20; position: relative; }
+.e-modal .tm-dform .tm-seg { overflow: visible; flex-wrap: wrap; }
+.e-modal .tm-dform .tm-seg button { flex: initial; }
+
+/* one row always: equal columns; if a business has very many departments the row scrolls sideways (never cut) */
+.e-modal .tm-biz-seg, .e-modal .tm-dept-seg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(92px, 1fr); overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.e-modal .tm-dept-seg button { flex-direction: column; gap: 3px; min-height: 52px; padding: 6px 8px; overflow-wrap: normal; word-break: normal; hyphens: none; font-size: 12.5px; }
+.e-modal .tm-dept-seg button em { font-size: 10.5px; }
+.e-modal .tm-biz-seg button b { overflow-wrap: normal; }
+
+/* departments: always two tidy rows (half the chips in each), no side scroll (2027-01-02 c) */
+.e-modal .tm-dept-seg { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); overflow: visible; padding-bottom: 0; }
+.e-modal .tm-dept-seg button { flex-direction: row; justify-content: space-between; min-height: 44px; padding: 0 10px 0 14px; gap: 8px; text-align: left; white-space: normal; line-height: 1.2; font-size: 13px; }
+.e-modal .tm-dept-seg button:first-child { justify-content: space-between; }
+.e-modal .tm-dept-seg button em { flex: none; min-width: 24px; text-align: center; padding: 2px 7px; font-size: 11px; }
+@media (max-width: 760px) { .e-modal .tm-dept-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); } .e-modal .tm-dept-seg button { white-space: normal; } }

@@ -20,3 +20,98 @@
 .ttm.compact .ttm-t small { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .ttm.run .ttm-ic { animation: none; } .ttm-bar i { transition: none; } }
 .ttm.sched { --c: #635BDB; }
+
+/* ── Watch timer (2027-01-02): dial 1 = given time, dial 2 = how long overdue ── */
+.tw { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; border: 1px solid #e8ecf4; background: linear-gradient(160deg, #fbfbff, #fff 60%);
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 24px -16px rgba(79,70,229,.35); }
+.tw.is-over { border-color: #fecaca; background: linear-gradient(160deg, #fff5f5, #fff 60%); box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 12px 26px -16px rgba(220,38,38,.45); }
+.tw-dials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tw-dial { --a: #635BDB; --b: #8B7CF6; position: relative; aspect-ratio: 1; min-width: 0; border-radius: 50%; }
+.tw-dial.run { --a: #2563EB; --b: #06B6D4; }
+.tw-dial.pause { --a: #D97706; --b: #F59E0B; }
+.tw-dial.over, .tw-dial.late { --a: #DC2626; --b: #F97316; }
+.tw-dial.done { --a: #059669; --b: #10B981; }
+.tw-dial.calm { --a: #94A3B8; --b: #CBD5E1; }
+.tw-dial svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 8px 14px color-mix(in srgb, var(--a) 22%, transparent)); }
+.tw-face { fill: #fff; stroke: color-mix(in srgb, var(--a) 16%, #eef1f6); stroke-width: 1.5; }
+.tw-tick { stroke: #cbd5e1; stroke-width: 1; stroke-linecap: round; }
+.tw-tick.h { stroke: #94a3b8; stroke-width: 1.8; }
+.tw-track { fill: none; stroke: color-mix(in srgb, var(--a) 12%, #f1f5f9); stroke-width: 7; }
+.tw-ring { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.tw-s1 { stop-color: var(--a); }
+.tw-s2 { stop-color: var(--b); }
+.tw-hand { transform-origin: 60px 60px; animation: tw-sweep 60s linear infinite; }
+.tw-hand line { stroke: var(--a); stroke-width: 1.6; stroke-linecap: round; opacity: .55; }
+.tw-hand circle { fill: var(--a); }
+@keyframes tw-sweep { to { transform: rotate(360deg); } }
+.tw-c { position: absolute; inset: 20%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1px; pointer-events: none; }
+.tw-c small { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+.tw-c b { font-size: clamp(14px, 2.2vw, 19px); font-weight: 800; line-height: 1.15; color: var(--a); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.tw-c em { font-style: normal; font-size: 10.5px; line-height: 1.25; color: #64748b; max-width: 100%; }
+.tw-dial.late .tw-face { fill: #fff8f8; }
+.tw-dial.late::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 rgba(220,38,38,.35); animation: tw-pulse 2s ease-out infinite; pointer-events: none; }
+@keyframes tw-pulse { 0% { box-shadow: 0 0 0 0 rgba(220,38,38,.32); } 100% { box-shadow: 0 0 0 10px rgba(220,38,38,0); } }
+.tw-status { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; line-height: 1.35; color: #334155; background: #f8fafc; }
+.tw-status i { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: #635BDB; }
+.tw-status.run i { background: #2563EB; animation: tw-blink 1s steps(2) infinite; }
+.tw-status.pause i { background: #D97706; }
+.tw-status.done { color: #065f46; background: #ecfdf5; } .tw-status.done i { background: #059669; }
+.tw-status.over { color: #991b1b; background: #fef2f2; } .tw-status.over i { background: #DC2626; animation: tw-blink 1s steps(2) infinite; }
+@keyframes tw-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tw-hand, .tw-dial.late::after, .tw-status i { animation: none !important; } .tw-ring { transition: none; } }
+[data-theme='dark'] .tw { background: #141a2e; border-color: #26304a; }
+[data-theme='dark'] .tw-face { fill: #1a2138; }
+[data-theme='dark'] .tw-status { background: #1a2138; color: #d5d9ea; }
+.tw-hand line { stroke-width: 2.4; opacity: .9; }
+
+/* ── Simple timer panel (2027-01-02 b): one watch + three plain lines ── */
+.tw2 { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 18px; border: 1px solid #e8ecf4; background: #fff;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04), 0 10px 24px -18px rgba(15,23,42,.3); }
+.tw2.is-over { border-color: #fecaca; background: linear-gradient(170deg, #fff6f6, #fff 45%); }
+.tw2-top { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: center; gap: 16px; }
+.tw2-top .tw-dial { width: 118px; }
+.tw2-top .tw-c { inset: 22%; }
+.tw2-top .tw-c b { font-size: 13px; }
+.tw2-top .tw-c small, .tw2-top .tw-c em { font-size: 9px; }
+.tw2-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tw2-head small { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.tw2-head b { font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #0f172a; white-space: nowrap; }
+.tw2.is-over .tw2-head b { color: #dc2626; }
+.tw2-head p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: #475569; }
+.tw2-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid #eef1f6; }
+.tw2-rows li { display: grid; grid-template-columns: 32px 92px minmax(0, 1fr); align-items: start; gap: 10px; padding: 11px 0; border-bottom: 1px solid #eef1f6; }
+.tw2-rows li:last-child { border-bottom: 0; padding-bottom: 0; }
+.tw2-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font-style: normal; font-size: 15px; }
+.tw2-ic.g { color: #4f46e5; background: #eef2ff; }
+.tw2-ic.o { color: #94a3b8; background: #f1f5f9; }
+.tw2-rows li.bad .tw2-ic.o { color: #dc2626; background: #fee2e2; }
+.tw2-ic.n { color: #475569; background: #f1f5f9; }
+.tw2-rows li.now.run .tw2-ic.n { color: #2563eb; background: #dbeafe; }
+.tw2-rows li.now.pause .tw2-ic.n { color: #d97706; background: #fef3c7; }
+.tw2-rows li.now.over .tw2-ic.n { color: #dc2626; background: #fee2e2; }
+.tw2-rows li.now.done .tw2-ic.n { color: #059669; background: #d1fae5; }
+.tw2-l { padding-top: 7px; font-size: 13px; font-weight: 600; color: #64748b; }
+.tw2-v { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 5px; }
+.tw2-v b { font-size: 15px; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; }
+.tw2-rows li.bad .tw2-v b { color: #dc2626; }
+.tw2-v b.ok { color: #059669; }
+.tw2-v small { font-size: 12.5px; color: #64748b; line-height: 1.4; }
+.tw2-v b.tw2-now { font-size: 13.5px; font-weight: 700; line-height: 1.45; }
+.tw2-bar { height: 6px; border-radius: 999px; background: #eef2ff; overflow: hidden; }
+.tw2-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6366f1, #8b5cf6); transition: width 1s linear; }
+.tw2-note { margin: 0; padding-top: 10px; border-top: 1px dashed #e2e8f0; font-size: 11.5px; line-height: 1.45; color: #94a3b8; }
+@media (prefers-reduced-motion: reduce) { .tw2-bar span { transition: none; } }
+[data-theme='dark'] .tw2 { background: #141a2e; border-color: #26304a; }
+[data-theme='dark'] .tw2-head b, [data-theme='dark'] .tw2-v b { color: #e8ebf7; }
+[data-theme='dark'] .tw2-rows, [data-theme='dark'] .tw2-rows li { border-color: #26304a; }
+.tw2-top .tw-c b { font-size: 17px; } .tw2-top .tw-c small { font-size: 10px; } .tw2-top .tw-c em:empty { display: none; }
+/* narrow cards (employee portal side column): the big number shrinks, never spills */
+.tw2 { container-type: inline-size; }
+.tw2-head b { font-size: clamp(20px, 8.2cqw, 30px); }
+@container (max-width: 330px) { .tw2-top { grid-template-columns: 96px minmax(0, 1fr); gap: 12px; } .tw2-top .tw-dial { width: 96px; } .tw2-rows li { grid-template-columns: 30px 76px minmax(0, 1fr); } }
+/* watch centre: always inside the ring */
+.tw2-top .tw-c { inset: 24%; gap: 0; }
+.tw2-top .tw-c b { font-size: 22px; line-height: 1.05; max-width: 100%; overflow: hidden; }
+.tw2-top .tw-c small { font-size: 9.5px; }
+.tw2-top .tw-c em { font-size: 11px; font-weight: 700; color: #64748b; }
+.tw2-top .tw-dial.late .tw-c em { color: #ef4444; }
