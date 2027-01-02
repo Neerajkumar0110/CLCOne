@@ -70,6 +70,10 @@ export function TargetRows({ progress }) {
 // team: a department head's people (2026-12-21) → "Give to my team" on a task given to them
 // accordion (2026-12-21, user ask): only the open card shows its body; the header toggles it
 function TaskCard({ t, onChanged, team = null, learner = false, expanded = true, onToggle = null }) {
+  // someone else gave this task: Done goes to them to check (2027-01-02)
+  const meNow = useSelector(selectCurrentAdmin);
+  const giverId = String(t.passedById || t.createdById || '');
+  const giver = meNow && giverId && giverId !== String(meNow._id) ? (t.passedById ? t.passedBy : t.from) || 'the giver' : '';
   const ts = t.teamStats || null;
   const p = t.progress;
   const [busy, setBusy] = useState(false);
@@ -97,12 +101,12 @@ function TaskCard({ t, onChanged, team = null, learner = false, expanded = true,
   // one click → the task is complete (2026-12-21)
   const markDone = async () => {
     // eslint-disable-next-line no-alert
-    if (!window.confirm(`Mark "${t.title}" as done?`)) return;
+    if (!window.confirm(giver ? `Mark "${t.title}" as done? It goes to ${giver} to check and complete.` : `Mark "${t.title}" as done?`)) return;
     setBusy(true);
     const r = await erpApi.put(`tasks/${t.id}`, { status: 'Done' }).catch(() => null);
     setBusy(false);
     if (r && r.success) {
-      message.success('Task done ✓');
+      message.success(r.result && r.result.status === 'Submitted' ? `Sent to ${giver || 'the giver'} to check ✓` : 'Task done ✓');
       onChanged();
     } else message.error((r && r.message) || 'Could not mark it done.');
   };
@@ -170,7 +174,7 @@ function TaskCard({ t, onChanged, team = null, learner = false, expanded = true,
                 ...(onToggle ? [{ key: 'tog', label: expanded ? 'Collapse' : 'Show details' }] : []),
                 ...(!t.sales && !learner ? [{ key: 'open', label: 'Open task' }] : []),
                 ...(team && team.length > 0 && !closed ? [{ key: 'team', label: 'Give to my team' }] : []),
-                ...(!t.sales && !closed ? [{ key: 'done', label: 'Mark as done' }] : []),
+                ...(!t.sales && !closed ? [{ key: 'done', label: giver ? `Mark as done — send to ${giver}` : 'Mark as done' }] : []),
               ],
               onClick: ({ key }) => {
                 if (key === 'tog' && onToggle) onToggle();
@@ -209,7 +213,7 @@ function TaskCard({ t, onChanged, team = null, learner = false, expanded = true,
         {p && <span className="tt-chip">{fmtDay(p.from)} – {fmtDay(p.to)}</span>}
         <span className="tt-acts">
           {!p && !t.sales && !closed && t.timeMin > 0 && t.clock && t.clock.state === 'waiting' && <button type="button" className="tt-start" disabled={busy} onClick={startIt} title={`Start this task's countdown now — ${HOURS_NOTE}. One task at a time.`}><PlayCircleOutlined /> {busy ? 'Starting…' : 'Start'}</button>}
-          {!t.sales && !closed && <button type="button" className="tt-done" disabled={busy} onClick={markDone}><CheckCircleOutlined /> Done</button>}
+          {!t.sales && !closed && <button type="button" className="tt-done" disabled={busy} onClick={markDone} title={giver ? `${giver} checks it and marks it completed` : undefined}><CheckCircleOutlined /> {giver ? 'Done — send to check' : 'Done'}</button>}
           {team && team.length > 0 && !closed && <button type="button" className="tt-pass" onClick={() => setPassOpen((v) => !v)} aria-expanded={passOpen}><TeamOutlined /> Give to my team</button>}
           {t.sales ? (
             !closed && <button type="button" className="tt-open" disabled={busy} onClick={submit}>{busy ? 'Submitting…' : <>Mark done & submit <ArrowRightOutlined /></>}</button>

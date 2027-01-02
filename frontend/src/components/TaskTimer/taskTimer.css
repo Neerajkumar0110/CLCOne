@@ -115,3 +115,6 @@
 .tw2-top .tw-c small { font-size: 9.5px; }
 .tw2-top .tw-c em { font-size: 11px; font-weight: 700; color: #64748b; }
 .tw2-top .tw-dial.late .tw-c em { color: #ef4444; }
+
+/* done late (2027-01-02): a still red dial, no pulse */
+.tw-dial.late.still::after { animation: none; }

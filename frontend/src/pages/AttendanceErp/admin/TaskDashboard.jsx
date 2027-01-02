@@ -13,7 +13,7 @@ import { deptDetails } from './deptTaskForms';
 import './taskDash.css';
 import { BizCards, DeptCards, BUSINESSES, bizCard } from './FilterCards';
 import TaskFiles from '@/components/TaskFiles';
-import TaskTimer, { timeOver } from '@/components/TaskTimer';
+import TaskTimer, { timeOver, lateInfo, lateTxt } from '@/components/TaskTimer';
 
 // Task Manager — dashboard design (2026-12-21, user's reference image, same to same):
 // hero + stat chips, view tabs (Overview / List / Kanban / Calendar / Reports), one filter row,
@@ -211,7 +211,7 @@ export function TaskHero({ title, subtitle, tasks, onAssign, assignLabel, onDele
 const RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['month', 'This month'], ['all', 'All time'], ['custom', 'Custom range']];
 const D0 = { panel: '', biz: '', dept: '', priority: '', status: '', range: '30', from: '', to: '' };
 
-export default function TaskDashboard({ view, setView, tasks, people, heads = {}, me, deptOf, mine, canManage, canReviewRow, canDelete, onEdit, onOpenSheet, onStatus, onDelete, onDeleteMany, onTargets, onRepeat, onAgain, loading }) {
+export default function TaskDashboard({ view, setView, tasks, people, heads = {}, me, deptOf, mine, canManage, canReviewRow, toGiver = () => false, giverName = () => '', canComplete = () => true, canDelete, onEdit, onOpenSheet, onStatus, onDelete, onDeleteMany, onTargets, onRepeat, onAgain, loading }) {
   const [picked, setPicked] = useState(() => new Set()); // Recent tasks: ticked rows for bulk delete
   const [selId, setSelId] = useState(null); // task open in the detail modal
   const [copied, setCopied] = useState(false);
@@ -373,7 +373,8 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
     ].filter(Boolean);
     const st = [
       canReviewRow(t) && t.status !== 'In progress' && t.status !== 'Done' && { key: 'prog', label: mi(SyncOutlined, '#2563EB', 'Mark in progress') },
-      canReviewRow(t) && t.status !== 'Done' && { key: 'done', label: mi(CheckCircleOutlined, '#059669', 'Mark completed') },
+      canReviewRow(t) && canComplete(t) && t.status !== 'Done' && { key: 'done', label: mi(CheckCircleOutlined, '#059669', 'Mark completed') },
+      toGiver(t) && !isClosed(t) && { key: 'done', label: mi(CheckCircleOutlined, '#059669', `Done — send to ${giverName(t)}`) },
     ].filter(Boolean);
     const del = canDelete(t) ? [{ key: 'del', danger: true, label: mi(DeleteOutlined, '#DC2626', 'Delete task') }] : [];
     const items = [{ key: 'view', label: mi(EyeOutlined, '#635BDB', 'View details', 'everything about this task') }];
@@ -388,7 +389,8 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
   const St = ({ t }) => {
     const over = isOver(t);
     const c = over ? ST.over : t.status === 'Submitted' ? ST.rev : t.status === 'Done' ? ST.done : t.status === 'In progress' ? ST.prog : TASK_ST_C[t.status] || ST.open;
-    return <span className="td-st" style={{ '--c': c }}>{over ? 'Overdue' : STL[t.status] || t.status}</span>;
+    const late = !over && lateInfo(t);
+    return <span className="td-st-w"><span className="td-st" style={{ '--c': c }}>{over ? 'Overdue' : STL[t.status] || t.status}</span>{late && <span className="td-late" title={`Done ${lateTxt(late.sec)} after ${late.why}`}>Late {lateTxt(late.sec)}</span>}</span>;
   };
   const Mod = ({ t }) => { const d = deptOf(t); return <span className="td-mod" style={{ '--c': modColor(d) }} title={deptName(d)}>{deptName(d)}</span>; };
   const Prog = ({ t }) => { const p = pctOf(t); return <span className="td-prog" title={progressOf(t).total ? 'From the sheet rows / status' : 'By status'}><span><i style={{ width: `${p}%`, background: t.status === 'Done' ? ST.done : isOver(t) ? ST.over : ST.pri }} /></span><b>{p}%</b></span>; };
@@ -465,6 +467,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
                 <span style={{ '--c': dc }}><i className="dot" />{deptName(deptOf(t))}</span>
                 <span style={{ '--c': PRIORITY_C[t.priority || 'Medium'] || '#64748B' }}><i className="dot" />{t.priority || 'Medium'}</span>
                 <span style={{ '--c': stC }}><i className="dot" />{over ? 'Overdue' : STL[t.status] || t.status}</span>
+                {!over && lateInfo(t) && <span style={{ '--c': ST.over }} title={`Done after ${lateInfo(t).why}`}><WarningOutlined />Done late · {lateTxt(lateInfo(t).sec)}</span>}
                 {t.taskType && <span style={{ '--c': ST.pri }}><AppstoreOutlined />{t.taskType}</span>}
                 {repOn(t) && <span style={{ '--c': '#9333EA' }} title="A fresh copy of this task every day, Monday to Saturday"><RetweetOutlined />Repeats daily</span>}
               </div>
@@ -512,7 +515,7 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
                 <span className="tdx-status-ic"><AimOutlined /></span>
                 <div><small>Task Status</small><b>{over ? 'Overdue' : STL[t.status] || t.status}</b></div>
                 {canReviewRow(t) && <span className="tdx-status-dd"><DownOutlined /></span>}
-                {canReviewRow(t) && <select aria-label="Change status" value={t.status} onChange={(e) => onStatus(t, e.target.value)}>{TASK_ST.map((x) => <option key={x} value={x}>{STL[x] || x}</option>)}</select>}
+                {canReviewRow(t) && <select aria-label="Change status" value={t.status} onChange={(e) => onStatus(t, e.target.value)}>{TASK_ST.filter((x) => x !== 'Done' || canComplete(t) || toGiver(t) || t.status === 'Done').map((x) => <option key={x} value={x}>{STL[x] || x}</option>)}</select>}
               </div>
               {t.timeMin > 0 && t.clock && !tgts.length && (
                 <div className="tdx-timer"><TaskTimer task={t} /></div>
@@ -538,7 +541,8 @@ export default function TaskDashboard({ view, setView, tasks, people, heads = {}
             {nT > 0 && <button type="button" className="tdx-b" onClick={() => onTargets(t)}><AimOutlined /> Targets ({nT})</button>}
             {t.sheet && <button type="button" className="tdx-b" onClick={() => onOpenSheet(t)}><TableOutlined /> Open sheet</button>}
             {canManage(t) && <button type="button" className="tdx-b" onClick={() => { setSelId(null); onEdit(t); }}><EditOutlined /> Edit</button>}
-            {canReviewRow(t) && t.status !== 'Done' && <button type="button" className="tdx-b pri" onClick={() => onStatus(t, 'Done')}><CheckCircleOutlined /> Mark Completed</button>}
+            {canReviewRow(t) && canComplete(t) && t.status !== 'Done' && <button type="button" className="tdx-b pri" onClick={() => onStatus(t, 'Done')}><CheckCircleOutlined /> {t.status === 'Submitted' ? 'Check & Complete' : 'Mark Completed'}</button>}
+            {toGiver(t) && !isClosed(t) && <button type="button" className="tdx-b pri" onClick={() => onStatus(t, 'Done')} title={`${giverName(t)} gave this task — they check it and mark it completed`}><CheckCircleOutlined /> Done — send to {giverName(t)}</button>}
           </footer>
         </div>
       </Modal>

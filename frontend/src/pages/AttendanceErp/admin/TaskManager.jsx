@@ -574,6 +574,12 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
   const reviewer = canReview(me);
   const canManage = (t) => !limited || mine(t);
   const canReviewRow = (t) => reviewer || (limited && mine(t));
+  // a task someone else gave ME: my Done goes to that giver to check (To Review) — 2027-01-02
+  const giverIdOf = (t) => String(t.passedById || t.createdById || '');
+  const toGiver = (t) => !!me && String(t.assigneeId || '') === String(me._id) && !!giverIdOf(t) && giverIdOf(t) !== String(me._id);
+  const giverName = (t) => (t.passedById ? t.passedBy : t.from) || 'the giver';
+  // only the giver checks and completes a task given to someone else (server-checked too)
+  const canComplete = (t) => !!me && !toGiver(t) && (!giverIdOf(t) || giverIdOf(t) === String(me._id) || (!!t.forwardedAt && reviewer));
   const roleOf = (t) => ((people || []).find((p) => String(p._id) === String(t.assigneeId)) || {}).role || t.assigneeRole || t.assigneeDept || '';
   const myName = me ? `${me.name || ''} ${me.surname || ''}`.trim() || me.role : 'Admin';
   // a demo task gets (a new) login link for its employee
@@ -612,6 +618,13 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
     toast.res({ success: true }, on ? "Repeats daily — a new copy every day from tomorrow" : "Daily repeat stopped");
   };
   const setStatus = (t, status) => {
+    if (status === 'Done' && toGiver(t)) {
+      const at = new Date().toISOString();
+      const g = giverName(t);
+      setTasks((list) => list.map((x) => (x.id === t.id ? { ...x, status: 'Submitted', submittedTo: [g], submittedToIds: [giverIdOf(t)], submitNote: '', submittedAt: at, reviewNote: '', history: [...(x.history || []), { at, by: myName, status: 'Submitted', note: `Marked done — sent to ${g} to check` }] } : x)));
+      toast.res({ success: true }, `"${t.title}" sent to ${g} to check`);
+      return;
+    }
     let note = '';
     if (status === 'Changes needed') {
       // eslint-disable-next-line no-alert
@@ -852,6 +865,9 @@ export default function TaskManager({ noTickets = false, teacher = false, leader
           mine={mine}
           canManage={canManage}
           canReviewRow={canReviewRow}
+          toGiver={toGiver}
+          canComplete={canComplete}
+          giverName={giverName}
           onStatus={setStatus}
           onOpenSheet={(t) => window.open(`/employee/tasks/${t.id}`, '_blank', 'noopener')}
           onEdit={editTask}

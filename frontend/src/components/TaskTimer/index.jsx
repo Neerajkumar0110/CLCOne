@@ -93,6 +93,30 @@ export function overdueSince(task, left) {
   return Number.isFinite(d) && d < Date.now() ? d : null;
 }
 
+// a task handed in / done after it was overdue: when it was finished, late since when, and by how
+// long (2027-01-02 user ask) — null when it was finished in time
+export function lateInfo(task) {
+  if (!task || !['Submitted', 'Done'].includes(task.status)) return null;
+  const hist = (task.history || []).filter((h) => h && (h.status === 'Submitted' || h.status === 'Done'));
+  const at = Date.parse(task.submittedAt || task.doneAt || task.reviewedAt || (hist[0] && hist[0].at) || '');
+  if (!Number.isFinite(at)) return null;
+  const c = task.clock;
+  const marks = [];
+  const d = dueEndMs(task.due);
+  if (Number.isFinite(d)) marks.push({ from: d, why: `the due date (${new Date(d).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' })})` });
+  if (c && c.endReason === 'time' && c.endedAt) marks.push({ from: Date.parse(c.endedAt), why: 'the given time ran out' });
+  const hit = marks.filter((m) => Number.isFinite(m.from) && m.from < at).sort((a, b) => a.from - b.from)[0];
+  return hit ? { at, from: hit.from, why: hit.why, sec: (at - hit.from) / 1000 } : null;
+}
+// 1d 4h 12m — a plain "how late"
+export const lateTxt = (sec) => {
+  const m = Math.max(1, Math.round(sec / 60));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  const mm = m % 60;
+  return [d && `${d}d`, h && `${h}h`, !d && mm && `${mm}m`].filter(Boolean).join(' ') || '1m';
+};
+
 // one watch dial: a ring (pct 0–100), 60 tick marks, a sweeping seconds hand while it moves
 function Dial({ pct = 0, tone, moving, label, big, sub, ariaLabel }) {
   const R = 52;
@@ -136,7 +160,9 @@ export default function TaskTimer({ task, compact = false }) {
   let big = clockTxt(total);
   let sub = `${fmtMin(totalMin)} given`;
   let status = nextTaskStart() ? `Starts on its own ${nextTaskStart().label}` : 'Waiting — starts on its own (one task at a time)';
-  if (done) { tone = 'done'; big = clockTxt((Number(c.usedMin) || 0) * 60); sub = `used of ${fmtMin(totalMin)}`; status = since ? 'Submitted late' : 'Finished within the given time'; }
+  const late = done ? lateInfo(task) : null;
+  const checker = task && task.status === 'Submitted' ? [].concat(task.submittedTo || []).join(', ') : '';
+  if (done) { tone = 'done'; big = clockTxt((Number(c.usedMin) || 0) * 60); sub = `used of ${fmtMin(totalMin)}`; status = task.status === 'Submitted' ? `${late ? 'Done late' : 'Done'} — waiting for ${checker || 'the giver'} to check` : late ? 'Completed late' : 'Finished within the given time'; }
   else if (timeUp) { tone = 'over'; big = '00:00:00'; sub = `all ${fmtMin(totalMin)} used`; status = 'Given time is over — not submitted yet'; }
   else if (c.state === 'running' && c.moving) { tone = 'run'; big = clockTxt(left); sub = `left of ${fmtMin(totalMin)}`; status = 'Running now — only on-duty time counts'; }
   else if (c.state === 'running') {
@@ -147,9 +173,9 @@ export default function TaskTimer({ task, compact = false }) {
   if (compact) {
     const Icon = done ? CheckCircleOutlined : since ? WarningOutlined : tone === 'run' ? ClockCircleOutlined : tone === 'pause' ? PauseCircleOutlined : HourglassOutlined;
     return (
-      <div className={`ttm ${since && !done ? 'over' : tone} compact`} title={HOURS_NOTE}>
+      <div className={`ttm ${(since && !done) || (done && lateInfo(task)) ? 'over' : tone} compact`} title={HOURS_NOTE}>
         <span className="ttm-ic"><Icon /></span>
-        <span className="ttm-t">{since && !done ? <><b>{clockTxt(overSec)}</b><small>overdue</small></> : <><b>{big}</b><small>{sub}</small></>}</span>
+        <span className="ttm-t">{done && lateInfo(task) ? <><b>{lateTxt(lateInfo(task).sec)}</b><small>done late</small></> : since && !done ? <><b>{clockTxt(overSec)}</b><small>overdue</small></> : <><b>{big}</b><small>{sub}</small></>}</span>
       </div>
     );
   }
@@ -162,15 +188,17 @@ export default function TaskTimer({ task, compact = false }) {
   const nowTone = isLate && tone !== 'pause' && tone !== 'run' ? 'over' : tone;
   const NowIc = done ? CheckCircleOutlined : tone === 'run' ? ClockCircleOutlined : tone === 'pause' ? PauseCircleOutlined : isLate ? WarningOutlined : HourglassOutlined;
   return (
-    <div className={`tw2${isLate ? ' is-over' : ''}`}>
+    <div className={`tw2${isLate || late ? ' is-over' : ''}`}>
       <div className="tw2-top">
-        {isLate
+        {late
+          ? <Dial pct={100} tone="late still" label="Late by" big={lateTxt(late.sec).split(' ')[0]} sub={lateTxt(late.sec).split(' ').slice(1).join(' ')} ariaLabel={`Done ${lateTxt(late.sec)} late`} />
+          : isLate
           ? <Dial pct={overPct} tone="late" moving label="Late" big={overSec >= 86400 ? `${Math.floor(overSec / 86400)}d` : overSec >= 3600 ? `${Math.floor(overSec / 3600)}h` : `${Math.floor(overSec / 60)}m`} sub={overSec >= 86400 ? `${Math.floor((overSec % 86400) / 3600)}h` : overSec >= 3600 ? `${Math.floor((overSec % 3600) / 60)}m` : `${Math.floor(overSec % 60)}s`} ariaLabel={`Overdue for ${clockTxt(overSec)}`} />
           : <Dial pct={done ? 100 : pct} tone={tone} moving={tone === 'run'} label="Used" big={`${Math.round(done ? 100 : pct)}%`} sub="" ariaLabel={`${big} ${sub}`} />}
         <div className="tw2-head">
-          <small>{isLate ? 'Overdue for' : done ? 'Finished' : 'Time left'}</small>
-          <b>{isLate ? clockTxt(overSec) : big}</b>
-          <p>{isLate ? <>Since {whenTxt(since)} — {why}.</> : done ? (since ? 'Submitted after the time.' : 'Submitted within the given time.') : `Of the ${fmtMin(totalMin)} given.`}</p>
+          <small>{late ? 'Done late by' : isLate ? 'Overdue for' : done ? 'Finished' : 'Time left'}</small>
+          <b>{late ? lateTxt(late.sec) : isLate ? clockTxt(overSec) : big}</b>
+          <p>{late ? <>Done {whenTxt(late.at)} — {lateTxt(late.sec)} after {late.why}.</> : isLate ? <>Since {whenTxt(since)} — {why}.</> : done ? (since ? 'Submitted after the time.' : 'Submitted within the given time.') : `Of the ${fmtMin(totalMin)} given.`}</p>
         </div>
       </div>
       <ul className="tw2-rows">
@@ -183,10 +211,10 @@ export default function TaskTimer({ task, compact = false }) {
             <small>{done ? `used ${fmtMin(c.usedMin)}` : `used ${fmtMin(usedMin)} · left ${clockTxt(left || 0)}`}</small>
           </span>
         </li>
-        <li className={isLate ? 'bad' : ''}>
+        <li className={isLate || late ? 'bad' : ''}>
           <i className="tw2-ic o"><WarningOutlined /></i>
           <span className="tw2-l">Overdue</span>
-          <span className="tw2-v">{isLate ? <><b>{clockTxt(overSec)}</b><small>since {whenTxt(since)}</small></> : <><b className="ok">No</b><small>{done ? 'finished on time' : task.due ? `due by ${new Date(dueEndMs(task.due)).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })}` : 'on time'}</small></>}</span>
+          <span className="tw2-v">{late ? <><b>Yes · {lateTxt(late.sec)} late</b><small>late from {whenTxt(late.from)} · done {whenTxt(late.at)}</small></> : isLate ? <><b>{clockTxt(overSec)}</b><small>since {whenTxt(since)}</small></> : <><b className="ok">No</b><small>{done ? 'finished on time' : task.due ? `due by ${new Date(dueEndMs(task.due)).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })}` : 'on time'}</small></>}</span>
         </li>
         <li className={`now ${nowTone}`}>
           <i className="tw2-ic n"><NowIc /></i>

@@ -188,6 +188,9 @@ function Sheet() {
   }
 
   const locked = isClosed(task);
+  // only the person who gave the task checks and completes it (2027-01-02 rule)
+  const giverId = String(task.passedById || task.createdById || '');
+  const isGiver = !!me && (!giverId || giverId === String(me._id) || (!!task.forwardedAt && reviewer));
   // the Teacher who created this task (not the employee doing it)
   const creatorTeacher = !!me && me.role === 'Teacher' && String(task.assigneeId || '') !== String(me._id) && (!task.createdById || task.createdById === String(me._id));
   const review = (status, note) => {
@@ -377,7 +380,7 @@ function Sheet() {
       )}
 
       {/* admin review — owner / Super Admin / Admin */}
-      {reviewer && task.status !== 'Assigned' && (
+      {(reviewer || (me && giverId === String(me._id))) && isGiver && task.status !== 'Assigned' && (
         <div className="xl-review">
           <span className="xl-rv-l"><AuditOutlined /> Review</span>
           {task.status !== 'Done' && <button type="button" className="xl-rv-btn ok" onClick={() => review('Done', rvNote)}><CheckCircleFilled /> Mark done</button>}

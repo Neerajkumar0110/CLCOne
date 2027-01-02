@@ -34,6 +34,31 @@ async function withClocks(docs) {
 const oid = (v) => (/^[0-9a-f]{24}$/i.test(String(v || '')) ? String(v) : null);
 const fullName = (u) => `${(u && u.name) || ''} ${(u && u.surname) || ''}`.trim() || (u && u.email) || '';
 const fmtMin = (m) => (!m ? '' : m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m}m`);
+// 2027-01-02 (user ask): the person doing a task someone else gave can't close it themself —
+// their "Done" goes to the giver as Submitted (To Review) and the giver marks it completed
+const giverOf = (cur) => {
+  const d = (cur && cur.data) || {};
+  const id = oid(d.passedById) || (cur && cur.createdBy ? String(cur.createdBy) : null);
+  return id ? { id, name: (d.passedById ? d.passedBy : d.from) || '' } : null;
+};
+function doneToReview(cur, me, next, before) {
+  if (!cur || next.status !== 'Done' || before.status === 'Done') return false;
+  if (String(cur.assignee || '') !== String(me._id)) return false;
+  const g = giverOf(cur);
+  if (!g || g.id === String(me._id)) return false;
+  const at = new Date().toISOString();
+  next.status = 'Submitted';
+  next.submittedTo = g.name ? [g.name] : [];
+  next.submittedToIds = [g.id];
+  next.submitNote = String(next.submitNote || '').slice(0, 500);
+  next.submittedAt = at;
+  delete next.doneAt;
+  delete next.reviewedBy;
+  delete next.reviewedAt;
+  next.reviewNote = '';
+  next.history = [...(before.history || []), { at, by: fullName(me), status: 'Submitted', note: `Marked done — sent to ${g.name || 'the giver'} to check` }];
+  return true;
+}
 const ADMIN_LINK = '/hr/work-tracker?erp=tasks';
 
 // people a finished task can be sent to — real accounts (owner, Super Admin,
@@ -280,6 +305,16 @@ async function put(me, key, body) {
     const reopened = CLOSED.includes(before.status) && !CLOSED.includes(t.status);
     const moved = String(cur.assignee || '') !== String(assignee || '');
     const moreTime = Number(t.timeMin) > Number(before.timeMin);
+    doneToReview(cur, me, t, before);
+    // only the giver completes a task given to someone else (2027-01-02 rule, for everyone —
+    // owner / Super Admin / Admin too); a task a Teacher sent on to the admins can be closed by them
+    if (t.status === 'Done' && before.status !== 'Done' && cur.assignee && String(cur.assignee) !== String(me._id)) {
+      const g = giverOf(cur);
+      const sentOn = before.forwardedAt && isAdmin(me);
+      // the giver's account is gone (removed / disabled): an admin may close it
+      const gone = g && isAdmin(me) && !(await mongoose.model('Admin').exists({ _id: g.id, removed: false, enabled: { $ne: false } }));
+      if (g && g.id !== String(me._id) && !sentOn && !gone) throw err(403, `Only ${g.name || 'the person who gave this task'} can check and complete it.`);
+    }
     cur.data = t;
     cur.assignee = assignee;
     cur.status = t.status;
@@ -311,7 +346,7 @@ async function put(me, key, body) {
       next.submittedToIds = Array.isArray(t.submittedToIds) ? t.submittedToIds.filter(oid).slice(0, 20) : [];
       next.submittedAt = new Date().toISOString();
     }
-    if (t.status === 'Done') {
+    if (t.status === 'Done' && doneToReview(cur, me, next, was)) { /* sent to the giver to check */ } else if (t.status === 'Done') {
       const at = new Date().toISOString();
       next.doneAt = at;
       next.reviewedBy = fullName(me);
