@@ -26,7 +26,13 @@ const LEAD_STAGES = [
     color: '#2563EB',
     badgeClass: 'hub-badge-blue',
     description: 'Fresh lead, just handed to a BDE.',
-    subStatuses: ['Assigned to BDE After Connecting with Candidate (By Auto Dialer)'],
+    // 1st stays the default. Meta = Facebook / Instagram lead forms, College / University =
+    // students from the Aptitude & Hiring portal (/Aptitude) — both set when the lead is made.
+    subStatuses: [
+      'Assigned to BDE After Connecting with Candidate (By Auto Dialer)',
+      'Meta',
+      'College / University',
+    ],
   },
   {
     stage: 'Invalid Leads',

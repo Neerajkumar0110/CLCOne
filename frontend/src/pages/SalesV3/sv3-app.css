@@ -42,7 +42,28 @@ body.sales-ui-on .sv3-embed .hub-page[data-section='sales'] { padding: 0 !import
 .sv3 .sv3-srow.on:not(.sv3-shared *), .sv3 .sv3-sub.on:not(.sv3-shared *) { border-color: #0f766e; background: #f0faf8; }
 .sv3 .sv3-srow .t:not(.sv3-shared *) { height: 10px; border-radius: 5px; background: #eef2f6; overflow: hidden; }
 .sv3 .sv3-srow .t b:not(.sv3-shared *) { display: block; height: 100%; }
-.sv3 .sv3-sub:not(.sv3-shared *) { padding: 6px 10px; font-size: 12.5px; color: #3e4c59; }
+/* All stages card: same height as the Lead status card beside it, list scrolls inside */
+.sv3 .sv3-stgcard:not(.sv3-shared *) { display: flex; flex-direction: column; }
+.sv3 .sv3-stgscroll:not(.sv3-shared *) { position: relative; flex: 1 1 auto; min-height: 420px; }
+.sv3 .sv3-stgscroll > .in:not(.sv3-shared *) { position: absolute; inset: 0; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; overscroll-behavior: contain; }
+.sv3 .sv3-stgscroll > .in::-webkit-scrollbar { width: 6px; }
+.sv3 .sv3-stgscroll > .in::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+/* Sub-statuses as points: compact 2-column chips under the open stage */
+.sv3 .sv3-subs:not(.sv3-shared *) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; margin: 2px 0 8px 30px; padding: 6px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--sc) 18%, transparent); border-left: 3px solid var(--sc); background: color-mix(in srgb, var(--sc) 5%, var(--hub-surface, #fff)); animation: sv3-subs-in .18s ease-out; }
+.sv3 .sv3-subs .sv3-sub:not(.sv3-shared *) { grid-template-columns: 8px minmax(0, 1fr) auto auto; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; color: var(--hub-text, #1f2933); }
+.sv3 .sv3-subs .sv3-sub:hover:not(.sv3-shared *) { background: color-mix(in srgb, var(--sc) 11%, var(--hub-surface, #fff)); }
+.sv3 .sv3-sub .pt:not(.sv3-shared *) { width: 7px; height: 7px; border-radius: 50%; background: var(--sc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 18%, transparent); }
+.sv3 .sv3-sub .nm:not(.sv3-shared *) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.sv3 .sv3-sub .num:not(.sv3-shared *) { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sv3 .sv3-sub .sp:not(.sv3-shared *) { min-width: 34px; text-align: right; font-size: 11.5px; color: var(--hub-muted, #7b8794); font-variant-numeric: tabular-nums; }
+.sv3 .sv3-sub.zero:not(.sv3-shared *) { opacity: .5; }
+.sv3 .sv3-sub.zero .pt:not(.sv3-shared *) { background: #cbd5e1; box-shadow: none; }
+.sv3 .sv3-subs .sv3-sub:only-child:not(.sv3-shared *), .sv3 .sv3-subs .sv3-sub.wide:not(.sv3-shared *) { grid-column: 1 / -1; } /* long names get the full line */
+.sv3 .sv3-subs:not(.sv3-shared *) { grid-auto-flow: row dense; }
+@keyframes sv3-subs-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sv3 .sv3-subs:not(.sv3-shared *) { animation: none; } }
+@media (max-width: 560px) { .sv3 .sv3-subs:not(.sv3-shared *) { margin-left: 10px; grid-template-columns: 1fr; } }
 .sv3 .xb:not(.sv3-shared *) { width: 20px; height: 20px; border: 0; background: transparent; cursor: pointer; color: #5b6b79; padding: 0; }
 .sv3 .sv3-live:not(.sv3-shared *) { display: inline-flex; gap: 7px; align-items: center; }
 .sv3 .sv3-live i:not(.sv3-shared *) { width: 8px; height: 8px; border-radius: 50%; }

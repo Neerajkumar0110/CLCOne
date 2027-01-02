@@ -97,6 +97,19 @@ router.route('/team-activity/:id/auto-start').post(catchErrors(c.teamActivitySet
 
 // ── agent calling screen ───────────────────────────────────────────────
 router.route('/agent/active').get(catchErrors(c.agentActive));
+// Live Hindi transcript of a call — own call, or manager/admin tier (2026-12-31)
+router.route('/agent/call/:id/transcript').get(
+  catchErrors(async (req, res) => {
+    const mongoose = require('mongoose');
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Bad id' });
+    const rec = await mongoose.model('CallRecord').findById(req.params.id).select('agent').lean();
+    if (!rec) return res.status(404).json({ success: false, message: 'Call not found' });
+    const { callingTier } = require('../../../controllers/appControllers/operation/callingController/permissions');
+    if (String(rec.agent) !== String(req.admin._id) && callingTier(req) === 'agent')
+      return res.status(403).json({ success: false, message: 'Not your call' });
+    res.json({ success: true, result: await require('../../../services/calling/liveTranscript').savedTranscript(req.params.id) });
+  })
+);
 router.route('/agent/call/:id/answer').post(catchErrors(c.agentAnswer));
 router.route('/agent/call/:id/hold').post(catchErrors(c.agentHold));
 router.route('/agent/call/:id/mute').post(catchErrors(c.agentMute));

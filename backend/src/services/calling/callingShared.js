@@ -541,6 +541,8 @@ function withinCallingHours(campaign, now = new Date()) {
 // Dispatches real-time call event to the agent's screen via Socket.IO
 async function notifyAgentCallEvent(agentId, event, callRecord) {
   if (!agentId || !callRecord) return;
+  // live Hindi transcript starts the moment the customer and agent are joined
+  if (event === 'call:connected') require('./liveTranscript').startLiveTranscript(callRecord).catch(() => {});
   try {
     const { emitCallToAgent } = require('../../socket');
     const CallLead = mongoose.model('CallLead');

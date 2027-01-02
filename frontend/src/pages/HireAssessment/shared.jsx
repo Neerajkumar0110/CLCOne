@@ -179,7 +179,7 @@ export function NeedHelp({ items = [], title = 'Help' }) {
             </details>
           ))}
           <span className="hpr-help-links">
-            <a href="/assessment/privacy">Privacy</a> · <a href="/assessment/terms">Terms</a>
+            <a href="/Aptitude/privacy">Privacy</a> · <a href="/Aptitude/terms">Terms</a>
           </span>
         </div>
       ) : null}

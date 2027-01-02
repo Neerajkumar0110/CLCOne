@@ -54,6 +54,7 @@ import {
   suggest,
 } from "@/config/leadPersonas";
 import SendCurriculumButton from "./SendCurriculumButton";
+import LiveTranscript from "./LiveTranscript";
 import "./ActiveCallModal.css";
 
 const { TextArea } = Input;
@@ -1732,6 +1733,14 @@ export default function ActiveCallModal() {
           </div>
         </div>
       </div>
+      {/* Live transcript in Hindi — its own panel beside the call window (2026-12-31) */}
+      {callData?._id && (
+        <LiveTranscript
+          callId={callData._id}
+          live={["connected", "onhold"].includes(callData.status)}
+          name={callData.contactName || leadData?.name || crmLeadData?.name || "Customer"}
+        />
+      )}
     </div>
   );
 }

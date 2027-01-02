@@ -42,8 +42,8 @@ const numbered = (n, text) => `<tr><td valign="top" style="width:36px;padding:0 
 function footerHtml(S, { team = '', unsubscribeUrl = '' } = {}) {
   const c = (S && S.contact) || {};
   const line1 = [c.website, c.email, c.phone].filter(Boolean).map((x) => esc(x)).join(' · ');
-  const privacy = c.privacyUrl || `${BASE()}/assessment/privacy`;
-  const terms = c.termsUrl || `${BASE()}/assessment/terms`;
+  const privacy = c.privacyUrl || `${BASE()}/Aptitude/privacy`;
+  const terms = c.termsUrl || `${BASE()}/Aptitude/terms`;
   const links = [`<a href="${esc(privacy)}" style="color:#1E40AF;text-decoration:underline">Privacy Policy</a>`, `<a href="${esc(terms)}" style="color:#1E40AF;text-decoration:underline">Terms &amp; Conditions</a>`];
   if (unsubscribeUrl) links.push(`<a href="${esc(unsubscribeUrl)}" style="color:#1E40AF;text-decoration:underline">Unsubscribe</a>`);
   return `<b style="color:#0F172A;font-size:13px">${esc(BRAND())}${team ? ` · ${esc(team)}` : ''}</b><br>

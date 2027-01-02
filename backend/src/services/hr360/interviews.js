@@ -272,7 +272,7 @@ async function ASSESSMENT_LINKS() {
   } catch (e) {
     /* portal settings unreadable → link only */
   }
-  return [{ label: 'CLC Assessment portal — aptitude test', url: `${baseUrl()}/aptitudetest`, durationMin: Number(S.durationMin) || 0, questionCount: Number(S.questionCount) || 0, title: S.title || '' }];
+  return [{ label: 'CLC Assessment portal — aptitude test', url: `${baseUrl()}/Aptitude`, durationMin: Number(S.durationMin) || 0, questionCount: Number(S.questionCount) || 0, title: S.title || '' }];
 }
 
 async function list(viewer) {
@@ -626,7 +626,7 @@ function rejectedHtml({ name, position, note }) {
 async function logMails(f, mails) {
   if (mails.length) await M('HrInterview').updateOne({ _id: f._id }, { $push: { mails: { $each: mails } } });
 }
-const isPortal = (u) => /\/aptitudetest\/?$/.test(String(u || ''));
+const isPortal = (u) => /\/(aptitudetest|aptitude|assessment)\/?$/i.test(String(u || '')); // /Aptitude now; older saved links too
 async function sendInvite(f, r, rescheduled) {
   const mailer = require('../lms/mailer');
   const mails = [];

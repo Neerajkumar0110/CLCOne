@@ -5,7 +5,7 @@ import { pub } from './api';
 import { Brand, Steps, PortalBg, PortalTop, usePortalFont, useTitle } from './shared';
 import studentUrl from './student.png';
 
-// /assessment — Registration (design: Student flow › Registration) and the
+// /Aptitude — Registration (design: Student flow › Registration) and the
 // "Registration Successful" screen. No header, no sidebar, no login.
 
 const FALLBACK = {
@@ -254,7 +254,7 @@ function Choice({ email, start, onLater }) {
   const [going, setGoing] = useState(false);
   const go = () => {
     setGoing(true);
-    navigate(`/assessment/start/${encodeURIComponent(start)}`);
+    navigate(`/Aptitude/start/${encodeURIComponent(start)}`);
   };
   return (
     <div className="hp hpr">

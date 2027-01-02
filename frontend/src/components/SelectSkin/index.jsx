@@ -163,13 +163,20 @@ export default function SelectSkin() {
     };
   });
 
-  // a wide list near the right edge: slide it left so it stays on screen
+  // a wide list near the right edge: line its right side up with the select's right side
+  // (so it opens "under" the field, not somewhere else), always fully on screen.
+  // offsetWidth, not getBoundingClientRect: the open animation scales the box, which made
+  // the measured width too small and left the list hanging off the screen edge.
   useLayoutEffect(() => {
     const el = boxRef.current;
     if (!st || !el) return;
-    const r = el.getBoundingClientRect();
-    const over = r.right - (window.innerWidth - 8);
-    if (over > 0) el.style.left = Math.max(8, r.left - over) + "px";
+    const vw = document.documentElement.clientWidth || window.innerWidth; // without the scrollbar
+    const w = el.offsetWidth;
+    const { rect } = st;
+    let left = rect.left;
+    if (left + w > vw - 8) left = rect.right - w; // right-align with the select
+    left = Math.max(8, Math.min(left, vw - 8 - w));
+    el.style.left = left + "px";
   }, [st]);
 
   // keep the highlighted row in view
@@ -183,7 +190,7 @@ export default function SelectSkin() {
 
   // place under the select, or above when there is no room below
   const { rect } = st;
-  const vw = window.innerWidth;
+  const vw = document.documentElement.clientWidth || window.innerWidth;
   const vh = window.innerHeight;
   // at least as wide as the select, wider (up to 560px) for long option names;
   // the layout effect below pulls it back inside the screen

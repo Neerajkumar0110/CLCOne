@@ -201,6 +201,8 @@ const schema = new mongoose.Schema({
 
   provider: { type: String, default: 'mock' }, // mock | cloud | manual
   providerCallId: String,
+  // Live Hindi transcript (services/calling/liveTranscript.js) — who: customer|agent
+  liveTranscript: [{ who: String, text: String, hi: String, at: Date, _id: false }],
   isMock: { type: Boolean, default: true },
   // Last raw payload from the cloud calling provider webhook (Plivo) —
   // kept verbatim for tracing.

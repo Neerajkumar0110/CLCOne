@@ -135,18 +135,23 @@ export default function IdurarOs() {
   //   };
   // }, [navigator.onLine]);
 
-  // College Student Assessment & Hiring Portal — open to anyone, signed in or not.
-  // /aptitudetest is the short link shared with colleges — same portal.
-  if (location.pathname === '/assessment' || location.pathname.startsWith('/assessment/') || location.pathname === '/aptitudetest' || location.pathname === '/aptitudetest/') {
+  // College Student Aptitude (Assessment & Hiring) Portal — open to anyone, signed in or not.
+  // Main address is /Aptitude. Old /assessment/... links (already in sent emails) and the
+  // /aptitudetest short link still work: they move to the same page under /Aptitude.
+  const hirePath = location.pathname.toLowerCase();
+  if (hirePath === '/aptitude' || hirePath.startsWith('/aptitude/') || hirePath === '/assessment' || hirePath.startsWith('/assessment/') || hirePath === '/aptitudetest' || hirePath === '/aptitudetest/') {
+    if (!hirePath.startsWith('/aptitude/') && hirePath !== '/aptitude') {
+      const rest = location.pathname.replace(/^\/(assessment|aptitudetest)/i, '');
+      return <Navigate to={`/Aptitude${rest}${location.search}${location.hash}`} replace />;
+    }
     return (
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/assessment" element={<HireRegister />} />
-          <Route path="/aptitudetest" element={<HireRegister />} />
-          <Route path="/assessment/start/:token/*" element={<HireStart />} />
-          <Route path="/assessment/privacy" element={<HirePolicy />} />
-          <Route path="/assessment/terms" element={<HirePolicy />} />
-          <Route path="*" element={<Navigate to="/assessment" replace />} />
+          <Route path="/Aptitude" element={<HireRegister />} />
+          <Route path="/Aptitude/start/:token/*" element={<HireStart />} />
+          <Route path="/Aptitude/privacy" element={<HirePolicy />} />
+          <Route path="/Aptitude/terms" element={<HirePolicy />} />
+          <Route path="*" element={<Navigate to="/Aptitude" replace />} />
         </Routes>
       </Suspense>
     );

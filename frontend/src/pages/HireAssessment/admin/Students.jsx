@@ -10,7 +10,7 @@ const RANGES = [
   ['90', 'Last 90 days'],
   ['365', 'Last 12 months'],
 ];
-export const registrationLink = () => `${window.location.origin}/assessment`;
+export const registrationLink = () => `${window.location.origin}/Aptitude`;
 
 export default function Students({ onOpen }) {
   const toast = useToast();

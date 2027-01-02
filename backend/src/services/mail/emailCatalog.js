@@ -86,7 +86,7 @@ const CATALOG = [
   { key: 'hr-erp-leave-rejected', group: G.hr, name: 'Your leave was not approved', to: 'Employee', when: 'When an admin rejects a leave in Attendance ERP', vars: ['first', 'leaveType', 'dates', 'reason', 'link'] },
 
   // ── Assessment & Hiring portal (students — services/hr/hireEmails.js) ──
-  { key: 'hire-assessment-link', group: G.hiring, name: 'Your assessment link', to: 'Registered student', when: 'Right after registration on /assessment, and when the link is resent', vars: ['name', 'assessment', 'link', 'validUntil'] },
+  { key: 'hire-assessment-link', group: G.hiring, name: 'Your assessment link', to: 'Registered student', when: 'Right after registration on /Aptitude, and when the link is resent', vars: ['name', 'assessment', 'link', 'validUntil'] },
   { key: 'hire-assessment-score', group: G.hiring, name: 'Your assessment results', to: 'Student who finished the assessment', when: 'Right after the assessment is scored', vars: ['name', 'score', 'pct', 'status', 'link'] },
   { key: 'hire-eligible', group: G.hiring, name: 'Eligible for the next hiring stage', to: 'Student at or above the pass mark', when: 'Right after scoring', vars: ['name', 'pct', 'link'] },
   { key: 'hire-programme', group: G.hiring, name: 'Results & learning opportunity', to: 'Student below the pass mark', when: 'Right after scoring', vars: ['name', 'pct', 'programme'] },

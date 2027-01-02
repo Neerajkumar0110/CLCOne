@@ -9,8 +9,8 @@ import SystemCheck from './SystemCheck';
 import Assessment from './Assessment';
 import { Result, Review } from './Result';
 
-// /assessment/start/:token        — the link in the student's email
-// /assessment/start/:token/review — Review Answers
+// /Aptitude/start/:token        — the link in the student's email
+// /Aptitude/start/:token/review — Review Answers
 // The server says which step the student is on (session.step); this page
 // shows that step. Instructions → System check → Assessment → Result.
 
@@ -52,7 +52,7 @@ export default function StartFlow() {
   usePortalFont();
   const location = useLocation();
   const navigate = useNavigate();
-  // /assessment/start/<token>[/review]
+  // /Aptitude/start/<token>[/review]
   const parts = location.pathname.split('/').filter(Boolean);
   const token = decodeURIComponent(parts[2] || '');
   const isReview = parts[3] === 'review';
@@ -106,7 +106,7 @@ export default function StartFlow() {
           {invalid ? 'Open the latest email from Career Lab Consulting and use the Start Your Assessment button. If you can’t find it, register again with the same email and we will resend your link.' : error.message}
         </p>
         {invalid ? (
-          <a className="hp-nav h48" href="/assessment" style={{ width: '100%' }}>
+          <a className="hp-nav h48" href="/Aptitude" style={{ width: '100%' }}>
             Go to registration
           </a>
         ) : (
@@ -157,7 +157,7 @@ export default function StartFlow() {
         </StatePage>
       );
     }
-    return isReview ? <Review token={token} onBack={() => navigate(`/assessment/start/${encodeURIComponent(token)}`)} /> : <Result token={token} onReview={() => navigate(`/assessment/start/${encodeURIComponent(token)}/review`)} />;
+    return isReview ? <Review token={token} onBack={() => navigate(`/Aptitude/start/${encodeURIComponent(token)}`)} /> : <Result token={token} onReview={() => navigate(`/Aptitude/start/${encodeURIComponent(token)}/review`)} />;
   }
 
   if (step === 'expired') {

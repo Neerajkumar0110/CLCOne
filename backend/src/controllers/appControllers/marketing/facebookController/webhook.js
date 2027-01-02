@@ -130,7 +130,9 @@ async function processWebhookLog(log) {
       message: mapped.message,
       source: 'Facebook Ads',
       status: 'New',
-      // Lands in New Lead (schema default) — the Lead Pool's pinned #1 stage,
+      stage: 'New Lead',
+      subStatus: 'Meta', // Lead Stages › New Lead › Meta (Facebook / Instagram lead form)
+      // Lands in New Lead — the Lead Pool's pinned #1 stage,
       // dialled before any other (jobs/leadPoolSyncTick.js). Still unassigned
       // 24h later → moved to Fresh Leads (jobs/facebookLeadOwnerTick.js).
       color: '#1877F2',

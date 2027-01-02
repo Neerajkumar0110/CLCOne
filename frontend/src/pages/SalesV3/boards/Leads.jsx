@@ -485,8 +485,10 @@ export default function Leads() {
                   })}
                 </div>
               </div>
-              <div className="card">
+              <div className="card sv3-stgcard">
                 <div className="ch"><div><h3>All stages</h3><p>Click a row to list it · ▸ to see sub-statuses</p></div><button type="button" className="btn sm" onClick={() => setSt({ stage: "", sub: "" })}>{allLabel}</button></div>
+                {/* Same height as the Lead status card: the list scrolls inside */}
+                <div className="sv3-stgscroll"><div className="in">
                 {statsErr ? <Fail onRetry={refresh} /> : !stats ? <Skel h={300} /> : (() => {
                   const max = Math.max(1, ...stages.map((s) => s.count));
                   return stages.map((s) => {
@@ -503,15 +505,26 @@ export default function Leads() {
                           <span className="num" style={{ textAlign: "right", fontWeight: 700 }}>{nf(s.count)}</span>
                           <span className="mut" style={{ textAlign: "right" }}>{total ? Math.round((s.count / total) * 100) : 0}%</span>
                         </div>
-                        {op && subs.map((ss) => (
-                          <div key={ss.subStatus} className={st.stage === s.stage && st.sub === ss.subStatus ? "sv3-sub on" : "sv3-sub"} role="button" tabIndex={0} onClick={() => pick(s.stage, ss.subStatus)} onKeyDown={(e) => e.key === "Enter" && pick(s.stage, ss.subStatus)}>
-                            <span /><span>↳ {ss.subStatus}</span><span /><span style={{ textAlign: "right" }}>{nf(ss.count)}</span><span />
+                        {op && (
+                          <div className="sv3-subs" style={{ "--sc": s.color || stageColor(s.stage) }}>
+                            {subs.map((ss) => {
+                              const sp = s.count ? Math.round((ss.count / s.count) * 100) : 0;
+                              return (
+                                <div key={ss.subStatus} className={`sv3-sub${st.stage === s.stage && st.sub === ss.subStatus ? " on" : ""}${ss.count ? "" : " zero"}${ss.subStatus.length > 32 ? " wide" : ""}`} role="button" tabIndex={0} title={`${ss.subStatus} · ${nf(ss.count)} leads (${sp}% of ${s.stage})`} onClick={() => pick(s.stage, ss.subStatus)} onKeyDown={(e) => e.key === "Enter" && pick(s.stage, ss.subStatus)}>
+                                  <span className="pt" aria-hidden="true" />
+                                  <span className="nm">{ss.subStatus}</span>
+                                  <span className="num">{nf(ss.count)}</span>
+                                  <span className="sp">{ss.count && !sp ? "<1" : sp}%</span>
+                                </div>
+                              );
+                            })}
                           </div>
-                        ))}
+                        )}
                       </div>
                     );
                   });
                 })()}
+                </div></div>
               </div>
             </div>
 

@@ -28,7 +28,7 @@ const err = (status, message, extra) => Object.assign(new Error(message), { stat
 const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const newToken = () => crypto.randomBytes(24).toString('base64url');
 const BASE = () => String(process.env.LMS_CRM_BASE_URL || 'https://clcone.careerlabconsulting.com').replace(/\/+$/, '');
-const linkFor = (token) => `${BASE()}/assessment/start/${token}`;
+const linkFor = (token) => `${BASE()}/Aptitude/start/${token}`;
 const GRACE_MS = 20 * 1000; // network slack after the timer before answers are refused
 
 const RESUME_DIR = path.join(__dirname, '..', '..', '..', 'uploads-private', 'hire-resumes');
@@ -336,6 +336,8 @@ async function pushToLead(doc) {
       phone: p,
       email: d.email || undefined,
       source: 'Aptitude Test',
+      stage: 'New Lead',
+      subStatus: 'College / University', // Lead Stages › New Lead › College / University
       college: d.college || undefined,
       education: course || undefined,
       highestQualification: d.course || undefined,

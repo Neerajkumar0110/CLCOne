@@ -68,6 +68,8 @@ const server = app.listen(app.get('port'), () => {
 // http.Server, not just the Express app, so it's wired here rather than in app.js.
 const { initSocket } = require('./socket');
 initSocket(server);
+// Live call transcript (Hindi) — Plivo audio stream WebSocket (2026-12-31)
+require('./services/calling/liveTranscript').initLiveTranscript(server);
 
 // ── Background jobs ────────────────────────────────────────────────────
 // Every tick below acts on the WORLD, not just on this process: it emails

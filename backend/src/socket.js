@@ -27,6 +27,8 @@ function initSocket(server) {
   const { Server } = require('socket.io');
   io = new Server(server, {
     cors: { origin: true, credentials: true },
+    // other WebSocket paths (live call transcript stream) share this server
+    destroyUpgrade: false,
   });
 
   // onlineCounts always starts empty on a fresh process, so any

@@ -174,11 +174,11 @@ export default function Instructions({ session, onContinue }) {
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
             <span style={{ fontSize: 14, lineHeight: '22px', color: '#334155' }}>
               I have read and understood all the instructions. I agree to the aptitude test rules, monitoring requirements,{' '}
-              <a href="/assessment/privacy" target="_blank" rel="noopener noreferrer">
+              <a href="/Aptitude/privacy" target="_blank" rel="noopener noreferrer">
                 privacy policy
               </a>{' '}
               and{' '}
-              <a href="/assessment/terms" target="_blank" rel="noopener noreferrer">
+              <a href="/Aptitude/terms" target="_blank" rel="noopener noreferrer">
                 terms of the aptitude test
               </a>
               .

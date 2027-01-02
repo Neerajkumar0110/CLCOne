@@ -1,7 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import { PortalBg, PortalTop, usePortalFont, useTitle } from './shared';
 
-// /assessment/privacy and /assessment/terms — what the portal actually does
+// /Aptitude/privacy and /Aptitude/terms — what the portal actually does
 // with a student's data, linked from the consent box and every email footer.
 export default function Policy() {
   usePortalFont();
@@ -13,10 +13,10 @@ export default function Policy() {
       <PortalTop />
       <main className="hp-card lg hp-doc">
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <a className={`hp-tab${!terms ? ' on' : ''}`} href="/assessment/privacy" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} aria-current={!terms ? 'page' : undefined}>
+          <a className={`hp-tab${!terms ? ' on' : ''}`} href="/Aptitude/privacy" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} aria-current={!terms ? 'page' : undefined}>
             Privacy policy
           </a>
-          <a className={`hp-tab${terms ? ' on' : ''}`} href="/assessment/terms" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} aria-current={terms ? 'page' : undefined}>
+          <a className={`hp-tab${terms ? ' on' : ''}`} href="/Aptitude/terms" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} aria-current={terms ? 'page' : undefined}>
             Terms of the aptitude test
           </a>
         </div>

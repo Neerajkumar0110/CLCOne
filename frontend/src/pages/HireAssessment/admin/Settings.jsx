@@ -175,10 +175,10 @@ export default function Settings() {
           <F label="Office address">
             <input className="hpa-input" value={C.address} maxLength={300} onChange={setC('address')} />
           </F>
-          <F label="Privacy Policy link" hint="Empty = the portal’s own page (/assessment/privacy).">
+          <F label="Privacy Policy link" hint="Empty = the portal’s own page (/Aptitude/privacy).">
             <input className="hpa-input" type="url" value={C.privacyUrl} maxLength={500} onChange={setC('privacyUrl')} placeholder="https://…" />
           </F>
-          <F label="Terms link" hint="Empty = the portal’s own page (/assessment/terms).">
+          <F label="Terms link" hint="Empty = the portal’s own page (/Aptitude/terms).">
             <input className="hpa-input" type="url" value={C.termsUrl} maxLength={500} onChange={setC('termsUrl')} placeholder="https://…" />
           </F>
         </div>

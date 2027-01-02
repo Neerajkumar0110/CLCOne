@@ -564,7 +564,7 @@ async function emailPreview(key) {
   const S = await H.getSettings();
   const total = (await H.effectiveCount(S)) || S.questionCount;
   const sample = { name: 'Priya Sharma' };
-  const link = `${String(process.env.LMS_CRM_BASE_URL || '').replace(/\/+$/, '')}/assessment/start/sample`;
+  const link = `${String(process.env.LMS_CRM_BASE_URL || '').replace(/\/+$/, '')}/Aptitude/start/sample`;
   const passing = { total, score: Math.round(total * 0.92), questions: total, correct: Math.round(total * 0.92), incorrect: total - Math.round(total * 0.92), unanswered: 0, pct: 92, eligible: true };
   const below = { total, score: Math.round(total * 0.76), questions: total, correct: Math.round(total * 0.76), incorrect: total - Math.round(total * 0.76) - Math.round(total * 0.06), unanswered: Math.round(total * 0.06), pct: 76, eligible: false };
   const SS = { ...S, questionCount: total };
